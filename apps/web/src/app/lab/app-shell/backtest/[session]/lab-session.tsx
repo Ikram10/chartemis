@@ -1,7 +1,7 @@
 "use client";
 
 import { deriveEntry, parseWallTime, quickEntryForm, type QuickEntryRow } from "@chartemis/core";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { SessionGrading } from "@/components/backtest/session-grading";
 import { SessionActions, SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
@@ -23,6 +23,14 @@ const labAddInstrument = async () => ({ ok: false as const, message: "Lab: nothi
 export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: string; gradingOpen?: boolean; milestoneTrades?: number }) {
   const workbench = useMemo(() => labWorkbench(id), [id]);
   const [addedTrades, setAddedTrades] = useState<readonly BacktestTrade[]>([]);
+  const pendingTrade = useRef<BacktestTrade | null>(null);
+
+  const flushPending = useCallback(() => {
+    const next = pendingTrade.current;
+    if (!next) return;
+    pendingTrade.current = null;
+    setAddedTrades((prev) => [...prev, next]);
+  }, []);
 
   const data = useMemo(() => {
     if (!addedTrades.length) return LAB_BACKTEST_SESSIONS;
@@ -67,7 +75,7 @@ export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: s
           snapshot: null,
           exitReason: row.exitReason ?? null,
         };
-        setAddedTrades((prev) => [...prev, created]);
+        pendingTrade.current = created;
       }
     }
     return { ok: true as const, id: "19-nov", rev: 1 };
@@ -92,6 +100,7 @@ export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: s
               gradeBase="/lab/grade"
               editHref="/lab/app-shell/backtest/new?accounts=gbp"
               addInstrument={labAddInstrument}
+              onRefresh={flushPending}
             />
           ) : null
         }

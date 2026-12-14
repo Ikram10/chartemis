@@ -487,16 +487,21 @@ export function GradePanel({
   onHiddenChange?: (hidden: boolean) => void;
 }) {
   const router = useRouter();
-  const { src, useGrading } = useGradingContext();
+  const { src, useGrading, allowHideResults = false } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
   const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
-  const hideResults = useGrading((s) => s.hideResults);
+  const storeHideResults = useGrading((s) => s.hideResults);
+  const hideResults = allowHideResults && storeHideResults;
   const isRevealed = useGrading((s) => !!s.revealed[slug]);
   const lastSavedBanner = useGrading((s) => s.lastSavedBanner);
   const hiddenActive = hideResults && !isRevealed;
+  const shortcutItems = useMemo(
+    () => (allowHideResults ? GRADE_KEYS : GRADE_KEYS.filter(([k]) => k !== "H" && k !== "V")),
+    [allowHideResults],
+  );
   const canUndo = useGrading((s) => (s.undo[slug]?.length ?? 0) > 0);
   // One trade on its own (a session's drawer, or its grade page): Save closes or returns, so there is no "next".
   const saveLabel = onSaved || src.returnPath ? "Save" : "Save & next";
@@ -869,12 +874,13 @@ export function GradePanel({
         return ([...(buttons ?? [])].find((b) => b.getAttribute("aria-checked") === "true") ?? buttons?.[0])?.focus();
       }
       if (k === "h") {
+        if (!allowHideResults) return;
         e.preventDefault();
         toggleHideResults(!hideResults);
         return;
       }
       if (k === "v") {
-        if (!hiddenActive) return;
+        if (!allowHideResults || !hiddenActive) return;
         e.preventDefault();
         revealTrade();
         return;
@@ -1111,16 +1117,18 @@ export function GradePanel({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="hide-results" className="type-label inline-flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 max-sm:min-h-10">
-            <Switch
-              id="hide-results"
-              aria-label="Hide results"
-              aria-keyshortcuts="h"
-              checked={hideResults}
-              onCheckedChange={toggleHideResults}
-            />
-            Hide results
-          </label>
+          {allowHideResults ? (
+            <label htmlFor="hide-results" className="type-label inline-flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 max-sm:min-h-10">
+              <Switch
+                id="hide-results"
+                aria-label="Hide results"
+                aria-keyshortcuts="h"
+                checked={hideResults}
+                onCheckedChange={toggleHideResults}
+              />
+              Hide results
+            </label>
+          ) : null}
           {src.persist && hasDraft ? (
             <Button
               variant="ghost"
@@ -1174,7 +1182,7 @@ export function GradePanel({
             {scoreBlock(true)}
           </section>
           {needsStop ? null : quickPicks}
-          {src.attachments ? src.attachments(slug, { veiled: hiddenActive }) : src.screenshots ? <Screenshot veiled={hiddenActive} /> : null}
+          {src.attachments ? (allowHideResults ? src.attachments(slug, { veiled: hiddenActive }) : src.attachments(slug)) : src.screenshots ? <Screenshot veiled={hiddenActive} /> : null}
           <section aria-label="The trade" className="card-surface @container flex flex-col gap-3 p-4">
             {hideResults ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1705,7 +1713,7 @@ export function GradePanel({
         </div>
         <div className="hidden sm:block">{scoreBlock(false)}</div>
       </section>
-      <ShortcutSheet open={keysOpen} onOpenChange={setKeysOpen} title="Grading shortcuts" items={GRADE_KEYS} />
+      <ShortcutSheet open={keysOpen} onOpenChange={setKeysOpen} title="Grading shortcuts" items={shortcutItems} />
       <p aria-live="polite" className="sr-only">
         {said}
       </p>

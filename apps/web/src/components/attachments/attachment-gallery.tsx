@@ -147,8 +147,8 @@ export function AttachmentGallery({
   useEffect(() => {
     if (!paste) return;
     const onPaste = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[contenteditable]:not([contenteditable="false"])')) return;
+      const target = e.target;
+      if (target instanceof Element && target.closest('[contenteditable]:not([contenteditable="false"])')) return;
       const files = [...(e.clipboardData?.files ?? [])];
       if (files.length) {
         e.preventDefault();

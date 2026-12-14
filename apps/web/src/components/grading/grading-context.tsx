@@ -16,6 +16,8 @@ export interface GradingContextValue {
   readonly closeHref?: string;
   /** A line under "All graded", such as the lab's "kept in this tab only". */
   readonly note?: string;
+  /** Gates results-hidden mode (#174) to providers wired with SSR cookie + veiled attachments (lab now; live in B01 #182). */
+  readonly allowHideResults?: boolean;
 }
 
 const GradingContext = createContext<GradingContextValue | null>(null);

@@ -24,13 +24,14 @@ import { useGradingContext } from "./grading-context";
 
 export function GradeFrame({ current, children }: { current?: string; children: ReactNode }) {
   const router = useRouter();
-  const { src, useGrading, shell, homeLabel } = useGradingContext();
+  const { src, useGrading, shell, homeLabel, allowHideResults = false } = useGradingContext();
   const GRADE_PATH = src.basePath;
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const practice = useGrading((s) => s.practice);
   const drafts = useGrading((s) => s.drafts);
-  const hideResults = useGrading((s) => s.hideResults);
+  const storeHideResults = useGrading((s) => s.hideResults);
+  const hideResults = allowHideResults && storeHideResults;
   const revealed = useGrading((s) => s.revealed);
   const left = queue.filter((s) => !(s in saved)).length;
   const list = useRef<HTMLOListElement>(null);

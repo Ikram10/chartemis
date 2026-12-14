@@ -5,7 +5,6 @@ import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import type { AttachmentBackend } from "@/lib/attachments/types";
 import { createGrading, type GradingSource } from "@/lib/grading/engine";
-import { readHideResultsPreference } from "@/lib/grading/hidden-projection";
 import { LAB_SOURCE, SCOPED_LAB_SOURCE } from "@/lab/grading-lab";
 import { labAttachments } from "@/lab/lab-attachments";
 import { GradingProvider } from "./grading-context";
@@ -16,6 +15,7 @@ const BASE_SHELL = {
   homeLabel: "Back to the Dashboard",
   closeHref: "/lab/app-shell/day/close",
   note: "In the lab, grades are kept in this tab only.",
+  allowHideResults: true,
 } as const;
 
 const PREATTACHED_TRADES: Readonly<Record<string, readonly { label: string; hue: string }[]>> = {
@@ -65,8 +65,7 @@ function TrackedLabGallery({ tradeId, veiled }: { tradeId: string; veiled?: bool
 export function LabGradingProvider({
   back,
   trade,
-  initialHideResults,
-  syncPreference = false,
+  initialHideResults = false,
   scoped = false,
   withAttachments = false,
   persistKey,
@@ -74,9 +73,8 @@ export function LabGradingProvider({
 }: {
   back?: { readonly href: string; readonly label: string };
   trade?: string;
+  /** Resolved before first render (from SSR cookie in layout.tsx or synchronously on drawer open). */
   initialHideResults?: boolean;
-  /** Syncs the browser's Hide results cookie/localStorage on mount when no explicit SSR prop was supplied. */
-  syncPreference?: boolean;
   /** Uses the labelled outcome-scoped sample model (`SCOPED_LAB_SOURCE`) for hidden-scoped previews. */
   scoped?: boolean;
   /** Wires the real `AttachmentGallery` with lab fixtures to preview/verify H3 veiled attachments. */
@@ -108,12 +106,10 @@ export function LabGradingProvider({
   });
 
   useEffect(() => {
-    if (persistKey) void value.useGrading.persist?.rehydrate();
-    if (syncPreference && initialHideResults === undefined) {
-      const pref = readHideResultsPreference();
-      if (pref && !value.useGrading.getState().hideResults) value.useGrading.getState().setHideResults(true);
+    if (persistKey && !value.useGrading.persist?.hasHydrated?.()) {
+      void value.useGrading.persist?.rehydrate();
     }
-  }, [value, persistKey, syncPreference, initialHideResults]);
+  }, [value, persistKey]);
 
   return <GradingProvider value={value}>{children}</GradingProvider>;
 }

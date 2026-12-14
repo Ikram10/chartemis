@@ -36,6 +36,8 @@ type Loaded = { readonly id: string; readonly result: SessionGradingResult };
 /** The lab's trade stands in for any trade: its grading lab runs on the fixture month (19 Nov). */
 const LAB_TRADE = "19-nov";
 
+type OpenDrawer = { readonly id: string; readonly label: string; readonly initialHidden: boolean };
+
 /** `initial`: the lab route that shows the drawer open. */
 export function SessionGrading({
   session,
@@ -53,8 +55,10 @@ export function SessionGrading({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState<{ readonly id: string; readonly label: string } | null>(initial ?? null);
-  const [drawerHidden, setDrawerHidden] = useState<boolean>(() => Boolean(initial && initialHideResults));
+  const [open, setOpen] = useState<OpenDrawer | null>(() =>
+    initial ? { ...initial, initialHidden: lab && Boolean(initialHideResults) } : null,
+  );
+  const [drawerHidden, setDrawerHidden] = useState<boolean>(() => Boolean(initial && lab && initialHideResults));
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [said, setSaid] = useState("");
   const request = useRef(0);
@@ -74,8 +78,11 @@ export function SessionGrading({
   const show = useCallback(
     (id: string, label = "this trade", from: HTMLElement | null = null) => {
       opener.current = from;
-      setOpen({ id, label });
-      setDrawerHidden(initialHideResults ?? readHideResultsPreference());
+      // Resolve one single hidden state synchronously so drawer provider and background mask match on frame 0 (H4 = A).
+      // Live backtest drawers stay unmasked until B01 #182 wires SSR cookie + veiled live attachments (H3 = A).
+      const resolvedHidden = lab ? (initialHideResults ?? readHideResultsPreference()) : false;
+      setOpen({ id, label, initialHidden: resolvedHidden });
+      setDrawerHidden(resolvedHidden);
       setLoaded(null);
       setSaid("");
       if (lab) return;
@@ -115,7 +122,7 @@ export function SessionGrading({
     if (!open) return null;
     if (lab) {
       return (
-        <LabGradingProvider key={open.id} initialHideResults={initialHideResults} syncPreference={initialHideResults === undefined}>
+        <LabGradingProvider key={open.id} initialHideResults={open.initialHidden}>
           <p className="type-label mb-4 text-muted-foreground">Lab: the grading lab&apos;s sample trade (19 Nov) stands in for this one; nothing is saved.</p>
           <GradePanel key={LAB_TRADE} slug={LAB_TRADE} onSaved={(verdict) => savedFor(open.id, verdict)} onHiddenChange={setDrawerHidden} />
         </LabGradingProvider>
