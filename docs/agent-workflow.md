@@ -2,28 +2,26 @@
 
 [AGENTS.md](../AGENTS.md) governs ownership. [CLAUDE.md](../CLAUDE.md) lists project checks. The [trader review](reviews/2026-12-12-codex-trader-review.md) supplies the acceptance goals.
 
-Antigravity runs locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
-
-Only Ikram merges GitHub PRs and approves and runs each database deployment. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). This includes `execute_sql` writes and `apply_migration`, even after approval. Test locally and give Ikram the reviewed steps.
+Agents, models, ports, the local setup, secrets, database and merge rules, the approval phrase and the high-collision files are in [AGENTS.md](../AGENTS.md) §1; they aren't repeated here.
 
 ## Start a task
 
 1. Check the newest handoff sections, open issues and PRs. Verify the local account with `gh api user --jq .login`. Claim one issue in GitHub with role, intended files, base SHA, branch and dependencies. Labels route work. A label alone never authorises a migration or release.
 2. Run `git fetch origin main`. Start an isolated worktree from fresh `origin/main`. Use Antigravity New Worktree Mode or Codex Worktree. Verify `git status -sb` and compare `git rev-parse HEAD` with `git rev-parse origin/main` before editing. Leave other agents' branches, changes and servers alone.
-3. Use a unique role-prefixed branch per writer. Agree file ownership before parallel work. If PRs overlap, name both and ask Ikram which lands first. Keep screenshot captures scoped in the diff. Use separate development ports, for example 3000 for Neon, 3001 for Opus and 3002 for Codex.
+3. Use a unique role-prefixed branch per writer. Agree file ownership before parallel work. If PRs overlap, name both and ask Ikram which lands first. Keep screenshot captures scoped in the diff. Use your own development port from the table in AGENTS.md §1.
 4. Plan multi-file work first. Record missing data needs in the issue. Keep unapproved decisions with Ikram.
 
 ## Technical ownership and review
 
-Claude Code is principal architect and default backend owner. When Claude Code is unavailable, Antigravity may take acting technical review or engineering ownership only after Ikram's explicit instruction naming the role and scope is recorded on the GitHub issue or PR. This must happen before any acting review or backend edit. Start separate review-only and engineering conversations. Record the acting owner, reason, active branches, reserved migration numbers, outstanding checks and last verified deployment per environment. Check other open work before reserving a number. If the previous owner is offline, use the latest GitHub state and flag uncertainties to Ikram.
+Claude Code is principal architect and default backend owner. An acting owner (Antigravity Opus or Codex) needs Ikram's `APPROVED-BY-IKRAM:` comment first (AGENTS.md §1). Start separate review-only and engineering conversations. Record the acting owner, reason, active branches, reserved migration numbers, outstanding checks and last verified deployment per environment. Check other open work before reserving a number. If the previous owner is offline, use the latest GitHub state and flag uncertainties to Ikram.
 
-Only the active owner writes migrations, live wiring and the handoff. On return, Opus stops new backend edits and records outstanding work and the transfer to Claude Code. Claude acknowledges before resuming. Keep branch authorship intact. A quota reset alone does not transfer work.
+Only the active owner writes migrations, live wiring and the handoff. On return, the acting owner stops new backend edits and records outstanding work and the transfer to Claude Code. Claude acknowledges before resuming. Keep branch authorship intact. A quota reset alone does not transfer work.
 
 | Author | Review before Ikram merges |
 |---|---|
-| Codex | Active technical reviewer plus Neon for UI |
+| Codex | Active technical reviewer (a review-only Opus session when Codex is the acting owner) plus Neon for UI |
 | Neon | Codex and active technical reviewer |
-| Claude Code or acting Opus | Independent Codex review plus Neon for UI |
+| Claude Code or an acting owner | Independent Codex review (or a review-only Opus session when Codex can't, AGENTS.md §1) plus Neon for UI |
 
 Review the changed paths, relevant routes and acceptance tests at checkpoints. Use the applicable specialist checklists in CLAUDE.md. If a reviewer is unavailable, keep the PR in draft until an independent review is available. Ikram alone merges, including fixes into another branch.
 

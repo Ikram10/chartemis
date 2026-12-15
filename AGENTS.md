@@ -11,16 +11,27 @@ Claude Code, Antigravity (Neon or Opus) and Codex read this shared rulebook befo
 
 Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktrees and handback.
 
+| Agent | Model | Branch prefix | Dev port |
+|---|---|---|---|
+| Antigravity Gemini Neon | Gemini 4 | `gemini/` | 3000 |
+| Antigravity Opus | Claude Opus | `opus/` | 3001 |
+| Codex | Astra | `codex/` | 3002 |
+| Claude Code | Claude | `claude/` | 3003 |
+
 | Role | Scope | Independent review |
 |---|---|---|
 | Claude Code | Principal architect and normal backend owner. Review milestones and resolve cross-feature decisions. | Codex reviews Claude's changes. |
-| Antigravity acting technical reviewer/engineer | Technical review or backend ownership only within Ikram's recorded delegation below. | Codex reviews acting engineer changes. Review-only sessions never edit. |
+| Acting technical reviewer/engineer (Antigravity Opus or Codex) | Technical review or backend ownership only within Ikram's recorded delegation below. | An independent reviewer (below) reviews acting engineer changes. Review-only sessions never edit. |
 | Antigravity Gemini Neon | Design audits, proposals, shared UI, fixture lab, screenshots, responsive and accessibility polish. No backend or handoff edits. | Codex and the technical reviewer. |
-| Codex | Written tickets for reports, filters, import parsers, performance, tests and approved UI work. No migrations, `supabase/**`, handoff edits or unapproved designs. | Technical reviewer plus Neon for UI. |
+| Codex | Written tickets for reports, filters, import parsers, performance, tests and approved UI work. No migrations, `supabase/**`, handoff edits or unapproved designs, unless Ikram names it acting owner (below). | Technical reviewer plus Neon for UI. |
 
-**One backend owner at a time.** Claude Code normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. When Claude Code is unavailable, Antigravity may take acting technical review or engineering ownership only after Ikram's explicit instruction naming the role and scope is recorded on the GitHub issue or PR. This must happen before any acting review or backend edit. Record handback in GitHub before Claude Code resumes. Check main and outstanding PRs for reserved migration numbers. Only the active owner writes migration files.
+**One backend owner at a time.** Claude Code normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. When Claude Code is unavailable (offline or near its usage limit), Antigravity Opus or Codex may take acting technical review or engineering ownership only after Ikram's explicit instruction naming the agent, role and scope is recorded on the GitHub issue or PR. This must happen before any acting review or backend edit. A quota reset alone never transfers ownership either way. Record handback in GitHub before Claude Code resumes.
 
-The active owner gives final technical review for other authors. For the owner's own PR, Codex gives independent technical review. No self-approval. Ikram decides on merge.
+**Ikram's recorded approval.** Every agent posts on GitHub as `Ikram10`, so an approval is recognised only by a comment that starts with `APPROVED-BY-IKRAM:` followed by what it approves (agent, role, scope, issue or PR). Agents never write that phrase, and never treat an unmarked `Ikram10` comment as his approval. Approval given in a chat session is copied to GitHub by Ikram or quoted by the agent as "Ikram approved in chat on <date>: <his words>".
+
+**High-collision files** have one writer at a time, named on the issue: `apps/web/src/components/grading/grade-panel.tsx`, `apps/web/src/components/review/week-review.tsx`, `apps/web/src/components/backtest/backtest-lab.tsx`, `apps/web/src/components/dashboard/rule-cost-card.tsx`, `design/screens/` and `docs/00-handoff.md`. Ask before a second PR touches one. Check main and outstanding PRs for reserved migration numbers. Only the active owner writes migration files.
+
+The active owner gives final technical review for other authors. For the owner's own PR, Codex gives independent technical review. **If Codex can't review** (out of quota, or Codex is the author), a separate review-only Antigravity Opus session counts as the independent review; say which on the PR. A session never reviews work from its own branch, and a review-only Opus session never counts as independent on Opus-authored work: then Codex reviews, or Ikram decides. No self-approval. Ikram decides on merge.
 
 Antigravity runs locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
 
@@ -30,7 +41,7 @@ Only Ikram merges GitHub PRs and approves and runs each database deployment. Age
 
 - **Design.** Neon opens a docs proposal PR. After Ikram approves, build only in `/lab/*` with fixtures. List what the backend owner must wire live. After Ikram approves the preview, the owner implements live wiring on a separate branch.
 - **Codex.** Require a written ticket from Ikram or an authorised GitHub issue with files, acceptance criteria and tests. Ask about missing scope before building.
-- **Logic and data.** The active owner opens a PR. Codex reviews it independently. Record staging results before asking Ikram for separate production approval. Flag any schema-before-code dependency before release.
+- **Logic and data.** The active owner opens a PR. Codex (or the fallback in §1) reviews it independently. Record staging results before asking Ikram for separate production approval. Flag any schema-before-code dependency before release.
 
 
 ## 3. Branches and PRs
