@@ -900,9 +900,9 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "N05: the same sheet from a figure in Rules costing you most (this month, every trade).",
   },
   {
-    path: "/lab/app-shell/trades/table?rule_missed=slq.s2.dxy-confirmed" as Route,
-    title: "Trades, filtered by a missed rule",
-    description: "N05: Open in Trades from a rule's evidence: the Rule missed filter and its chip.",
+    path: "/lab/app-shell/trades/table?evidence=rule%3Aslq.s2.dxy-confirmed" as Route,
+    title: "Trades behind a rule's cost",
+    description: "N05: Open in Trades from a rule's evidence: exactly the sheet's trades, within the page's filters, with a removable chip.",
   },
   {
     path: "/lab/app-shell/reports/compare" as Route,

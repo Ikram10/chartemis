@@ -1,12 +1,28 @@
 import { notFound } from "next/navigation";
-import { asksForFilters } from "@/lib/analytics/filter-params";
+import { asksForFilters, carriedQuery } from "@/lib/analytics/filter-params";
+import { labEvidenceView } from "@/lab/evidence-data";
 import { labEvidenceTrades } from "@/lab/reports-figures";
 import { Suspense } from "react";
 import { LabLiveTrades } from "./lab-live-trades";
 
-/** N05: "Open in Trades" from an Evidence sheet filters the table (rule missed, a Mistakes tag), as /trades does. */
+/**
+ * N05: "Open in Trades" from an Evidence sheet sends the page's filters and dates plus `evidence=`. The
+ * table lists exactly the sheet's trades: the evidence worked out on those filters, so the two always
+ * intersect and never widen (an unknown evidence id lists nothing).
+ */
 async function FilteredTable({ searchParams }: { searchParams: PageProps<"/lab/app-shell/trades/[view]">["searchParams"] }) {
   const query = await searchParams;
+  if (query.evidence !== undefined) {
+    const view = labEvidenceView(query);
+    const rest = carriedQuery(query);
+    return (
+      <LabLiveTrades
+        view="table"
+        only={view ? view.evidence.rows.map((r) => r.id) : []}
+        subject={{ name: view ? `${view.context.replace(/ · (rule cost|difference vs clean)$/, "")}: ${view.name}` : "Unknown figure", clearHref: `/lab/app-shell/trades/table${rest ? `?${rest}` : ""}` }}
+      />
+    );
+  }
   return <LabLiveTrades view="table" only={asksForFilters(query) ? labEvidenceTrades(query).map((t) => t.id) : undefined} />;
 }
 

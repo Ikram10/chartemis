@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isEmptyFilter } from "@chartemis/core";
 import { buildFilterSpec, chipLabel, dateRangeFromParams, filterFromParams, keysFromParams, paramsFromKeys, paramsWithRange, tagIndexOf, type FilterSources } from "./filter-params";
 
 const SRC: FilterSources = {
@@ -97,7 +98,11 @@ it("execution stars (0036): 1–5 and none from the URL, anything else dropped",
 });
 
 it("rule missed (N05): rule ids from the URL, a chip only when the sources name the rule", () => {
-  expect(filterFromParams(new URLSearchParams("rule_missed=r1&rule_missed=r2")).rulesMissed).toEqual(["r1", "r2"]);
+  expect(filterFromParams(new URLSearchParams("rule_missed=r1&rule_missed=r2"), new Map(), { rulesMissed: true }).rulesMissed).toEqual(["r1", "r2"]);
+  // Live pages don't opt in: their trades carry no missed rules, so the param must narrow nothing there.
+  const live = filterFromParams(new URLSearchParams("rule_missed=r1"));
+  expect(live.rulesMissed).toEqual([]);
+  expect(isEmptyFilter(live)).toBe(true);
   expect(spec.flatMap((c) => c.groups).some((g) => g.id === "rule_missed")).toBe(false);
   const withRules = buildFilterSpec({ ...SRC, rules: [{ id: "r1", label: "SLQ · Entry inside the window" }] });
   const keys = keysFromParams(new URLSearchParams("rule_missed=r1"), withRules);

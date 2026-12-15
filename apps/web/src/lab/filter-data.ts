@@ -36,7 +36,7 @@ export const LAB_FILTER_SOURCES: FilterSources = {
 /** The KPI row on the fixture trades the URL selects; null when none match. */
 export function labKpisFor(params: ParamsInput) {
   const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
-  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
+  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES), { rulesMissed: true });
   const trades = filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to });
   const narrowed = !isEmptyFilter(base) || range.preset !== "all";
   if (!trades.length) return { kpis: null, trades: 0, narrowed, rangeLabel: range.label };

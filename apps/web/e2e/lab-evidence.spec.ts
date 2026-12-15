@@ -58,12 +58,16 @@ test("a trade row opens its Strategy tab, and Back reopens the sheet", async ({ 
   await expect(sheet(page)).toBeVisible();
 });
 
-test("Open in Trades lists the same trades, with the Rule missed chip", async ({ page }) => {
-  await open(page, `${MODELS}?evidence=rule%3A${RULE}`);
+test("Open in Trades lists the same trades, keeping the page's filters", async ({ page }) => {
+  await open(page, `${MODELS}?evidence=rule%3A${RULE}&side=long`);
   await sheet(page).getByRole("link", { name: /Open in Trades/ }).click();
-  await expect(page).toHaveURL(/trades\/table\?.*rule_missed=/);
-  await expect(page.getByRole("list", { name: "Active filters" }).getByText(/^Rule missed: SLQ · /)).toBeVisible();
+  await expect(page).toHaveURL(/trades\/table\?.*side=long.*evidence=rule/);
+  await expect(page).not.toHaveURL(/rule_missed=/);
+  await expect(page.getByText(/^Behind the figure · SLQ: /)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Active filters" }).getByText(/Long/)).toBeVisible();
   await expect(page.getByText("Showing 1–1 of 1 trade")).toBeVisible();
+  await page.getByRole("link", { name: /^Remove behind the figure/ }).click();
+  await expect(page).not.toHaveURL(/evidence=/);
 });
 
 test("a mistake cost opens its evidence against clean graded trades", async ({ page }) => {
@@ -71,7 +75,7 @@ test("a mistake cost opens its evidence against clean graded trades", async ({ p
   await page.locator('[data-evidence="tag:mistakes:market chased"]').click();
   await expect(sheet(page)).toContainText("Clean graded");
   await expect(sheet(page)).toContainText("With the mistake");
-  await expect(sheet(page).getByRole("link", { name: /Open in Trades/ })).toHaveAttribute("href", /tag=mistakes%3Amarket/);
+  await expect(sheet(page).getByRole("link", { name: /Open in Trades/ })).toHaveAttribute("href", /evidence=tag%3Amistakes%3Amarket/);
 });
 
 test("the Dashboard's rule costs open the same sheet", async ({ page }) => {

@@ -226,7 +226,15 @@ function flag(values: readonly string[]): boolean | undefined {
  * The filter the URL describes. Tag params are tag ids, turned into category → values through the
  * spec's tag groups (`tagIndex`: tag id → category id and value).
  */
-export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }> = new Map()): TradeFilter {
+export interface FilterParamOptions {
+  /**
+   * Read `rule_missed=` (N05). Lab only until the live dataset carries each grade's missed rules:
+   * a live trade has no `missedRuleIds`, so the filter would drop every trade.
+   */
+  readonly rulesMissed?: boolean;
+}
+
+export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }> = new Map(), options: FilterParamOptions = {}): TradeFilter {
   const p = toSearch(input);
   const list = (name: string) => [...new Set(p.getAll(name).filter((v) => v !== ""))].slice(0, MAX_VALUES);
   const nullable = (values: readonly string[]) => values.map((v) => (v === NONE ? null : v));
@@ -265,7 +273,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     outcomes: list("outcome").filter((o): o is ProcessOutcome => (PROCESS_OUTCOME_ORDER as readonly string[]).includes(o)),
     stars: list("stars").flatMap((v): (number | "none")[] => (v === "none" ? ["none"] : /^[1-5]$/.test(v) ? [Number(v)] : [])),
     insights: list("insight").filter((k) => Object.hasOwn(INSIGHTS, k)),
-    rulesMissed: list("rule_missed"),
+    rulesMissed: options.rulesMissed ? list("rule_missed") : [],
   };
 }
 
