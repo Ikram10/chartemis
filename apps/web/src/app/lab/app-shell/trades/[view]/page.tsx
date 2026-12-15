@@ -1,15 +1,46 @@
 import { notFound } from "next/navigation";
+import { asksForFilters, carriedQuery } from "@/lib/analytics/filter-params";
+import { labEvidenceView } from "@/lab/evidence-data";
+import { labEvidenceTrades } from "@/lab/reports-figures";
+import { Suspense } from "react";
 import { LabLiveTrades } from "./lab-live-trades";
+
+/**
+ * N05: "Open in Trades" from an Evidence sheet sends the page's filters and dates plus `evidence=`. The
+ * table lists exactly the sheet's trades: the evidence worked out on those filters, so the two always
+ * intersect and never widen (an unknown evidence id lists nothing).
+ */
+async function FilteredTable({ searchParams }: { searchParams: PageProps<"/lab/app-shell/trades/[view]">["searchParams"] }) {
+  const query = await searchParams;
+  if (query.evidence !== undefined) {
+    const view = labEvidenceView(query);
+    const rest = carriedQuery(query, { rulesMissed: true });
+    return (
+      <LabLiveTrades
+        view="table"
+        only={view ? view.evidence.rows.map((r) => r.id) : []}
+        subject={{ name: view ? `${view.context.replace(/ · (rule cost|difference vs clean)$/, "")}: ${view.name}` : "Unknown figure", clearHref: `/lab/app-shell/trades/table${rest ? `?${rest}` : ""}` }}
+      />
+    );
+  }
+  return <LabLiveTrades view="table" only={asksForFilters(query, { rulesMissed: true }) ? labEvidenceTrades(query).map((t) => t.id) : undefined} />;
+}
 
 export function generateStaticParams() {
   return [{ view: "day" }, { view: "week" }, { view: "table" }, { view: "week-mixed" }];
 }
 
 /** The real Day, Week and Table views (4B-iii-b-2; the table since V1.1 P1-12, F13) on the fixture month, through the same builder as the app. */
-export default async function LabAppShellTrades({ params }: PageProps<"/lab/app-shell/trades/[view]">) {
+export default async function LabAppShellTrades({ params, searchParams }: PageProps<"/lab/app-shell/trades/[view]">) {
   const { view } = await params;
   // "week-mixed" (V1.2 P0-2): one future among the FX trades, so units and steps aren't added.
   if (view === "week-mixed") return <LabLiveTrades view="week" mixed />;
   if (view !== "day" && view !== "week" && view !== "table") notFound();
+  if (view === "table")
+    return (
+      <Suspense fallback={<LabLiveTrades view="table" />}>
+        <FilteredTable searchParams={searchParams} />
+      </Suspense>
+    );
   return <LabLiveTrades view={view} />;
 }

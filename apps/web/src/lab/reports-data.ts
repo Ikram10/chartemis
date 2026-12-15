@@ -1,4 +1,5 @@
 import { byModel as coreByModel, compareSide as coreCompareSide, dailyDrawdowns as coreDailyDrawdowns, dayResult as coreDayResult, dayStats as coreDayStats, deepestFallR as coreDeepestFallR, expectancyR, filterTrades, groupLines as coreGroupLines, performanceSeries as corePerformanceSeries, recapFigures, tagReport as coreTagReport, weekdayOf, yearCalendar as coreYearCalendar, type AnalyticsTrade, type DayAmount, type StatAmount, longestDayStreak as coreLongestDayStreak, longestStreak as coreLongestStreak, maxDrawdown as coreMaxDrawdown, realisedPath as coreRealisedPath, recoveryFactor as coreRecoveryFactor, reportStats as coreReportStats, type DailyDrawdown as CoreDailyDrawdown } from "@chartemis/core";
+import { missedRuleIdsOf } from "@/lib/evidence/evidence";
 import type { TradeResult } from "@/components/result-badge";
 import { sumAmounts, type Amount } from "@/lib/view-mode";
 import { FIXTURE_TAG_CATEGORIES } from "./fixture-tags";
@@ -54,7 +55,7 @@ export function labTradeOf(row: TradeRow): LabTrade {
     ...(() => {
       const g = gradedTrades(TEMPLATE_OF_FIXTURE[t.model]).find((x) => x.trade.day === t.day);
       const aPlus = g ? isAPlusSnapshot(g.snapshot) : false;
-      return { aPlus, letter: g ? letterOfSnapshot(g.snapshot, aPlus, t.r === null) : null };
+      return { aPlus, letter: g ? letterOfSnapshot(g.snapshot, aPlus, t.r === null) : null, ...(g ? { missedRuleIds: missedRuleIdsOf(g.snapshot), score: { passed: g.snapshot.score.passed, total: g.snapshot.score.total } } : {}) };
     })(),
     row,
   };

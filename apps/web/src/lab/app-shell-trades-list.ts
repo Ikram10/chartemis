@@ -54,3 +54,6 @@ export const LAB_LIST_ROWS: readonly TradeListRow[] = FIXTURE_TRADES.map((t, i) 
     return { graded: !!g, rating: g ? ratingOf(gradeView(g.snapshot, { verdict: g.snapshot.verdict === "open" ? "ok" : g.snapshot.verdict, aPlus: isAPlusSnapshot(g.snapshot) }), false, labExecutionStarsFor(t.openedAt.slice(0, 10)) ?? null) : null };
   })(),
 }));
+
+/** Each list row's lab trade id (the fixture day's slug, as the analytics trades use), for the URL's filters (N05). */
+export const LAB_LIST_SLUG: ReadonlyMap<string, string> = new Map(LAB_LIST_ROWS.map((r, i) => [r.id, FIXTURE_TRADES[i]!.day.toLowerCase().replace(" ", "-")]));

@@ -340,3 +340,22 @@ describe("execution stars filter (0036)", () => {
     expect(filterTrades(t, { stars: [] })).toHaveLength(3);
   });
 });
+
+describe("rules missed filter (N05)", () => {
+  const missedBoth = trade("2026-11-02", -1, { missedRuleIds: ["r1", "r2"] });
+  const missedOne = trade("2026-11-03", 0.5, { missedRuleIds: ["r2"] });
+  const keptAll = trade("2026-11-04", 1, { missedRuleIds: [] });
+  const ungraded = trade("2026-11-05", 1, { graded: false });
+
+  it("matches a trade whose stored grade missed any listed rule", () => {
+    expect(filterTrades([missedBoth, missedOne, keptAll, ungraded], { rulesMissed: ["r1"] })).toEqual([missedBoth]);
+    expect(filterTrades([missedBoth, missedOne, keptAll, ungraded], { rulesMissed: ["r1", "r2"] })).toEqual([missedBoth, missedOne]);
+  });
+
+  it("never matches a trade with no missed rules read, and narrows nothing when empty", () => {
+    expect(matchesFilter(ungraded, { rulesMissed: ["r1"] })).toBe(false);
+    expect(matchesFilter(keptAll, { rulesMissed: [] })).toBe(true);
+    expect(isEmptyFilter({ rulesMissed: [] })).toBe(true);
+    expect(isEmptyFilter({ rulesMissed: ["r1"] })).toBe(false);
+  });
+});

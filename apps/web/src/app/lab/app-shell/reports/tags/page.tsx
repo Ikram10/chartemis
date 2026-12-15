@@ -13,6 +13,6 @@ export default function LabLiveReportsTagsIndex({ searchParams }: { searchParams
 }
 
 async function ToFirst({ searchParams }: { searchParams: Promise<ParamsInput> }): Promise<never> {
-  const q = carriedQuery(await searchParams);
+  const q = carriedQuery(await searchParams, { rulesMissed: true });
   redirect(`/lab/app-shell/reports/tags/${LAB_LIVE_CATEGORIES[0]?.id ?? "model"}${q ? `?${q}` : ""}` as Route);
 }

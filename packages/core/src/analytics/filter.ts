@@ -58,6 +58,8 @@ export interface TradeFilter {
   readonly windows?: readonly (string | null)[];
   /** Insight keys (5E): a trade matches when it carries any of them (its own or its day's, `AnalyticsTrade.insights`). */
   readonly insights?: readonly string[];
+  /** Rule ids (N05): a trade matches when its stored grade missed any of them (`AnalyticsTrade.missedRuleIds`). An ungraded trade never matches. */
+  readonly rulesMissed?: readonly string[];
 }
 
 const inRange = (v: number | null, r: NumberRange | undefined) => !r || (v !== null && (r.min === undefined || v >= r.min) && (r.max === undefined || v <= r.max));
@@ -104,6 +106,7 @@ export function matchesFilter(t: AnalyticsTrade, f: TradeFilter, breakevenR: num
   if (!listed(f.sessions, t.session)) return false;
   if (!listed(f.windows, t.window)) return false;
   if (f.insights?.length && !f.insights.some((k) => t.insights?.includes(k))) return false;
+  if (f.rulesMissed?.length && !f.rulesMissed.some((id) => t.missedRuleIds?.includes(id))) return false;
   return true;
 }
 
