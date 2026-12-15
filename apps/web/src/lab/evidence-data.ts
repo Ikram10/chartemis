@@ -19,6 +19,9 @@ export const LAB_MISTAKE_IDS: Readonly<Record<string, string>> = Object.fromEntr
   (LAB_FILTER_SOURCES.tagCategories.find((c) => c.id === MISTAKES)?.tags ?? []).map((t) => [t.value, t.id]),
 );
 
+/** Sample screenshot counts (the live sheet reads them from attachments, ids only): a mix of none, one and two. */
+const LAB_SCREENSHOTS: Readonly<Record<string, number>> = { "16-nov": 2, "3-nov": 1, "11-nov": 1, "2-nov": 0 };
+
 const TRADES_TABLE = "/lab/app-shell/trades/table";
 const tradePage = (id: string) => `/lab/app-shell/trade/${id}/strategy`;
 
@@ -42,16 +45,18 @@ export function labEvidenceView(params: ParamsInput, { dashboard = false }: { da
     const rule = model?.rules.find((r) => r.id === ref.id);
     if (!model || !rule) return null;
     const evidence = ruleEvidence(trades, LAB_EVIDENCE_GRADES, ref.id, MISTAKES);
+    // `rule_missed` reads only rule-following grades (missedRuleIdsOf), the figure's own basis.
     table.set("rule_missed", ref.id);
-    table.set("disc", "exclude");
     return {
       param: `rule:${ref.id}`,
       name: rule.text,
       context: `${model.name}${rule.retired ? " · no longer in the model" : ""} · rule cost`,
+      scopeNote: "Discretionary trades left out",
       evidence,
       tradeHref: Object.fromEntries(evidence.rows.map((r) => [r.id, tradePage(r.id)])),
       tradesHref: `${TRADES_TABLE}?${table}`,
       scope,
+      screenshots: LAB_SCREENSHOTS,
     };
   }
 
@@ -62,10 +67,11 @@ export function labEvidenceView(params: ParamsInput, { dashboard = false }: { da
   return {
     param: `tag:${ref.id}`,
     name: tagLabel(tag.value),
-    context: "Mistakes · cost against clean graded trades",
+    context: "Mistakes · difference vs clean",
     evidence,
     tradeHref: Object.fromEntries(evidence.rows.map((r) => [r.id, tradePage(r.id)])),
     tradesHref: `${TRADES_TABLE}?${table}`,
     scope,
+    screenshots: LAB_SCREENSHOTS,
   };
 }

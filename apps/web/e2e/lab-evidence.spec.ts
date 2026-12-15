@@ -95,3 +95,9 @@ for (const theme of THEMES)
       const results = await new AxeBuilder({ page: await settled(page) }).include('[data-slot="sheet-content"]').analyze();
       expect(results.violations).toEqual([]);
     });
+
+test("each trade row names its screenshots, or says there is none", async ({ page }) => {
+  await open(page, `${MISTAKES}?evidence=${encodeURIComponent("tag:mistakes:premature breakeven")}`);
+  await expect(sheet(page)).toBeVisible();
+  await expect(sheet(page).getByText(/screenshot/).first()).toBeVisible();
+});

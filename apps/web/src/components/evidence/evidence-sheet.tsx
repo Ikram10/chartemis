@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { GradeMark } from "@/components/grade-mark";
 import { signedR } from "@/components/reports/stat-parts";
+import { LowSamplePill } from "@/components/sample-size";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent } from "@/components/ui/sheet";
 import { pairLabel, sideLabel } from "@/lib/format";
@@ -28,6 +29,8 @@ export interface EvidenceView {
   readonly tradesHref: string;
   /** The header's dates, filters and accounts the evidence read: "1–30 Nov 2026 · All live accounts". */
   readonly scope: string;
+  /** What the figure leaves out on its own, after the scope: "Discretionary trades left out". */
+  readonly scopeNote?: string;
   /** Screenshots per trade, when read; absent: the column is left out. */
   readonly screenshots?: Readonly<Record<string, number>>;
 }
@@ -42,9 +45,15 @@ function Row({ row, href, screenshots }: { row: EvidenceRow; href: string | unde
   const shots = screenshots === undefined ? null : screenshots === 0 ? "no screenshot" : `${screenshots} ${screenshots === 1 ? "screenshot" : "screenshots"}`;
   const body = (
     <>
-      <span className="w-20 shrink-0 tabular-nums">{dayLabel(row.day)}</span>
+      <span className="w-20 shrink-0 tabular-nums max-sm:w-[4.5rem]">{dayLabel(row.day)}</span>
       <span className="min-w-0 flex-1 truncate">
-        {pairLabel(row.symbol)} <span className="text-muted-foreground max-sm:sr-only">{sideLabel(row.direction).toLowerCase()}</span>
+        {pairLabel(row.symbol)}{" "}
+        <span className="text-muted-foreground">
+          <span className="max-sm:hidden">{sideLabel(row.direction).toLowerCase()}</span>
+          <span className="sm:hidden" aria-hidden>
+            {row.direction === "long" ? "L" : "S"}
+          </span>
+        </span>
       </span>
       <span className={cn("w-16 shrink-0 text-right font-semibold tabular-nums", row.r === null ? "text-muted-foreground" : row.r < 0 ? "text-terracotta" : row.r > 0 ? "text-laurel" : "")}>{row.r === null ? "No R" : signedR(row.r)}</span>
       <span className="w-14 shrink-0">
@@ -56,7 +65,7 @@ function Row({ row, href, screenshots }: { row: EvidenceRow; href: string | unde
   return (
     <li>
       {href ? (
-        <Link href={href as Route} className="type-label flex items-center gap-3 rounded-sm px-2 py-2 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={href as Route} className="type-label flex min-h-10 items-center gap-3 rounded-sm px-2 py-2 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring">
           {body}
           <span aria-hidden className="text-muted-foreground">→</span>
         </Link>
@@ -89,7 +98,7 @@ function Figures({ e }: { e: Evidence }) {
         <>
           <dt className="text-muted-foreground">Low sample</dt>
           <dd className="tabular-nums">
-            {weaker} has {trades(weakerCount)} with R, fewer than 10, so the cost is greyed
+            {weaker} has {trades(weakerCount)} with R
           </dd>
         </>
       ) : null}
@@ -117,7 +126,8 @@ export function EvidenceSheet({ view }: { view: EvidenceView | null }) {
   if (!view) return null;
   const e = view.evidence;
   const rows = all ? e.rows : e.rows.slice(0, FIRST);
-  const formula = e.kind === "rule" ? "= (missed avg − kept avg) × missed" : "= net with the mistake − clean avg × its trades";
+  // From unrounded averages, so the shown parts can differ from the result by 0.01R.
+  const formula = e.kind === "rule" ? "(missed avg − kept avg) × missed trades with R" : "net with the mistake − clean avg × its trades with R";
   return (
     <Sheet
       open={open}
@@ -138,15 +148,18 @@ export function EvidenceSheet({ view }: { view: EvidenceView | null }) {
             </h2>
             <p className="type-label text-muted-foreground">{view.context}</p>
           </div>
-          <SheetClose render={<Button type="button" variant="ghost" size="sm" aria-label="Close evidence" />}>✕</SheetClose>
+          <SheetClose render={<Button type="button" variant="ghost" size="sm" aria-label="Close evidence" className="max-md:size-10" />}>✕</SheetClose>
         </div>
         <div className="flex flex-col gap-6 px-6 py-5">
           <section aria-label="Cost" className="flex flex-col gap-3">
-            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="type-label text-muted-foreground">Cost</span>
-              <span className={cn("type-figure font-semibold tabular-nums", e.costR !== null && e.costR < 0 && !e.lowSample ? "text-terracotta" : e.costR === null || e.lowSample ? "text-muted-foreground" : "")}>{e.costR === null ? "—" : signedR(e.costR)}</span>
-              <span className="type-label text-muted-foreground">{formula}</span>
-            </p>
+            <div className="flex flex-col gap-1">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="type-label text-muted-foreground">{e.kind === "rule" ? "Rule cost" : "Difference vs clean"}</span>
+                <span className={cn("type-figure font-semibold tabular-nums", e.costR !== null && e.costR < 0 && !e.lowSample ? "text-terracotta" : "text-muted-foreground")}>{e.costR === null ? "—" : signedR(e.costR)}</span>
+                {e.lowSample ? <LowSamplePill text="One side has fewer than 10 trades with R, so this figure is greyed." /> : null}
+              </p>
+              <p className="type-label text-muted-foreground">{formula}</p>
+            </div>
             <Figures e={e} />
           </section>
 
@@ -157,8 +170,8 @@ export function EvidenceSheet({ view }: { view: EvidenceView | null }) {
               </h3>
               <ul className="flex flex-wrap gap-2">
                 {e.overlap.map((o) => (
-                  <li key={`${o.kind}:${o.id}`} className={cn("type-label rounded-sm px-2 py-0.5", o.kind === "mistake" ? "chip-warn" : "bg-raised")}>
-                    {o.kind === "rule" ? `“${o.label}” missed` : o.label} · <span className="tabular-nums">{o.count}</span>
+                  <li key={`${o.kind}:${o.id}`} className={cn("type-label rounded-sm px-2 py-0.5", o.kind === "mistake" ? "chip-warn" : "border border-border bg-raised")}>
+                    {o.kind === "rule" ? `“${o.label.replace(/\.$/, "")}” missed` : o.label} · <span className="tabular-nums">{o.count}</span>
                   </li>
                 ))}
               </ul>
@@ -190,7 +203,10 @@ export function EvidenceSheet({ view }: { view: EvidenceView | null }) {
             ) : null}
           </section>
 
-          <p className="type-label border-t border-border pt-3 text-muted-foreground">Read from: {view.scope}</p>
+          <p className="type-label border-t border-border pt-3 text-muted-foreground">
+            Read from: {view.scope}
+            {view.scopeNote ? ` · ${view.scopeNote}` : ""}
+          </p>
         </div>
       </SheetContent>
     </Sheet>

@@ -62,7 +62,7 @@ function OpenButton({ param, name, children, className }: { param: string; name:
       data-evidence={param}
       onClick={() => start(() => router.replace(withEvidence(pathname, window.location.search, param) as never, { scroll: false }))}
       className={cn(
-        "-mx-1 inline-flex cursor-pointer flex-col items-end rounded-sm px-1 text-right underline decoration-border underline-offset-4 outline-none hover:bg-raised hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring",
+        "relative -mx-1 inline-flex cursor-pointer flex-col items-end rounded-sm px-1 text-right underline decoration-muted-foreground/50 underline-offset-4 before:absolute before:-inset-y-3 before:-inset-x-1 before:content-[''] md:before:hidden outline-none hover:bg-raised hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring",
         pending && "opacity-70",
         className,
       )}

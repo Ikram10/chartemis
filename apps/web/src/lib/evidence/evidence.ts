@@ -21,8 +21,13 @@ import { tagLabel } from "@/lib/tags/label";
 /** What evidence reads of a stored grade: its rules as graded and R as graded. */
 export type EvidenceGrade = GradedItem;
 
-/** The ids of the rules a stored grade marked missed. */
-export function missedRuleIdsOf(snapshot: Pick<GradeSnapshot, "groups">): string[] {
+/**
+ * The ids of the rules a stored grade marked missed, for the `rule_missed=` filter and overlap counts.
+ * A discretionary grade gives none: rule costs leave discretionary grades out (Q140), so the filter,
+ * the overlap and "Open in Trades" all read the grade's own flag, the same basis as the figure.
+ */
+export function missedRuleIdsOf(snapshot: Pick<GradeSnapshot, "groups" | "discretionary">): string[] {
+  if (snapshot.discretionary) return [];
   return snapshot.groups.flatMap((g) => g.rules.filter((r) => r.result === "missed").map((r) => r.id));
 }
 

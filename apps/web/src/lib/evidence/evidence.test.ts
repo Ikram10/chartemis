@@ -179,6 +179,8 @@ describe("mistakeEvidence", () => {
 describe("helpers", () => {
   it("reads missed rule ids from a snapshot", () => {
     expect(missedRuleIdsOf(grade(1, { a: "met", b: "missed", c: "na", d: "missed" }).snapshot as unknown as GradeSnapshot)).toEqual(["b", "d"]);
+    // A discretionary grade counts no rule as missed (Q140), so the filter lists the sheet's trades exactly.
+    expect(missedRuleIdsOf(grade(1, { b: "missed" }, true).snapshot as unknown as GradeSnapshot)).toEqual([]);
   });
 
   it("round-trips the evidence param and refuses anything else", () => {
