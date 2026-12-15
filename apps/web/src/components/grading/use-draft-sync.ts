@@ -109,6 +109,18 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
       } else now.setConflict(slug, result.conflict);
     }
   };
+  // Checked after the write the discard caused: if that write was refused because another tab stored a
+  // newer draft (a local conflict raised, or storage still holding one), the server copy is left for
+  // that tab's push. Deleting it would let reload reconciliation drop the newer browser copy (#205 review).
+  const discardOnServer = (slug: string, rev: number) => {
+    queueMicrotask(() => {
+      queueMicrotask(() => {
+        const s = useGrading.getState();
+        if (s.conflicts[slug] || s.drafts[slug] || useGrading.storedDraft?.(slug)) return;
+        void deleteGradingDraft(slug, rev).catch(() => {});
+      });
+    });
+  };
   const schedule = (slug: string, wait = DEBOUNCE_MS) => {
     const t = timers.get(slug);
     if (t) clearTimeout(t);
@@ -179,9 +191,13 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
         failures.delete(slug);
         // A save ends it in the database. Only an explicit discard should delete a server draft.
         const rev = prev.draftRevs[slug];
-        if (next.saved[slug] === prev.saved[slug] && rev && !prev.conflicts[slug]) {
-          void deleteGradingDraft(slug, rev).catch(() => {});
-        }
+        if (next.saved[slug] === prev.saved[slug] && rev && !prev.conflicts[slug]) discardOnServer(slug, rev);
+      }
+      // "Keep this one" on a discard that met another tab's newer draft: now the discard stands.
+      for (const [slug, c] of Object.entries(prev.conflicts)) {
+        if (!c.local || next.conflicts[slug] || slug in next.drafts || next.saved[slug] !== prev.saved[slug]) continue;
+        const rev = next.draftRevs[slug];
+        if (rev) discardOnServer(slug, rev);
       }
     });
   })();

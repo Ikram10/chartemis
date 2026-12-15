@@ -169,6 +169,63 @@ describe("retrying a failed draft push (#200 review)", () => {
     stop();
   });
 
+  describe("a discard from a stale tab (#205 review)", () => {
+    const KEY = "chartemis-grade-drafts:test";
+    const src = { ...LAB_SOURCE, trades: { [SLUG]: LAB_SOURCE.trades[SLUG]! }, queue: [SLUG] };
+    const start = async () => {
+      // Both tabs start from the server's draft at rev 5, already in this browser.
+      const base = { ...createGrading(src).getState().draft(SLUG), executionStars: 2 };
+      storage.set(KEY, JSON.stringify({ version: 1, state: { drafts: { [SLUG]: base }, draftRevs: { [SLUG]: 5 } } }));
+      const server = { [SLUG]: { body: base, rev: 5 } };
+      const a = createGrading(src, { persistKey: KEY });
+      const stop = startDraftSync(a, server);
+      await vi.advanceTimersByTimeAsync(0);
+      return { a, stop, server };
+    };
+
+    it("never deletes the server draft when another tab stored a newer edit, and reload keeps that edit", async () => {
+      const { a, stop, server } = await start();
+      const b = createGrading(src, { persistKey: KEY });
+      await b.persist!.rehydrate();
+      b.getState().change(SLUG, (d) => ({ ...d, executionStars: 5 })); // B edits; A hears nothing yet
+      a.getState().discard(SLUG); // A discards its stale copy
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(actions.deleteGradingDraft).not.toHaveBeenCalled();
+      expect(a.getState().conflicts[SLUG]).toMatchObject({ local: true, theirs: { executionStars: 5 } });
+      // Reload: the server still holds rev 5, so B's unsent edit on rev 5 is kept.
+      const reload = createGrading(src, { persistKey: KEY });
+      await reload.persist!.rehydrate();
+      reload.getState().syncFromServer(server);
+      expect(reload.getState().drafts[SLUG]?.executionStars).toBe(5);
+      expect(reload.getState().conflicts).toEqual({});
+      stop();
+    });
+
+    it("'Keep this one' then lets the discard stand, on the server too", async () => {
+      const { a, stop } = await start();
+      const b = createGrading(src, { persistKey: KEY });
+      await b.persist!.rehydrate();
+      b.getState().change(SLUG, (d) => ({ ...d, executionStars: 5 }));
+      a.getState().discard(SLUG);
+      await vi.advanceTimersByTimeAsync(0);
+      a.getState().keepMine(SLUG);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(actions.deleteGradingDraft).toHaveBeenCalledTimes(1);
+      expect(actions.deleteGradingDraft).toHaveBeenCalledWith(SLUG, 5);
+      expect(JSON.parse(storage.get(KEY)!).state.drafts[SLUG]).toBeUndefined();
+      stop();
+    });
+
+    it("an ordinary discard still deletes the server draft once", async () => {
+      const { a, stop } = await start();
+      a.getState().discard(SLUG);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(actions.deleteGradingDraft).toHaveBeenCalledTimes(1);
+      expect(actions.deleteGradingDraft).toHaveBeenCalledWith(SLUG, 5);
+      stop();
+    });
+  });
+
   it("stops retrying once the page is left", async () => {
     actions.saveGradingDraft.mockResolvedValue(AGAIN);
     const { g, stop } = await synced();

@@ -483,6 +483,8 @@ export type GradingStore = UseBoundStore<StoreApi<GradingState>> & {
   readonly persist?: { readonly rehydrate: () => Promise<void> | void; readonly hasHydrated?: () => boolean };
   /** Follows other tabs' writes to this store's drafts while mounted; returns the cleanup (persisted stores only). */
   readonly watchStorage?: () => () => void;
+  /** Whether this browser's storage still holds a draft for the trade (persisted stores only). */
+  readonly storedDraft?: (slug: string) => boolean;
 };
 
 type StoredDrafts = Pick<GradingState, "drafts" | "draftRevs">;
@@ -925,7 +927,8 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   };
-  const store: GradingStore = Object.assign(created, { watchStorage });
+  const storedDraft = (slug: string) => readStored(key)?.drafts?.[slug] !== undefined;
+  const store: GradingStore = Object.assign(created, { watchStorage, storedDraft });
   return store;
 }
 
