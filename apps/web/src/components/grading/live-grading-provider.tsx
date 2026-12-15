@@ -52,8 +52,7 @@ export function LiveGradingProvider({
       homeHref: back?.href ?? "/trades",
       homeLabel: back?.label ?? "Back to Trades",
       allowHideResults: true,
-      allowResumableDrafts: false,
-      ...(back ? {} : { closeHref: "/today/close" }),
+      ...(back ? {} : { allowResumableDrafts: true, closeHref: "/today/close" }),
     };
   });
   // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).

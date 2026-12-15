@@ -18,7 +18,7 @@ export interface GradingContextValue {
   readonly note?: string;
   /** Gates results-hidden mode to providers wired with the SSR cookie and veiled attachments. */
   readonly allowHideResults?: boolean;
-  /** Gates resumable mobile review, offline/resume banners, and conflict summaries (#179) to lab until live wiring. */
+  /** Resumable mobile review (#179) in the lab and live queue, outside backtest sessions. */
   readonly allowResumableDrafts?: boolean;
 }
 

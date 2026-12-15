@@ -1,5 +1,5 @@
 import { reviewPayload, reviewProblems } from "@chartemis/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_QUEUE, LAB_SOURCE, PRACTICE_QUEUE } from "../../lab/grading-lab";
 import { autoResults, createGrading, gradeView, newDraft, stopNeeded, withFreshAuto, type GradingSource } from "./engine";
 
@@ -188,6 +188,63 @@ describe("the queue's Stop needed mark (audit, 7 Dec 2026)", () => {
 });
 
 describe("draft conflict resolution preserves saved GradeSnapshot immutably (#179)", () => {
+  const opts = { persistKey: "chartemis-grade-drafts:test", initialHideResults: true };
+  beforeEach(() => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("limits hydration and revision changes to the active population across open tabs", async () => {
+    const tab = async (slug: string) => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { [slug]: LAB_SOURCE.trades[slug]! }, queue: [slug] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const live = await tab("19-nov");
+    const replay = await tab("12-oct");
+    live.getState().change("19-nov", (d) => ({ ...d, executionStars: 4 }));
+    live.getState().setDraftRev("19-nov", 7);
+    replay.getState().change("12-oct", (d) => ({ ...d, stopText: "1.08" }));
+    const reopened = await tab("19-nov");
+    expect(reopened.getState().drafts).toEqual(live.getState().drafts);
+    expect(reopened.getState().draftRevs).toEqual({ "19-nov": 7 });
+    reopened.getState().discard("19-nov");
+    const session = await tab("12-oct");
+    expect(session.getState().drafts).toEqual(replay.getState().drafts);
+    expect(session.getState().draftRevs).toEqual({});
+    expect((await tab("19-nov")).getState().drafts).toEqual({});
+  });
+
+  it.each(["useTheirs", "keepMine"] as const)("persists only the chosen draft after %s when the other device finished", async (choice) => {
+    const slug = "19-nov";
+    const src = { ...LAB_SOURCE, queue: [slug] };
+    const store = createGrading(src, opts);
+    await store.persist!.rehydrate();
+    store.getState().gradeSample(NOW);
+    const before = structuredClone(store.getState().saved[slug]!.snapshot);
+    expect(before).not.toBeNull();
+    const mine = { ...newDraft(src, slug), executionStars: 2, emotion: "Tired" as const };
+    store.getState().change(slug, () => mine);
+    store.getState().setDraftRev(slug, 7);
+    store.getState().setConflict(slug, { rev: 0, theirs: null });
+    store.getState()[choice](slug);
+    expect(store.getState().saved[slug]!.snapshot).toStrictEqual(before);
+    expect(store.getState().conflicts).toEqual({});
+
+    const reload = createGrading(src, opts);
+    await reload.persist!.rehydrate();
+    reload.getState().syncFromServer({});
+    expect(reload.getState().saved).toEqual({});
+    expect(reload.getState().drafts).toEqual(choice === "keepMine" ? { [slug]: mine } : {});
+    expect(reload.getState().draftRevs).toEqual(choice === "keepMine" ? { [slug]: 0 } : {});
+    expect(reload.getState().hideResults).toBe(true);
+    expect(reload.getState().revealed).toEqual({});
+  });
+
   it("keeps the saved GradeSnapshot deeply equal across keepMine, useTheirs, and discard/saved-won", () => {
     const slug = "19-nov";
     const g = createGrading(LAB_SOURCE);
