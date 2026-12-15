@@ -45,7 +45,7 @@ import type { ReactNode } from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { roundTo } from "@/lib/format";
-import { parseDraft, reconcile, type DraftConflict, type ServerDraft } from "./server-drafts";
+import { parseDraft, reconcile, sameDraft, type DraftConflict, type ServerDraft } from "./server-drafts";
 
 /** One trade as the panel grades it. */
 export interface GradeTrade {
@@ -506,8 +506,14 @@ function draftsForStorage(key: string, trades: GradingSource["trades"], state: G
   const before = previous?.version === 1 ? previous.state : null;
   for (const slug of new Set([...Object.keys(before?.drafts ?? {}), ...Object.keys(drafts)])) {
     const mine = Object.hasOwn(trades, slug);
-    const unchanged = state.drafts[slug] === seen.drafts[slug] && state.draftRevs[slug] === seen.revs[slug];
-    if (mine && !unchanged) continue;
+    const bodyChanged = state.drafts[slug] !== seen.drafts[slug];
+    const revChanged = state.draftRevs[slug] !== seen.revs[slug];
+    // A new revision alone (a push that just landed) belongs to the body this tab sent. Write it only
+    // while storage still holds that body; if another tab stored a newer one meanwhile, its copy stands.
+    const stored = before?.drafts?.[slug] === undefined ? null : parseDraft(before.drafts[slug]);
+    const ours = state.drafts[slug];
+    const storedIsOurs = ours === undefined ? before?.drafts?.[slug] === undefined : stored !== null && sameDraft(stored, ours);
+    if (mine && (bodyChanged || (revChanged && storedIsOurs))) continue;
     // Another page's trade, or one of ours this tab left alone: storage's copy stands.
     delete drafts[slug];
     delete draftRevs[slug];

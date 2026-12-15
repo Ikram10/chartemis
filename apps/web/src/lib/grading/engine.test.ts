@@ -240,6 +240,42 @@ describe("draft conflict resolution preserves saved GradeSnapshot immutably (#17
     expect(again.getState().drafts["12-oct"]?.stopText).toBe("1.08");
   });
 
+  it("a late successful push in one tab never writes its older body over another tab's newer edit of the same trade (#205 review)", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 3 }));
+    // A starts pushing its draft; meanwhile B opens the same trade and stores a newer edit.
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    // A's delayed success lands: only its revision changes.
+    a.getState().setDraftRev("19-nov", 9);
+    // B closes before its own push: its browser copy must survive.
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    expect(reopened.getState().draftRevs["19-nov"]).not.toBe(9);
+  });
+
+  it("a revision for the body still stored is written", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 3 }));
+    a.getState().setDraftRev("19-nov", 9);
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(3);
+    expect(reopened.getState().draftRevs["19-nov"]).toBe(9);
+    // After a reload, a revision-only change is still written for the body it read.
+    reopened.getState().setDraftRev("19-nov", 11);
+    expect((await tab()).getState().draftRevs["19-nov"]).toBe(11);
+  });
+
   it.each(["useTheirs", "keepMine"] as const)("persists only the chosen draft after %s when the other device finished", async (choice) => {
     const slug = "19-nov";
     const src = { ...LAB_SOURCE, queue: [slug] };
