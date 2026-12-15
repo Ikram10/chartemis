@@ -37,6 +37,7 @@ export async function scopedTrades(pathname: string, searchParams: Promise<Param
 async function scopedDataset(pathname: string, dataset: Dataset, params: ParamsInput, defaultRange: Exclude<RangePreset, "custom">): Promise<Scoped> {
   const today = dateKeyIn(new Date(), dataset.timeZone);
   const range = dateRangeFromParams(params, today, defaultRange);
+  // N05: the dataset carries each grade's missed rules, so `rule_missed=` narrows here.
   const base = filterFromParams(params, dataset.tagIndex);
   const filter: TradeFilter = { ...base, from: range.from, to: range.to };
   const common = { dataset, filter, range, filtered: !isEmptyFilter(base), today };

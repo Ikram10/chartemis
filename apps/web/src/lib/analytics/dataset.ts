@@ -10,6 +10,7 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import type { GradedItem } from "@/lib/grading/figures";
 import { tagIndexOf, type FilterSources } from "./filter-params";
+import { missedRuleIdsOf } from "@/lib/evidence/evidence";
 import { inScope, LIVE_SCOPE, scopeAccounts, scopeFromKey, scopeKey, type DatasetScope } from "./dataset-scope";
 export { JOURNAL_SCOPE, LIVE_SCOPE, type DatasetScope } from "./dataset-scope";
 
@@ -146,6 +147,27 @@ function sectionsOf(groups: unknown): GradeSnapshot["groups"] | null {
   return groups as GradeSnapshot["groups"];
 }
 
+/** The rules a stored grade missed; none for a discretionary grade (Q140) or an unreadable one. */
+const missedOf = (g: GradedItem | undefined): string[] => (g ? missedRuleIdsOf(g.snapshot) : []);
+
+/**
+ * The rules your grades missed at least once (N05, the filter's "Rule missed"), labelled "Model · rule"
+ * with the rule's text as last graded (Q-D). Grades are read newest last, so the newest text wins.
+ */
+export function missedRulesOf(grades: ReadonlyMap<string, GradedItem>, modelName: (id: string) => string): { id: string; label: string }[] {
+  const seen = new Map<string, { label: string; at: string }>();
+  for (const g of grades.values()) {
+    if (g.snapshot.discretionary) continue;
+    for (const grp of g.snapshot.groups)
+      for (const r of grp.rules) {
+        if (r.result !== "missed") continue;
+        const prev = seen.get(r.id);
+        if (!prev || prev.at <= g.snapshot.gradedAt) seen.set(r.id, { label: `${modelName(g.snapshot.model.id)} · ${r.text}`, at: g.snapshot.gradedAt });
+      }
+  }
+  return [...seen].map(([id, { label }]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
 /** R as graded: a finite number or null (no R); anything else is unreadable. */
 const gradedR = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
@@ -171,6 +193,8 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     tagIndex: tagIndexOf({ tagCategories }),
   };
   const models = library.entries.filter((e) => !e.model.archived).map((e) => ({ id: e.model.id, name: e.model.name }));
+  const names = new Map(library.entries.map((e) => [e.model.id, e.model.name] as const));
+  const modelName = (id: string) => names.get(id) ?? "Deleted model";
   const settingsSources = {
     sessions: saved.settings?.sessions.map((s) => s.label) ?? [],
     windows: saved.settings?.executionWindows.map((w) => w.label) ?? [],
@@ -213,6 +237,20 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
   for (const row of tagRows) {
     const tag = tagOf.get(row.tag_id);
     if (tag) tagsOf.set(row.trade_id, [...(tagsOf.get(row.trade_id) ?? []), tag]);
+  }
+  const grades = new Map<string, GradedItem>();
+  const riskChecks = new Map<string, GradeCheck>();
+  const emotions = new Map<string, string>();
+  let unreadableGrades = 0;
+  for (const g of reviews) {
+    const groups = g.schema === 1 ? sectionsOf(g.groups) : null;
+    const r = gradedR(g.r);
+    if (!groups || r === undefined || typeof g.graded_at !== "string") {
+      unreadableGrades++;
+      continue;
+    }
+    // A discretionary grade may name no model (Q101); it is left out of the score but counted apart.
+    grades.set(g.trade_id, { snapshot: { discretionary: g.discretionary, model: { id: g.model_id ?? "" }, groups, r, gradedAt: g.graded_at } });
   }
   const breakevenOf = new Map(accounts.map((a) => [a.id, a.breakevenR]));
   // Archived instruments are still read, so a past trade keeps its step and unit.
@@ -266,12 +304,10 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         letter: letterOfReview(review, t.r === null || t.r_status !== "ok"),
         score: scoreOfReview(review),
         executionStars: review?.execution_stars ?? null,
+        // N05 (`rule_missed=`, evidence): the rules a readable, rule-following grade missed, as rule costs read them.
+        missedRuleIds: missedOf(grades.get(t.id)),
       };
     });
-  const grades = new Map<string, GradedItem>();
-  const riskChecks = new Map<string, GradeCheck>();
-  const emotions = new Map<string, string>();
-  let unreadableGrades = 0;
   // Risk as graded, from a schema 1 snapshot only; anything but a finite number reads as unknown.
   const pctOf = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   for (const g of reviews) {
@@ -282,16 +318,6 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     }
     if (typeof g.emotion === "string") emotions.set(g.trade_id, g.emotion);
   }
-  for (const g of reviews) {
-    const groups = g.schema === 1 ? sectionsOf(g.groups) : null;
-    const r = gradedR(g.r);
-    if (!groups || r === undefined || typeof g.graded_at !== "string") {
-      unreadableGrades++;
-      continue;
-    }
-    // A discretionary grade may name no model (Q101); it is left out of the score but counted apart.
-    grades.set(g.trade_id, { snapshot: { discretionary: g.discretionary, model: { id: g.model_id ?? "" }, groups, r, gradedAt: g.graded_at } });
-  }
   return {
     ...base,
     trades: out,
@@ -300,7 +326,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     unreadableGrades,
     riskChecks,
     emotions,
-    sources: { symbols: [...new Set(out.map((t) => t.symbol))].sort(), models, tagCategories, ...settingsSources },
+    sources: { symbols: [...new Set(out.map((t) => t.symbol))].sort(), models, tagCategories, ...settingsSources, rules: missedRulesOf(grades, modelName) },
   };
 }
 
