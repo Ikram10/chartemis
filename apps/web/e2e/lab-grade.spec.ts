@@ -485,7 +485,7 @@ test("outcome-scoped rules: breakeven reveal focuses matching rule, and restored
 
   // Reload: opens hidden again; scoped answer is preserved in draft, auto mistake tag suppressed until reveal.
   await page.reload();
-  await expect(page.getByText("3 result-dependent rules")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Management" }).getByText("3 result-dependent rules")).toBeVisible();
   await expect(page.getByRole("region", { name: "Tags" })).not.toContainText("added by a missed rule");
   await page.getByRole("button", { name: "Reveal result" }).click();
   await expect(winRule.getByRole("radio", { name: "Missed" })).toHaveAttribute("aria-checked", "true");

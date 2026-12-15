@@ -664,9 +664,6 @@ export function GradePanel({
   /** The stop while it is being typed; it counts once you press Enter or leave the field. */
   const [stopTyping, setStopTyping] = useState<string | null>(null);
   const stopTypingRef = useRef<string | null>(null);
-  useEffect(() => {
-    stopTypingRef.current = stopTyping;
-  }, [stopTyping]);
   const commitStop = () => {
     if (stopTyping === null) return;
     const text = stopTyping;
@@ -811,7 +808,7 @@ export function GradePanel({
   };
 
   const saveAndNext = async (at?: number) => {
-    if (saving || (at !== undefined && at - markedAt.current < 400)) return;
+    if (saving || hasConflict || (at !== undefined && at - markedAt.current < 400)) return;
     if (onSaved && !ready.current) return;
     setServerError(null);
     // Read latest draft synchronously in case `commitStop()` just ran on Enter.
@@ -1095,7 +1092,7 @@ export function GradePanel({
         size="lg"
         aria-keyshortcuts="Enter"
         className={rail ? "flex-1" : undefined}
-        disabled={saving}
+        disabled={saving || hasConflict}
         aria-busy={saving || undefined}
       >
         {saving ? (
@@ -1206,7 +1203,7 @@ export function GradePanel({
       onKeyDownCapture={(e) => {
         // Catch Enter before a focused rule, chip or star can turn it into a selection.
         if (e.key !== "Enter" || keysOpen || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
-        if (e.target instanceof Element && e.target.closest('a[href], [role="link"]')) return;
+        if (e.target instanceof Element && e.target.closest('a[href], [role="link"], [data-draft-conflict] button')) return;
         e.preventDefault();
         e.stopPropagation();
         if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1245,7 +1242,7 @@ export function GradePanel({
               Hide results
             </label>
           ) : null}
-          {src.persist && hasDraft ? (
+          {src.persist && hasDraft && !hasConflict ? (
             <Button
               variant="ghost"
               onClick={() => {
@@ -1281,7 +1278,7 @@ export function GradePanel({
           </button>
         </div>
       ) : null}
-      <DraftConflictNote slug={slug} />
+      <DraftConflictNote slug={slug} hiddenActive={hiddenActive} />
       {allowResumableDrafts && !online ? (
         <p role="status" className="type-label flex items-center gap-2 rounded-md border border-border bg-raised/60 px-3 py-2 text-muted-foreground">
           {src.persist ? "Offline — edits stay on this device and sync when you're back online." : "Offline — edits stay in this browser."}
@@ -1435,7 +1432,11 @@ export function GradePanel({
                   id="grade-stop"
                   inputMode="decimal"
                   value={stopTyping ?? draft.stopText}
-                  onChange={(e) => setStopTyping(e.target.value)}
+                  onChange={(e) => {
+                    // pagehide can arrive before the next effect.
+                    stopTypingRef.current = e.target.value;
+                    setStopTyping(e.target.value);
+                  }}
                   onBlur={commitStop}
                   onKeyDown={(e) => {
                     if (e.key !== "Escape") return;
@@ -1853,7 +1854,7 @@ export function GradePanel({
             onClick={(e) => saveAndNext(e.timeStamp)}
             size="lg"
             className="shrink-0 max-sm:min-h-10"
-            disabled={saving}
+            disabled={saving || hasConflict}
             aria-busy={saving || undefined}
           >
             {saving ? "Saving…" : primaryLabel}

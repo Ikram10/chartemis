@@ -45,7 +45,7 @@ import type { ReactNode } from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { roundTo } from "@/lib/format";
-import { reconcile, type DraftConflict, type ServerDraft } from "./server-drafts";
+import { parseDraft, reconcile, type DraftConflict, type ServerDraft } from "./server-drafts";
 
 /** One trade as the panel grades it. */
 export interface GradeTrade {
@@ -481,6 +481,30 @@ export type GradingStore = UseBoundStore<StoreApi<GradingState>> & {
   readonly persist?: { readonly rehydrate: () => Promise<void> | void; readonly hasHydrated?: () => boolean };
 };
 
+type StoredDrafts = Pick<GradingState, "drafts" | "draftRevs">;
+
+// Live and session pages share the user's existing storage format. Each may replace only
+// its own trades. Read at write time so an open replay tab can't erase newer offline edits.
+function draftsForStorage(key: string, trades: GradingSource["trades"], state: GradingState): StoredDrafts {
+  const drafts = { ...state.drafts };
+  const draftRevs = { ...state.draftRevs };
+  try {
+    const raw = localStorage.getItem(key);
+    const previous = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
+    if (previous?.version === 1) {
+      for (const [slug, draft] of Object.entries(previous.state.drafts)) {
+        if (Object.hasOwn(trades, slug)) continue;
+        drafts[slug] = draft;
+        const rev = previous.state.draftRevs?.[slug];
+        if (rev !== undefined) draftRevs[slug] = rev;
+      }
+    }
+  } catch {
+    // A damaged entry must not prevent the next valid edit from being stored.
+  }
+  return { drafts, draftRevs };
+}
+
 /** One grading store over a source. `persistKey`: drafts survive a reload in this browser (Q137). */
 export function createGrading(src: GradingSource, opts: { readonly persistKey?: string; readonly initialHideResults?: boolean } = {}): GradingStore {
   const initial = {
@@ -689,21 +713,27 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
       set((s) => ({ ...initial, hideResults: s.hideResults }));
     },
   });
-  if (!opts.persistKey) return create<GradingState>()((set, get) => body(set, get));
+  const key = opts.persistKey;
+  if (!key) return create<GradingState>()((set, get) => body(set, get));
   // Only the drafts are kept in this browser; saved grades come back from the server. Restored after
   // the page hydrates (the provider calls rehydrate), so the server's HTML and the first render match;
-  // drafts for trades no longer to grade are dropped.
+  // only the current population enters the store or syncs to the server.
   return create<GradingState>()(
     persist((set, get) => body(set, get), {
-      name: opts.persistKey,
+      name: key,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage<StoredDrafts>(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ drafts: s.drafts, draftRevs: s.draftRevs }) as unknown as GradingState,
+      partialize: (s) => draftsForStorage(key, src.trades, s),
       merge: (persisted, current) => {
-        const p = persisted as { drafts?: Record<string, GradeDraft>; draftRevs?: Record<string, number> } | undefined;
-        const kept = Object.fromEntries(Object.entries(p?.drafts ?? {}).filter(([slug]) => slug in src.trades));
-        const revs = Object.fromEntries(Object.entries(p?.draftRevs ?? {}).filter(([slug, rev]) => slug in src.trades && Number.isInteger(rev) && rev >= 0));
+        const p = persisted as Partial<StoredDrafts> | undefined;
+        const kept: Record<string, GradeDraft> = {};
+        for (const [slug, raw] of Object.entries(p?.drafts ?? {})) {
+          if (!Object.hasOwn(src.trades, slug)) continue;
+          const draft = parseDraft(raw);
+          if (draft) kept[slug] = draft;
+        }
+        const revs = Object.fromEntries(Object.entries(p?.draftRevs ?? {}).filter(([slug, rev]) => Object.hasOwn(kept, slug) && Number.isInteger(rev) && rev >= 0));
         return { ...current, drafts: kept, draftRevs: revs };
       },
     }),

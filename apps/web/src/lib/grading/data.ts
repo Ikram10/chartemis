@@ -40,7 +40,7 @@ export interface LiveGradingData {
   /** Keeps this user's drafts apart in a shared browser (Q137). */
   readonly draftKey: string;
   /** Drafts kept on the server (0038), so a grade started on another device can be finished here. */
-  readonly serverDrafts: Readonly<Record<string, ServerDraft>>;
+  readonly serverDrafts: Readonly<Record<string, ServerDraft>> | null;
   readonly hasSettings: boolean;
 }
 
@@ -148,10 +148,10 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     ),
     sessionIds.length ? supabase.from("backtest_sessions").select("id, fx_rates").in("id", sessionIds) : Promise.resolve({ data: [] as { id: string; fx_rates: unknown }[], error: null }),
     // Drafts are a convenience: an unread one leaves this browser's own copy, never the page down.
-    all<Pick<Tables<"grading_drafts">, "trade_id" | "body" | "rev">>((f, t) => supabase.from("grading_drafts").select("trade_id, body, rev").in("trade_id", ids).order("trade_id").range(f, t)).catch(() => []),
+    all<Pick<Tables<"grading_drafts">, "trade_id" | "body" | "rev">>((f, t) => supabase.from("grading_drafts").select("trade_id, body, rev").in("trade_id", ids).order("trade_id").range(f, t)).catch(() => null),
   ]);
   const serverDrafts: Record<string, ServerDraft> = {};
-  for (const x of drafts) {
+  for (const x of drafts ?? []) {
     const body = parseDraft(x.body);
     if (body) serverDrafts[x.trade_id] = { body, rev: x.rev };
   }
@@ -270,6 +270,6 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     queueTotal: ungraded.length,
     graded: rows.filter((t) => reviewOf.has(t.id) && trades[t.id]).slice(0, REGRADE_RECENT).map((t) => t.id),
     needPipValue,
-    serverDrafts,
+    serverDrafts: drafts === null ? null : serverDrafts,
   };
 }

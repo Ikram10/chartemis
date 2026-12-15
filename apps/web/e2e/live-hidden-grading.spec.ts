@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
 
 // The production build must use the same placeholders as CI. One worker owns the loopback port.
@@ -16,8 +16,70 @@ test.beforeEach(async ({ context, baseURL }) => {
 test.afterEach(async () => { await db?.close(); });
 
 // Keep all live route tests on the same worker: they share the loopback Supabase port.
+const answer = (page: Page, rule: string, choice = "Met") =>
+  page.getByRole("radiogroup", { name: rule }).getByRole("radio", { name: choice, exact: true });
+
+async function maskedDraft(page: Page, width: number) {
+  await expect(page.getByRole("main")).not.toContainText(result);
+  await expect(page.getByRole("radiogroup", { name: /Sample (winner|loser|breakeven)/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /^Screenshots/ })).toContainText("Screenshots hidden");
+  expect(db.calls).toMatchObject({ lists: 0, signed: 0, batches: 0, saves: 0 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
 for (const theme of ["midnight", "marble"]) {
   for (const width of [375, 1440]) {
+    test(`live draft interruption and conflict in ${theme} at ${width}px`, async ({ page, context }, info) => {
+      db.interruptibleTrade();
+      db.addScopedRules();
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/grade");
+      await expect(page.getByRole("navigation", { name: "Trades to grade" })).toContainText("1 to grade");
+      await context.setOffline(true);
+      await expect(page.getByRole("status").filter({ hasText: "Offline" })).toBeVisible();
+      await answer(page, "Sample check").click();
+      const stop = page.getByLabel("Initial stop (needed for R)");
+      await stop.fill("1.084");
+      await expect(stop).toBeFocused();
+      // Leave without blur or network. Only the pagehide copy can restore the stop.
+      await page.goto("about:blank");
+      expect(db.drafts.size).toBe(0);
+      await context.setOffline(false);
+      await page.goto(`/grade/${trade}`);
+      const resume = page.getByRole("status").filter({ hasText: "Resuming draft" });
+      await expect(resume).toContainText("1 rule left to grade");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(stop).toHaveValue("1.084");
+      await expect(answer(page, "Sample check")).toBeChecked();
+      await maskedDraft(page, width);
+      await page.screenshot({ path: info.outputPath("resumed.png"), fullPage: true });
+      await resume.getByRole("button", { name: "Resume at next decision" }).click();
+      const next = answer(page, "Second check");
+      await expect(next).toBeFocused();
+      await expect.poll(() => db.drafts.get(trade)?.body.stopText).toBe("1.084");
+
+      // A second device has seen the result and answered a winner-only rule.
+      db.otherDeviceDraft();
+      await page.reload();
+      const conflict = page.getByRole("alert").filter({ hasText: "changed on another device" });
+      await expect(conflict).toContainText("This device: 1 rule · stop set · Other device: 1 rule · stop set");
+      await expect(resume).toHaveCount(0);
+      await maskedDraft(page, width);
+      await page.screenshot({ path: info.outputPath("conflict.png"), fullPage: true });
+      await page.reload();
+      await conflict.getByRole("button", { name: "Use the other device's" }).click();
+      await expect(answer(page, "Sample check", "Missed")).toBeChecked();
+      await page.getByRole("button", { name: "Next unanswered rule" }).click();
+      await expect(next).toBeFocused();
+      await page.keyboard.press("Space");
+      await expect(next).toBeChecked();
+      await maskedDraft(page, width);
+      await page.getByRole("button", { name: "Reveal to finish" }).click();
+      await expect(page.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
+      await expect(answer(page, "Sample winner")).toBeChecked();
+    });
+
     test(`live onboarding in ${theme} at ${width}px`, async ({ page }, info) => {
       db.onboarding();
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
@@ -105,6 +167,85 @@ for (const theme of ["midnight", "marble"]) {
     });
   }
 }
+
+for (const choice of ["Drop this draft", "Keep this one"]) {
+  test(`live draft — ${choice} preserves the full historical snapshot`, async ({ page }) => {
+    db.previousGrade();
+    const before = structuredClone(db.snapshot);
+    expect(before).not.toBeNull();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/grade/${trade}`);
+    await expect(page.getByText("Resuming draft")).toBeVisible();
+    // The saved review remains, but its draft ended on the other device during editing.
+    db.drafts.delete(trade);
+    await answer(page, "Sample check", "Missed").click();
+    const conflict = page.getByRole("alert").filter({ hasText: "saved grade wins" });
+    await expect(conflict).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save & next" })).toBeDisabled();
+    await answer(page, "Sample check", "Missed").press("Enter");
+    await maskedDraft(page, 375);
+    await conflict.getByRole("button", { name: choice }).press("Enter");
+    await expect(conflict).toHaveCount(0);
+    const keep = choice === "Keep this one";
+    if (keep) {
+      const ruleId = before!.groups[0]!.rules[0]!.id;
+      await expect.poll(() => db.drafts.get(trade)?.body.results[ruleId]).toBe("missed");
+    }
+    await page.reload();
+    await expect(page.getByRole("main").getByText(/Saving replaces that grade/)).toBeVisible();
+    await expect(page.getByText("Resuming draft")).toHaveCount(keep ? 1 : 0);
+    await maskedDraft(page, 375);
+    expect(db.drafts.has(trade)).toBe(keep);
+    expect(db.snapshot).toStrictEqual(before);
+  });
+}
+
+test("live draft sync resumes online without another edit and reaches a fresh phone", async ({ page, context, browser, baseURL }) => {
+  await page.goto("/grade");
+  await context.setOffline(true);
+  await expect(page.getByText(/Offline — edits/)).toBeVisible();
+  await page.clock.install();
+  await answer(page, "Sample check", "Missed").click();
+  await page.clock.fastForward(2000);
+  expect(db.drafts.size).toBe(0);
+  await context.setOffline(false);
+  await expect.poll(() => db.drafts.has(trade)).toBe(true);
+  const phone = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 } });
+  try {
+    await phone.addCookies(await context.cookies());
+    const mobile = await phone.newPage();
+    await mobile.goto("/grade");
+    await expect(mobile.getByText("Resuming draft")).toBeVisible();
+    await expect(answer(mobile, "Sample check", "Missed")).toBeChecked();
+    await maskedDraft(mobile, 375);
+    db.failDraftRead();
+    await mobile.reload();
+    await expect(mobile.getByText("Resuming draft")).toBeVisible();
+    await expect(answer(mobile, "Sample check", "Missed")).toBeChecked();
+  } finally {
+    await phone.close();
+  }
+});
+
+test("live draft and replay edits survive switching populations without sharing answers", async ({ page, context }) => {
+  const editOffline = async (url: string, choice: string) => {
+    await page.goto(url);
+    await expect(answer(page, "Sample check")).toHaveAttribute("aria-checked", "false");
+    await context.setOffline(true);
+    await answer(page, "Sample check", choice).click();
+    await page.goto("about:blank");
+    await context.setOffline(false);
+  };
+  await editOffline("/grade", "Missed");
+  await editOffline(`${back}/grade/${replayTrade}`, "Met");
+  expect(db.drafts.size).toBe(0);
+  await page.goto("/grade");
+  await expect(answer(page, "Sample check", "Missed")).toBeChecked();
+  await expect(page.locator(`a[href="/grade/${replayTrade}"]`)).toHaveCount(0);
+  await page.goto(`${back}/grade/${replayTrade}`);
+  await expect(answer(page, "Sample check")).toBeChecked();
+  await expect(page.getByText("Resuming draft")).toHaveCount(0);
+});
 
 test("four-week journal links count weekday closes and leave normal Trades on the selected account", async ({ page, context, baseURL }) => {
   db.weeklyReview(true);

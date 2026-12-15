@@ -1,5 +1,7 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
+import type { GradeSnapshot } from "@chartemis/core";
+import type { GradeDraft } from "../src/lib/grading/engine";
 
 // Only bind the loopback placeholder used by CI. Exercise the real proxy, loaders, actions and
 // browser Storage client without a test-only route, a real session or an external database.
@@ -58,6 +60,14 @@ const attachment = (id: string) => ({
 export async function gradingServer() {
   const calls = { lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[] };
   const fixture = { ...rows };
+  const drafts = new Map<string, { trade_id: string; body: GradeDraft; rev: number }>();
+  let revision = 0;
+  let failDraftRead = false;
+  let snapshot: GradeSnapshot | null = null;
+  const writeDraft = (id: string, body: GradeDraft) => {
+    drafts.set(id, { trade_id: id, body, rev: ++revision });
+    return revision;
+  };
   const trades = [tradeRow(trade), tradeRow(replayTrade)];
   const rules = [...rows.rules!];
   const files = [attachment(uuid(11))];
@@ -94,14 +104,33 @@ export async function gradingServer() {
       const args = JSON.parse(body);
       switch (pathname.split("/").pop()) {
         case "save_trade": trades.push(tradeRow(args.p_trade.id)); return json(1);
-        case "save_review": calls.saves++; return json(2);
-        case "save_grading_draft": return json(1);
+        case "save_review":
+          calls.saves++;
+          snapshot = args.p.snapshot;
+          drafts.delete(args.p.tradeId);
+          return json(2);
+        case "save_grading_draft":
+          if ((drafts.get(args.p_trade)?.rev ?? 0) !== args.p_rev) {
+            res.statusCode = 409;
+            return json({ code: "40001", message: "Changed elsewhere" });
+          }
+          return json(writeDraft(args.p_trade, args.p_body));
+        case "delete_grading_draft":
+          if (drafts.get(args.p_trade)?.rev === args.p_rev) drafts.delete(args.p_trade);
+          return json(null);
         case "reserve_attachment": return json(attachment(args.p_id).path);
         case "register_attachment": calls.registered++; files.push(attachment(args.p_id)); return json(null);
         default: res.statusCode = 400; return json({ message: "Unexpected RPC" });
       }
     }
     const name = pathname.split("/").pop()!;
+    if (name === "grading_drafts") {
+      if (failDraftRead) {
+        res.statusCode = 400;
+        return json({ message: "Draft read unavailable" });
+      }
+      fixture.grading_drafts = [...drafts.values()];
+    }
     if (name === "attachments" && searchParams.has("trade_id")) calls.lists++;
     const data = name === "attachments" ? files : name === "trades" ? trades : name === "rules" ? rules : fixture[name] ?? [];
     const selected = data.filter((row) => ["id", "account_id", "backtest_session_id", "trade_id"].every((key) => {
@@ -127,6 +156,40 @@ export async function gradingServer() {
   await once(server, "listening");
   return {
     calls,
+    drafts,
+    get snapshot() { return snapshot; },
+    failDraftRead() { failDraftRead = true; },
+    interruptibleTrade() {
+      Object.assign(trades[0]!, { stop: null, risk: null, r: null, r_status: "no-stop" });
+      rules.push({ ...rules[0], id: uuid(12), text: "Second check" });
+    },
+    previousGrade() {
+      const gradedAt = "2026-11-19T10:00:00Z";
+      snapshot = {
+        schema: 1, gradedAt, outcome: "winner", discretionary: false, r: 1.95,
+        riskCapPct: 1, riskPct: 1, model: { id: model, name: "Original model", passMark: 1 },
+        score: { basis: "sections", passed: 1, total: 1 }, verdict: "ok",
+        groups: [{ id: group, title: "Original section", graded: true, rules: [{
+          id: uuid(10), text: "Original wording", appliesTo: "always", kind: "check", result: "met",
+          mistakeTag: { id: weekly.tag, value: "Original tag" },
+        }] }],
+      };
+      fixture.trade_reviews = [{
+        trade_id: trade, model_id: model, graded_at: gradedAt, discretionary: false, snapshot,
+        graded_r: 1.95, graded_net: 1950, graded_lots: 10, graded_closed_at: trades[0]!.closed_at,
+      }];
+      fixture.trade_rule_results = [{ trade_id: trade, rule_id: uuid(10), result: "met" }];
+      writeDraft(trade, {
+        modelId: model, discretionary: false, results: {}, reasons: {}, tagIds: [],
+        emotion: "Calm", executionStars: 3, stopText: "",
+      });
+    },
+    otherDeviceDraft() {
+      writeDraft(trade, {
+        modelId: model, discretionary: false, results: { [uuid(10)]: "missed", [uuid(20)]: "met" },
+        reasons: {}, tagIds: [], emotion: "Calm", executionStars: 4, stopText: "1.084",
+      });
+    },
     weeklyReview(fallback = false) {
       fixture.accounts = [...rows.accounts!, { ...rows.accounts![0], id: weekly.second, name: "Second" }];
       fixture.progress_rules = ["journal-by", "playbook-match", "stop-loss-match", "max-loss-per-trade", "max-loss-per-day", "day-closed"]
