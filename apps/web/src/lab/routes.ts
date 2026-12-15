@@ -463,6 +463,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Audit P2-3: the running strip as it reads once 30 rule-following trades are graded: what the sample now means, Compare with live, and one brass sweep the first time (a sample count; the session has 12).",
   },
   {
+    path: "/lab/app-shell/backtest/mar/bookmark" as Route,
+    title: "Session (live), replay bookmark",
+    description: "N06 (issue 181): the bookmark strip above the entry row: Resume fills the row's date, open time and pair and focuses Entry (never saves); Edit opens the form in place (market time in the chart's zone, pair, timeframe, https chart link, skipped setups as notes, next focus, open-trade plan); after a saved trade it offers Move bookmark. Nothing is saved.",
+  },
+  {
+    path: "/lab/app-shell/backtest/mar/archived" as Route,
+    title: "Session (live), archived with a bookmark",
+    description: "N06 (issue 181): an archived session shows its bookmark as text, with no Resume, Edit or entry row.",
+  },
+  {
     path: "/lab/app-shell/backtest/mar/grading" as Route,
     title: "Session: grading in place",
     description: "V1.2 P1: the grading panel in a drawer over the session page, as Enter on the row or Grade #N opens it; Save closes it and returns to the row, Esc leaves the trade to grade.",

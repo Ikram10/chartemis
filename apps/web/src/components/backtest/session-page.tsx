@@ -58,7 +58,7 @@ export function SessionActions({
 export const sessionTitle = (view: SessionPageView) => (view.session.archived ? `${view.session.name} · archived` : view.session.name);
 
 /** A session's page body: notes, the running strip and its trades (each opens its trade page). */
-export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs, remove, milestoneTrades }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; timeZone: string; tabs?: ReactNode; remove?: RemoveSessionTrade; milestoneTrades?: number }) {
+export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs, remove, milestoneTrades, bookmark }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; /** The replay bookmark strip (N06), above the entry row; shown on an archived session too. */ bookmark?: ReactNode; timeZone: string; tabs?: ReactNode; remove?: RemoveSessionTrade; milestoneTrades?: number }) {
   const { session } = view;
   return (
     // A readable width on ultrawide screens (V1.2 P2-b): the row and its table never stretch past 100rem.
@@ -75,6 +75,7 @@ export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs
         compareHref={links.compareBase ? `${links.compareBase}?model=${encodeURIComponent(session.modelId)}` : undefined}
         milestoneTrades={milestoneTrades}
       />
+      {bookmark}
       <SessionPanes
         ticket={session.archived ? null : workbench}
         trades={

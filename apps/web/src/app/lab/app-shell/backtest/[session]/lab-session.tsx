@@ -1,16 +1,22 @@
 "use client";
 
-import { deriveEntry, parseWallTime, quickEntryForm, type QuickEntryRow } from "@chartemis/core";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { deriveEntry, parseWallTime, quickEntryForm, type BacktestBookmark, type QuickEntryRow } from "@chartemis/core";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SessionGrading } from "@/components/backtest/session-grading";
 import { SessionActions, SessionPage } from "@/components/backtest/session-page";
 import { Workbench } from "@/components/backtest/workbench";
 import type { BacktestTrade } from "@/lib/backtest/figures";
 import { sessionView } from "@/lib/backtest/view";
-import { LAB_BACKTEST_SESSIONS, LAB_BT_BASE, labWorkbench } from "@/lab/app-shell-backtest";
+import { LAB_BACKTEST_SESSIONS, LAB_BOOKMARK, LAB_BT_BASE, labWorkbench } from "@/lab/app-shell-backtest";
+import { BookmarkStrip, type BookmarkMoveOffer } from "@/components/backtest/bookmark-strip";
+import type { EntryRowResume } from "@/components/backtest/entry-row";
 
 // Lab trades have no trade pages: the rows are not links.
 const LINKS = { addTrade: `${LAB_BT_BASE}/add-trade`, importCsv: "/lab/import", edit: `${LAB_BT_BASE}/new`, notePath: "/lab/app-shell/notebook", compareBase: `${LAB_BT_BASE}/compare` };
+
+const noSubscribe = () => () => {};
+let sampleSaved: string | null = null;
+const labSavedAt = () => (sampleSaved ??= new Date(Date.now() - 2 * 86_400_000 - 3_600_000).toISOString());
 
 const labUndo = async (id: unknown) => ({ ok: true as const, id: String(id), rev: 2 });
 // Q192: pretend removal; nothing is stored, so the row stays after a refresh.
@@ -20,8 +26,18 @@ const labAddInstrument = async () => ({ ok: false as const, message: "Lab: nothi
 /** The shared session body with its workbench (nothing is saved). */
 /** `gradingOpen`: the drawer starts open on trade #15 (the lab route `/grading`, for its capture). */
 /** `milestoneTrades`: the strip reads its sample milestone at this count (the lab route `/milestone`). */
-export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: string; gradingOpen?: boolean; milestoneTrades?: number }) {
+/** `bookmark`: the session starts with the sample replay bookmark (N06, `/bookmark`); `archived` shows it read only (`/archived`). */
+export function LabSession({ id, gradingOpen = false, milestoneTrades, bookmark: withBookmark = false, archived = false }: { id: string; gradingOpen?: boolean; milestoneTrades?: number; bookmark?: boolean; archived?: boolean }) {
   const workbench = useMemo(() => labWorkbench(id), [id]);
+  // N06: the lab keeps the bookmark in memory only; a reload starts again.
+  const [bookmark, setBookmark] = useState<BacktestBookmark | null>(withBookmark ? LAB_BOOKMARK : null);
+  // The sample was saved two days ago, read in the browser only (a prerendered page can't read the clock).
+  const sampleSavedAt = useSyncExternalStore(noSubscribe, labSavedAt, () => null);
+  const [savedNow, setSavedAt] = useState<string | null>(null);
+  const savedAt = savedNow ?? (withBookmark ? sampleSavedAt : null);
+  const [resume, setResume] = useState<EntryRowResume | null>(null);
+  const [moveOffer, setMoveOffer] = useState<BookmarkMoveOffer | null>(null);
+  const rowZone = workbench ? (workbench.chartZone ?? workbench.settings.timeZone) : LAB_BACKTEST_SESSIONS.timeZone;
   const [addedTrades, setAddedTrades] = useState<readonly BacktestTrade[]>([]);
   const pendingTrade = useRef<BacktestTrade | null>(null);
 
@@ -33,13 +49,13 @@ export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: s
   }, []);
 
   const data = useMemo(() => {
-    if (!addedTrades.length) return LAB_BACKTEST_SESSIONS;
+    if (!addedTrades.length && !archived) return LAB_BACKTEST_SESSIONS;
     return {
       ...LAB_BACKTEST_SESSIONS,
-      sessions: LAB_BACKTEST_SESSIONS.sessions.map((s) => (s.id === id ? { ...s, hasTrades: true } : s)),
+      sessions: LAB_BACKTEST_SESSIONS.sessions.map((s) => (s.id === id ? { ...s, hasTrades: s.hasTrades || addedTrades.length > 0, archived: s.archived || archived } : s)),
       trades: [...LAB_BACKTEST_SESSIONS.trades, ...addedTrades],
     };
-  }, [addedTrades, id]);
+  }, [addedTrades, id, archived]);
 
   const labSave = async (_sessionId: unknown, rawRow: unknown) => {
     const row = rawRow as QuickEntryRow & { symbol?: string };
@@ -91,6 +107,23 @@ export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: s
         remove={labRemove}
         milestoneTrades={milestoneTrades}
         timeZone={data.timeZone}
+        bookmark={
+          <BookmarkStrip
+            bookmark={bookmark}
+            savedAt={savedAt}
+            archived={archived}
+            rowZone={rowZone}
+            instruments={(workbench?.instruments ?? []).map((i) => ({ symbol: i.symbol, label: i.label }))}
+            onResume={(row) => setResume((r) => ({ n: (r?.n ?? 0) + 1, date: row.date, open: row.open, symbol: row.symbol }))}
+            onSave={async (b) => {
+              setBookmark(b);
+              setSavedAt(new Date().toISOString());
+              return { ok: true };
+            }}
+            moveOffer={moveOffer}
+            onDismissMove={() => setMoveOffer(null)}
+          />
+        }
         workbench={
           workbench ? (
             <Workbench
@@ -101,6 +134,8 @@ export function LabSession({ id, gradingOpen = false, milestoneTrades }: { id: s
               editHref="/lab/app-shell/backtest/new?accounts=gbp"
               addInstrument={labAddInstrument}
               onRefresh={flushPending}
+              resume={resume}
+              onSaved={(saved) => setMoveOffer({ at: saved.closeAt, symbol: saved.symbol })}
             />
           ) : null
         }

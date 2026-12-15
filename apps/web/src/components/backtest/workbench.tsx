@@ -3,7 +3,7 @@
 import type { QuickEntryRow } from "@chartemis/core";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { QuickTradeResult } from "@/lib/backtest/actions";
 import type { WorkbenchData } from "@/lib/backtest/workbench";
 import { balanceBefore } from "@/lib/grading/equity";
@@ -12,7 +12,7 @@ import type { AddInstrumentResult } from "@/lib/settings/actions";
 import { AddInstrumentDialog } from "./add-instrument";
 import { useSessionGrading } from "./session-grading";
 import { Button } from "@/components/ui/button";
-import { EntryRow, type EntryRowPersist } from "./entry-row";
+import { EntryRow, type EntryRowPersist, type EntryRowResume } from "./entry-row";
 
 /**
  * The session's workbench (Phase 6B-ii): the quick-entry row on the session's account, sizing each
@@ -28,6 +28,8 @@ export function Workbench({
   addInstrument,
   shots = false,
   onRefresh,
+  resume = null,
+  onSaved,
 }: {
   data: WorkbenchData;
   save: (sessionId: unknown, row: unknown, id: unknown) => Promise<QuickTradeResult>;
@@ -42,6 +44,10 @@ export function Workbench({
   shots?: boolean;
   /** Optional lab refresh hook invoked in the same tick as `grade()` after a save. */
   onRefresh?: () => void;
+  /** The session's bookmark resumed into the row (N06). */
+  resume?: EntryRowResume | null;
+  /** A trade saved on the row: its pair and close (the bookmark offers to move there, N06). */
+  onSaved?: (saved: { readonly symbol: string; readonly closeAt: string }) => void;
 }) {
   const router = useRouter();
   // V1.2 P1: on a session page with the grading drawer, Enter grades in place.
@@ -73,6 +79,11 @@ export function Workbench({
       }}
     />
   ) : null;
+  // Kept in a ref so a new callback never rebuilds the row's persist (and its pending save).
+  const savedHook = useRef(onSaved);
+  useEffect(() => {
+    savedHook.current = onSaved;
+  });
   const persist = useMemo<EntryRowPersist>(
     () => ({
       save: (symbol: string, row: QuickEntryRow, id: string) => save(data.sessionId, { symbol, ...row, chartZone: data.chartZone }, id),
@@ -83,6 +94,7 @@ export function Workbench({
       maskResults: grading?.resultsHiddenOpen,
       refresh: () => (onRefresh ? onRefresh() : router.refresh()),
       dateKey: `chartemis-backtest-date:${data.sessionId}`,
+      onSaved: (saved) => savedHook.current?.(saved),
       ...(shots
         ? {
             attach: async (tradeId: string, file: File) => {
@@ -135,6 +147,7 @@ export function Workbench({
       zoneHref={editHref ? editHref.replace("focus=rates", "focus=zone") : undefined}
       preferSymbol={added}
       opens={data.opens}
+      resume={resume}
     />
     </>
   );

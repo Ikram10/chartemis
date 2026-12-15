@@ -4,7 +4,7 @@ import { settled } from "./settled";
 
 /** Phase 6: the backtest lab and the session workbench's lab twin (nothing is saved). */
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/session/partials", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats", "/lab/app-shell/backtest/mar/milestone"];
+const ROUTES = ["/lab/backtest", "/lab/backtest/session", "/lab/backtest/session/partials", "/lab/backtest/compare", "/lab/app-shell/backtest", "/lab/app-shell/backtest/new", "/lab/app-shell/backtest/mar", "/lab/app-shell/backtest/mar/stats", "/lab/app-shell/backtest/stats", "/lab/app-shell/backtest?rules=edited", "/lab/app-shell/backtest/compare", "/lab/app-shell/backtest/new?accounts=none", "/lab/app-shell/backtest/may/stats", "/lab/app-shell/backtest/mar/milestone", "/lab/app-shell/backtest/mar/bookmark", "/lab/app-shell/backtest/mar/archived"];
 
 for (const theme of THEMES)
   for (const route of ROUTES)
@@ -596,4 +596,84 @@ test("Audit P1-4: Compare gives the gap a likely range and says whether it could
   const hero = page.locator("section[aria-labelledby='cmp-gap']");
   await expect(hero).not.toContainText("differences may be noise");
   await expect(hero.getByRole("note")).toHaveText(/likely range includes 0|likely (trails|beats) the backtest|too few to judge the gap/);
+});
+
+// N06 (#181): the replay bookmark strip above the entry row.
+const strip = (page: Page) => page.locator("[data-bookmark]").filter({ visible: true });
+
+test("N06: Resume fills the row's date, open and pair and focuses Entry; twice then one Save is one trade", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/bookmark");
+  const b = strip(page);
+  const r = row(page);
+  await expect(b).toContainText("Tue 17 Mar 2026 · 10:35 London · EUR/USD · M5");
+  await expect(b).toContainText("Next: London sweep of the Asia low into 1.0720");
+  await expect(b.getByRole("link", { name: /Open chart/ })).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(b.getByText(/^Saved 2 days ago$/)).toBeVisible();
+  const trades = page.locator("table tbody tr").filter({ visible: true });
+  const before = await trades.count();
+  await b.getByRole("button", { name: "Resume" }).click();
+  await b.getByRole("button", { name: "Resume" }).click();
+  await expect(r.getByLabel("Market date")).toHaveValue("2026-03-17");
+  await expect(r.getByLabel(/^Open/)).toHaveValue("10:35");
+  await expect(r.getByLabel("Entry", { exact: true })).toBeFocused();
+  await expect(b.locator("[data-bookmark-status]")).toHaveText(/Row set to Tue 17 Mar 2026 · 10:35 · EUR\/USD\. Nothing was saved\./);
+  // Resuming saved nothing.
+  await expect(trades).toHaveCount(before);
+  await r.getByLabel("Close", { exact: true }).fill("11:20");
+  await r.getByLabel("Entry", { exact: true }).fill("1.08620");
+  await r.getByLabel("Stop", { exact: true }).fill("1.08580");
+  await r.getByLabel("Exit", { exact: true }).fill("1.08700");
+  await page.keyboard.press("Shift+Enter");
+  await expect(r.getByRole("status")).toHaveText(/^Trade #\d+ saved\./);
+  await expect(trades).toHaveCount(before + 1);
+  // R3: offered, one click, never automatic.
+  await expect(b).toContainText("Tue 17 Mar 2026 · 10:35");
+  await b.getByRole("button", { name: "Move bookmark to 11:20" }).click();
+  await expect(b).toContainText("Tue 17 Mar 2026 · 11:20 London · EUR/USD · M5");
+  await expect(b).toContainText("Next: London sweep of the Asia low into 1.0720");
+  await expect(b.getByRole("button", { name: /Move bookmark/ })).toHaveCount(0);
+});
+
+test("N06: Edit checks its fields, Esc changes nothing, Save bookmark keeps it", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar/bookmark");
+  const b = strip(page);
+  await b.getByRole("button", { name: "Edit" }).click();
+  const form = b.getByRole("form", { name: "Edit bookmark" });
+  await expect(form.getByLabel("Market date")).toBeFocused();
+  await form.getByLabel("Chart link (optional)").fill("javascript:alert(1)");
+  await form.getByLabel(/^Time \(/).fill("10:50");
+  await form.getByRole("button", { name: "Save bookmark" }).click();
+  await expect(form.getByText("A chart link must start with https:// and be a full web address.")).toBeVisible();
+  await expect(form.getByLabel("Chart link (optional)")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(b.getByRole("button", { name: "Edit" })).toBeFocused();
+  await expect(b).toContainText("10:35 London");
+  await b.getByRole("button", { name: "Edit" }).click();
+  await form.getByLabel(/^Time \(/).fill("1050");
+  await form.getByRole("button", { name: "H1" }).click();
+  await form.getByRole("button", { name: "Skipped setup", exact: true }).click();
+  await expect(form.getByLabel("Skipped setup 3, time")).toBeFocused();
+  await form.getByLabel("Skipped setup 3, time").fill("10:40");
+  await form.getByLabel("Skipped setup 3, note").fill("Inside bar, no sweep");
+  await form.getByRole("button", { name: "Save bookmark" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(b).toContainText("Tue 17 Mar 2026 · 10:50 London · EUR/USD · H1");
+  await b.getByRole("button", { name: "Skipped 3" }).click();
+  await expect(b.getByRole("listitem")).toHaveCount(3);
+  await expect(b.getByText(/^Saved just now$/)).toBeVisible();
+});
+
+test("N06: a blank session offers Add bookmark; an archived one shows it as text only", async ({ page }) => {
+  await page.goto("/lab/app-shell/backtest/mar");
+  const b = strip(page);
+  await expect(b).toContainText("No bookmark yet · Add one when you stop");
+  await expect(b.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await b.getByRole("button", { name: "Add bookmark" }).click();
+  await expect(b.getByRole("form", { name: "Edit bookmark" })).toBeVisible();
+  await page.goto("/lab/app-shell/backtest/mar/archived");
+  const a = strip(page);
+  await expect(a).toContainText("Tue 17 Mar 2026 · 10:35 London");
+  await expect(a.getByRole("button", { name: /Resume|Edit/ })).toHaveCount(0);
+  await expect(row(page)).toHaveCount(0);
 });

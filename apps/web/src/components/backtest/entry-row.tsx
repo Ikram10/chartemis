@@ -72,6 +72,16 @@ export interface EntryRowPersist {
   readonly dateKey: string;
   /** Uploads the row's screenshot onto the saved trade (V1.2 P1). */
   readonly attach?: (tradeId: string, file: File) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+  /** A trade saved: its pair and close, as a wall time in the row's zone (the bookmark offers to move there, N06). */
+  readonly onSaved?: (saved: { readonly symbol: string; readonly closeAt: string }) => void;
+}
+
+/** A bookmark resumed into the row (N06): the date, open time and pair. `n` changes on each Resume. Never saves. */
+export interface EntryRowResume {
+  readonly n: number;
+  readonly date: string;
+  readonly open: string;
+  readonly symbol: string | null;
 }
 
 export interface EntryRowProps {
@@ -103,6 +113,8 @@ export interface EntryRowProps {
   readonly stopDistances?: Readonly<Record<string, readonly number[]>>;
   /** Edit session, opened on its chart time zone. */
   readonly zoneHref?: string;
+  /** Fills the row from the session's bookmark (N06); focus moves to Entry. */
+  readonly resume?: EntryRowResume | null;
 }
 
 
@@ -254,7 +266,7 @@ const PRICE_TEXT = /^\d+(\.\d+)?$/;
 /** "America/New_York" → "New York", as the session form names zones. */
 const zoneName = (z: string) => (z === "UTC" ? "UTC" : (z.split("/").pop() ?? z).replace(/_/g, " "));
 
-export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref, opens = [], stopDistances }: EntryRowProps) {
+export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCapPct, instruments, defaultSymbol, settings, accountCurrency, moneySymbol, sessionRange, persist, editHref, chartZone = null, onAddInstrument, preferSymbol = null, zoneHref, opens = [], stopDistances, resume = null }: EntryRowProps) {
   // Privacy hides money and size here too, as on Add trade (Q49).
   const privacy = useViewMode((m) => m.mode) === "privacy";
   const [picked, setSymbol] = useState<string | null>(null);
@@ -489,6 +501,21 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
     setStatus(null);
   };
 
+  // N06: Resume fills the date, open time and pair, then focuses Entry. It never saves; a row already typed keeps its prices.
+  // State follows the prop during render (React's "adjust state when a prop changes"), focus after it.
+  const [resumedN, setResumedN] = useState<number | null>(null);
+  if (resume && resume.n !== resumedN) {
+    setResumedN(resume.n);
+    setCleared(null);
+    setRow((r) => ({ ...r, date: resume.date, open: resume.open }));
+    if (resume.symbol && instruments.some((i) => i.symbol === resume.symbol)) setSymbol(resume.symbol);
+    setStatus(null);
+    setFailed(null);
+  }
+  useEffect(() => {
+    if (resumedN !== null) refs.current.entry?.focus();
+  }, [resumedN]);
+
   // Focus starts in the row on arrival, but not when you came by the Trades tab: focus stays on the tab (ux-reviewer, 4 Dec).
   useEffect(() => {
     const at = document.activeElement;
@@ -569,6 +596,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
       return;
     }
     if (typeof at === "number") savedOpens.current.push(at);
+    persist.onSaved?.({ symbol: instrument.symbol, closeAt: `${closeDate}T${readTime(row.close)}` });
     const entryText = fmt(readPrice(row.entry) as number);
     setSavedPrices((m) => ({ ...m, [instrument.symbol]: entryText }));
     try {
