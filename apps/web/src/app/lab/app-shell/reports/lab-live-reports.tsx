@@ -61,7 +61,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           account={<AccountSelector accounts={options} value="all" />}
           viewMode={<ViewModeSwitch currency="USD" />}
         />
-        <ReportsLayout nav={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} exportPdf />}>
+        <ReportsLayout nav={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params, { rulesMissed: true })} exportPdf />}>
           {tab === "empty" ? (
             <ReportsEmpty importHref="/lab/import" addAccountHref="/lab/settings/accounts/add" hasAccount />
           ) : !live?.value || !live.body ? (

@@ -125,7 +125,15 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight", "rule_missed"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight"] as const;
+
+/**
+ * Lab-only filter params (N05): read, detected and carried only when a caller opts in
+ * (`FilterParamOptions`), so a live URL that names one behaves as if it didn't.
+ */
+export const LAB_FILTER_PARAMS = ["rule_missed"] as const;
+
+const paramsFor = (options: FilterParamOptions): readonly string[] => (options.rulesMissed ? [...FILTER_PARAMS, ...LAB_FILTER_PARAMS] : FILTER_PARAMS);
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -174,6 +182,8 @@ export function keysFromParams(input: ParamsInput, spec: readonly SpecCategory[]
 export function paramsFromKeys(keys: readonly string[], spec: readonly SpecCategory[], current: ParamsInput = {}): URLSearchParams {
   const out = new URLSearchParams(toSearch(current));
   for (const name of FILTER_PARAMS) out.delete(name);
+  // A spec's own groups are replaced too (the lab's Rule missed, which isn't in FILTER_PARAMS).
+  for (const g of spec.flatMap((c) => c.groups)) for (const name of g.range ? [`${g.param}_min`, `${g.param}_max`] : [g.param]) out.delete(name);
   for (const g of spec.flatMap((c) => c.groups)) {
     if (g.range) {
       for (const bound of ["min", "max"] as const) {
@@ -189,17 +199,17 @@ export function paramsFromKeys(keys: readonly string[], spec: readonly SpecCateg
 }
 
 /** The URL's filters and date range as a query string, to carry across tabs (other params, such as `month`, stay behind). */
-export function carriedQuery(input: ParamsInput): string {
+export function carriedQuery(input: ParamsInput, options: FilterParamOptions = {}): string {
   const p = toSearch(input);
   const out = new URLSearchParams();
-  for (const k of [...FILTER_PARAMS, "range", "from", "to"]) for (const v of p.getAll(k)) out.append(k, v);
+  for (const k of [...paramsFor(options), "range", "from", "to"]) for (const v of p.getAll(k)) out.append(k, v);
   return out.toString();
 }
 
 /** The URL sets a filter or a date range. */
-export function asksForFilters(input: ParamsInput): boolean {
+export function asksForFilters(input: ParamsInput, options: FilterParamOptions = {}): boolean {
   const p = toSearch(input);
-  return [...FILTER_PARAMS, "range", "from", "to"].some((k) => p.has(k));
+  return [...paramsFor(options), "range", "from", "to"].some((k) => p.has(k));
 }
 
 /** A key as its chip reads: "Side: Short", "Mistakes: market chased", "R-multiple ≥ 1.5 R". */

@@ -13,6 +13,7 @@ import {
   chipLabel,
   dateRangeFromParams,
   FILTER_PARAMS,
+  LAB_FILTER_PARAMS,
   keysFromParams,
   paramsFromKeys,
   paramsWithRange,
@@ -235,7 +236,7 @@ export function ClearFiltersButton() {
       variant="outline"
       onClick={() => {
         const out = new URLSearchParams(params);
-        for (const name of FILTER_PARAMS) out.delete(name);
+        for (const name of [...FILTER_PARAMS, ...LAB_FILTER_PARAMS]) out.delete(name);
         go(out, focusFilters);
       }}
     >

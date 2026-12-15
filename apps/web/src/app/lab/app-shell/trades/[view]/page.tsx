@@ -14,7 +14,7 @@ async function FilteredTable({ searchParams }: { searchParams: PageProps<"/lab/a
   const query = await searchParams;
   if (query.evidence !== undefined) {
     const view = labEvidenceView(query);
-    const rest = carriedQuery(query);
+    const rest = carriedQuery(query, { rulesMissed: true });
     return (
       <LabLiveTrades
         view="table"
@@ -23,7 +23,7 @@ async function FilteredTable({ searchParams }: { searchParams: PageProps<"/lab/a
       />
     );
   }
-  return <LabLiveTrades view="table" only={asksForFilters(query) ? labEvidenceTrades(query).map((t) => t.id) : undefined} />;
+  return <LabLiveTrades view="table" only={asksForFilters(query, { rulesMissed: true }) ? labEvidenceTrades(query).map((t) => t.id) : undefined} />;
 }
 
 export function generateStaticParams() {

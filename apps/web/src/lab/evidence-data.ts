@@ -40,7 +40,7 @@ export function labEvidenceView(params: ParamsInput, { dashboard = false }: { da
   const scope = [dashboard ? "November 2026" : range.label, filtered ? "the header's filters" : null, FTMO_ACCOUNT.name].filter(Boolean).join(" · ");
   // "Open in Trades" keeps the page's own filters and dates and adds the evidence itself, which the
   // table intersects with them (never a `rule_missed` or `tag` choice, which would OR with the URL's own).
-  const table = new URLSearchParams(carriedQuery(read));
+  const table = new URLSearchParams(carriedQuery(read, { rulesMissed: true }));
   table.set("evidence", evidenceParam(ref));
 
   if (ref.kind === "rule") {

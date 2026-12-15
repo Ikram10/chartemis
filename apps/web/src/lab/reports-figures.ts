@@ -196,7 +196,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
       ? (() => {
           const report = liveTagReport(trades, categories, category ?? "", balances.breakevenR);
           return report
-            ? { tab, report, categories: categories.map(({ id, label }) => ({ id, label })), basePath: "/lab/app-shell/reports/tags/", descriptions: LAB_TAG_DESCRIPTIONS, query: carriedQuery(params) }
+            ? { tab, report, categories: categories.map(({ id, label }) => ({ id, label })), basePath: "/lab/app-shell/reports/tags/", descriptions: LAB_TAG_DESCRIPTIONS, query: carriedQuery(params, { rulesMissed: true }) }
             : null;
         })()
       : tab === "models"

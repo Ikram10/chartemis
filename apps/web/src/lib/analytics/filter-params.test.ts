@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isEmptyFilter } from "@chartemis/core";
-import { buildFilterSpec, chipLabel, dateRangeFromParams, filterFromParams, keysFromParams, paramsFromKeys, paramsWithRange, tagIndexOf, type FilterSources } from "./filter-params";
+import { asksForFilters, buildFilterSpec, carriedQuery, chipLabel, dateRangeFromParams, filterFromParams, keysFromParams, paramsFromKeys, paramsWithRange, tagIndexOf, type FilterSources } from "./filter-params";
 
 const SRC: FilterSources = {
   symbols: ["EUR/USD", "USD/CAD"],
@@ -103,6 +103,12 @@ it("rule missed (N05): rule ids from the URL, a chip only when the sources name 
   const live = filterFromParams(new URLSearchParams("rule_missed=r1"));
   expect(live.rulesMissed).toEqual([]);
   expect(isEmptyFilter(live)).toBe(true);
+  // Nor is it detected or carried across tabs on a live page (Codex, 15 Dec): only the lab opts in.
+  const onlyRule = new URLSearchParams("rule_missed=r1");
+  expect(asksForFilters(onlyRule)).toBe(false);
+  expect(carriedQuery(new URLSearchParams("rule_missed=r1&side=long"))).toBe("side=long");
+  expect(asksForFilters(onlyRule, { rulesMissed: true })).toBe(true);
+  expect(carriedQuery(onlyRule, { rulesMissed: true })).toBe("rule_missed=r1");
   expect(spec.flatMap((c) => c.groups).some((g) => g.id === "rule_missed")).toBe(false);
   const withRules = buildFilterSpec({ ...SRC, rules: [{ id: "r1", label: "SLQ · Entry inside the window" }] });
   const keys = keysFromParams(new URLSearchParams("rule_missed=r1"), withRules);
