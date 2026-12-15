@@ -1,3 +1,5 @@
+import { Target } from "lucide-react";
+import { PageTitle } from "@/components/shell/page-title";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -34,7 +36,7 @@ export function NextModelsFrame({
                   Models
                 </Link>
               ) : null}
-              <h1 className="type-page-title">{title}</h1>
+              <PageTitle title={title} icon={<Target />} />
             </div>
             {actions}
           </header>

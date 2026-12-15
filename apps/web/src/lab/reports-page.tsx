@@ -1,3 +1,5 @@
+import { ChartColumn } from "lucide-react";
+import { tableRows } from "@/lab/trades-data";
 import { TimeScatters } from "@/components/reports/time-scatters";
 import { LAB_DASHBOARD } from "@/lab/dashboard-figures";
 import { parseRecapId } from "@/lib/reports/recaps";
@@ -57,6 +59,8 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
         <div className="flex flex-col gap-6">
           <PageHeader
             title="Reports"
+            icon={<ChartColumn />}
+            context={reportsContext()}
             filterCategories={FILTER_CATEGORIES}
             dateRange="Nov 2026"
             account="FTMO 100k · Challenge"
@@ -103,4 +107,10 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
       </ReportsProvider>
     </AppShell>
   );
+}
+
+/** The title's context line (page titles, Ikram 9 Dec 2026): the trades in view and how many are graded. */
+function reportsContext(): string {
+  const rows = tableRows();
+  return `${rows.length} trades in view, ${rows.filter((r) => r.fixture.reviewed).length} graded`;
 }

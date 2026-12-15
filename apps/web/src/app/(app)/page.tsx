@@ -23,7 +23,9 @@ import { applyOnboardingSetup, dismissGettingStarted } from "@/lib/onboarding/ac
 import { loadSetupProgress } from "@/lib/onboarding/data";
 import { showGettingStarted } from "@/lib/onboarding/steps";
 import { loadTradingSettings } from "@/lib/settings/data";
-import { countToGrade } from "@/lib/grading/count";
+import { countToGradeOnce } from "@/lib/grading/count";
+import { StreamedContext } from "@/components/shell/page-title";
+import { DashboardContext } from "@/components/shell/title-contexts";
 import { kpiFigures } from "@/lib/trades/kpis";
 import { loadWeekCalendar } from "@/lib/calendar/data";
 import { nextNewsToday, todayNewsLines } from "@/lib/calendar/events";
@@ -71,6 +73,11 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       period="All time"
+      context={
+        <StreamedContext>
+          <DashboardContext searchParams={searchParams} />
+        </StreamedContext>
+      }
       controls={<FilterControls pathname="/" />}
       chips={<FilterChips pathname="/" />}
       kpis={
@@ -343,7 +350,7 @@ async function DashboardToday() {
   const [saved, views, waiting, day] = await Promise.all([
     loadTradingSettings("/"),
     challengeViews(),
-    data().then(({ selection }) => countToGrade(selection.accounts.map((a) => a.id))),
+    data().then(({ selection }) => countToGradeOnce(selection.accounts.map((a) => a.id))),
     optional(loadDayStatus("/"), null),
   ]);
   if (!views) return <FiguresUnavailable label="Today" what="What your accounts can still lose today" />;

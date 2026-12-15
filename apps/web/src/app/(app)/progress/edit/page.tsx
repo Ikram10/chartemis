@@ -1,3 +1,4 @@
+import { ChartLine } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProgressRulesEditor } from "@/components/progress/progress-rules-editor";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Edit rules · Progress Tracker" };
 /** The Progress rules (4D-i): each on or off, Journal by with its time; each change saves at once. */
 export default function ProgressEditRoute() {
   return (
-    <JournalFrame active="progress" title="Progress Tracker" privacyOnly>
+    <JournalFrame active="progress" title="Progress Tracker" icon={<ChartLine />} privacyOnly>
       <Suspense fallback={<div aria-busy className="card-surface h-[360px]"><span className="sr-only">Loading your rules</span></div>}>
         <Loaded />
       </Suspense>
