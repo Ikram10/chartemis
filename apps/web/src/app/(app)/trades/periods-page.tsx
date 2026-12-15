@@ -1,7 +1,9 @@
 import "server-only";
 import type { Route } from "next";
 import Link from "next/link";
-import { Plus, Upload } from "lucide-react";
+import { CalendarDays, Plus, Upload } from "lucide-react";
+import { StreamedContext } from "@/components/shell/page-title";
+import { TradesContext } from "@/components/shell/title-contexts";
 import { Suspense } from "react";
 import { dateKeyIn, type Insight } from "@chartemis/core";
 import { JOURNAL_SCOPE, loadDataset } from "@/lib/analytics/dataset";
@@ -59,6 +61,9 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Trades"
+        icon={<CalendarDays />}
+        // The journal view reads every active live account, so the header-scoped line would disagree with it.
+        context={journal ? undefined : <StreamedContext><TradesContext pathname={pathname} searchParams={searchParams} /></StreamedContext>}
         dateRange=""
         controls={journal && spec ? <LiveFilterBar spec={spec} today={dateKeyIn(new Date(), journal.timeZone)} /> : <FilterControls pathname={pathname} />}
         chips={spec ? <LiveFilterChips spec={spec} /> : <FilterChips pathname={pathname} />}

@@ -1,3 +1,5 @@
+import { LayoutDashboard } from "lucide-react";
+import { tableRows } from "@/lab/trades-data";
 import { PageHeader } from "@/components/shell/page-header";
 import { AppShell } from "@/components/shell/app-shell";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
@@ -13,6 +15,8 @@ export function DashboardPage({ collapsed, filtersOpen, scoresTab }: { collapsed
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Dashboard"
+          icon={<LayoutDashboard />}
+          context={dashboardContext()}
           filterCategories={FILTER_CATEGORIES}
           filtersOpen={filtersOpen}
           dateRange="Nov 2026"
@@ -23,4 +27,11 @@ export function DashboardPage({ collapsed, filtersOpen, scoresTab }: { collapsed
       </div>
     </AppShell>
   );
+}
+
+/** The title's context line (page titles, Ikram 9 Dec 2026): the lab day and what waits to be graded. */
+function dashboardContext(): string {
+  const rows = tableRows();
+  const toGrade = rows.filter((r) => !r.fixture.reviewed).length;
+  return `Thursday 19 November · ${toGrade} to grade`;
 }

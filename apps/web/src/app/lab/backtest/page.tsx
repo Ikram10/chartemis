@@ -1,3 +1,4 @@
+import { History } from "lucide-react";
 import type { Metadata } from "next";
 import { BacktestHome, BacktestNav, SampleBadge } from "@/components/backtest/backtest-lab";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
@@ -14,7 +15,7 @@ export default function LabBacktestPage() {
   return (
     <AppShell active="backtest" now={LAB_NOW}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Backtesting" soon period="In R · a backtest balance is notional" dateRange="" account={BT_ACCOUNT} viewMode={<SampleBadge />} actions={<BacktestNav active="sessions" />} />
+        <PageHeader title="Backtesting" icon={<History />} context="In R · a backtest balance is notional" soon period="In R · a backtest balance is notional" dateRange="" account={BT_ACCOUNT} viewMode={<SampleBadge />} actions={<BacktestNav active="sessions" />} />
         <BacktestHome
           sessions={BT_SESSIONS}
           hero={{

@@ -1,3 +1,6 @@
+import { CalendarClock } from "lucide-react";
+import { StreamedContext } from "@/components/shell/page-title";
+import { TodayContext } from "@/components/shell/title-contexts";
 import { wallTime } from "@chartemis/core";
 import { Suspense } from "react";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
@@ -21,7 +24,7 @@ const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progr
 /** Today (4D-i): Prepare and Close on your own day; Grade is the queue. The frame draws at once. */
 export function TodayRoute({ tab }: { tab: TodayTab }) {
   return (
-    <JournalFrame active="today" title="Today" collapsed privacyOnly={tab === "close"}>
+    <JournalFrame active="today" title="Today" icon={<CalendarClock />} context={<StreamedContext><TodayContext pathname={tab === "prepare" ? "/today" : "/today/close"} /></StreamedContext>} collapsed privacyOnly={tab === "close"}>
       <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your day</span></div>}>
         <Loaded tab={tab} />
       </Suspense>

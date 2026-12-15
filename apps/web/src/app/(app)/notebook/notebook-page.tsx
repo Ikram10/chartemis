@@ -1,4 +1,5 @@
 import "server-only";
+import { NotebookPen } from "lucide-react";
 import type { Route } from "next";
 import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { GradeSummaryBar } from "@/components/trade/grade-summary";
@@ -27,6 +28,7 @@ export function NotebookShell({ pathname, children }: { pathname: string; childr
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Notebook"
+          icon={<NotebookPen />}
           soon
           dateRange=""
           account={<AccountControl pathname={pathname} />}
