@@ -69,6 +69,11 @@ function OpenButton({ param, name, children, className }: { param: string; name:
     >
       {children}
       <span className="sr-only">: evidence for {name}</span>
+      {pending ? (
+        <span className="sr-only" role="status">
+          Opening the evidence
+        </span>
+      ) : null}
     </button>
   );
 }

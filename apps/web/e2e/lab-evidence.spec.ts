@@ -36,6 +36,9 @@ test("a rule cost opens its evidence, and Esc hands focus back to the figure", a
   await expect(sheet(page)).toBeHidden();
   await expect(page).not.toHaveURL(/evidence=/);
   await expect(figure).toBeFocused();
+  // The same figure opens again.
+  await figure.click();
+  await expect(sheet(page)).toBeVisible();
 });
 
 test("the sheet's figure equals the report's", async ({ page }) => {

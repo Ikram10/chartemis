@@ -96,7 +96,7 @@ function Figures({ e }: { e: Evidence }) {
       ) : null}
       {e.lowSample ? (
         <>
-          <dt className="text-muted-foreground">Low sample</dt>
+          <dt className="text-muted-foreground">Smaller side</dt>
           <dd className="tabular-nums">
             {weaker} has {trades(weakerCount)} with R
           </dd>
@@ -116,7 +116,10 @@ export function EvidenceSheet({ view }: { view: EvidenceView | null }) {
   const search = useSearchParams();
   const [closed, setClosed] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const open = !!view && search.get("evidence") === view.param && closed !== view.param;
+  const current = search.get("evidence");
+  // Closed here until the URL catches up; once it no longer names this figure, the same figure can open again.
+  if (closed !== null && current !== closed) setClosed(null);
+  const open = !!view && current === view.param && closed !== view.param;
   const close = () => {
     if (!view) return;
     setClosed(view.param);
