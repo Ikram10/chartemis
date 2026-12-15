@@ -154,6 +154,21 @@ describe("retrying a failed draft push (#200 review)", () => {
     stop();
   });
 
+  it("a push answered after another tab's copy was taken in sets no rev on that copy", async () => {
+    let answer!: (v: unknown) => void;
+    actions.saveGradingDraft.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(1_200);
+    const theirs = { ...g.getState().drafts[SLUG]!, executionStars: 5 };
+    g.setState({ drafts: { [SLUG]: theirs }, draftRevs: { [SLUG]: 2 }, adopted: { [SLUG]: 1 } });
+    answer({ ok: true, rev: 8 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(g.getState().draftRevs[SLUG]).toBe(2);
+    expect(g.getState().drafts[SLUG]).toBe(theirs);
+    stop();
+  });
+
   it("stops retrying once the page is left", async () => {
     actions.saveGradingDraft.mockResolvedValue(AGAIN);
     const { g, stop } = await synced();

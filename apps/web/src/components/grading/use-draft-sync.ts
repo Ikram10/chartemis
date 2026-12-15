@@ -34,9 +34,14 @@ export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Re
   const storedRef = useRef(stored);
   const syncRef = useRef(serverSync);
   useEffect(() => {
-    if (syncRef.current) return startDraftSync(useGrading, first.current, storedRef.current);
+    // Other tabs' writes to these trades' drafts are followed while the page is mounted (#205 review).
+    const unwatch = useGrading.watchStorage?.();
     // Backtest pages keep drafts in this browser only: server sync covers live trades (#205 review).
-    void useGrading.persist?.rehydrate();
+    const stop = syncRef.current ? startDraftSync(useGrading, first.current, storedRef.current) : (void useGrading.persist?.rehydrate(), undefined);
+    return () => {
+      unwatch?.();
+      stop?.();
+    };
   }, [useGrading]);
 }
 
@@ -64,6 +69,7 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     const key = draftKey(draft);
     if (sent.get(slug) === key) return;
     const savedBefore = s.saved[slug];
+    const adoptedBefore = s.adopted[slug];
     pushing.add(slug);
     // The network can disappear while a server action is in flight. Keep the browser copy.
     const result = await saveGradingDraft(slug, s.draftRevs[slug] ?? 0, draft).catch(() => null);
@@ -88,6 +94,9 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
       if (result.ok) void deleteGradingDraft(slug, result.rev).catch(() => {});
       return;
     }
+    // Replaced by another tab's copy while in flight: this rev and answer belong to the body sent, not to
+    // that copy, which its own tab pushes on its own rev (#205 review).
+    if (now.adopted[slug] !== adoptedBefore) return;
     if (result.ok) {
       sent.set(slug, key);
       now.setDraftRev(slug, result.rev);
