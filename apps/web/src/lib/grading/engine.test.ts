@@ -259,6 +259,87 @@ describe("draft conflict resolution preserves saved GradeSnapshot immutably (#17
     expect(reopened.getState().draftRevs["19-nov"]).not.toBe(9);
   });
 
+  it.each(["edit", "discard"] as const)("a stale offline tab's %s never erases another tab's unsynced edit of the same trade (#205 review)", async (action) => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const seed = await tab();
+    seed.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0800" }));
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    // A still holds the original copy (no storage event in this test, as if it was frozen or offline).
+    if (action === "edit") a.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0790" }));
+    else a.getState().discard("19-nov");
+    await Promise.resolve();
+    // B closes; the reopened draft is B's, and A is asked instead of overwriting.
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    expect(reopened.getState().drafts["19-nov"]?.stopText).toBe("1.0800");
+    expect(a.getState().conflicts["19-nov"]).toMatchObject({ local: true, theirs: { executionStars: 5 } });
+    // Further edits in A wait for the choice; "Keep this one" then writes A's copy.
+    a.getState().change("19-nov", (d) => ({ ...d, emotion: "Calm" as const }));
+    expect((await tab()).getState().drafts["19-nov"]?.executionStars).toBe(5);
+    a.getState().keepMine("19-nov");
+    const kept = (await tab()).getState().drafts["19-nov"];
+    expect(kept?.executionStars).not.toBe(5);
+    expect(kept?.emotion).toBe("Calm");
+  });
+
+  it("a tab takes in another tab's stored edit at once, so its next edit builds on it", async () => {
+    const listeners: ((e: { key: string; newValue: string | null }) => void)[] = [];
+    vi.stubGlobal("window", { addEventListener: (_: string, f: (e: { key: string; newValue: string | null }) => void) => listeners.push(f) });
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    const event = { key: opts.persistKey, newValue: localStorage.getItem(opts.persistKey) };
+    listeners[0]!(event);
+    expect(a.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    a.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0790" }));
+    await Promise.resolve();
+    expect(a.getState().conflicts["19-nov"]).toBeUndefined();
+    const reopened = (await tab()).getState().drafts["19-nov"];
+    expect(reopened?.executionStars).toBe(5);
+    expect(reopened?.stopText).toBe("1.0790");
+  });
+
+  it("'Use the other tab's' takes the stored copy and writes nothing over it", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 1 }));
+    await Promise.resolve();
+    a.getState().useTheirs("19-nov");
+    expect(a.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    expect((await tab()).getState().drafts["19-nov"]?.executionStars).toBe(5);
+  });
+
+  it("a grade saved in a stale tab still clears the trade's draft", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    a.getState().gradeSample(NOW);
+    await Promise.resolve();
+    expect(a.getState().conflicts["19-nov"]).toBeUndefined();
+  });
+
   it("a revision for the body still stored is written", async () => {
     const tab = async () => {
       const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);

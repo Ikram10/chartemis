@@ -17,6 +17,8 @@ export interface ServerDraft {
 export interface DraftConflict {
   readonly theirs: GradeDraft | null;
   readonly rev: number;
+  /** Raised by another tab in this browser (its edit never reached the server), not another device. */
+  readonly local?: boolean;
 }
 
 const RESULTS = new Set(["met", "missed", "na"]);

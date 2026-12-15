@@ -33,18 +33,22 @@ export function DraftConflictNote({ slug, hiddenActive }: { slug: string; hidden
   const mine = useGrading((s) => s.drafts[slug]);
   if (!conflict) return null;
   const store = useGrading.getState;
+  // A conflict raised by another tab in this browser (#205 review) names the tab, not a device.
+  const where = conflict.local ? "in another tab" : "on another device";
+  const here = conflict.local ? "This tab" : "This device";
+  const other = conflict.local ? "Other tab" : "Other device";
   if (!allowResumableDrafts) {
     return (
       <div role="alert" className="card-surface flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <p className="type-body inline-flex min-w-0 flex-1 items-center gap-2 text-foreground">
           <TriangleAlert aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" />
           {conflict.theirs
-            ? "This trade's draft changed on another device since you opened it here."
-            : "This trade's draft was saved or discarded on another device since you opened it here."}
+            ? `This trade's draft changed ${where} since you opened it here.`
+            : `This trade's draft was saved or discarded ${where} since you opened it here.`}
         </p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => store().useTheirs(slug)}>
-            {conflict.theirs ? "Use the other device's" : "Drop this draft"}
+            {conflict.theirs ? (conflict.local ? "Use the other tab's" : "Use the other device's") : "Drop this draft"}
           </Button>
           <Button variant="ghost" onClick={() => store().keepMine(slug)}>
             Keep this one
@@ -62,25 +66,25 @@ export function DraftConflictNote({ slug, hiddenActive }: { slug: string; hidden
           <TriangleAlert aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-ochre" />
           <span>
             {conflict.theirs
-              ? "This trade's draft changed on another device since you opened it here."
+              ? `This trade's draft changed ${where} since you opened it here.`
               : hasSavedGrade
                 ? "The saved grade wins. Keeping this draft leaves the grade unchanged until you save again."
-                : "This trade's draft was saved or discarded on another device since you opened it here."}
+                : `This trade's draft was saved or discarded ${where} since you opened it here.`}
           </span>
         </p>
         {conflict.theirs ? (
           <p className="type-label pl-6 text-muted-foreground tabular-nums">
-            This device: {summary(mine)} · Other device: {summary(conflict.theirs)}
+            {here}: {summary(mine)} · {other}: {summary(conflict.theirs)}
           </p>
         ) : (
           <p className="type-label pl-6 text-muted-foreground tabular-nums">
-            This device: {summary(mine)}
+            {here}: {summary(mine)}
           </p>
         )}
       </div>
       <div className="flex flex-wrap gap-2 pl-6 sm:pl-0">
         <Button variant="outline" className="max-sm:min-h-10" onClick={() => store().useTheirs(slug)}>
-          {conflict.theirs ? "Use the other device's" : "Drop this draft"}
+          {conflict.theirs ? (conflict.local ? "Use the other tab's" : "Use the other device's") : "Drop this draft"}
         </Button>
         <Button variant="ghost" className="max-sm:min-h-10" onClick={() => store().keepMine(slug)}>
           Keep this one
