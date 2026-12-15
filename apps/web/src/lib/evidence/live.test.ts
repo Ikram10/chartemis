@@ -11,7 +11,13 @@ import { evidenceTradeIds, liveEvidenceScope, liveEvidenceView, mistakeIdsOf } f
 import { MAX_SCREENSHOT_IDS, screenshotCounts } from "./screenshot-counts";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: () => client }));
+let broken = false;
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => {
+    if (broken) throw new Error("no client");
+    return client;
+  },
+}));
 const request = vi.fn<typeof fetch>();
 const client = createClient("http://127.0.0.1:54321", "placeholder-key", { global: { fetch: request } });
 const params = () => new URL(String(request.mock.calls[0]![0])).searchParams;
@@ -39,6 +45,9 @@ describe("screenshot counts (N05)", () => {
     expect(params().get("id")!.split(",")).toHaveLength(MAX_SCREENSHOT_IDS);
     request.mockResolvedValueOnce(Response.json({ message: "unavailable" }, { status: 400 }));
     expect(await screenshotCounts(["16-nov"])).toBeUndefined();
+    broken = true;
+    expect(await screenshotCounts(["16-nov"])).toBeUndefined();
+    broken = false;
   });
 });
 
