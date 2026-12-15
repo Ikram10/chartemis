@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { endpoint, gradingServer, replayTrade, session, sessionCookie } from "./grading-server";
+import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
 
 // The production build must use the same placeholders as CI. One worker owns the loopback port.
 test.describe.configure({ mode: "default" });
@@ -14,6 +14,70 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([sessionCookie(baseURL!), { name: hidden, value: "1", url: baseURL! }]);
 });
 test.afterEach(async () => { await db?.close(); });
+
+// Keep all live route tests on the same worker: they share the loopback Supabase port.
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440]) {
+    test(`weekly evidence in ${theme} at ${width}px`, async ({ page, context, baseURL }, info) => {
+      db.weeklyReview();
+      await context.addCookies([{ name: "chartemis.accounts", value: weekly.account, url: baseURL! }]);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      const review = "/review/2026-11-16";
+      await page.goto(review);
+      const spotlight = page.getByRole("region", { name: "Trades to look at" });
+      await expect(spotlight).toContainText("Private weekly evidence");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(spotlight.getByRole("link", { name: "Open trade" })).toHaveCount(3);
+      expect(db.calls.evidence).toHaveLength(1);
+      expect(db.calls.evidence[0]!.get("id")).toBe(`in.(${trade},${weekly.loss},${weekly.mistake})`);
+      expect(db.calls).toMatchObject({ lists: 0, signed: 0, batches: 0 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath("weekly.png"), fullPage: true });
+
+      const privacy = page.getByRole("button", { name: /Privacy/ });
+      await privacy.click();
+      await expect(spotlight).not.toContainText("Private weekly evidence");
+      const response = await page.reload();
+      await expect(spotlight).toContainText("Note excerpt hidden");
+      expect(await response!.text()).not.toContain("Private weekly evidence");
+      expect(db.calls.evidence.at(-1)!.get("select")).toBe("id,notes(id),attachments(count)");
+      await expect(spotlight.getByRole("link", { name: "Note", exact: true })).toBeVisible();
+      await privacy.click();
+      await expect(spotlight).toContainText("Private weekly evidence");
+      for (const [label, tab, region] of [["Note", "notes", "Trade note"], ["Screenshots (1)", "attachments", "Trade screenshots"]] as const) {
+        await spotlight.getByRole("link", { name: label, exact: true }).click();
+        await expect(page).toHaveURL(`/trades/${trade}?tab=${tab}`);
+        await expect(page.getByRole("tab", { name: "Screenshots & notes" })).toHaveAttribute("aria-selected", "true");
+        const target = page.getByRole("region", { name: region, exact: true });
+        await expect(target).toBeFocused();
+        await expect(target).toBeInViewport();
+        await page.goto(review);
+      }
+      await spotlight.getByRole("link", { name: "View all 2 trades with Sample mistake" }).click();
+      await expect(page).toHaveURL(`/trades?range=custom&from=2026-11-16&to=2026-11-20&tag=${weekly.tag}&graded=yes&disc=exclude&scope=journal`);
+      await expect(page.getByRole("status").filter({ hasText: "Active live accounts" })).toBeVisible();
+      await expect(page.getByText("Showing 1–2 of 2 trades")).toBeVisible();
+      for (const id of [trade, weekly.mistake]) await expect(page.locator(`table a[href="/trades/${id}"]`).first()).toBeVisible();
+      await expect(page.locator(`a[href="/trades/${replayTrade}"]`)).toHaveCount(0);
+      expect((await context.cookies()).find((c) => c.name === "chartemis.accounts")?.value).toBe(weekly.account);
+    });
+  }
+}
+
+test("four-week journal links count weekday closes and leave normal Trades on the selected account", async ({ page, context, baseURL }) => {
+  db.weeklyReview(true);
+  await context.addCookies([{ name: "chartemis.accounts", value: weekly.account, url: baseURL! }]);
+  await page.goto("/review/2026-11-16");
+  await page.getByRole("link", { name: "View all 2 trades with Sample mistake" }).click();
+  await expect(page).toHaveURL(`/trades?range=custom&from=2026-10-26&to=2026-11-20&tag=${weekly.tag}&graded=yes&disc=exclude&scope=journal`);
+  await expect(page.getByText("Showing 1–2 of 2 trades")).toBeVisible();
+  for (const id of [weekly.prior, weekly.mistake]) await expect(page.locator(`table a[href="/trades/${id}"]`).first()).toBeVisible();
+  await expect(page.locator(`a[href="/trades/${weekly.weekend}"]`)).toHaveCount(0);
+  await page.goto("/trades");
+  await expect(page.getByText("Showing 1–1 of 1 trade")).toBeVisible();
+  await expect(page.locator(`table a[href="/trades/${trade}"]`).first()).toBeVisible();
+});
 
 async function upload(target: Locator, method: "paste" | "drop") {
   await target.evaluate((element, event) => {

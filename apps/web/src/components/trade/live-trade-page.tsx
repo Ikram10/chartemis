@@ -6,7 +6,7 @@ import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TradeRemovedContext } from "./trade-removed";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { NoStopFlag } from "@/components/flags";
@@ -200,6 +200,12 @@ export function LiveTradeBody({
   // Decision D3 (P1-3): default right pane to Screenshots + Notes; auto-show Running P&L first only
   // when fills.length > 2 (multi-partial trades) or when explicitly requested via defaultTab.
   const hasReviewPane = Boolean(attachments || notes);
+  // Both evidence targets share one tab. On phones the whole pane starts below Stats.
+  const target = useRef<HTMLElement>(null);
+  useEffect(() => {
+    target.current?.focus({ preventScroll: true });
+    target.current?.scrollIntoView({ block: "nearest" });
+  }, [defaultTab]);
   const reviewTabLabel = attachments && notes ? "Screenshots & notes" : attachments ? "Screenshots" : "Notes";
   const initialRightTab: "review" | "running" =
     !hasReviewPane
@@ -430,12 +436,12 @@ export function LiveTradeBody({
                 </TabsList>
                 <TabsContent value="review" className="flex flex-col gap-5">
                   {attachments ? (
-                    <section aria-label="Trade screenshots" className="card-surface flex flex-col gap-3 p-5">
+                    <section ref={defaultTab === "attachments" ? target : undefined} tabIndex={-1} aria-label="Trade screenshots" className="card-surface flex scroll-mt-16 flex-col gap-3 p-5">
                       {attachments}
                     </section>
                   ) : null}
                   {notes ? (
-                    <section aria-label="Trade note" className="card-surface flex flex-col gap-3 p-5">
+                    <section ref={defaultTab === "notes" ? target : undefined} tabIndex={-1} aria-label="Trade note" className="card-surface flex scroll-mt-16 flex-col gap-3 p-5">
                       {notes}
                     </section>
                   ) : null}

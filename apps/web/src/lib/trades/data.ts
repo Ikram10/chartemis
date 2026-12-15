@@ -6,6 +6,7 @@ import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { backtestTypeIds } from "@/lib/accounts/selection";
 import { loadForUser, requireUser } from "@/lib/auth/user";
+import { byTradeIds, type LiveTrade } from "@/lib/analytics/dataset";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
@@ -162,6 +163,24 @@ async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]
     tradeRows.push(...page.data);
     if (page.data.length < to - from + 1) break;
   }
+  return listRows(tradeRows);
+}
+
+/** Hydrate exactly the review's matches, without reapplying the selector or a second, open-date cap. */
+export async function journalRows(pathname: string, matches: readonly LiveTrade[]): Promise<TradeListRow[]> {
+  await requireUser(pathname);
+  const db = await createClient();
+  const accounts = new Map(matches.map((t) => [t.id, t.accountId]));
+  const rows = await byTradeIds([...accounts.keys()], (ids) => (from, to) =>
+    db.from("trades").select("*").in("id", ids).eq("trade_type", "live").is("archived_at", null).is("backtest_session_id", null).range(from, to));
+  const trades = rows.filter((t) => accounts.get(t.id) === t.account_id && !t.backtest_session_id)
+    .sort((a, b) => b.opened_at.localeCompare(a.opened_at) || b.id.localeCompare(a.id));
+  const saved = await loadTradingSettings(pathname);
+  return withSpecs(await listRows(trades), saved.instruments);
+}
+
+async function listRows(tradeRows: Parameters<typeof tradeFromRow>[0][]): Promise<TradeListRow[]> {
+  const supabase = await createClient();
   // Only the models these trades use (archived ones included: a trade keeps its model), chunked safely.
   const ids = [...new Set(tradeRows.flatMap((t) => (t.model_id ? [t.model_id] : [])))];
   const names = new Map<string, string>();

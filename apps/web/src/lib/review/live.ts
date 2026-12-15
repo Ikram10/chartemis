@@ -1,14 +1,19 @@
 import "server-only";
 import { activeRules } from "@chartemis/core";
+import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import { JOURNAL_SCOPE, loadDataset } from "@/lib/analytics/dataset";
 import { sharedBreakeven } from "@/lib/backtest/live-stats-input";
 import { loadJournal } from "@/lib/journal/data";
 import { loadLibrary } from "@/lib/models/data";
-import { liveWeekRecap } from "@/lib/reports/live-5d";
+import { dayLabel } from "@/lib/dashboard/figures";
+import { pairLabel, rangeLabel } from "@/lib/format";
+import { breakReason, categoryOf, liveWeekRecap } from "@/lib/reports/live-5d";
 import { recapId } from "@/lib/reports/recaps";
 import { createClient } from "@/lib/supabase/server";
+import { withEvidence } from "./evidence";
+import { mistakeHref, REVIEW_PRIVACY } from "./links";
 import { addDays, latestReviewWeek, mondayOf, ruleMarks, watchLine, watchProgress, weekReview, type RepWeekReview, type ReviewRuleOption, type RuleMark, type SavedReview } from "./week";
 
 /** The live page's address for a week. */
@@ -104,25 +109,60 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
   const recap = liveWeekRecap(dataset.trades, week, recapInput);
   // The recap page itself opens only once it is due (the Monday after) and with 4 or more trades.
   const due = recap && addDays(week, 7) <= journal.today && recap.stats.trades >= 4;
-  return {
-    kind: "ok",
-    notes,
-    review: weekReview({
-      monday: week,
-      recap,
-      recapHref: due ? `/reports/recaps/${recapId("weekly", week)}` : null,
-      days: journal.progress?.days ?? [],
-      rules,
-      saved: saved ? savedOf(saved, tz) : null,
-      latest,
-      earliest: firsts[0] ?? null,
-      hrefOf: reviewHref,
-      trades: inWeek.map((t) => ({ day: t.day, r: t.r })),
-      graded,
-      previousWatch: rules.find((r) => r.id === previous?.watch_rule_id) ?? null,
-      reviewed,
+  const mistakes = categoryOf(library.library, "mistakes");
+  const setups = categoryOf(library.library, "setups");
+  const from = addDays(week, -21);
+  const review = weekReview({
+    monday: week,
+    recap,
+    recapHref: due ? `/reports/recaps/${recapId("weekly", week)}` : null,
+    days: journal.progress?.days ?? [],
+    rules,
+    saved: saved ? savedOf(saved, tz) : null,
+    latest,
+    earliest: firsts[0] ?? null,
+    hrefOf: reviewHref,
+    trades: inWeek.map((t) => ({ day: t.day, r: t.r })),
+    graded,
+    gradeHref: "/grade",
+    breakevenR: recapInput.breakevenR,
+    spotlightTrades: dataset.trades.filter((t) => t.day >= from && t.day <= friday).map((t) => {
+      const saved = dataset.grades.get(t.id)?.snapshot;
+      const model = recapInput.modelNames.get(saved?.model.id || t.model || "");
+      const setup = t.tags.find((tag) => tag.category === setups?.id)?.value;
+      return {
+        id: t.id,
+        day: t.day,
+        closedAt: t.closedAt.toISOString(),
+        title: [dayLabel(t.day), `${pairLabel(t.symbol)} ${t.direction}`, model].filter(Boolean).join(" · "),
+        href: `/trades/${t.id}`,
+        r: t.r,
+        breakevenR: t.breakevenR,
+        setupContext: [setup, t.window && rangeLabel(t.window)].filter(Boolean).join(" · ") || null,
+        snapshot: saved ? {
+          ...saved,
+          discretionary: saved.discretionary || t.discretionary,
+          verdict: t.ruleBreak ? "rule-break" : "ok",
+          score: t.score ?? null,
+          letter: t.letter ?? null,
+        } : null,
+        aPlus: t.letter === "A+",
+        executionStars: t.executionStars,
+        breakReason: t.ruleBreak ? breakReason(saved?.groups, dataset.riskChecks.get(t.id)) : null,
+        mistakeTags: t.tags.filter((tag) => tag.category === mistakes?.id).map((tag) => tag.value),
+      };
     }),
-  };
+    mistakeDescriptions: Object.fromEntries(mistakes?.tags.flatMap((t) => t.description ? [[t.value, t.description]] : []) ?? []),
+    mistakeDrillDownHref: ({ value, from, to }) => {
+      const tag = mistakes?.tags.find((t) => t.value === value);
+      return tag ? mistakeHref(tag.id, from, to) : null;
+    },
+    previousWatch: rules.find((r) => r.id === previous?.watch_rule_id) ?? null,
+    reviewed,
+  });
+  const privacy = (await cookies()).get(REVIEW_PRIVACY)?.value === "1";
+  const spotlight = await withEvidence(review.spotlight, privacy);
+  return { kind: "ok", notes, review: { ...review, spotlight, excerptsHidden: privacy } };
 }
 
 export interface RuleToWatch {

@@ -1,8 +1,8 @@
 import "server-only";
-import { dateKeyIn, filterTrades, isEmptyFilter, type TradeFilter } from "@chartemis/core";
+import { dateKeyIn, filterTrades, isEmptyFilter, weekdayOf, type TradeFilter } from "@chartemis/core";
 import { loadInsights } from "@/lib/insights/live";
 import { withInsightKeys } from "@/lib/insights/build";
-import { loadDataset, type Dataset, type LiveTrade } from "./dataset";
+import { JOURNAL_SCOPE, loadDataset, type Dataset, type LiveTrade } from "./dataset";
 import { dateRangeFromParams, filterFromParams, type DateRange, type ParamsInput, type RangePreset } from "./filter-params";
 
 export interface Scoped {
@@ -31,12 +31,29 @@ export class InsightsUnavailable extends Error {
  */
 export async function scopedTrades(pathname: string, searchParams: Promise<ParamsInput> | ParamsInput, defaultRange: Exclude<RangePreset, "custom"> = "all"): Promise<Scoped> {
   const [dataset, params] = await Promise.all([loadDataset(pathname), searchParams]);
+  return scopedDataset(pathname, dataset, params, defaultRange);
+}
+
+async function scopedDataset(pathname: string, dataset: Dataset, params: ParamsInput, defaultRange: Exclude<RangePreset, "custom">): Promise<Scoped> {
   const today = dateKeyIn(new Date(), dataset.timeZone);
   const range = dateRangeFromParams(params, today, defaultRange);
   const base = filterFromParams(params, dataset.tagIndex);
   const filter: TradeFilter = { ...base, from: range.from, to: range.to };
   const common = { dataset, filter, range, filtered: !isEmptyFilter(base), today };
   return { ...common, trades: await filterWithInsights(pathname, dataset, filter) };
+}
+
+/** Weekly examples use close weekdays, whereas the Trades weekday filter uses the open day. */
+export async function scopedJournalTrades(pathname: string, params: ParamsInput, tag: string): Promise<Scoped> {
+  const dataset = await loadDataset(pathname, JOURNAL_SCOPE);
+  const scoped = await scopedDataset(pathname, dataset, params, "all");
+  // An expired tag must never silently widen a review to every graded trade.
+  if (!dataset.tagIndex.has(tag)) return { ...scoped, trades: [] };
+  const trades = scoped.trades.filter((t) => {
+    const grade = dataset.grades.get(t.id);
+    return grade && !grade.snapshot.discretionary && weekdayOf(t.day) <= 4;
+  });
+  return { ...scoped, trades };
 }
 
 /**

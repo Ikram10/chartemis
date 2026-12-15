@@ -8,6 +8,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const user = { id: uuid(1), email: "trader@example.invalid" };
 const account = uuid(2), replay = uuid(3), instrument = uuid(4), model = uuid(5), group = uuid(6);
 export const trade = uuid(7), session = uuid(8), replayTrade = uuid(9);
+export const weekly = { account, second: uuid(30), loss: uuid(31), mistake: uuid(32), tag: uuid(33), prior: uuid(36), weekend: uuid(37) };
 
 export function sessionCookie(url: string) {
   const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString("base64url");
@@ -43,6 +44,7 @@ const rows: Record<string, object[]> = {
 function tradeRow(id: string) {
   return {
     ...base, id, account_id: id === trade ? account : replay, instrument_id: instrument, model_id: model, backtest_session_id: id === trade ? null : session,
+    trade_type: "live", source: "manual", exit: 1.087, pips: 20, planned_r: null, result: "win", fx: null,
     direction: "long", symbol: "EURUSD", opened_at: "2026-11-19T08:30:00Z", closed_at: "2026-11-19T09:15:00Z", exit_reason: "manual",
     entry: 1.085, stop: 1.084, target: null, lots: 10, risk: 1000, net: 1950, gross: 2000, commission: 50, swap: 0, r_status: "ok", r: 1.95,
     discretionary: false, session: null, window: null, mae: null, mfe: null,
@@ -54,7 +56,8 @@ const attachment = (id: string) => ({
 });
 
 export async function gradingServer() {
-  const calls = { lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0 };
+  const calls = { lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[] };
+  const fixture = { ...rows };
   const trades = [tradeRow(trade), tradeRow(replayTrade)];
   const rules = [...rows.rules!];
   const files = [attachment(uuid(11))];
@@ -100,17 +103,59 @@ export async function gradingServer() {
     }
     const name = pathname.split("/").pop()!;
     if (name === "attachments" && searchParams.has("trade_id")) calls.lists++;
-    const data = name === "attachments" ? files : name === "trades" ? trades : name === "rules" ? rules : rows[name] ?? [];
-    const selected = data.filter((row) => ["id", "account_id", "backtest_session_id"].every((key) => {
+    const data = name === "attachments" ? files : name === "trades" ? trades : name === "rules" ? rules : fixture[name] ?? [];
+    const selected = data.filter((row) => ["id", "account_id", "backtest_session_id", "trade_id"].every((key) => {
       const filter = searchParams.get(key);
-      return !filter || !/^(eq\.|in\.)/.test(filter) || filter.includes(String(Reflect.get(row, key)));
+      const value = Reflect.get(row, key);
+      return value === undefined || !filter || !/^(eq\.|in\.)/.test(filter) || filter.includes(String(value));
     }));
+    const select = searchParams.get("select");
+    if (name === "trades" && select?.includes("attachments(count)")) {
+      calls.evidence.push(searchParams);
+      return json(selected.map((row) => {
+        const id = Reflect.get(row, "id");
+        const note = select.includes("search_text") ? { search_text: "Private\n  weekly evidence" } : { id: uuid(40) };
+        return { id, notes: id === trade ? [note] : [], attachments: [{ count: id === trade ? 1 : 0 }] };
+      }));
+    }
+    if (name === "trades" && select === "id" && searchParams.has("or")) return json([]);
     return json(selected);
   });
   server.listen(54321, "127.0.0.1");
   await once(server, "listening");
   return {
     calls,
+    weeklyReview(fallback = false) {
+      fixture.accounts = [...rows.accounts!, { ...rows.accounts![0], id: weekly.second, name: "Second" }];
+      fixture.progress_rules = ["journal-by", "playbook-match", "stop-loss-match", "max-loss-per-trade", "max-loss-per-day", "day-closed"]
+        .map((key) => ({ key, enabled: false, rev: 1, limit_time: null }));
+      fixture.note_folders = [{ id: uuid(39), kind: "trade", default_template_id: null }];
+      fixture.notes = [{ ...base, id: uuid(40), trade_id: trade, folder_id: uuid(39), title: "Evidence", body: {
+        type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Private weekly evidence" }] }],
+      }, favorite: false, trashed_at: null }];
+      fixture.tags = [{ ...base, id: weekly.tag, category_id: "mistakes", value: "Sample mistake", aliases: [] }];
+      const discretionary = uuid(34), ungraded = uuid(35);
+      const other = { ...tradeRow(trade), account_id: weekly.second, r: -1, net: -1000 };
+      trades.push({ ...other, id: weekly.loss }, { ...other, id: weekly.mistake }, { ...other, id: discretionary, discretionary: true }, { ...other, id: ungraded });
+      if (fallback) {
+        trades.push(
+          { ...other, id: weekly.prior, opened_at: "2026-10-25T22:00:00Z", closed_at: "2026-10-26T08:00:00Z" },
+          { ...other, id: weekly.weekend, opened_at: "2026-11-06T16:00:00Z", closed_at: "2026-11-07T01:00:00Z" },
+        );
+      }
+      const movement = fallback ? [weekly.prior, weekly.weekend] : [trade];
+      fixture.trade_tags = [...movement, weekly.mistake, discretionary, ungraded, replayTrade].map((trade_id) => ({ trade_id, tag_id: weekly.tag }));
+      fixture.trade_reviews = trades.filter((t) => t.id !== ungraded).map((t) => {
+        const kept = t.id === weekly.loss;
+        const verdict = t.discretionary ? "discretionary" : kept ? "ok" : "rule-break";
+        const score = { basis: "sections", passed: kept ? 1 : 0, total: 1 };
+        const groups = [{ id: group, graded: true, title: "Sample section", rules: [
+          { id: uuid(10), kind: "check", text: "Sample check", result: kept ? "met" : "missed" },
+        ] }];
+        const snapshot = { schema: 1, groups, score, verdict, model: { id: model, name: "Sample", passMark: 1 }, discretionary: t.discretionary, r: t.r, gradedAt: t.closed_at };
+        return { ...snapshot, snapshot, trade_id: t.id, model_id: model, graded_at: t.closed_at, a_plus: kept, pass_mark: 1, execution_stars: 3 };
+      });
+    },
     addScopedRules() {
       for (const [index, scope] of ["winner", "loser", "breakeven"].entries()) {
         rules.push({ ...rules[0], id: uuid(20 + index), text: `Sample ${scope}`, applies_to: scope });

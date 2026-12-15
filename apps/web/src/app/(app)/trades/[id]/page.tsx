@@ -16,6 +16,7 @@ import { confirmStop, correctStop } from "@/lib/trades/stop-actions";
 import { TradeManage } from "@/components/trade/trade-manage";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { pairLabel } from "@/lib/format";
+import { tradeTab } from "@/lib/review/links";
 
 export async function generateMetadata({ params }: PageProps<"/trades/[id]">): Promise<Metadata> {
   const trade = await loadLiveTrade((await params).id);
@@ -26,20 +27,20 @@ export async function generateMetadata({ params }: PageProps<"/trades/[id]">): P
  * One trade (Phase 4B-iii-b): Stats with hand-entered MAE / MFE, Executions and Running P&L. The
  * frame draws at once; the trade streams in behind a placeholder of its shape.
  */
-export default function TradePageRoute({ params }: PageProps<"/trades/[id]">) {
+export default function TradePageRoute({ params, searchParams }: PageProps<"/trades/[id]">) {
   return (
     <AppShell active="trades" variant="app" collapsed>
       <Suspense fallback={<LiveTradeSkeleton />}>
-        <Trade params={params} />
+        <Trade params={params} searchParams={searchParams} />
       </Suspense>
     </AppShell>
   );
 }
 
-async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }) {
+async function Trade({ params, searchParams }: PageProps<"/trades/[id]">) {
   const id = (await params).id;
   // The note loads beside the trade. It is extra: if it can't be read the trade still shows, without the Notes tab.
-  const [trade, note] = await Promise.all([
+  const [trade, note, query] = await Promise.all([
     loadLiveTrade(id),
     isUuid(id)
       ? loadTradeNote(`/trades/${id}`, id).catch((e: unknown) => {
@@ -48,13 +49,17 @@ async function Trade({ params }: { params: PageProps<"/trades/[id]">["params"] }
           return null;
         })
       : Promise.resolve(null),
+    searchParams,
   ]);
   if (!trade) notFound();
+  const tab = trade.tradeType === "missed" ? "stats" : tradeTab(query.tab);
   // Edit and Remove (audit P0-1): a live or missed trade on an active account, never a backtest one
   // (a session's trades are removed from its list). Edit only for a trade typed by hand.
   const manageable = trade.accountActive && !trade.backtestSessionId && trade.tradeType !== "sample";
   return (
     <LiveTradeBody
+      key={`${trade.id}:${tab}`}
+      defaultTab={tab}
       trade={trade}
       saveExcursion={saveExcursion}
       stopActions={trade.tradeType === "live" ? { confirm: confirmStop, correct: correctStop } : undefined}

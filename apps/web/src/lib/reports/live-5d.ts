@@ -139,7 +139,7 @@ export function breakReason(
  * A recap's Mistakes or Setups category: the active one, else the newest archived one (past trades
  * keep its tags, Q-D), so an archived library never reads as "no mistakes".
  */
-const categoryOf = (library: TagLibrary, kind: "mistakes" | "setups") => library.find((c) => c.kind === kind && !c.archived) ?? [...library].reverse().find((c) => c.kind === kind);
+export const categoryOf = (library: TagLibrary, kind: "mistakes" | "setups") => library.find((c) => c.kind === kind && !c.archived) ?? [...library].reverse().find((c) => c.kind === kind);
 
 const line = (l: GroupLine): RepRecapLine => ({ name: l.name, trades: l.trades, winRatePct: l.winRatePct, avgR: l.avgR });
 

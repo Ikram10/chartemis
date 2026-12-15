@@ -4,59 +4,102 @@ import Link from "next/link";
 import { Plus, Upload } from "lucide-react";
 import { Suspense } from "react";
 import { dateKeyIn, type Insight } from "@chartemis/core";
-import { loadDataset } from "@/lib/analytics/dataset";
+import { JOURNAL_SCOPE, loadDataset } from "@/lib/analytics/dataset";
+import { journalTag } from "@/lib/review/links";
+import { resolveSelection } from "@/lib/accounts/selection";
+import { pageSteps } from "@/lib/steps";
+import { StepsProvider } from "@/components/steps-context";
+import { CurrencyProvider } from "@/components/currency-context";
+import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { LiveFilterBar, LiveFilterChips } from "@/components/filters/live-filter-bar";
 import { insightsByDay } from "@/lib/insights/build";
 import { loadInsights } from "@/lib/insights/live";
-import { AccountControl, UnitControl, WithSteps } from "@/components/accounts/header-controls";
+import { AccountControl, currenciesOf, UnitControl, WithSteps } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { LivePeriodsView, LiveViewTabs, type LiveTradesView } from "@/components/trades/live-periods";
 import { NoTrades } from "@/components/trades/live-trade-table";
 import { buttonVariants } from "@/components/ui/button";
-import { loadTrades, MAX_TRADES_READ } from "@/lib/trades/data";
+import { journalRows, loadTrades, MAX_TRADES_READ } from "@/lib/trades/data";
 import { NoMatches } from "@/components/filters/filter-scope";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { dayKeyOf, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
-import { scopedTrades } from "@/lib/analytics/scope";
+import { scopedJournalTrades, scopedTrades } from "@/lib/analytics/scope";
 import { narrowRows } from "@/lib/analytics/narrow";
 import { unstable_rethrow } from "next/navigation";
-import { asksForFilters, type ParamsInput } from "@/lib/analytics/filter-params";
+import { asksForFilters, buildFilterSpec, type ParamsInput } from "@/lib/analytics/filter-params";
 
 export const TRADES_VIEWS: Readonly<Record<LiveTradesView, string>> = { day: "/trades/day", week: "/trades/week", table: "/trades" };
 
 /** The Trades pages' frame (Phase 4B): header with the view tabs, Import and Add trade; the body streams in. */
-export function TradesFrame({ view, pathname, children }: { view: LiveTradesView; pathname: string; children: React.ReactNode }) {
+interface FrameProps {
+  view: LiveTradesView;
+  pathname: string;
+  searchParams: Promise<ParamsInput>;
+  children: React.ReactNode;
+}
+
+export function TradesFrame(props: FrameProps) {
   return (
     <AppShell active="trades" variant="app">
-      <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Trades"
-          dateRange=""
-          controls={<FilterControls pathname={pathname} />}
-          chips={<FilterChips pathname={pathname} />}
-          account={<AccountControl pathname={pathname} />}
-          viewMode={<UnitControl pathname={pathname} withSteps />}
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <LiveViewTabs view={view} hrefs={TRADES_VIEWS} />
-              <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary" })}>
-                <Upload aria-hidden strokeWidth={1.5} /> Import
-              </Link>
-              <Link href={"/add-trade" as Route} className={buttonVariants()}>
-                <Plus aria-hidden strokeWidth={2} /> Add trade
-              </Link>
-            </div>
-          }
-        />
-        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
-          <WithSteps notice pathname={pathname}>
-            {children}
-          </WithSteps>
-        </Suspense>
-      </div>
+      <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+        <FrameContent {...props} />
+      </Suspense>
     </AppShell>
   );
+}
+
+async function FrameContent({ view, pathname, searchParams, children }: FrameProps) {
+  const journal = journalTag(await searchParams) ? await loadDataset(pathname, JOURNAL_SCOPE) : null;
+  const spec = journal && buildFilterSpec(journal.sources);
+  const steps = journal && pageSteps(journal.trades);
+  const currency = journal && resolveSelection(journal.accounts, "all").currency;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Trades"
+        dateRange=""
+        controls={journal && spec ? <LiveFilterBar spec={spec} today={dateKeyIn(new Date(), journal.timeZone)} /> : <FilterControls pathname={pathname} />}
+        chips={spec ? <LiveFilterChips spec={spec} /> : <FilterChips pathname={pathname} />}
+        account={journal ? <span className="type-label text-muted-foreground">Active live accounts</span> : <AccountControl pathname={pathname} />}
+        viewMode={journal && steps ? <ViewModeSwitch currency={currency} currencies={currenciesOf(journal.accounts)} steps={steps} /> : <UnitControl pathname={pathname} withSteps />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <LiveViewTabs view={view} hrefs={TRADES_VIEWS} />
+            <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary" })}>
+              <Upload aria-hidden strokeWidth={1.5} /> Import
+            </Link>
+            <Link href={"/add-trade" as Route} className={buttonVariants()}>
+              <Plus aria-hidden strokeWidth={2} /> Add trade
+            </Link>
+          </div>
+        }
+      />
+      <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+        {steps ? (
+          <CurrencyProvider value={currency}><StepsProvider value={steps}>{children}</StepsProvider></CurrencyProvider>
+        ) : <WithSteps notice pathname={pathname}>{children}</WithSteps>}
+      </Suspense>
+    </div>
+  );
+}
+
+export async function tradesForView(pathname: string, searchParams: Promise<ParamsInput>) {
+  const params = await searchParams;
+  const tag = journalTag(params);
+  if (!tag) {
+    const data = await loadTrades(pathname);
+    const narrowed = data.trades.length ? await narrowedFor(pathname, data.trades, data.timeZone, searchParams) : { rows: [], scope: null, failed: false };
+    return { ...data, ...narrowed };
+  }
+  const { dataset, trades, range } = await scopedJournalTrades(pathname, params, tag);
+  const { accounts, timeZone, capped } = dataset;
+  const rows = await journalRows(pathname, trades);
+  return {
+    accounts, timeZone, capped, rows, trades: dataset.trades, selection: resolveSelection(accounts, "all"),
+    scope: { label: `${range.label} · Monday to Friday · Active live accounts` }, failed: false,
+  };
 }
 
 /**
@@ -106,16 +149,15 @@ export function FiltersUnavailable() {
 
 /** Day or Week on the selected accounts' trades (newest 500), in the user's zone. */
 export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"; searchParams: Promise<ParamsInput> }) {
-  const { trades: all, capped, accounts, selection, timeZone } = await loadTrades(TRADES_VIEWS[view]);
+  const { trades: all, capped, accounts, selection, timeZone, rows: read, failed, scope } = await tradesForView(TRADES_VIEWS[view], searchParams);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
-  const { rows: read, failed, scope } = await narrowedFor(TRADES_VIEWS[view], all, timeZone, searchParams);
   if (failed) return <FiltersUnavailable />;
   if (!read.length) return <NoMatches />;
   // Past the cap the oldest week read may be missing trades: it is left out, so every week and day
   // shown is whole (server-code-reviewer, 27 Nov).
   const trades = capped ? withoutOldestWeek(read, timeZone) : read;
   const periodAccounts = selection.accounts.map((a) => ({ id: a.id, currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance }));
-  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, trades) : undefined;
+  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, trades, Boolean(journalTag(await searchParams))) : undefined;
   return (
     <LivePeriodsView
       view={view}
@@ -137,9 +179,9 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
 }
 
 /** The day cards' insights (5E-ii), by close day; none when they can't be worked out (the cards show without them). */
-async function dayInsights(pathname: string, rows: readonly TradeListRow[]): Promise<Record<string, Insight[]> | undefined> {
+async function dayInsights(pathname: string, rows: readonly TradeListRow[], journal: boolean): Promise<Record<string, Insight[]> | undefined> {
   try {
-    const dataset = await loadDataset(pathname);
+    const dataset = await loadDataset(pathname, journal ? JOURNAL_SCOPE : undefined);
     const ids = new Set(rows.map((r) => r.id));
     const shown = dataset.trades.filter((t) => ids.has(t.id));
     const insights = await loadInsights(pathname, dataset, shown);
