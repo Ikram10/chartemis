@@ -11,6 +11,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { UNREADABLE } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/trades/input";
+import { isBacktestType } from "@/lib/accounts/selection";
 import { parseDraft, type DraftConflict } from "./server-drafts";
 
 export type DraftSyncResult =
@@ -63,22 +64,33 @@ export async function deleteGradingDraft(tradeId: unknown, rev: unknown): Promis
 const DRAFT_STATUS_MAX = 200;
 
 /**
- * Which of these trades still exist (yours, removed or not), and which have a draft on the server: read only, for
- * pruning this browser's copies of drafts that were saved or discarded on another device (#200 review).
- * Null when it couldn't be read, so nothing is pruned on a guess.
+ * Where each of these trades stands, read only, for pruning this browser's copies of drafts that were
+ * saved or discarded on another device (#200 review). Null when it couldn't be read, so nothing is
+ * pruned on a guess.
+ * - `open`: yours, not removed, on a live account and in no backtest session: the drafts server sync covers.
+ * - `kept`: yours but removed (it can be restored), backtest, or on an account whose type can't be read
+ *   (fails closed): its draft is never pruned.
+ * - anything else is gone or not yours.
+ * - `drafted`: trades with a draft on the server.
  */
-export async function draftStatus(tradeIds: unknown): Promise<{ readonly open: string[]; readonly drafted: string[] } | null> {
-  // `open`: your trades that still exist, removed ones included (a removed trade can be restored).
+export async function draftStatus(tradeIds: unknown): Promise<{ readonly open: string[]; readonly kept: string[]; readonly drafted: string[] } | null> {
   await requireUser("/grade");
   if (!Array.isArray(tradeIds)) return null;
   const ids = [...new Set(tradeIds.filter(isUuid))].slice(0, DRAFT_STATUS_MAX);
-  if (!ids.length) return { open: [], drafted: [] };
+  if (!ids.length) return { open: [], kept: [], drafted: [] };
   const supabase = await createClient();
-  // RLS keeps both reads to your own rows: a trade that isn't yours reads as gone.
+  // RLS keeps every read to your own rows: a trade that isn't yours reads as gone.
   const [trades, drafts] = await Promise.all([
-    supabase.from("trades").select("id").in("id", ids),
+    supabase.from("trades").select("id, archived_at, backtest_session_id, accounts(account_types(is_backtest, category))").in("id", ids),
     supabase.from("grading_drafts").select("trade_id").in("trade_id", ids),
   ]);
   if (trades.error || drafts.error || !trades.data || !drafts.data) return null;
-  return { open: trades.data.map((t) => t.id), drafted: drafts.data.map((d) => d.trade_id) };
+  const open: string[] = [];
+  const kept: string[] = [];
+  for (const t of trades.data) {
+    const type = t.accounts?.account_types;
+    const live = !!type && !isBacktestType({ isBacktest: type.is_backtest, category: type.category });
+    (t.archived_at === null && t.backtest_session_id === null && live ? open : kept).push(t.id);
+  }
+  return { open, kept, drafted: drafts.data.map((d) => d.trade_id) };
 }

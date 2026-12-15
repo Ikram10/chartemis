@@ -70,13 +70,16 @@ describe("reconcile", () => {
 });
 
 describe("settledCarried: other pages' drafts settled elsewhere (#200 review)", () => {
-  const status = { open: ["a", "b", "c"], drafted: ["b"] };
-  const checked = new Set(["a", "b", "c", "d"]);
+  const status = { open: ["a", "b", "c"], kept: ["r"], drafted: ["b"] };
+  const checked = new Set(["a", "b", "c", "d", "r"]);
   it("drops a synced draft the server no longer holds, and any draft on a trade that is gone", () => {
     expect(settledCarried({ a: 3, b: 5, c: 0, d: 0 }, status, checked)).toEqual(["a", "d"]);
   });
   it("keeps a draft that never reached the server on an open trade, and one still on the server", () => {
     expect(settledCarried({ b: 5, c: 0 }, status, checked)).toEqual([]);
+  });
+  it("keeps a removed or backtest trade's draft, even synced with no server copy", () => {
+    expect(settledCarried({ r: 4 }, status, checked)).toEqual([]);
   });
   it("leaves alone what the server didn't read", () => {
     expect(settledCarried({ a: 3, e: 2 }, status, checked)).toEqual(["a"]);

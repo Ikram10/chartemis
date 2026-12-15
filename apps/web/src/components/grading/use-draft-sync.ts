@@ -28,11 +28,16 @@ export interface StoredDraftsRef {
  * panel asks about (`DraftConflictNote`); nothing is pushed for that trade until it is answered.
  * A draft dropped here (Discard) is dropped on the server; a saved grade ends it there through 0038's trigger.
  */
-export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Record<string, ServerDraft>> | null, stored?: StoredDraftsRef) {
+export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Record<string, ServerDraft>> | null, stored?: StoredDraftsRef, serverSync = true) {
   // Reconciled once per mount: a refreshed page brings a new object, possibly older than a push in flight.
   const first = useRef(serverDrafts);
   const storedRef = useRef(stored);
-  useEffect(() => startDraftSync(useGrading, first.current, storedRef.current), [useGrading]);
+  const syncRef = useRef(serverSync);
+  useEffect(() => {
+    if (syncRef.current) return startDraftSync(useGrading, first.current, storedRef.current);
+    // Backtest pages keep drafts in this browser only: server sync covers live trades (#205 review).
+    void useGrading.persist?.rehydrate();
+  }, [useGrading]);
 }
 
 /**
@@ -67,12 +72,15 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     if (!result || (!result.ok && "message" in result)) {
       // Offline: the online listener sends it. A refusal won't pass as it is: it waits for the next change.
       if (!navigator.onLine || (result && !result.retry)) return;
+      // A newer edit, reconnect or tab return scheduled its own push while this one was in flight: that
+      // one stands, and this stale failure charges nothing (#205 review).
+      if (timers.has(slug)) return;
       const attempt = (failures.get(slug) ?? 0) + 1;
       if (attempt > RETRY_LIMIT) return;
       failures.set(slug, attempt);
       return schedule(slug, retryDelay(attempt));
     }
-    failures.delete(slug);
+    if (!timers.has(slug)) failures.delete(slug);
     const now = useGrading.getState();
     // Graded or discarded while the push was in flight: the trigger or the delete ran first, so end the
     // draft this push just wrote, on its own rev.
@@ -116,9 +124,10 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     const status = await draftStatus(ids).catch(() => null);
     if (!live || !status) return;
     // Only what the server read (it reads at most 200 at once); the rest wait for the next load.
-    // Decided on the snapshot taken before the read: a draft another tab synced meanwhile is kept.
     const checked = new Set(ids.slice(0, 200));
-    dropStoredDrafts(key, Object.fromEntries(settledCarried(carried, status, checked).map((slug) => [slug, carried[slug]!])));
+    // Each is dropped only if storage still holds that exact draft and rev: one another tab edited meanwhile stays.
+    const revs = Object.fromEntries(Object.entries(carried).map(([slug, c]) => [slug, c.rev]));
+    dropStoredDrafts(key, Object.fromEntries(settledCarried(revs, status, checked).map((slug) => [slug, carried[slug]!])));
   };
 
   void (async () => {

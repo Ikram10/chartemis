@@ -108,19 +108,21 @@ export function reconcile(
 /**
  * Which of this browser's carried drafts (trades outside the page, with their last synced rev) were
  * settled elsewhere, by the same rule `reconcile` applies on the page (#200 review):
- * - the trade is gone or not yours: it can't be graded, so its draft goes (a removed trade keeps it, as it can be restored);
- * - the draft had reached the server and the server no longer holds one: it was saved (0038's trigger)
- *   or discarded on another device, so this copy goes.
- * A draft that never reached the server (rev 0) on an open trade is kept, as are drafts the server still holds.
+ * - the trade is gone or not yours: it can't be graded, so its draft goes;
+ * - a live trade whose draft had reached the server (rev > 0), where the server no longer holds one:
+ *   it was saved (0038's trigger) or discarded on another device, so this copy goes.
+ * Kept: a removed trade's draft (it can be restored), a backtest trade's (server sync never covers it),
+ * a draft that never reached the server, one the server still holds, and anything the server didn't read.
  */
 export function settledCarried(
   carried: Readonly<Record<string, number>>,
-  status: { readonly open: readonly string[]; readonly drafted: readonly string[] },
+  status: { readonly open: readonly string[]; readonly kept: readonly string[]; readonly drafted: readonly string[] },
   checked: ReadonlySet<string>,
 ): string[] {
   const open = new Set(status.open);
+  const kept = new Set(status.kept);
   const drafted = new Set(status.drafted);
   return Object.entries(carried)
-    .filter(([slug, rev]) => checked.has(slug) && (!open.has(slug) || (rev > 0 && !drafted.has(slug))))
+    .filter(([slug, rev]) => checked.has(slug) && !kept.has(slug) && (!open.has(slug) || (rev > 0 && !drafted.has(slug))))
     .map(([slug]) => slug);
 }

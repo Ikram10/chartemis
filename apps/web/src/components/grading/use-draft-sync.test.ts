@@ -136,6 +136,24 @@ describe("retrying a failed draft push (#200 review)", () => {
     stop();
   });
 
+  it("never lets a stale in-flight failure replace the timer of a newer edit, nor charge its budget", async () => {
+    let fail!: (v: unknown) => void;
+    actions.saveGradingDraft.mockImplementationOnce(() => new Promise((r) => { fail = r; })).mockResolvedValue({ ok: true, rev: 8 });
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+    edit(g, 5); // a newer edit while the first push is in flight: its push is due 1.2 s later
+    await vi.advanceTimersByTimeAsync(500);
+    fail(AGAIN); // the old push fails now
+    await vi.advanceTimersByTimeAsync(700);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(2);
+    expect(actions.saveGradingDraft.mock.calls[1]![2]).toMatchObject({ executionStars: 5 });
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("stops retrying once the page is left", async () => {
     actions.saveGradingDraft.mockResolvedValue(AGAIN);
     const { g, stop } = await synced();
@@ -165,7 +183,7 @@ describe("pruning drafts settled on another device (#200 review)", () => {
     // 1: synced, then saved elsewhere (no server draft). 2: synced, still on the server. 3: never sent.
     // 4: trade gone. 5: lab slug, never checked.
     seed({ [id(1)]: 3, [id(2)]: 5, [id(3)]: undefined, [id(4)]: 0, "12-oct": 1 });
-    actions.draftStatus.mockResolvedValue({ open: [id(1), id(2), id(3)], drafted: [id(2)] });
+    actions.draftStatus.mockResolvedValue({ open: [id(1), id(2), id(3)], kept: [], drafted: [id(2)] });
     const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
     await vi.advanceTimersByTimeAsync(0);
     expect(actions.draftStatus).toHaveBeenCalledWith([id(1), id(2), id(3), id(4)]);
@@ -178,8 +196,31 @@ describe("pruning drafts settled on another device (#200 review)", () => {
     seed({ [id(1)]: 3 });
     actions.draftStatus.mockImplementation(async () => {
       seed({ [id(1)]: 6 });
-      return { open: [id(1)], drafted: [] };
+      return { open: [id(1)], kept: [], drafted: [] };
     });
+    const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left()).toEqual([id(1)]);
+    stop();
+  });
+
+  it("keeps a draft another tab edited (same rev) while the status was being read", async () => {
+    seed({ [id(1)]: 3 });
+    actions.draftStatus.mockImplementation(async () => {
+      const stored = JSON.parse(storage.get(KEY)!);
+      stored.state.drafts[id(1)] = { ...draft, executionStars: 5 };
+      storage.set(KEY, JSON.stringify(stored));
+      return { open: [id(1)], kept: [], drafted: [] };
+    });
+    const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left()).toEqual([id(1)]);
+    stop();
+  });
+
+  it("keeps a removed or backtest trade's draft, even synced with no server copy", async () => {
+    seed({ [id(1)]: 3 });
+    actions.draftStatus.mockResolvedValue({ open: [], kept: [id(1)], drafted: [] });
     const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
     await vi.advanceTimersByTimeAsync(0);
     expect(left()).toEqual([id(1)]);

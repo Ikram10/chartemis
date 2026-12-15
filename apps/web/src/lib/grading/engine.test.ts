@@ -219,6 +219,27 @@ describe("draft conflict resolution preserves saved GradeSnapshot immutably (#17
     expect((await tab("19-nov")).getState().drafts).toEqual({});
   });
 
+  it("two tabs on the same page never write a stale copy over each other's newer edit (#205 review)", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]!, "12-oct": LAB_SOURCE.trades["12-oct"]! }, queue: ["19-nov", "12-oct"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 4 }));
+    // Tab B edits a different trade; its stale (empty) copy of 19-nov must not overwrite A's edit.
+    b.getState().change("12-oct", (d) => ({ ...d, stopText: "1.08" }));
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(4);
+    expect(reopened.getState().drafts["12-oct"]?.stopText).toBe("1.08");
+    // A later edit in A on 19-nov still wins, and leaves B's 12-oct draft alone.
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 2 }));
+    const again = await tab();
+    expect(again.getState().drafts["19-nov"]?.executionStars).toBe(2);
+    expect(again.getState().drafts["12-oct"]?.stopText).toBe("1.08");
+  });
+
   it.each(["useTheirs", "keepMine"] as const)("persists only the chosen draft after %s when the other device finished", async (choice) => {
     const slug = "19-nov";
     const src = { ...LAB_SOURCE, queue: [slug] };

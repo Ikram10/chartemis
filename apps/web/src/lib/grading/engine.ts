@@ -483,24 +483,43 @@ export type GradingStore = UseBoundStore<StoreApi<GradingState>> & {
 
 type StoredDrafts = Pick<GradingState, "drafts" | "draftRevs">;
 
+/** What this tab last read from or wrote to storage for its own trades (by reference). */
+interface SeenDrafts {
+  drafts: Record<string, GradeDraft | undefined>;
+  revs: Record<string, number | undefined>;
+}
+
 // Live and session pages share the user's existing storage format. Each may replace only
 // its own trades. Read at write time so an open replay tab can't erase newer offline edits.
-function draftsForStorage(key: string, trades: GradingSource["trades"], state: GradingState): StoredDrafts {
+// A trade this tab hasn't changed since it last read or wrote it keeps what storage holds now, so two
+// tabs showing the same trade never write a stale copy over each other's newer edit (#205 review).
+function draftsForStorage(key: string, trades: GradingSource["trades"], state: GradingState, seen: SeenDrafts): StoredDrafts {
   const drafts = { ...state.drafts };
   const draftRevs = { ...state.draftRevs };
+  let previous: { version: number; state: StoredDrafts } | null = null;
   try {
     const raw = localStorage.getItem(key);
-    const previous = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
-    if (previous?.version === 1) {
-      for (const [slug, draft] of Object.entries(previous.state.drafts)) {
-        if (Object.hasOwn(trades, slug)) continue;
-        drafts[slug] = draft;
-        const rev = previous.state.draftRevs?.[slug];
-        if (rev !== undefined) draftRevs[slug] = rev;
-      }
-    }
+    previous = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
   } catch {
     // A damaged entry must not prevent the next valid edit from being stored.
+  }
+  const before = previous?.version === 1 ? previous.state : null;
+  for (const slug of new Set([...Object.keys(before?.drafts ?? {}), ...Object.keys(drafts)])) {
+    const mine = Object.hasOwn(trades, slug);
+    const unchanged = state.drafts[slug] === seen.drafts[slug] && state.draftRevs[slug] === seen.revs[slug];
+    if (mine && !unchanged) continue;
+    // Another page's trade, or one of ours this tab left alone: storage's copy stands.
+    delete drafts[slug];
+    delete draftRevs[slug];
+    const draft = before?.drafts?.[slug];
+    if (draft === undefined) continue;
+    drafts[slug] = draft;
+    const rev = before?.draftRevs?.[slug];
+    if (rev !== undefined) draftRevs[slug] = rev;
+  }
+  for (const slug of Object.keys(trades)) {
+    seen.drafts[slug] = state.drafts[slug];
+    seen.revs[slug] = state.draftRevs[slug];
   }
   return { drafts, draftRevs };
 }
@@ -510,8 +529,14 @@ function draftsForStorage(key: string, trades: GradingSource["trades"], state: G
  * last synced at (0 = never reached the server). Kept for the page that grades them (`draftsForStorage`),
  * and checked against the server so drafts settled on another device don't linger (#200 review).
  */
-export function carriedDrafts(key: string, trades: GradingSource["trades"]): Record<string, number> {
-  const out: Record<string, number> = {};
+export interface CarriedDraft {
+  readonly rev: number;
+  /** The stored draft as JSON, so a prune can tell a copy edited since from the one it judged. */
+  readonly body: string;
+}
+
+export function carriedDrafts(key: string, trades: GradingSource["trades"]): Record<string, CarriedDraft> {
+  const out: Record<string, CarriedDraft> = {};
   try {
     const raw = localStorage.getItem(key);
     const stored = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
@@ -519,7 +544,7 @@ export function carriedDrafts(key: string, trades: GradingSource["trades"]): Rec
     for (const slug of Object.keys(stored.state.drafts ?? {})) {
       if (Object.hasOwn(trades, slug)) continue;
       const rev = stored.state.draftRevs?.[slug];
-      out[slug] = Number.isInteger(rev) && rev! > 0 ? rev! : 0;
+      out[slug] = { rev: Number.isInteger(rev) && rev! > 0 ? rev! : 0, body: JSON.stringify(stored.state.drafts[slug]) };
     }
   } catch {
     // Unreadable storage: nothing to prune.
@@ -529,10 +554,10 @@ export function carriedDrafts(key: string, trades: GradingSource["trades"]): Rec
 
 /**
  * Removes these trades' drafts from this browser's stored copy, leaving every other draft as it is.
- * `slugs`: each with the rev it had when the decision was made; one another tab has synced since
- * (a different rev now) is kept.
+ * `slugs`: each as it was stored when the decision was made; one another tab has edited or synced since
+ * (a different draft or rev now) is kept (#205 review).
  */
-export function dropStoredDrafts(key: string, slugs: Readonly<Record<string, number>>): void {
+export function dropStoredDrafts(key: string, slugs: Readonly<Record<string, CarriedDraft>>): void {
   if (!Object.keys(slugs).length) return;
   try {
     const raw = localStorage.getItem(key);
@@ -542,7 +567,7 @@ export function dropStoredDrafts(key: string, slugs: Readonly<Record<string, num
     const draftRevs = { ...stored.state.draftRevs };
     for (const [slug, was] of Object.entries(slugs)) {
       const rev = draftRevs[slug];
-      if ((Number.isInteger(rev) && rev! > 0 ? rev! : 0) !== was) continue;
+      if ((Number.isInteger(rev) && rev! > 0 ? rev! : 0) !== was.rev || JSON.stringify(drafts[slug]) !== was.body) continue;
       delete drafts[slug];
       delete draftRevs[slug];
     }
@@ -765,13 +790,14 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
   // Only the drafts are kept in this browser; saved grades come back from the server. Restored after
   // the page hydrates (the provider calls rehydrate), so the server's HTML and the first render match;
   // only the current population enters the store or syncs to the server.
+  const seen: SeenDrafts = { drafts: {}, revs: {} };
   return create<GradingState>()(
     persist((set, get) => body(set, get), {
       name: key,
       version: 1,
       storage: createJSONStorage<StoredDrafts>(() => localStorage),
       skipHydration: true,
-      partialize: (s) => draftsForStorage(key, src.trades, s),
+      partialize: (s) => draftsForStorage(key, src.trades, s, seen),
       merge: (persisted, current) => {
         const p = persisted as Partial<StoredDrafts> | undefined;
         const kept: Record<string, GradeDraft> = {};
@@ -781,6 +807,11 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
           if (draft) kept[slug] = draft;
         }
         const revs = Object.fromEntries(Object.entries(p?.draftRevs ?? {}).filter(([slug, rev]) => Object.hasOwn(kept, slug) && Number.isInteger(rev) && rev >= 0));
+        // What this tab now holds is what it read: until it changes one, storage's copy stands.
+        for (const slug of Object.keys(src.trades)) {
+          seen.drafts[slug] = kept[slug];
+          seen.revs[slug] = revs[slug];
+        }
         return { ...current, drafts: kept, draftRevs: revs };
       },
     }),

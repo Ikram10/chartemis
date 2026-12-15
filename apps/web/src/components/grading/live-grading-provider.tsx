@@ -56,6 +56,8 @@ export function LiveGradingProvider({
     };
   });
   // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).
-  useDraftSync(value.useGrading, data.serverDrafts, { key: data.draftKey, trades: value.src.trades });
+  // Server sync and pruning cover live trades only: a backtest session's grading (`back`) keeps its
+  // drafts in this browser and never touches other pages' copies (#205 review).
+  useDraftSync(value.useGrading, back ? null : data.serverDrafts, back ? undefined : { key: data.draftKey, trades: value.src.trades }, !back);
   return <GradingProvider value={value}>{children}</GradingProvider>;
 }
