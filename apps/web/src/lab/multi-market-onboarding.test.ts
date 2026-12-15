@@ -3,6 +3,18 @@ import { verifyContractAndR } from "@/components/trading-settings/contract-check
 import { MARKET_ONBOARDING_FIXTURES, ONBOARDING_PLATFORMS } from "./multi-market-onboarding";
 
 describe("multi-market onboarding & contract verification (#177)", () => {
+  it("checks live gross without a stop but only previews net R once risk is known", () => {
+    const input = {
+      instrument: MARKET_ONBOARDING_FIXTURES.find((f) => f.id === "eurusd")!.instrument,
+      accountCurrency: "GBP", conversionRate: 0.8, context: "live", direction: "long",
+      entry: 1.1, exit: 1.101, size: 1, expectedGross: 80, commission: 3, swap: 1,
+    } as const;
+    const preview = verifyContractAndR({ ...input, stop: null });
+    expect(preview.check).toEqual({ kind: "match", gross: 80 });
+    expect(preview).toMatchObject({ net: 76, netR: null, rStatus: "no-stop" });
+    expect(verifyContractAndR({ ...input, stop: 1.099 }).netR).toBeCloseTo(0.95);
+  });
+
   it("verifies EUR/USD FX match and computes net R via core importPayload", () => {
     const fx = MARKET_ONBOARDING_FIXTURES.find((f) => f.id === "eurusd")!;
     const out = verifyContractAndR({

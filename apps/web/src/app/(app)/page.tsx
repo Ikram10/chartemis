@@ -268,7 +268,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
 async function Setup() {
   const progress = await loadSetupProgress("/");
   return progress && showGettingStarted(progress.steps, progress.dismissed) ? (
-    <GettingStarted steps={progress.steps} setupHref="/models" onDismiss={dismissGettingStarted} onApplySetup={applyOnboardingSetup} />
+    <GettingStarted steps={progress.steps} setupHref="/models" onDismiss={dismissGettingStarted} onApplySetup={applyOnboardingSetup} showMarketDetails />
   ) : null;
 }
 

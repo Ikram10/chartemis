@@ -12,7 +12,7 @@ export default function InstrumentsSettingsRoute() {
     <SettingsFrame active="instruments" title="Instruments" description="What you trade, with each pip size and pip value." hideViewMode wide variant="app">
       <Suspense fallback={<AppSettingsSkeleton label="Loading your instruments…" />}>
         <AppSettings pathname="/settings/instruments">
-          <InstrumentsSettingsPage />
+          <InstrumentsSettingsPage showContractCheck />
         </AppSettings>
       </Suspense>
     </SettingsFrame>

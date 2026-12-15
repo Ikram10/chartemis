@@ -109,6 +109,8 @@ export async function gradingServer() {
       const value = Reflect.get(row, key);
       return value === undefined || !filter || !/^(eq\.|in\.)/.test(filter) || filter.includes(String(value));
     }));
+    // Getting started requests exact counts without downloading the rows.
+    if (req.method === "HEAD") res.setHeader("Content-Range", `*/${selected.length}`);
     const select = searchParams.get("select");
     if (name === "trades" && select?.includes("attachments(count)")) {
       calls.evidence.push(searchParams);
@@ -160,6 +162,11 @@ export async function gradingServer() {
       for (const [index, scope] of ["winner", "loser", "breakeven"].entries()) {
         rules.push({ ...rules[0], id: uuid(20 + index), text: `Sample ${scope}`, applies_to: scope });
       }
+    },
+    onboarding() {
+      // Instruments saved first, no trading settings yet, and only a replay trade.
+      fixture.trading_settings = [{ rev: 0, instruments_rev: 1 }];
+      trades.splice(0, 1);
     },
     emptySession: () => trades.splice(1),
     close: async () => {

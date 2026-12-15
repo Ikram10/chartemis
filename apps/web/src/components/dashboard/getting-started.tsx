@@ -74,7 +74,7 @@ export function GettingStarted({
   onDismiss: () => Promise<unknown> | void;
   /** Optional server action to apply a starter setup in one click (live Dashboard). */
   onApplySetup?: (key: SetupKey) => Promise<{ readonly ok: true; readonly nextHref: Route } | { readonly ok: false; readonly message: string }>;
-  /** Lab-only preview flag for multi-market onboarding metadata (#177). */
+  /** Include market details and the link to verify a broker contract. */
   showMarketDetails?: boolean;
 }) {
   const router = useRouter();
