@@ -216,6 +216,53 @@ describe("retrying a failed draft push (#200 review)", () => {
       stop();
     });
 
+    it("a push that lands after the refused discard sends no delete; reload keeps B's edit; Keep this one then ends it on that rev", async () => {
+      let answer!: (v: unknown) => void;
+      actions.saveGradingDraft.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+      const { a, stop } = await start();
+      a.getState().change(SLUG, (d) => ({ ...d, executionStars: 3 }));
+      await vi.advanceTimersByTimeAsync(1_200); // A's push is in flight
+      expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+      const b = createGrading(src, { persistKey: KEY });
+      await b.persist!.rehydrate();
+      b.getState().change(SLUG, (d) => ({ ...d, executionStars: 5 })); // B stores a newer edit
+      a.getState().discard(SLUG); // A discards its stale copy: refused
+      await vi.advanceTimersByTimeAsync(0);
+      expect(a.getState().conflicts[SLUG]).toMatchObject({ local: true });
+      const sentBody = actions.saveGradingDraft.mock.calls[0]![2];
+      answer({ ok: true, rev: 6 }); // A's push lands
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(actions.deleteGradingDraft).not.toHaveBeenCalled();
+      // Reload against the server (A's pushed body at rev 6): B's edit is kept, and the choice offered.
+      const reload = createGrading(src, { persistKey: KEY });
+      await reload.persist!.rehydrate();
+      reload.getState().syncFromServer({ [SLUG]: { body: sentBody, rev: 6 } });
+      expect(reload.getState().drafts[SLUG]?.executionStars).toBe(5);
+      // In A, "Keep this one" (the discard) ends the server draft on the rev A's push got back.
+      a.getState().keepMine(SLUG);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(actions.deleteGradingDraft).toHaveBeenCalledTimes(1);
+      expect(actions.deleteGradingDraft).toHaveBeenCalledWith(SLUG, 6);
+      stop();
+    });
+
+    it("'Use the other tab's' sends that draft, since it may never have reached the server", async () => {
+      actions.saveGradingDraft.mockResolvedValue({ ok: true, rev: 6 });
+      const { a, stop } = await start();
+      const b = createGrading(src, { persistKey: KEY });
+      await b.persist!.rehydrate();
+      b.getState().change(SLUG, (d) => ({ ...d, executionStars: 5 })); // B edits, then closes before pushing
+      a.getState().change(SLUG, (d) => ({ ...d, executionStars: 1 })); // A's stale edit: refused
+      await vi.advanceTimersByTimeAsync(0);
+      expect(a.getState().conflicts[SLUG]).toMatchObject({ local: true });
+      a.getState().useTheirs(SLUG);
+      await vi.advanceTimersByTimeAsync(1_200);
+      expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+      expect(actions.saveGradingDraft.mock.calls[0]![1]).toBe(5);
+      expect(actions.saveGradingDraft.mock.calls[0]![2]).toMatchObject({ executionStars: 5 });
+      stop();
+    });
+
     it("an ordinary discard still deletes the server draft once", async () => {
       const { a, stop } = await start();
       a.getState().discard(SLUG);

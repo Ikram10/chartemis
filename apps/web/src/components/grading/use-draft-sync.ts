@@ -58,6 +58,8 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
   /** The draft each trade last matched on the server, so an unchanged draft is never sent again. */
   const sent = new Map<string, string>();
   const pushing = new Set<string>();
+  /** The newest rev this tab's own pushes got back from the server, per trade. */
+  const serverRev = new Map<string, number>();
   let unsubscribe: (() => void) | undefined;
 
   const push = async (slug: string) => {
@@ -88,10 +90,16 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     }
     if (!timers.has(slug)) failures.delete(slug);
     const now = useGrading.getState();
-    // Graded or discarded while the push was in flight: the trigger or the delete ran first, so end the
-    // draft this push just wrote, on its own rev.
-    if (now.saved[slug] !== savedBefore || !now.drafts[slug]) {
+    if (result.ok) serverRev.set(slug, result.rev);
+    // Graded while the push was in flight: the trigger ran first, so end the draft this push just wrote.
+    if (now.saved[slug] !== savedBefore) {
       if (result.ok) void deleteGradingDraft(slug, result.rev).catch(() => {});
+      return;
+    }
+    // Discarded while in flight: end it on this push's rev, through the same guard as any discard, so a
+    // discard refused by another tab's newer draft never deletes the server copy (#205 review).
+    if (!now.drafts[slug]) {
+      if (result.ok) discardOnServer(slug, result.rev);
       return;
     }
     // Replaced by another tab's copy while in flight: this rev and answer belong to the body sent, not to
@@ -172,8 +180,9 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
       for (const [slug, draft] of Object.entries(next.drafts)) {
         if (draft === prev.drafts[slug] && !(prev.conflicts[slug] && !next.conflicts[slug])) continue;
         if (next.conflicts[slug]) continue;
-        // Took the other device's draft: it is what the server holds.
-        if (prev.conflicts[slug] && next.draftRevs[slug] === prev.conflicts[slug].rev && draft !== prev.drafts[slug]) {
+        // Took the other device's draft: it is what the server holds. Not another tab's: that one may
+        // never have reached the server, so it is sent like any new draft (#205 review).
+        if (prev.conflicts[slug] && !prev.conflicts[slug].local && next.draftRevs[slug] === prev.conflicts[slug].rev && draft !== prev.drafts[slug]) {
           sent.set(slug, draftKey(draft));
           continue;
         }
@@ -196,7 +205,8 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
       // "Keep this one" on a discard that met another tab's newer draft: now the discard stands.
       for (const [slug, c] of Object.entries(prev.conflicts)) {
         if (!c.local || next.conflicts[slug] || slug in next.drafts || next.saved[slug] !== prev.saved[slug]) continue;
-        const rev = next.draftRevs[slug];
+        // On the newest rev known here: a push of this tab's may have landed while the choice was open.
+        const rev = Math.max(next.draftRevs[slug] ?? 0, serverRev.get(slug) ?? 0);
         if (rev) discardOnServer(slug, rev);
       }
     });
