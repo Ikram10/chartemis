@@ -536,6 +536,11 @@ Entries from 14 Nov to 30 Nov 2026 (Phases 1 to 5D) are in [the handoff archive]
 - **Still open in the waves:** N05 #180 (trace rule and mistake costs to their trades) and N06 #181 (resume an interrupted replay). Tickets #170, #171, #173–#179 and #182 are still open on GitHub though their PRs merged.
 - **Follow-ups from the #200 review (minor):** the Drop / Keep snapshot test runs only at 375px Midnight; a draft push that fails while online isn't retried until the next edit or reload; drafts for trades graded elsewhere are never cleared from this browser's storage.
 
+## Post-Wave-5 polish (15 Dec 2026; Option B, Ikram's pick on a decision card)
+- **Ikram chose Option B (15 Dec)** over starting V2 AI: the #200 draft-sync follow-ups, then N05 #180 (evidence drill-down) and N06 #181 (replay bookmark). Claude Code takes over both tickets from Neon (Codex and Gemini near quota).
+- **B1, PR #205** (`claude/post-wave5-polish`, no migration): a failed online draft push retries with backoff (2 s doubling to 60 s, 6 times); this browser's drafts for other pages are pruned once the server shows them saved or discarded elsewhere, or the trade gone (`draftStatus`, ids only).
+- **B2, proposals** (`claude/n05-n06-proposal`, docs only): `docs/design/evidence-drilldown.md` (decisions E1–E4, no migration) and `docs/design/replay-bookmark.md` (R1–R5; server storage would be migration 0040, reserved). No lab work before Ikram's decisions.
+
 ## Next actions, in order
 000. **Trader review waves (15 Dec).** #183–#200 merged, no migration; both databases still at 0039. Next: close the merged tickets, N05 #180 and N06 #181, a real-account smoke test of #197–#200, then triage #122 (page titles; overlaps #198 and #199).
 00. **Codex trader review (12 Dec).** #149 through #156 merged. Both databases are at 0039. Staging retains the original 0037 history entry and the reconciled stop confirmation function. Production received revised 0037 directly.

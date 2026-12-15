@@ -57,8 +57,9 @@ Enter or Space on the figure opens the sheet with focus on its title. Esc, ✕ o
 
 ## 3. Data (no migration)
 
+- **Which trades make up a rule cost.** `ruleStats` returns counts and averages per rule, not trade lists, so `lib/evidence/evidence.ts` rebuilds the kept and missed groups from the analytics trades (rule results from each snapshot, trades with R as graded, discretionary left out) and is tested equal to `ruleStats`' figure for every rule on the fixture month (§6). Mistake evidence rebuilds its groups the same way and is tested equal to `tagReport`'s `costR`, `cleanAvgR` and `cleanTrades`.
 - **Missed rules per trade** come from each grade's stored snapshot, which the analytics dataset already reads (`lib/analytics/dataset.ts`, `groups:snapshot->groups`). A new `missedRuleIds` field on the app's analytics trade is filled from it on read. Saved grades are never rewritten; a retired or reworded rule keeps its stable id and its last text (Q-D).
-- **Discretionary trades** stay out of rule evidence, as the Models report leaves them out (Q140). Mistake evidence follows the Mistakes report, which counts every graded trade carrying the tag.
+- **Discretionary trades** stay out of rule evidence, as the Models report leaves them out (Q140). Mistake evidence follows the Mistakes report it explains, on the header's filters (Discretionary included unless the header's Discretionary filter says otherwise). "Open in Trades" carries the same filters, so the table lists exactly the sheet's trades. (The weekly review's link sets `disc=exclude` because its recap does; it is unchanged.)
 - **Live only.** The evidence reads the same live dataset as the figure it explains (guardrail 7); backtest accounts never enter it.
 - The trade list and the overlap come from the trades already loaded for the page. Only the screenshot counts are a new read, on open, for at most the listed trades.
 
@@ -66,7 +67,7 @@ Enter or Space on the figure opens the sheet with focus on its title. Esc, ✕ o
 
 | # | Question | Options | Recommended |
 |---|---|---|---|
-| **E1** | Where does the evidence open? | **A** a side sheet over the page (two interactions, keeps your place) · **B** go straight to the Trades table filtered | **A**, with "Open in Trades" inside it |
+| **E1** | Where does the evidence open? | **A** a side sheet over the page (two interactions, keeps your place) · **B** go straight to the Trades table filtered | **A**, with "Open in Trades" inside it. Either way, rules need the new `rule_missed=` filter (built in the lab PR); mistakes use the existing `tag=` |
 | **E2** | How many trades does the sheet list? | **A** all of them, newest first, 25 then "Show all" · **B** the five worst by R | **A**: it's evidence, not a highlight |
 | **E3** | Overlap: counts only, or their R too? | **A** counts only · **B** counts and each overlap's net R | **A**: R beside overlaps reads as an additive estimate, which the review rules out |
 | **E4** | Backtest Stats' rule costs in this slice? | **A** live screens only, backtest later · **B** both now | **A**: backtest Stats has its own rule table; one slice per dataset keeps live and backtest apart |

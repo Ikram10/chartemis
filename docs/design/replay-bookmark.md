@@ -60,7 +60,7 @@ It doesn't touch `backtest_sessions` itself, so a bookmark save never bumps the 
 - `apps/web/src/components/backtest/bookmark-strip.tsx`, `bookmark-form.tsx`
 - `components/backtest/entry-row.tsx` (accept a resume: date, time, symbol; focus Entry), `workbench.tsx` (place the strip), `backtest-lab.tsx` (lab state), `lab/routes.ts` (`/lab/app-shell/backtest/mar?bookmark=set`, `?bookmark=none`, an archived session), `e2e/lab-backtest.spec.ts`
 
-**Live (separate PR, then 0040 on staging on Ikram's go-ahead):** `supabase/migrations/0040_backtest_bookmarks.sql`, `supabase/tests/backtest_rls.sql`, `lib/backtest/bookmark-actions.ts` (`saveBookmark`), the session page's read, `lib/supabase/database.types.ts`, `docs/master-plan.md` §4 (the table), `lib/trades/live-gate.test.ts` if it reads trades (it shouldn't).
+**Live (separate PR, then 0040 on staging on Ikram's go-ahead):** `supabase/migrations/0040_backtest_bookmarks.sql`, `supabase/tests/backtest_rls.sql`, `lib/backtest/bookmark-actions.ts` (`saveBookmark`), the session page's read, `lib/supabase/database.types.ts` (hand-written, then checked against `pnpm db:types` once 0040 is on staging), `docs/master-plan.md` §4 (the table), `docs/00-handoff.md`, `lib/trades/live-gate.test.ts` if it reads trades (it shouldn't). The PR names 0040 as reserved, after checking main and open PRs for the number (AGENTS.md §1).
 
 ## 6. Verification
 
