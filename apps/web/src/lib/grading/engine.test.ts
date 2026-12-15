@@ -219,6 +219,189 @@ describe("draft conflict resolution preserves saved GradeSnapshot immutably (#17
     expect((await tab("19-nov")).getState().drafts).toEqual({});
   });
 
+  it("two tabs on the same page never write a stale copy over each other's newer edit (#205 review)", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]!, "12-oct": LAB_SOURCE.trades["12-oct"]! }, queue: ["19-nov", "12-oct"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 4 }));
+    // Tab B edits a different trade; its stale (empty) copy of 19-nov must not overwrite A's edit.
+    b.getState().change("12-oct", (d) => ({ ...d, stopText: "1.08" }));
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(4);
+    expect(reopened.getState().drafts["12-oct"]?.stopText).toBe("1.08");
+    // A later edit in A on 19-nov still wins, and leaves B's 12-oct draft alone.
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 2 }));
+    const again = await tab();
+    expect(again.getState().drafts["19-nov"]?.executionStars).toBe(2);
+    expect(again.getState().drafts["12-oct"]?.stopText).toBe("1.08");
+  });
+
+  it("a late successful push in one tab never writes its older body over another tab's newer edit of the same trade (#205 review)", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 3 }));
+    // A starts pushing its draft; meanwhile B opens the same trade and stores a newer edit.
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    // A's delayed success lands: only its revision changes.
+    a.getState().setDraftRev("19-nov", 9);
+    // B closes before its own push: its browser copy must survive.
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    expect(reopened.getState().draftRevs["19-nov"]).not.toBe(9);
+  });
+
+  it.each(["edit", "discard"] as const)("a stale offline tab's %s never erases another tab's unsynced edit of the same trade (#205 review)", async (action) => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const seed = await tab();
+    seed.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0800" }));
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    // A still holds the original copy (no storage event in this test, as if it was frozen or offline).
+    if (action === "edit") a.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0790" }));
+    else a.getState().discard("19-nov");
+    await Promise.resolve();
+    // B closes; the reopened draft is B's, and A is asked instead of overwriting.
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    expect(reopened.getState().drafts["19-nov"]?.stopText).toBe("1.0800");
+    expect(a.getState().conflicts["19-nov"]).toMatchObject({ local: true, theirs: { executionStars: 5 } });
+    // Further edits in A wait for the choice; "Keep this one" then writes A's copy.
+    a.getState().change("19-nov", (d) => ({ ...d, emotion: "Calm" as const }));
+    expect((await tab()).getState().drafts["19-nov"]?.executionStars).toBe(5);
+    a.getState().keepMine("19-nov");
+    const kept = (await tab()).getState().drafts["19-nov"];
+    expect(kept?.executionStars).not.toBe(5);
+    expect(kept?.emotion).toBe("Calm");
+  });
+
+  it("a tab takes in another tab's stored edit at once, so its next edit builds on it", async () => {
+    type Listener = (e: { key: string; newValue: string | null }) => void;
+    const listeners = new Set<Listener>();
+    vi.stubGlobal("window", { addEventListener: (_: string, f: Listener) => listeners.add(f), removeEventListener: (_: string, f: Listener) => listeners.delete(f) });
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const unwatch = a.watchStorage!();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    for (const f of listeners) f({ key: opts.persistKey, newValue: localStorage.getItem(opts.persistKey) });
+    expect(a.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    a.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0790" }));
+    await Promise.resolve();
+    expect(a.getState().conflicts["19-nov"]).toBeUndefined();
+    const reopened = (await tab()).getState().drafts["19-nov"];
+    expect(reopened?.executionStars).toBe(5);
+    expect(reopened?.stopText).toBe("1.0790");
+    // Unmounted: the store stops listening.
+    unwatch();
+    expect(listeners.size).toBe(0);
+  });
+
+  describe("an intervening write on another trade never hides a stale copy (#205 review)", () => {
+    const both = { ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]!, "12-oct": LAB_SOURCE.trades["12-oct"]! }, queue: ["19-nov", "12-oct"] };
+    const tab = async () => {
+      const g = createGrading(both, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+
+    it.each(["edit", "discard"] as const)("%s of the stale trade right after: asks, and the other tab's draft survives a reload", async (action) => {
+      const seed = await tab();
+      seed.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0800" }));
+      const a = await tab();
+      const b = await tab();
+      b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 })); // B updates X
+      a.getState().change("12-oct", (d) => ({ ...d, stopText: "1.0700" })); // A edits Y before any event
+      if (action === "edit") a.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0790" }));
+      else a.getState().discard("19-nov");
+      await Promise.resolve();
+      expect(a.getState().conflicts["19-nov"]).toMatchObject({ local: true, theirs: { executionStars: 5 } });
+      const reopened = (await tab()).getState().drafts;
+      expect(reopened["19-nov"]).toMatchObject({ executionStars: 5, stopText: "1.0800" });
+      expect(reopened["12-oct"]?.stopText).toBe("1.0700");
+    });
+
+    it.each(["edit", "discard"] as const)("%s of the stale trade later: the newer copy was taken in first, so nothing is lost", async (action) => {
+      const a = await tab();
+      const b = await tab();
+      b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+      a.getState().change("12-oct", (d) => ({ ...d, stopText: "1.0700" }));
+      await Promise.resolve(); // the write that found X stale takes B's copy in
+      expect(a.getState().drafts["19-nov"]?.executionStars).toBe(5);
+      if (action === "edit") a.getState().change("19-nov", (d) => ({ ...d, stopText: "1.0790" }));
+      else a.getState().discard("19-nov");
+      await Promise.resolve();
+      expect(a.getState().conflicts["19-nov"]).toBeUndefined();
+      const reopened = (await tab()).getState().drafts["19-nov"];
+      // A discard made on B's copy (seen by A) is the user's choice; an edit builds on it.
+      expect(reopened).toEqual(action === "edit" ? expect.objectContaining({ executionStars: 5, stopText: "1.0790" }) : undefined);
+    });
+  });
+
+  it("'Use the other tab's' takes the stored copy and writes nothing over it", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 1 }));
+    await Promise.resolve();
+    a.getState().useTheirs("19-nov");
+    expect(a.getState().drafts["19-nov"]?.executionStars).toBe(5);
+    expect((await tab()).getState().drafts["19-nov"]?.executionStars).toBe(5);
+  });
+
+  it("a grade saved in a stale tab still clears the trade's draft", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    const b = await tab();
+    b.getState().change("19-nov", (d) => ({ ...d, executionStars: 5 }));
+    a.getState().gradeSample(NOW);
+    await Promise.resolve();
+    expect(a.getState().conflicts["19-nov"]).toBeUndefined();
+  });
+
+  it("a revision for the body still stored is written", async () => {
+    const tab = async () => {
+      const g = createGrading({ ...LAB_SOURCE, trades: { "19-nov": LAB_SOURCE.trades["19-nov"]! }, queue: ["19-nov"] }, opts);
+      await g.persist!.rehydrate();
+      return g;
+    };
+    const a = await tab();
+    a.getState().change("19-nov", (d) => ({ ...d, executionStars: 3 }));
+    a.getState().setDraftRev("19-nov", 9);
+    const reopened = await tab();
+    expect(reopened.getState().drafts["19-nov"]?.executionStars).toBe(3);
+    expect(reopened.getState().draftRevs["19-nov"]).toBe(9);
+    // After a reload, a revision-only change is still written for the body it read.
+    reopened.getState().setDraftRev("19-nov", 11);
+    expect((await tab()).getState().draftRevs["19-nov"]).toBe(11);
+  });
+
   it.each(["useTheirs", "keepMine"] as const)("persists only the chosen draft after %s when the other device finished", async (choice) => {
     const slug = "19-nov";
     const src = { ...LAB_SOURCE, queue: [slug] };

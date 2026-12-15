@@ -209,6 +209,10 @@ export function LabGradingProvider({
     }
   }, [value, persistKey]);
 
+  // Other tabs' writes are followed only while this provider is mounted (#205 review).
+  const watched = value.useGrading;
+  useEffect(() => watched.watchStorage?.(), [watched]);
+
   const targetSlug = trade ?? "19-nov";
   const saved = value.useGrading((s) => s.saved[targetSlug] ?? null);
 
