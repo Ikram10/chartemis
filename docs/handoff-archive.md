@@ -1,0 +1,1487 @@
+# Handoff archive: 14 Nov to 30 Nov 2026
+
+Moved out of `docs/00-handoff.md` on 15 Dec 2026, unchanged. Phases 1 to 5D and the start of 5E. Newer entries, Next actions and Open questions stay in the handoff.
+
+## Done (in claude.ai, before Claude Code)
+- Name, brand and slogans; design tokens (both themes, WCAG AA checked).
+- Master plan (now v3 in `docs/master-plan.md`).
+- Gate D v1 mockups: 8 screens (images in `docs/design/mockups/`, live canvas https://claude.ai/artifact/V7mjaYM4obQaHkbyZuegxQ). Verdict: functionally right, **visually generic, Greek theme weak**. Replaced by the v2 direction.
+- Feature-parity research: `docs/research/feature-parity.md` (75 TradeZella features + 11 from rivals, formulas, 8 accepted decisions).
+- Design direction v3: `docs/design/design-direction.md` — TradeZella layout (verified against about 60 screenshots in `design/reference/tradezella/raw/`), Chartemis skin, mythos at signature moments, design in code.
+
+## Decided on 14 Nov
+- Phases renumbered 1–6. Phase 1 = foundation + design lab (Gate D happens in code).
+- Full TradeZella parity; layout near-identical; plain labels.
+- All 8 research decisions accepted (see the parity doc). Price-data source still to research *(decided 26 Nov: none in Phase 4)*.
+
+## Done in Claude Code (15 Nov, branch `phase-1a-foundation`)
+- Plan-mode review of the docs; Phase 1A refined and approved (`docs/phases/phase-1.md`).
+- pnpm workspace; `packages/core` aligned with the trading docs; trade rule functions with tests (R, stop, breakeven, window/session, excursion, pip value); `rules-auditor` run and its code findings fixed.
+- `apps/web`: Next.js 16, tokens/themes/fonts, Google sign-in + allowlist code, migration 0001, CI, Playwright smoke.
+
+## Decided on 15 Nov
+- `wrong trigger`, `dual sweep violation`, `no dxy confirmation` are active mistake tags (rubric wording still to be updated by Ikram).
+- Fixture-month R values stay as given (superseded on 17 Nov: recosted).
+- `reconcileRunningPnl` moves to the Phase 4 spec.
+- Breakeven is `|R| ≤ 0.1`, boundary included.
+- `allowlist` is the one table without `user_id`.
+
+## Decided on 16 Nov
+- The FTMO account is in **USD**; the 12 Oct fixture and the docs now use $.
+- Drawdown rule: risk returns to 1% once half of the **deepest drawdown reached** is recovered (risk_management §3 reworded; mirror it in the claude.ai Trading project).
+- Allowlist emails are compared as mailboxes: lower case, `googlemail.com` = `gmail.com` (migrations 0002–0003 and `apps/web/src/lib/auth/email.ts`).
+
+## Status on 16 Nov (reported by Ikram)
+- Staging two-account test passed before migrations 0002–0003: the allowed account signs in, the second account is refused by the hook, and it has no `auth.users` row. Re-run it once after 0002–0003.
+- Vercel previews sit behind Vercel Deployment Protection and need a Vercel login.
+- Prod Supabase is untouched (no migrations, no users).
+
+## Done on 16 Nov (branch `phase-1b-i-foundations`, PR #2 on top of PR #1)
+- Phase 1B planned, approved and split into 1B-i and 1B-ii (`docs/phases/phase-1.md`).
+- 1B-i built: `/lab/system` with foundations, primitives and components in both themes; contrast, fixture and access tests; axe and keyboard e2e.
+- Token additions approved by Ikram: Midnight gradient end `#0E1430`, Marble veining 3% in bronze.
+- `design/reference/tradezella/INDEX.md` maps all 58 reference screenshots.
+
+## Done on 16 Nov, continued (branch `phase-1b-ii-charts-glyphs`, PR #3 on top of PR #2)
+- 1B-i reviewed by `rules-auditor` and `ui-reviewer`; findings fixed; approved by Ikram.
+- 1B-ii built: KPI visuals, Health and Discipline radars, daily bars, drawdown, trade-time scatter, the remaining glyphs, the full `/lab/system` page, and `pnpm screens`.
+
+## Decided on 17 Nov (Phase 1C, Checkpoint A)
+- Fixture month recosted: R comes from prices, lots and $5/lot commission, so a full stop is about −1.05R. The month is now built in code (`apps/web/src/lab/fixtures.ts`) and `fixtures.md` is checked against it.
+- **Rounding:** statistics add up unrounded R and round only for display; win/loss/breakeven is decided on unrounded R (question 5 closed).
+- **Sizing:** lots = the lesser of $1,000 and 1% of the balance before the trade, rounded down, so risk never exceeds 1%.
+- **SMC management:** the stop is trailed only after the 5R partial; before it, breakeven after an M5 BOS. Added to playbook §6 Exit on 18 Nov; **Ikram to mirror it in the claude.ai Trading project.** The five SMC fixture trades follow it.
+- 2 Nov is 4/5 (star V, `pre-target exit`); 12 Nov is 5/5 (`entry can be refined` is not a star III failure).
+- New Derived line: net +10.57R = +$10,554.45 · 5 W / 3 BE / 4 L · PF 3.54 · Discipline 91.
+- 3 Nov setup is `slq lull sweep london` (NY Variation 2), so its star II reason fits.
+- Fixture prices, sizes, costs, tags, SMC exits and failed-star reasons for 2, 3 and 11 Nov approved (18 Nov).
+- Ochre: Midnight `#E3923A`, Marble `#8A4300` (question 25 closed). Tinted ochre and crimson chips pass AA on every ground; contrast tests cover them.
+- Shared R axes on the charts; one display rounding rule (half away from zero); `fixtures.test.ts` checks `fixtures.md` row by row.
+- **Checkpoint A closed (18 Nov).** Next in 1C: the app shell and the Dashboard and Trade page lab screens.
+
+## Decided on 18 Nov (SLQ tags)
+- SLQ trades carry, in Setups: one of the four `slq …` setup tags (prefix kept; the unprefixed names stay Traditional SMC), one of `pro trend` / `counter trend` (trade vs M15 structure direction, any phase), and `pd swept` when the sweep also took PDH / PDL (PWH / PWL alone does not count).
+- Trend (M15 phase), Point of Interest and Premium/Discount are SMC only. News, Execution Window, Session and Mistakes apply to every model.
+- Written into playbook §3 and §8, audit_rubric §4 and the core taxonomy (version 2026-11-18.1). **Ikram to mirror it in the claude.ai Trading project and create the three tags in TradeZella.**
+- Fixture SLQ trades retagged and approved (18 Nov): `pro trend` 3, 11, 19 Nov; `counter trend` 2, 9, 16 Nov; `pd swept` 9 Nov.
+
+## Done on 18 Nov (1C-i, branch `phase-1c-i-shell-dashboard`)
+- Decided: view-mode switch works fully (R · $ · % · gross pips · privacy); Start my day lives under the header (ritual banner), Settings in the avatar menu, no Resources in V1 (question 10 closed); Discipline and Health share one tabbed card, Discipline first; 19 Nov ritual = plan done 07:12, trading open.
+- Built: app shell (top bar with session moon phase, sidebar with icon rail and tooltips, page header with Filters, date range, account and view mode), `/lab/dashboard`, `/lab/dashboard?filters=open`, `/lab/collapsed`; view-mode store and units; balance and duration charts; Dashboard data per mode; e2e (axe both themes, keyboard, view mode, filters, rail).
+- Ratios (profit factor, avg win / avg loss) stay in R in every mode; pips are gross and labelled so; a balance shows dollars in R and pips modes.
+- Reviews: rules-auditor and ui-reviewer findings fixed. Decided: one hero numeral per screen, new `kpi-hero` token (40px) for the Dashboard's Net KPI; 19 Nov Progress Tracker score 3 of 5 (journal by 07:00 missed at 07:12; max loss per day open).
+- Not yet: a live/missed/sample trade type in the fixtures (Dashboard counts every fixture trade as live).
+- **Checkpoint B approved by Ikram (18 Nov):** shell, Dashboard, Filters open and collapsed rail, both themes (PR #4).
+
+## Decided on 18 Nov (1C-ii, Trade page)
+- 12 Oct trade (question 2 closed): SLQ, `slq frankfurt sweep asia`, `pro trend`, no `pd swept`; TradeZella's times were two hours ahead, UK entry 07:17:05, window `7 - 8am`. The lab shows its stop as imported (rejected, No stop flag, no R).
+- Running P&L before price data: only the points known from the fills (entry ≈ −costs, each exit fill, last = net), joined by a dashed line and marked as needing price data *(none in Phase 4, decided 26 Nov; Phase 5 or V2; 29 Nov: V2)*.
+
+## Done on 18 Nov (1C-ii, branch `phase-1c-ii-trade-page`, PR #5 on top of PR #4)
+- Built: `/lab/trade/[day]` for the 12 Oct trade and every fixture trade; lab routes 19 Nov (Stats, chart placeholder), 16 Nov (Strategy; Executions + review in Notes), 12 Oct (No stop, data-quality flag, note levels that differ), 19 Nov Running P&L. Header with view mode, prev/next, Mark as reviewed; Stats (net hero, figures, stop/target, R, tags with Execution Window and Session shown as derived); Strategy (rubric v3.4, automatic fails, rule break); Executions; Attachments; Notes renders the review in the shape of the review note; Running P&L from the fill points.
+- Data: `apps/web/src/lab/trade-page-data.ts` (fills, running points, tags from the fixtures.md Tags table, 12 Oct through `computeR` and `checkExcursion`); 12 Oct MAE 1.1189 recorded from TradeZella.
+- Reviews: ui-reviewer and rules-auditor findings fixed (frame, derived tags, sign colours, 12 Oct hero in $, privacy masking, per-lot commission from the trade, dual sweep "Not applicable" on Traditional SMC).
+- Known issue: a lab route with a query (`?filters=open`, `?tab=…`) leaves a hidden copy of the prerendered page in the DOM after streaming (also on `/lab/dashboard?filters=open`). Visible page is correct; e2e locators use visible elements. Look at it before the real pages use search params.
+- **Trade page approved by Ikram (18 Nov)** on the PR #5 preview.
+
+## Decided on 18 Nov (1C-iii, Trades)
+- Week cards show the week's **Discipline score** (mean of the five star pass rates over the week's reviewed trades, with the reviewed count) in place of TradeZella's undocumented "Zella Scale".
+- Week tiles and bars show **Mon–Fri** only; weeks start Monday.
+
+## Done on 18 Nov (1C-iii, branch `phase-1c-iii-trades`, PR #6 on top of PR #5)
+- Built: `/lab/trades/day` (day cards newest first, running result from the fills, stats, the day's trades), `/lab/trades/week` (Mon–Fri tiles and bars, stats, Discipline score, the week's trades), `/lab/trades/table` and `?columns=open` (summary strip, dense table, column chooser, selection with bulk actions, pagination). Day and Week carry the month's net as the one hero above a mini calendar.
+- Data: `apps/web/src/lab/trades-data.ts` (period stats, day curves, Monday weeks, `disciplineScore`); tests reproduce the month, each week's net (+3.78R, +3.03R, +3.76R) and Discipline 91.
+- Reviews: rules-auditor and ui-reviewer findings fixed. Compact stars now flag automatic fails and rule-break verdicts in crimson, so trade tables no longer show 3 Nov and 16 Nov as acceptable. Gross P&L shows $ in R mode, since R is net only. Average win / average loss follows the view mode and is masked in privacy. Calendar days carry a non-colour cue. Breakeven tiles meet 3:1. Gross figures are coloured by sign.
+- Choices to confirm (Ikram):
+  - Commissions stay in $ in every mode, labelled "Commissions ($)" outside $ mode, and masked in privacy.
+  - Day and week cards show "of N" beside win rate and profit factor instead of greying, because the grey-out rule is written for tag statistics.
+  - In R mode the trade table shows "Net R" once and drops the separate R column.
+- Not yet:
+  - Mood and insights icons on day cards: the fixtures have none.
+  - A+ laurel in the trade log: waits on question 17.
+  - Missed and sample trades: the fixtures have no trade type, so nothing filters them out yet. Needed before real data.
+- **Trades approved by Ikram (18 Nov)** on the PR #6 preview.
+
+## Decided on 18 Nov (1C-iv, Start My Day)
+- The week's calendar shows **sample events on Fri 20 Nov**: Core PCE at 13:30 UK ("No new entries 13:15–13:45", "Cancel pending limits at 13:15") and Prelim UoM Consumer Sentiment at 15:00 (no restriction). They are labelled "Sample events" and fall outside every fixture trade.
+- The plan note shows the **Pre-Market Bias Memo template, unfilled** (audit_rubric §3, verbatim; a test checks it against the doc).
+- The trading session started at **07:12**, right after the plan (3h 36m at 10:48).
+
+## Done on 18 Nov (1C-iv, branch `phase-1c-iv-start-my-day`, PR #7 on top of PR #6)
+- **Core:** `newsRestriction` and `isInsideNoEntryWindow` (`packages/core/src/time/news.ts`) apply risk_management §4 to one calendar event. A CPI, NFP or FOMC block names the session the release falls in (`sessionAt`). Windows use real instants, so they work across midnight. The calendar's impact label is ignored.
+- **Lab routes:**
+  - `/lab/start-my-day/plan`: ritual bar with the bow and a 40px moon showing "1 of 5 stages" (full only at 5 of 5), memo note, screenshots, event calendar.
+  - `?templates=open`: template picker.
+  - `?import=pending`: Import banner, a sample state; 18 Nov is imported in the fixtures.
+  - `/lab/start-my-day/review`: your trades, today's result as the hero, win rate muted under 10 trades, session length, 1–10 mood, sleep and confidence, session review, and **Finish my day** in the header.
+- **Elsewhere:** the Dashboard's "Continue my day" and the Trades nav now link to their lab pages.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed or listed below.
+- **Choices to confirm (Ikram):**
+  - The session timer and Stop trading sit in the ritual bar, not next to the date as in TradeZella. If you keep this, add it to design-direction §4.
+  - The KPIs stack in a middle column, as in the reference.
+- **Not yet:** the final calendar names depend on the calendar source (Phase 4 research) *(decided 26 Nov: the official agency schedules)*.
+
+## Decided on 18 Nov (news rules, Q31–Q36)
+- Ikram's answers are written into risk_management §4 and master-plan §1:
+  - one release per time;
+  - US releases only;
+  - what counts as each release;
+  - the Lull and after-close releases block New York;
+  - the ±15 min windows are time-based;
+  - FOMC minutes and speeches, ECB / BoC decisions, and euro-area / Canadian CPI and jobs are warnings, not rules;
+  - pending limits are cancelled at the earlier of release −15 and the blocked session's start;
+  - open positions are flagged "close before high impact";
+  - twelve emotions.
+- Pending Ikram's decision:
+  - promoting the non-US warnings to rules (Q33);
+  - confirming the Q35 cancel and close parts (Q38).
+- **Core:** `groupReleases`, `newsRestriction(release)` and `RULES.news.releases / warnings` (RULES_VERSION 2026-11-18.1). The rules-auditor's fixes:
+  - ADP is not NFP;
+  - GDP's quarterly PCE lines are not PCE;
+  - the Cleveland CPI is excluded (Q42);
+  - the session is decided on the release's own date, so DST-mismatch weeks and late-night releases are right.
+- **Lab:**
+  - `/lab/start-my-day/news-rules` shows every rule state in a sample week, so each row type can be seen.
+  - The Review tab's emotion picker has the twelve emotions in two labelled groups.
+  - Select and menu options now show a visible keyboard highlight.
+- **Start My Day approved by Ikram (18 Nov)** on the PR #7 preview.
+
+## Decided on 18 Nov (1C-v, Reports)
+- Reports is built in two PRs: 1C-v covers Performance, Overview and Tags; 1C-vi covers Compare, Calendar and Recaps & Insights.
+- **Mistake cost** = (average net R of trades with the mistake − average net R of trades with no Mistakes tag) × the number of mistake trades. The Mistakes tab ranks by it, not by P&L (design-direction §4).
+- Sharpe and Sortino are left out until defined (Q50).
+
+## Done on 18 Nov (1C-v, branch `phase-1c-v-reports`, PR #8 on top of PR #7)
+- **Lab routes:**
+  - `/lab/reports/performance`: a hero showing net +10.57R, two charts with metric pickers, "Add metric", Day / Week / Month grouping, Summary / Days / Trades figures, and Export PDF disabled until Phase 5.
+  - `/lab/reports/overview`: best month, lowest month and average; the two-column stats table; both charts. The Net/Gross switch works only in $, % and pips; while Gross is on, the rows it doesn't change are marked "(net)".
+  - `/lab/reports/tags/<category>`: one page per taxonomy category, in TradeZella's order with Model first. Each has headline cards with ties shown, two horizontal charts with metric pickers, the summary table and the tag × pair grid.
+- **Data:** `apps/web/src/lab/reports-data.ts`. The tests reproduce the fixtures.md Derived line: net, W/BE/L, 42%, PF 3.54, average R, average win and loss, drawdown −1.15R (5 → 11 Nov), the weeks and the models.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed:
+  - every tag figure is greyed under 10 trades with its count;
+  - a mistake that beat the clean trades is shown muted as "beat clean trades", never in laurel;
+  - pips mode labels figures as gross;
+  - expectancy and realized R are signed and coloured;
+  - all Y-axis ticks are kept;
+  - horizontal tag charts;
+  - average planned R leaves out trades with no stop.
+- **Applied, to confirm (Ikram):**
+  - The mistake baseline uses **reviewed trades only** (19 Nov is unreviewed). The clean average is +0.94R over 6 trades (Q43).
+  - The scratch hold time is computed as the **breakeven (±0.1R) hold time** (Q45).
+- **Not yet:** nothing open from the reviews.
+
+## Decided on 19 Nov (stats, Q44 and Q46–Q50, written into feature-parity "Metric definitions")
+- **Mistakes:** rows are shown as they are, with no good-colouring. An outperforming mistake carries the neutral note "Outperformed clean trades (n = X). Execution is graded separately from outcome.", greyed under the sample threshold. The "Smallest cost" card picks only among real costs.
+- **Breakeven days:** a day is breakeven when its summed net R is within ±0.1R. A breakeven trade neither extends nor breaks a streak, and the tooltips say so.
+- **Drawdown, all realised:**
+  - (peak − current) ÷ peak equity;
+  - max = the deepest;
+  - average = the mean of each episode's depth (dips only; an episode not yet recovered counts);
+  - daily = the worst realised net in the day ÷ the day's starting balance, against the −2% stop;
+  - realised P&L only at exit fills, half the commission at entry and half with each exit's lots.
+- **Privacy mode** hides money and size: $, % of balance, lots, commission, swap and balance, replaced before they reach the page. **R and pips stay visible.**
+- **Sharpe and Sortino:** not in V1.
+- **Done on `phase-1c-v-reports`:**
+  - `longestStreak`, `dayResult`, `maxDrawdown` (episodes, average), `realisedPath`, `dailyDrawdowns`, `useLots` and `MONEY_HIDDEN`;
+  - tests on the fixture month and boundary cases;
+  - privacy e2e for the Trade page, Executions, Trades Week, Overview and the Dashboard;
+  - Dashboard drawdown labelled "realised".
+
+## Decided on 19 Nov (Q51–Q53, written into feature-parity "Metric definitions")
+- **Health score:** uses the realised drawdown. Max drawdown % is ÷ peak equity, and recovery factor = net profit $ ÷ max drawdown $. The older feature-parity lines are marked superseded. The Health score stays a labelled placeholder composite until Ikram defines its axes and weights *(superseded 29 Nov: the formula is adopted with its fixes, Q9/Q12)*.
+- **Day streaks:** a breakeven day neither extends nor breaks a day streak, and a day with no trades is skipped.
+- **Average daily drawdown:** the mean over all trading days (days with at least one closed trade), winning days included. It is labelled "avg over N trading days" and shown beside the worst day.
+- **Done:**
+  - `longestDayStreak` over calendar days (`calendarDayRs`) and `recoveryFactor`;
+  - tests for a breakeven day, a no-trade day, the 12-day daily-drawdown average and the recovery factor on the fixture month;
+  - Overview row "avg over 12 trading days · worst 3 Nov −1.1%".
+- **Reports part one approved by Ikram (19 Nov)** on the PR #8 preview.
+
+## Decided on 19 Nov (1C-vi, Reports part two; written into feature-parity)
+- **Fix this first** = the period's costliest mistake. It is shown greyed with "n = X mistake trades, baseline n = Y clean trades"; with no clean reviewed trades it says the cost can't be measured.
+- **Recurring mistake** = seen on 2 or more trades in the period.
+- **Recap list:** the weekly recaps that are due (2–6 Nov, 9–13 Nov) plus November's monthly recap as a labelled sample, covering 1–19 Nov. No First Import Analysis in V1.
+- **Compare:**
+  - the sample compares EUR/USD with USD/CAD;
+  - the group drawdown is the deepest fall of its own cumulative net R (no balance, no %);
+  - "Trade P&L" is a win / breakeven / loss picker.
+
+## Done on 19 Nov (1C-vi, branch `phase-1c-vi-reports-2`, PR #9 on top of PR #8)
+- **Lab routes:**
+  - `/lab/reports/compare` and `/compare/empty`: filter groups, a difference hero, a side-by-side table with "— no losses" where it applies, both cumulative curves, and the bronze column on the empty state.
+  - `/lab/reports/calendar`: Net/Gross switch (outside R), year grid with non-colour cues, November month grid (future weeks "—"), cumulative chart, win rate with labelled counts, and the shared stats table.
+  - `/lab/reports/recaps` and `/recaps/<id>`: the list with New and Viewed states, and computed recaps (headline figures, Fix this first, by model and setup, rule breaks with their reason, recurring mistakes).
+- **Data:** `filterRows`, `compareGroups`, `deepestFallR`, `yearCalendar`, `recaps`; `tagReport` now takes any set of trades. Tests cover the month, the weeks, the group falls and the no-baseline case.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed.
+- **Reports part two approved by Ikram (19 Nov)** on the PR #9 preview.
+
+## Decided on 19 Nov (1C-vii, Add trade and Import)
+- **Add trade:** a live R preview through core `computeR`. Required to save: pair, an entry and an exit fill, stop (or "No stop" ticked), and model.
+- **cTrader export format** (from Ikram's real export; only the headers are used, no real rows go into the repo):
+  - one row per closing deal; partials share a Position ID;
+  - de-dupe key = Position ID + Close time + Volume;
+  - `.raw` symbol suffix; commission $5 per lot, signed negative.
+- **Import times** are cTrader server time (Eastern European Time, UTC+2/+3), converted to Europe/London.
+- **Initial stop:** the file's "Stop loss" is the stop at each close. Rows with a stop at or past entry are flagged "Initial stop needed" on the preview; without one the trade imports with the No stop flag.
+- **Moved stop:** a trade also needs its initial stop when its closes show **different stops**, even if none reached entry (Ikram, 19 Nov). A typed initial stop is checked with core `validateStop`.
+- **USD/CAD profit** converts at **each exit's rate**, as cTrader does; risk uses the pip value at entry (Ikram, 19 Nov). The fixture month still prices USD/CAD at the entry rate, and the cTrader sample keeps that. The missed-trade sample is set at 08:20, in London.
+- **A part still open** is held until the position is fully closed (Ikram, 19 Nov). A history export lists closed deals only; cTrader's open-positions list is needed to hold them (Phase 4). De-dupe is close by close: a re-export with a new close of a trade already in adds that close to the trade, never a second trade.
+
+## Done on 19 Nov (1C-vii, branch `phase-1c-vii-add-import`, PR #10 on top of PR #9)
+- **Lab routes:**
+  - `/lab/add-trade` (empty), `/filled` (19 Nov: risk $1,000, planned 2R, net +1.95R), `/no-stop` (stop on the profit side: No stop flag with the reason), `/missed` (planned entry, stop, target and time).
+  - `/lab/import` (time zone, file currency, Choose file, two lab samples), `/import/preview` (1 new, 11 skipped), `/import/first` (12 new, 6 need their initial stop), `/import/done` and `/import/first/done` (Undo import asks first).
+- **Data:** `apps/web/src/lab/trade-entry.ts` (form model through core `computeR`, `validateStop`, window and session) and `import-data.ts` (the export's exact columns, server time to UK, RFC 4180 fields, grouping by Position ID, close-by-close de-dupe, additions, initial-stop status, row-total check). Swap is stored as a positive charge.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed (fill order, exit lots must match entry lots, half-typed input never throws, a missed trade ignores leftover fills, target on the profit side for planned R; header controls, labels, ochre invalid state, Choose file, mapping collapsed under the table).
+- **Not yet:** saving, real file reading and XLSX (Phase 4). The upload card has no "how to export from cTrader" pane beside it (TradeZella has one); add it with our own steps when the real import is built. The shared Input still shows `aria-invalid` in crimson; the stop fields override it with ochre until Q27 is decided.
+- **Add trade and Import approved by Ikram (19 Nov)** on the PR #10 preview.
+
+
+## Decided on 19 Nov (1C-viii, Notebook)
+- **Day journal notes:** the Pre-Market Bias Memo template, unfilled, plus an empty Session review, labelled "Sample". No journal text is invented. Today (19 Nov) has an open journal (plan done 07:12, not finished), so the streak stays 13 (Q8).
+- **Sessions Recap folder:** one note per finished day (13, 2–18 Nov), holding that day's Finish my day review. Session review, mood, sleep and confidence read "Not recorded". Every note is labelled "Sample".
+- **Notebook plan conditions (Ikram):**
+  - privacy masks lots, commission, gross, net $ and Net ROI at the data layer; R and pips stay visible;
+  - Net ROI stays masked in privacy, in line with Q49;
+  - stop and target come from the trade fields only; the old 12 Oct note levels show as a labelled legacy line with a Data quality flag;
+  - templates are checked against audit_rubric §1–§3;
+  - all counts are derived from the data;
+  - the rows are shaped like the `notes`, `note_folders`, `templates` and `daily_entries` tables;
+  - the folders form an ARIA tree, the notes a list with a live search count, and focus-order tests cover them;
+  - Net ROI is net ÷ balance before the trade (Q30), with a tooltip;
+  - a day's result is ±0.1R on its summed net R (Q46).
+- **Templates:** each folder has its own default. The star table is the default for trade notes and the memo for day notes. audit_rubric §2 is added verbatim as "Trade review (full)".
+- **Trade notes:** every trade has one, as in TradeZella; 19 Nov's is empty until it is reviewed. **Totals:** the reviewed notes cover the 11 reviewed trades, +8.62R, 4 W / 3 BE / 4 L. With 19 Nov they give the Derived line (+10.57R, 5 W / 3 BE / 4 L). The "+7.47R, 7 W / 1 BE / 4 L" in the plan conditions matches nothing in the fixtures (Q54).
+
+## Done on 19 Nov (1C-viii, branch `phase-1c-viii-notebook`)
+- **Lab routes:**
+  - `/lab/notebook` (the 18 Nov trade note);
+  - `/notebook/trade/[day]`: 16 Nov (automatic fail), 12 Oct (legacy levels; % mode falls back to $), 19 Nov (empty note, Use a template);
+  - `/notebook/trade/19-nov/templates`;
+  - `/notebook/day/[day]`: 18 Nov, 19 Nov (in progress), and 4 Nov with no trades;
+  - `/notebook/recap/[day]` and `/notebook/my-notes` (empty state).
+- **Layout:**
+  - folders as one ARIA tree (All 40, Favorites, Trade Notes 13, Daily Journal 14, Sessions Recap 13, My notes, Trash) and Add folder;
+  - a note list with search;
+  - an editor with a stats strip (View trade details) or a day strip (summed net, W/BE/L, day result) above the toolbar and the review, or the memo and Session review.
+- **Elsewhere:** the sidebar Notebook item is live, and the Trade page's Daily journal tab links to the day note.
+- **Data:** `apps/web/src/lab/notebook-data.ts`, with `reviewLevels` used by the Trade page and the Notebook.
+- **Templates:** the picker lists only the folder's templates.
+- **Review:** the structured review (Trade page and Notebook) now has Variation, DXY and FRVP as "Not recorded", plus Lots, Risk % and Result (masked in privacy). Pips are in mono.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed (12 Oct %, today's journal, empty trade notes listed, legacy wording from the issues, per-folder templates, Q46 synthetic tests, `finishedAt` and `planDoneAt`; sticky list with the open note in view, outline "View in Trades", no repeated date, tree names, New note in the empty state).
+- **Not yet:**
+  - missed and sample trades are not filtered (no trade type in the fixtures);
+  - "My notes" is kept as a custom folder; feature-parity calls it a system folder of kind `free` (to confirm);
+  - "+" new-note buttons on the folder rows.
+
+- **Notebook approved by Ikram (21 Nov)** on the PR #11 preview.
+
+## Decided on 21 Nov (1C-ix, Models)
+- **No Core Playbook.** SLQ, Traditional SMC and SMC 2.0 are separate top-level items, one strategy each. The UI label is **"Models"** (sidebar, titles, breadcrumbs); the tables keep the names `strategies` / `strategy_versions`. To update: design-direction §2.1 and §2.9, and master-plan §4 seeds (Core Playbook becomes three model strategies) in the Phase 3 spec.
+- **Model and Strategy are one field** on trades and in the filters. The filters offer a "No model" option for discretion trades.
+- **Rules tab = the rubric.** One group per star I–V with the model's audit_rubric §1 criterion, then the automatic fails that apply to the model. Dual sweep applies to SLQ and SMC 2.0 only. No rule checklist is invented.
+- **Versions:** each model shows its current version and "reviews keep the version they were graded on". No sample earlier version.
+- Routes: `/lab/strategies`, `/lab/strategies/slq`, `/traditional-smc`, `/smc-2-0`, tabs as path segments. Headline cards compare the three models.
+
+## Done on 21 Nov (1C-ix, branch `phase-1c-ix-models`)
+- **Core:** `RUBRIC_CRITERIA` (audit_rubric §1 per model, repeated text kept once), `AUTOMATIC_FAILS.appliesTo` (dual sweep: SLQ and SMC 2.0), `automaticFailsFor`, `validateAutoFail`. A web test checks every criterion against the doc cell by cell.
+- **Lab routes:**
+  - `/lab/strategies` and `/grid`: "Models", the best-performing model as the hero card, three more headline cards, three flat rows (missed trades "not tracked yet").
+  - `/lab/strategies/<slq | traditional-smc | smc-2-0>` and `/rules`, `/taxonomy`, `/trades`, `/missed`, `/notes`, `/versions`: header with net as the hero, day win rate, duration and W/BE/L; Overview (stats, minimum reward, risk, setups); Rules (stars I–V with follow rate over reviewed trades, net / PF / win rate over the trades that passed, automatic fails for the model, A+ modifier note); Taxonomy (Session and Execution Window marked derived); Versions (current version, reviews graded on it).
+- **Elsewhere:** sidebar "Models"; the Filters' Strategy category is now **Model** (SLQ, Traditional SMC, SMC 2.0, No model) and General no longer repeats it; the trade page shows Model (linked) in place of "Strategy: Core Playbook", and its Strategy tab names the version the review was graded on ("not reviewed · current version" when unreviewed) and links "View model".
+- **Data:** `apps/web/src/lab/models-data.ts`; fixtures and trade pages carry `versionId`. Tests: the three models sum to the Derived line; follow rates equal `disciplineScore` per model; no fixture flags a fail outside its model.
+- **Reviews:** rules-auditor (version label from the review, `validateAutoFail`) and ui-reviewer (list hero, greying only under 10 trades, plain copy, distinct SMC 2.0 icon, "Edit rubric" in place of "Add rule group", header menu) fixed. Doc questions Q55–Q58.
+- **Not done, to confirm (Ikram):** the list has no row checkboxes, column gear, pagination or My / Shared / Templates / Backtest tabs (three rows, single user); tabs sit under the header card rather than inside one card; no image slot on the model header.
+- **Not yet:** missed and sample trades (no trade type in the fixtures).
+
+- **Models approved by Ikram (21 Nov)** on the PR #12 preview.
+
+## Decided on 21 Nov (Q55–Q58 and data)
+- **Q55:** `dual sweep violation` is a Mistakes tag for SLQ and SMC 2.0 only. It is hidden on Traditional SMC and rejected by `checkTradeTags` (`Tag.models`). The taxonomy version stays 2026-11-18.1: the scope matches the tag's own description, no fixture is affected, and bumping it would contradict Q57 (version 1 dated 18 Nov). The rules-auditor would have bumped it; revisit when Phase 3 stores tag checks.
+- **Q56:** a star's net, profit factor and win rate on the Rules tab are over the trades that passed it.
+- **Q57:** version 1 stays dated 18 Nov; its publish date and the review dates are unrelated.
+- **Q58:** the DXY direction check (audit_rubric §1) is shown under star II on the Rules tab (`DXY_DIRECTION_CHECK`, checked against the doc).
+- **Data:** current TradeZella data may be used for lab and test data. When Chartemis is complete it starts with fresh data, and **no old data is imported** (no TradeZella history import, in V1 or V2). master-plan §1 and §5 and feature-parity decision 8 updated.
+
+## Decided on 21 Nov (1C-x, Progress Tracker)
+- **Rules:** the five master-plan seeds. Prepare: Journal by 07:00. Trade: Playbook match (every trade has a model), Stop-loss match (every trade has a usable stop), Max loss per trade, Max loss per day (realised day loss within −2% of the day's starting balance, risk_management §3). Reflect has no seeded rule.
+- **Journal by 07:00 on past days** is "not recorded" (no plan times in the fixtures). It is left out of those days' scores and the follow rate; only 19 Nov (missed at 07:12) counts.
+- **Max loss per trade:** passes when the loss is no bigger than the trade's planned risk plus its own commission and swap. A full stop passes; a widened stop or slippage fails.
+- **Scoring:** day score = rules met ÷ rules decided. Trade rules are not applicable on a no-trade day. Perfect day = every decided rule met. Streak = consecutive Mon–Fri perfect days, skipping days with nothing decided. Follow rate = met ÷ decided.
+
+## Done on 21 Nov (1C-x, branch `phase-1c-x-progress`)
+- **Core:** `packages/core/src/progress/` — the five rule evaluators, `scoreDay`, `streaks`, `followRate`; boundary tests (risk + costs exactly, −2.00% / −2.01%, open day, negative costs rejected).
+- **Lab:** `/lab/progress` (perfect-day streak as the hero, best streak and perfect days, period score, today 3/4 with "1 open", today's rules by Prepare / Trade / Reflect, Mon–Fri day-score heat map with dashed "nothing to score" cells, current rules with Average, rule streak and follow rate) and `/lab/progress/edit` (look only). Sidebar item live; the Dashboard heat map now shows day scores, Mon–Fri.
+- **Data:** `apps/web/src/lab/progress-data.ts` (rows shaped like `progress_rules` / `progress_checks`). Fixture month: 11 perfect days, streak 11 (today is open, so it neither extends nor breaks it); period 47 of 48 checks met. The day's worst dip is a % of balance, so it is masked in privacy.
+- **Reviews:** rules-auditor (today's score on the decided basis, open before not-applicable, negative costs rejected, weekend trade days still scored) and ui-reviewer (contrast of empty and 0% cells, one hero, Average column, privacy, weekday heat map, plain format labels) fixed.
+- **Not done, to confirm:** heat-map cells are reachable by hover only (no keyboard tooltip); period score uses a bar, not TradeZella's semicircle gauge; no "Today" jump on the heat map.
+
+- **Progress Tracker approved by Ikram (21 Nov)** on the PR #13 preview.
+
+## Decided on 21 Nov (Q59–Q66, Progress Tracker)
+- **Q59:** Max loss per trade also checks the risk cap: planned risk ≤ 1% of the balance before the trade (0.5% for discretion, or while the −5% drawdown rule has cut risk). Core `riskCapPct`. The fixture month stays at 1% throughout (tested).
+- **Q60:** a trade with no stop is counted once: Stop-loss match misses it; Max loss per trade does not apply to it.
+- **Q61–Q62:** Max loss per day is "open" for the whole unfinished day, even before the first trade. An unfinished day neither extends nor breaks the perfect-day streak. The fixture streak is now **11** (today is still open).
+- **Q63:** a discretion trade misses Playbook match.
+- **Q64:** ending the day at exactly −2.00% meets Max loss per day; beyond it misses.
+- **Q65:** today's score is 3 met of 4 decided, 1 open, on the Progress page, the Dashboard and fixtures.md.
+- **Q66:** the journaling streak keeps the Cinzel numeral and the laurels; the perfect-day streak uses Inter.
+
+## Decided on 21 Nov (1C-xi, Settings)
+- **Any prop firm:** you add accounts yourself, each with its own firm and firm rules (daily loss, max loss static or trailing, profit target, minimum trading days, weekly / monthly targets, payout dates). Chartemis has no built-in firm list. FTMO 100k · Challenge is the lab's example account.
+- **FTMO limits** in the lab: FTMO's published 100k Challenge figures (daily loss 5%, max loss 10%, profit target 10%, at least 4 trading days), each labelled "FTMO's terms" — account data, never playbook rules. Your own risk rules (risk_management) are shown apart, for all accounts.
+- **Settings navigation:** as TradeZella — a Settings menu replaces the main sidebar, with a back link; content in a centred column. Profile, Notifications, Notebook and Connections are listed but disabled.
+
+## Done on 21 Nov (1C-xi, branch `phase-1c-xi-settings`)
+- **Shell:** a Settings menu replaces the main sidebar (Back to app; Profile, Notifications, Notebook, Connections marked "Soon"); centred column; the view-mode switch sits in the Settings header so privacy works there; the avatar menu opens Settings.
+- **Accounts (any prop firm):** list with each account's firm rules in its row and the source; `/accounts/add` and `/accounts/ftmo-100k`: the account form with optional firm rules (daily loss with "percent of" and reset time, max loss static or trailing, profit / weekly / monthly targets, min trading days, payout dates); checks in ochre, focus moves to the first problem; balances masked in privacy. "Your rules (all accounts)" from risk_management, read only, with sources (drawdown rule in full, limit orders, stop never widened, minimum reward).
+- **Trading:** Markets (forex only) and the per-account breakeven threshold (±0.1R); the account form links here.
+- **Rules & Fees:** TP/SL info strip and empty state; commissions table ($5 per lot round turn) and the Add rule dialog (per lot or per execution).
+- **Tags:** Categories and Tags tabs; descriptions, derived marks, Used counts, search with a live count.
+- **Import history:** the two lab sample imports, each with its own date range; only the newest can be undone, after a confirm.
+- **Data:** `apps/web/src/lab/settings-data.ts` (tests: FTMO account valid with its source, balance = Derived end balance, breakeven ±0.1R both signs, form checks, commission reproduces every fixture cost, Used counts, import samples).
+- **Reviews:** rules-auditor and ui-reviewer findings fixed. Not done: disabled primary buttons still show a faint gold; Back to app always opens the Dashboard; no import date column (the samples have no import time).
+
+- **Settings approved by Ikram (21 Nov)** on the PR #14 preview.
+
+## Decided on 21 Nov (Q67–Q70, Settings)
+- **Q67:** FTMO's daily loss resets at 00:00 Prague time (FTMO's terms).
+- **Q68:** daily loss records both what it is a % **of** and where it is **measured from** (balance, equity, or the higher of the two at day start). The FTMO account is set to the balance at day start (to confirm, Q71).
+- **Q69:** tag Used counts cover every trade, all accounts (tags are shared).
+- **Q70:** the breakeven threshold stays 0–1R.
+
+## Decided on 21 Nov (1C-xii, empty states and sign-in)
+- **Empty states** are the real screens for a brand-new account (an account, no trades yet), each with one clear next step; plus a loading page. Chartemis starts with no data, so these are day one.
+- **Q20 closed: no slogan** on empty states. Column + plain message + one action; each slogan keeps its single home.
+- **Sign-in:** one screen for `/lab/sign-in` and the real `/sign-in` and refused page; auth logic unchanged.
+
+## Done on 22 Nov (1C-xii, branch `phase-1c-xii-empty-sign-in`)
+- **Empty states** (`/lab/empty` and `/dashboard`, `/trades`, `/reports`, `/models`, `/progress`, `/start-my-day`, `/loading`): a brand-new account on Mon 23 Nov at 06:45. Every empty figure is "—" (never 0R or 0%); one next step per screen (Import trades, Start my day, View the SLQ rules); Start My Day opens on Plan & Trade with the unfilled memo and Choose template; Progress shows "No streak yet" and today's rules open or "No trades"; the loader keeps its slogan; Dashboard-shaped skeletons.
+- **Core:** Journal by 07:00 follows the lenient Q72 rule (below).
+- **Sign-in:** one screen (`components/sign-in/sign-in-screen.tsx`) for `/lab/sign-in`, `/lab/sign-in/refused` and the real `/sign-in`: the night sky stays dark in both themes, a bow constellation (curved limbs, drawn string, arrow with head and fletching) drifting slowly and still under reduced motion, the Cinzel headline, one Google button first in the tab order; the refusal is ochre with "Use another Google account, or ask for access."
+- **Reviews:** rules-auditor (07:00 boundary, exhaustive rule mapping, one clock) and ui-reviewer (sky pinned to Midnight, bow redrawn, no zero hero, real tab links, Reports ▾, one next step, Start My Day Plan tab) fixed. Not done: the new-moon glyph has no lit rim on `raised`.
+
+- **Empty states and sign-in approved by Ikram (22 Nov)** on the PR #15 preview.
+
+## Decided on 22 Nov (Q72, Journal by 07:00, lenient)
+- Open before 07:00 with no plan (neither pass nor miss).
+- **Pass** if the plan is first saved by 07:00 (on time), **or** after 07:00 but no later than the day's first entry (shown with a "late" chip). After 07:00 with no plan and no entry yet it stays **open, due before the first entry** — never missed for lateness alone.
+- **Miss** only if a trade is opened with no plan saved, or the plan is first saved after the first entry.
+- No trades and no plan at day close = skipped (not applicable).
+- Always the plan's **first-saved** time, never the last edit. The rule's tooltip shows on-time and late counts. Late counts as a pass for the follow rate and perfect days.
+- Built so the result cannot flip later: a late plan with no trade yet stays **open** until the first entry or the day's close (a trade imported afterwards could predate the plan); times compare to the second; `now` is required while the day is open. Phase 4 stores the plan's first-saved time separately and never overwrites it.
+- Effect on the fixtures: 19 Nov (plan 07:12, first entry 08:42) is now **met, late**, so today is 4 met of 4 decided, 1 open (Progress page, Dashboard, fixtures.md); the month is 48 of 48 checks met; past days stay "not recorded". Core `journalBy` takes the first-saved time, first entry and day state.
+
+## Decided on 23 Nov (Q73–Q76 and Q78, Gate D preparation)
+- **Q73:** "Return per pip" is now **"Pip value"** (lots × pip value), because the old label showed a positive amount on a losing trade.
+- **Q74:** **Expectancy = sum(net R) ÷ closed trades**, breakevens and all commissions, fees and swap included. It replaces (win rate × avg win) − (loss rate × avg loss). Written into CLAUDE.md and feature-parity. A No stop trade has no R, so it is left out and never counted as 0R; a set with no R shows "— no trades with R". Fixture month: **+0.88R** (was +0.89R). Expectancy and Average realized R now share one calculation.
+- **Q75:** SMC 2.0 keeps every trend phase and POI selectable, so a failure can be recorded. The rubric is unchanged.
+- **Q76:** expectancy (and Average realized R, the same figure) is **coloured by its sign as displayed**. The ±0.1R band applies to trades and days, not to an average. A figure shown as 0.00R has no colour, and under 10 trades it is still greyed.
+- **Q78:** a trade with no R (12 Oct) keeps a **neutral net figure** in the Notebook and on the Trade page, because win/loss is decided on R. Its Gross P&L keeps its sign colour.
+
+## Done on 23 Nov (Gate D preparation, branch `phase-1c-xii-empty-sign-in`, PR #15)
+- **Checklist:** `docs/phases/gate-d-checklist.md` lists all 144 lab URLs: 81 in `routes.ts` and 63 built pages that are not. The 63 stay out of `routes.ts`, so `pnpm screens` still does not capture them; they were captured separately in both themes for this review.
+- **Reviews:** ui-reviewer on the 63 pages (0 blockers, 17 major, 13 minor), rules-auditor (16 code defects, 1 doc gap, 2 questions), ui-reviewer again (3 issues). All fixed except the items below.
+- **Rules and stats:** A+ profile anchor per model; recap "Fix this first" says when no mistake cost R and lists mistakes that outperformed; no clean reviewed trades = cost can't be measured; a mistake level with the clean trades is not called outperformed; display signs and pips follow the rounded value.
+- **Screens:** breakeven shown as breakeven in the Notebook and on the Trade page; review note has News and Mistakes; flat Running P&L lines and solid entry/exit markers; model names in the Model tag report; Win % axis 0–100; "View in Trades" opens that day; Model header, counts and Missed action; Trade hero says "Gross pips" in pips mode.
+- **Not done:**
+  - Only expectancy and average realized R leave out No stop trades. Net R, W/BE/L, averages and mistake cost still read the fixture R, which every fixture trade has. **Make R nullable on the row and filter every R aggregate in Phase 4**, before real data.
+  - SLQ clauses stay in verbatim rubric and tag text on SMC pages.
+
+## Decided on 23 Nov (Part 3 of the Gate D checklist)
+- **Q8:** a day counts toward the journaling streak only once finished. An open today neither adds nor breaks it (streak 13).
+- **Q15:** screens with no TradeZella capture are accepted as built and judged at Gate D.
+- **Q16:** controls stay outlined with the derived `--control-border`.
+- **Q17:** the A+ laurel marks a **5/5 review with no automatic fail**. The FRVP modifier is a plain "+ A+ FRVP" label and earns no laurel; it is not shown yet because the fixtures hold FRVP as "Not recorded".
+- **Q19:** Mistakes tags are ochre, a failed star is neutral, crimson is for rule breaks, automatic fails and limits hit. Written into `tokens.json`.
+- **Q21:** the Health radar keeps labelled placeholders until the Phase 5 spec *(29 Nov: the formula is adopted, real values in 5B)*.
+- **Q24:** design-direction wins: `tokens.json` now has page title 0.03em and label 12px.
+- **Q26:** checked boxes and switches are neutral. They already were, so no screen changed; a test now guards it.
+- **Q27:** destructive = neutral outline with a bin icon and a confirm step; invalid fields are ochre in every shared control.
+- **Q28:** Roman numerals I–V stay in review star lists.
+- **Q54:** the fixture totals are right (+8.62R reviewed, +10.57R with 19 Nov); "+7.47R" was an error in the old plan.
+- **Q79:** a Mistakes tag does not block the laurel, so 12 Nov (5/5, `entry can be refined`) keeps it.
+- **Q80:** an unresolved No stop or Data quality flag withholds the laurel until it is fixed. The stars stay, so 12 Oct shows 5/5 with no laurel.
+
+## Done on 23 Nov (Part 3 build)
+- **Laurel:** core `isAPlusExecution`; `APlusLaurel` on star ratings (Trade page, trade log, review) and the Notebook list, with a small drawn glyph at 20px and below. Bronze at rest; one gold shimmer per trade per browser session on the Trade page, off under reduced motion. Seven of the 12 month trades earn it (5, 6, 9, 12, 13, 17, 18 Nov); 12 Oct does not (Q80).
+- **Focus:** a focused invalid field now shows the focus ring; the invalid style used to hide it (found by ui-reviewer, with an e2e test).
+- **Reviews:** rules-auditor and ui-reviewer findings fixed. The shimmer's single run per session is from the code, not seen in motion.
+
+## Decided on 23 Nov (Gate D build choices)
+- **Trades:** commissions stay in $ in every mode (labelled, masked in privacy). Day and week cards show "of N" and are not greyed. R mode shows "Net R" once.
+- **Start My Day:** the timer and Stop trading stay in the ritual bar (design-direction §4). The Review KPIs stay in a middle column.
+- **Notebook:** "My notes" is a built-in system folder of kind `free`.
+- **Models:** the list stays three simple rows (no checkboxes, column gear, pagination or extra tabs). Tabs stay under the header card, with no image slot.
+- **Progress:** the heat map is keyboard reachable. The period score stays a bar, with no Today jump.
+- **Settings:** disabled primary buttons are neutral, because gold means an available action. Back to app still opens the Dashboard; the import date column waits for real imports (Phase 4).
+- **Empty states:** the new moon has a clearer rim.
+
+## Gate D approved (23 Nov)
+- **Gate D approved by Ikram (23 Nov 2026)** on the PR #15 preview, commit `a291bff`: every lab screen in both themes (`docs/phases/gate-d-checklist.md`). This also closes the 1B exit (`/lab/system`).
+- Phase 1 is done except merging the PR stack and prod Supabase.
+
+## Merged on 23 Nov
+- **PRs #1–#15 merged into `main`** in order with merge commits, on Ikram's go-ahead. `main` is `cf06344`, its files match the PR #15 head (`629e7ee`), and CI and Vercel are green on it. The phase branches are kept for now.
+- **Prod check (23 Nov):** `chartemis-prod` is **paused**, so nobody can sign in there. Its Google sign-in setting could not be read while paused. The production URL needs a Vercel login.
+- **Prod setup order:** restore, confirm Google sign-in is off (or turn it off), apply migrations 0001–0003, add the allowlist row and enable the hook, set the URL configuration, turn Google sign-in on, then run the two-account test.
+
+## Staging re-test passed (23 Nov)
+- **Two-account test passed after migrations 0002–0003** (reported by Ikram): the allowed account signs in and the second is refused.
+- **Checked in staging:** 1 user, 0 users off the allowlist, and all 33 checks from `supabase/tests/allowlist_email.sql` pass. The allowlist has 2 rows, so confirm which address or addresses prod should get.
+
+## Prod Supabase live (23 Nov)
+- **Set up on Ikram's go-ahead:** `chartemis-prod` restored, migrations 0001–0003 applied, one allowlist row (Ikram's address), Before User Created hook enabled, URL configuration set, Vercel Production variables set and redeployed. The production URL is `chartemis-xi.vercel.app` and still needs a Vercel login.
+- **Sign-in methods:** Google only. Email and phone are off. Sign-ups are on, so the hook is what keeps other accounts out.
+- **Two-account test passed on production, confirmed in the prod auth logs:** the allowed account signed up at 21:07:11 UTC with the hook passing; a second account was refused by the hook at 21:16:37 UTC with a 403 and has no `auth.users` row.
+- **Checked after the test:** 1 user, 0 users off the allowlist. All 33 checks from `supabase/tests/allowlist_email.sql` passed after the allowlist row was added.
+- The security advisor's warning on `public.rls_auto_enable()` is Supabase's own event-trigger helper, also present in staging. Left alone.
+- **Phase 1 is complete.**
+
+## Decided on 23 Nov (Phase 2, Accounts; spec in `docs/phases/phase-2.md`)
+- **Q71:** daily loss is configurable per account: basis, % or fixed amount, base balance, reset time and zone. Bases: start-of-day balance (form default), start-of-day equity (kept from Q68), higher of balance or equity, trailing equity. FTMO's current page uses the midnight balance minus 5% of initial, with floating P&L counted.
+- **Trailing:** the daily floor follows the **highest equity today**, restarting at each daily reset.
+- **Base balance:** every % firm limit uses it, and a scaling plan can raise it. Initial balance stays.
+- **Defaults:** turning on Daily loss prefills 5%, day-start balance, 00:00 Europe/Prague, all editable. No firm names or presets.
+- **News flag:** `enforce_news_lockout` controls a **firm** warning only. Ikram's own §4 rules stay on for every account.
+- **Q3:** the deepest drawdown resets at a new equity peak; falling back to −5% after restoring cuts risk to 0.5% again; exactly −5.00% cuts and exactly half recovered restores. Written into risk_management §3. **Ikram to mirror it in the claude.ai Trading project.**
+- **Q82:** past −10%, risk stays at 0.5% until equity is also better than −5%, so −5% or worse always means 0.5%. Written into risk_management §3. **Ikram to mirror it too.**
+- **Q83:** base balance may be below initial balance, with a warning on the form.
+- **Q84:** names are unique among active accounts, so an archived name can be reused.
+- **Q85:** equity exactly on a firm's floor shows as hit.
+- **Q13:** the money view mode shows the account's currency; a mixed-currency selection never adds money together.
+- **Q14:** default account types are added per user by an idempotent step on first use, with no trigger on `auth.users`. Phase 3 seeds follow the same pattern.
+- **Also:** the table stays `accounts`; personal risk rules stay read-only in core `RULES`; accounts are archived, never deleted; "Percent of" is replaced by Base balance.
+
+## Done on 23 Nov (2A, branch `phase-2a-accounts-data`)
+- **PR #16 merged** into `main`.
+- **Migrations 0004–0007** (`account_types`, `accounts`, `account_rules`, `prop_transactions`, `seed_account_types`, then the audit's hardening, reset-zone check and NaN checks) are applied to **staging only**. Prod has not been touched. `database.types.ts` is regenerated.
+- **Core:** `packages/core/src/accounts/` (`limitAmount`, `dailyLossFloor`, `maxLossFloor`, `profitTargetBalance`, `floorStatus`, `isValidTimeZone`, `tradingDay`, `drawdownRiskState`). RULES_VERSION 2026-11-23.1; the Models lab keeps version 1 pinned to 2026-11-18.1 for rules and taxonomy. `zonedWallTimeToUtc` now handles repeated and skipped hours in every zone.
+- **Security:** `supabase/tests/accounts_rls.sql` passes on staging and rolls back, so no test data is kept.
+
+- **Not yet (Phase 4):** a cTrader time inside a skipped DST hour should be flagged as bad data at import. Two such closes on one position would otherwise map to one instant and de-dupe to one.
+
+## Decided on 23 Nov (2B)
+- **Phase 2A approved by Ikram (23 Nov)** on PR #17.
+- **Q89:** an archived account can only be renamed or restored.
+- **Q90:** an account's currency is set once, when it is added.
+- **Q91:** real accounts have an optional Rules source field.
+- **Q92:** the Dashboard slogan stays hidden until the real Dashboard has data (Q20).
+
+## Done on 23 Nov (2B, branch `phase-2b-accounts-settings`)
+- **Real pages:** `/` (empty Dashboard with one next step), `/settings/accounts`, `/add`, `/[account]`, `/settings/trading`, on the real shell. Screens not built yet show "Soon".
+- **Saving:** migrations **0008–0010** (`save_account`, `save_breakevens`, archived guards on accounts, rules and transactions, currency lock) are on **staging only**. Server actions check the user, rebuild the input and validate it.
+- **Lab:** `/lab/app-shell`, `/with-account`, `/accounts`, `/archived` show the signed-in variant on fixtures and hold no path to the database.
+- **Shared controls:** a solid focus outline on buttons, inputs, selects and switches, because the soft ring failed 3:1 on gold.
+- **First staging test (Ikram, 24 Nov):** an account saved, archived and listed correctly. His form notes are fixed: Add custom type from the Type field, required fields marked, example placeholders, whole-day minimum trading days, no unit switch on Add account (a new account's amounts always show), account names look clickable, drawdown rule last and full width, and a tooltip on Backtest.
+- **2B approved by Ikram (24 Nov)** after the second staging test on the PR #18 preview.
+
+## Decided on 24 Nov (2C)
+- **Q93:** with accounts in different currencies selected, the money view is off and says why. R and pips still work, and money is never added across currencies.
+- **Q94 and Q96:** before any trade, the challenge widget measures from the **base balance**: target, floors and 0 of N trading days. Equity-based floors show "Needs live equity".
+- **Q95:** fees, resets and payouts: a total for each, plus "Net from the firm" = payouts − fees − resets. They don't change balances or limits (Q81 stays open). *(Q81 closed 26 Nov: payouts and resets change the balance; fees never do.)*
+- **Q97:** the challenge card says when the firm's trading day began, with its reset time and zone.
+
+## Done on 24 Nov (2C, branch `phase-2c-accounts-selector`)
+- **Account selector** on the real Dashboard (all active accounts, one or several, archived behind "Show archived"), stored in an httpOnly cookie and re-checked against the user's own accounts.
+- **Challenge widget** (`/lab/challenge`, `/lab/challenge/states`) and **Fees and payouts** on the account page. The unit switch shows the account's currency.
+- **Real Dashboard = the Gate D empty Dashboard** (Ikram, 24 Nov): same header, Start my day banner, "—" KPI row and No trades card, with the challenge cards under the KPIs. Filters, date range, Start my day, Import and Add trade show in place but disabled ("Soon") until trades exist.
+- **2C approved by Ikram (24 Nov)** on the PR #19 preview. **Phase 2 is built and approved.**
+- **Migration 0011** (staging only): removing a whole user works even with an archived account that has fees or payouts.
+
+## Phase 2 live (24 Nov; from PR #20, closed as folded in here)
+- **Prod migrations 0004–0011 applied** on Ikram's go-ahead. On prod, `accounts_rls.sql` passes and rolls back, all 33 allowlist checks pass, and the security advisor shows nothing new.
+- **PRs #17, #18 and #19 merged** into `main` in order with merge commits. `main` was `760af9f`; after each merge its files matched the tested PR head. CI was green on it.
+- **Checked on prod:** Ikram signed in at 09:00 UTC and the five default account types were created for him (Evaluation, Funded, Personal, Demo, Backtest).
+- **Phase 2 is complete.**
+
+## Decided on 24 Nov (Phase 3, Models; spec in `docs/phases/phase-3.md`) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
+- **Q98:** you edit criteria, automatic fails and tags in the app. Publishing creates a new version and shows the change as a diff to copy into the docs and the claude.ai Trading project.
+- **Q18 (closed):** any automatic fail makes the verdict "Rule break, review required", whatever the stars, and adds its Mistakes tag. Written into audit_rubric §1. **Ikram to mirror it in the claude.ai Trading project.**
+- **Q29 (closed; superseded 25 Nov by Q101: discretionary is a trade flag and may name a model):** a discretion trade has no model. It keeps the `discretion` Setups tag and carries News, Execution Window, Session and Mistakes (every mistake except `dual sweep violation`, `wrong trigger` included). Written into playbook §8 and audit_rubric §4. **Ikram to mirror it too.**
+- **Q99:** each model has an optional checklist you write: groups of rules, each scoped to always, winners, losers or breakevens. It starts empty.
+- **Q102 (closed):** audit_rubric is now v3.5, with a change line under its title. `RUBRIC_VERSION` is v3.5 and the seed source is "audit_rubric.md v3.5 §1". The Models lab keeps version 1 pinned to v3.4. **Ikram to mirror the version in the claude.ai Trading project.**
+- **Also:**
+  - the taxonomy has its own versions, shared by all models;
+  - edits are drafts until published, and published versions are locked in the database;
+  - seeds come from core `seedPayload()`;
+  - the three models are fixed in V1 (label and colour can change).
+
+## Done on 24 Nov (3A, branch `phase-3a-strategies-data`)
+- **Core:** `packages/core/src/strategy/` (`reviewVerdict`, `mistakeTagsFor`, `versionDiff`, `taxonomyDiff`, `diffForDocs`, `seedPayload`, `strategyProblems`); `checkTradeTags("discretion", …)`; `MODEL_LABELS`, `RUBRIC_VERSION`. The Model category is scoped to the three models, so `TAXONOMY_VERSION` is 2026-11-24.1 (the Models lab keeps version 1 pinned to 2026-11-18.1).
+- **Migration 0012** is on **staging only**, applied with Ikram's go-ahead on 24 Nov. It has nine tables with RLS and column grants, lock triggers on published versions, and the seed / draft / publish / discard functions.
+  - On staging, `strategies_rls.sql` gives `ALL_CHECKS_PASSED`, `accounts_rls.sql` still passes and all 33 allowlist checks pass.
+  - `database.types.ts` is regenerated.
+  - The security advisor lists only the seven functions meant for signed-in users (each checks the caller, none open to anon), plus Supabase's own `rls_auto_enable`.
+  - Prod is untouched.
+- **Rules audit fixed:**
+  - the lock guards take a share lock on the parent version, so an edit in flight can't land after Publish;
+  - a cascade passes the lock only when the user or parent is gone;
+  - publish and seed refuse dual sweep on Traditional SMC, and a fail whose Mistakes tag is not in the taxonomy;
+  - a taxonomy publish refuses dropping a Mistakes tag in use, a missing Setups or Mistakes category, a Setups tag with no model, a mixed pick group, and a model listed twice;
+  - `mistakeTagsFor` takes the graded version's fails;
+  - core `taxonomyProblems`, plus duplicate rule titles in `strategyProblems`.
+- **Screen knock-on:** Settings → Tags now shows the Model category's scope as "SLQ, Traditional SMC, SMC 2.0" in place of "All" (Q29).
+- **Not yet:** the Q18 verdict display on the Trade page and in the trade log (3B). The lab still shows "Automatic fail" in place of the verdict.
+- **3A approved by Ikram (24 Nov)** on PR #22.
+- **Migration 0012 on prod** (24 Nov, on Ikram's go-ahead):
+  - On prod, `strategies_rls.sql` and `accounts_rls.sql` pass and roll back, and all 33 allowlist checks pass.
+  - The security advisor shows the same list as staging, nothing new.
+  - Prod has 1 user and no models yet; they are seeded on first visit in 3B.
+  - The CLI is linked back to staging.
+- **Next:** merge PR #22, then 3B (real Models pages). (Done: PR #22 and #23 merged.)
+
+## Decided on 24 Nov (3B)
+- **PR #21 merged first** (Ikram's approval), so the Models pages use its loading pattern. PR #20 (docs: Phase 2 live on prod) was later closed and folded into this handoff (see "Phase 2 live").
+- **No trades yet:** a model's page keeps the approved layout with every figure "—". Rules, Taxonomy and Versions show the saved content; Trades, Missed and Notes show empty states with Import shown as "Soon".
+
+## Done on 24 Nov (3B, branch `phase-3b-models-pages`)
+- **Real pages:**
+  - `/models`: the Gate D empty Models screen, on the real shell;
+  - `/models/[model]` and `/[model]/[tab]`: the approved detail layout, prerendered frames with the content streamed in behind shaped placeholders;
+  - the sidebar's Models item is live.
+- **Seeding:** `loadModels()` reads the nine 0012 tables in one parallel round trip. On the first visit it calls `seed_strategies(seedPayload())` and reads again.
+- **Mapping:** `lib/models/mapping.ts` maps rows to core content (tested: the seeded rows give back exactly the core constants) and to the page view. Version 1's change note reads "Seeded from audit_rubric.md v3.5 §1".
+- **Components take data in:**
+  - `ModelDetail` takes one view, so the lab and the app share it;
+  - the empty list is `ModelsStarter`;
+  - the Dashboard and Models headers share `AccountControl` / `UnitControl`.
+- **Core:** `tagsForModel` (the Models taxonomy filter); `reviewVerdict` also takes a yes/no.
+- **Q18 display:** a review with an automatic fail shows "Rule break, review required" and the Automatic fail flag; the compact table flag says so too.
+- **Lab:** `/lab/app-shell/models` and its detail tabs show the real components on the seeded rows (no database).
+- **Reviews fixed:**
+  - server: the first-visit seed (a write) now runs only after the sign-in and allowlist check; reads fetch only the current versions, so PostgREST's 1000-row cap can't cut the taxonomy short; a seed still committing is read as "not yet"; account changes revalidate `/models`;
+  - rules: an edited version no longer claims "rubric v3.5"; the Notebook list shows Q18's "Rule break" with the automatic fail; the fixture test checks that every automatic fail is a rule break; fail counts show "—" before any review; the lab's seed is dated 24 Nov.
+  - UI:
+    - model names in the list look like links, with each model's icon;
+    - empty figures keep their (i) definitions;
+    - tag descriptions come from the saved taxonomy;
+    - Versions has a Rubric column, and the Taxonomy tab names its taxonomy version;
+    - the repeated "Rule break" badge under the Q18 verdict is gone;
+    - the row menu offers Rename and Colour (Soon), not Archive.
+  - UX:
+    - a model's header and tabs are drawn once by `models/[model]/layout.tsx`, so switching tabs streams only the tab body (no flicker, focus stays on the tab);
+    - each tab has its own page title;
+    - one line under the header says why the figures are "—";
+    - the Rules tab states the Q18 consequence;
+    - "Soon" reads the same everywhere in the app; Notes shows an empty state;
+    - a failed tab keeps the shell, with Try again and Back to Models;
+    - the skeletons say what is loading.
+- **Not done (minor, from the reviews):**
+  - no branded 404 page;
+  - the sidebar's Models item stays `aria-current="page"` on a model's tabs;
+  - version 1's date reads "Published" though it was set up on first visit;
+  - the Q99 checklist has no placeholder card (it comes with 3C editing);
+  - the DXY check and A+ note come from core, not the saved version (resolved in the 3C plan: read only from core, labelled not editable, not versioned).
+
+- **3B approved by Ikram (24 Nov)** on the PR #23 preview.
+- **PR #23 merged** into `main` (24 Nov, merge commit `1d467ba`, CI green).
+
+## Decided on 24 Nov (3C plan, Q100, Q104, Q105) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
+- **Q104:** an edited version names what it came from: "Version 2 · edited from version 1 (rubric v3.5)"; version 3 reads "edited from version 2". Migration 0013 makes `start_draft` and `start_taxonomy_draft` leave `source` blank, so only the seeded version 1 names a doc version.
+- **Q105:** Q18 (an automatic fail is a rule break) is a **fixed rule** in core `reviewVerdict`, not part of the versioned rubric. It applies to every version, version 1 included, and the editor can't switch it off.
+- **Q100:** both publish refusals stay: no dual sweep on Traditional SMC (audit_rubric §1), and each fail's Mistakes tag must exist in the latest published taxonomy.
+- **DXY and A+:** the DXY direction check and the A+ modifier note stay read only from core, labelled "From audit_rubric v3.5 · not editable". They are not versioned.
+- **Also:**
+  - publishing a draft with no changes is refused by the app;
+  - the three automatic fails are the only ones possible (0012's key check), so the editor switches them on or off and edits their label and Mistakes tag;
+  - a whole draft saves in one call (`save_draft`, 0013).
+- **3C ships as two stacked PRs:**
+  - 3C-i: model editing, publish, Versions with diffs, and 0013;
+  - 3C-ii: the taxonomy editor in Settings → Tags.
+  Each starts with lab screens for approval.
+
+## Decided on 24 Nov (Q106–Q109, model editing) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
+- **Q106:** a third publish refusal, beside Q100's two: an automatic fail's Mistakes tag must be used on the model (Q55; no `dual sweep violation` on Traditional SMC).
+- **Q107:** a rubric criterion is **one line**, because audit_rubric §1 is a table. The editor turns a line break into a space; core and 0013 refuse one.
+- **Q108–Q109:** each automatic fail adds **only its own** Mistakes tag, as audit_rubric §1 pairs them:
+  - No DXY confirmation → `no dxy confirmation`;
+  - Dual sweep → `dual sweep violation`;
+  - Wrong trigger → `wrong trigger`.
+  The editor shows the tag as fixed text. Core and 0013 refuse any other.
+
+## Done on 24 Nov (3C-i so far, branch `phase-3c-models-editing`)
+- **Core:**
+  - `versionLabel` / `rubricVersionOf` (Q104) and `isUnchanged`;
+  - `versionDiff` sees reorders and case-only renames, and uses plain labels (`OUTCOME_SCOPE_LABELS`, fail labels, never keys);
+  - `diffForDocs` keeps a multi-line value inside its bullet;
+  - `strategyProblems` refuses a fail's Mistakes tag outside the model's scope (Q106), another fail's tag (Q109) and a multi-line criterion (Q107).
+- **Migration 0013** (on **staging** since 24 Nov, Ikram's go-ahead; on **prod** since 24 Nov, see below; on staging, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated):
+  - `save_draft` saves a whole draft in one transaction and is the only write path for a version's rows (direct writes revoked);
+  - new drafts have a blank `source` (Q104);
+  - publish refuses an out-of-scope Mistakes tag (Q55);
+  - `strategies_rls.sql` covers all three.
+  db-security-auditor: no blocker, findings fixed, re-check clean.
+- **Lab (Checkpoint A, for Ikram):**
+  - `/lab/strategies/slq/edit`: a sample draft, labelled as such;
+  - `/edit/publish`: the dialog with the diff (changed words marked), Copy for the docs and a change note;
+  - `/lab/strategies/traditional-smc/edit`: unchanged, so Publish is off; dual sweep not available;
+  - `/lab/strategies/slq/versions/1` and `/2` (sample, not published): read only, with content and diff.
+  The lab's version 1 stays current, so the approved screens and the fixture reviews don't change.
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed:
+  - focus and keys after load;
+  - problems that name their place and link to it;
+  - Undo, confirm before removing a group, Back guarded;
+  - a draft can be saved with a blank criterion; Ctrl+S;
+  - scoped Mistakes tags.
+- **Checkpoint A approved by Ikram (24 Nov)** on the PR #24 preview.
+- **Real pages (3C-i):**
+  - `/models/<model>/edit`: the editor on the real shell. A visit writes nothing, and the first Save starts the draft.
+  - Server actions `saveDraft`, `publishDraft` and `discardDraft` (`lib/models/actions.ts`). Each:
+    - checks the user;
+    - rebuilds the input (`parseStrategyContent`, `parseNote`);
+    - refuses a stale tab: the version the editor opened on must still be the latest, and the open draft must come from it;
+    - maps our own 0012/0013 refusals to plain words.
+  - Publish refuses an empty diff and the core problems, then calls `publish_draft` and opens `/models/<model>/version/<n>` with a "published" notice. Discard returns to the Rules tab.
+  - Version pages: `/models/<model>/version/<n>`, read only, with the version's content, its diff and Copy for the docs. The Versions tab links each row there.
+  - The Rules and Versions tabs say "Continue draft" while a draft is open.
+  - The tab routes moved into a `(tabs)` route group, so the edit and version pages sit outside the header-and-tabs layout.
+  - server-code-reviewer: no high findings; medium and low fixed. A double publish from two tabs in the same instant can still share the one draft row (single user; accepted).
+- **Not done (3C-i):** Rename from the row menu stays "Soon".
+- **3C-i approved by Ikram (24 Nov)** after his staging test on the PR #24 preview.
+- **Migration 0013 on prod** (24 Nov, on Ikram's go-ahead): only 0013 was pending; on prod, `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
+- **Left for 3C-ii** (both done in 3C-ii, see below):
+  - a taxonomy publish must refuse narrowing a tag's or category's scope under a model whose current fail adds it (Q55 in reverse; core `taxonomyProblems` and SQL);
+  - `taxonomyDiff` must compare `src`, category order and tag order.
+
+## Done on 24 Nov (3C-i merged)
+- **PR #24 merged** into `main` (merge commit `4c10fa8`); its files match the tested PR head and CI is green on `main`. **3C-i is complete.**
+
+## Decided on 24 Nov (Q103, Ikram: "do what you recommend") *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
+- **Tag identity across versions:** each tag gets a stable `lineage_id`. A new tag gets a new one; `start_taxonomy_draft` copies it, so a renamed or re-described tag keeps it. Reports group by category `key` + tag `lineage_id` and show the tag's name from the latest published version that has it; a tag dropped later keeps its history under its last name, marked "no longer in the taxonomy". Grouping by value was rejected because a rename would split a tag's history.
+- Within one taxonomy version, a `lineage_id` is unique per category; a lineage stays in its own category (moving a tag to another category is a new tag).
+- **Published versions only:** trade tags and reviews must point at a published taxonomy / model version. The trigger lands with `trade_tags` and `trade_reviews` in Phase 4 (written into the Phase 4 spec when it is drafted).
+
+## Decided on 24 Nov (Q110–Q111, taxonomy editing) *(superseded 25 Nov 2026: see "Decided on 25 Nov"; kept as history)*
+- **Q110 (enforce in code):** what the playbook states as tag structure can't be changed by a taxonomy edit. Against the version the draft came from:
+  - a kept category keeps the models it is used on (Trend, Point of Interest, Premium/Discount stay SMC-only; Mistakes stays on discretion, Q29);
+  - a kept tag keeps its models (`dual sweep violation` stays SLQ and SMC 2.0, Q55), its setup's model and its pick group;
+  - no new tag joins a pick group, and a pick-group tag (`pro trend`, `counter trend`, `pd swept`) can't be removed;
+  - a model or discretion that had a setup tag keeps one (playbook §8); a pick group exists only in Setups.
+  Names, descriptions, new tags (with their own scope) and other removals stay editable. Model, Execution Window and Session stay fully read only (core `LOCKED_CATEGORIES`). Q110, Q103 and Q111 change nothing in the trading docs, so there is nothing to mirror. Changing one of these rules needs a doc update and a code change first. Enforced in core `taxonomyProblems` and 0014 `taxonomy_version_problem`; the editor shows them read only.
+- **Q111:** in Phase 4 a trade's tags are checked against the taxonomy version it was tagged on (as reviews keep their model version), so published edits apply to new trades. `checkTradeTags` still reads the constant `TAXONOMY` and must take a stored version then.
+- **For the Phase 4 spec** *(superseded 25 Nov: no taxonomy versions; trade tags reference tag ids, reviews store rule snapshots)*: `checkTradeTags` on a stored taxonomy version (Q111); trade tags and reviews point at published versions only, by trigger (Q103).
+
+## Done on 24 Nov (3C-ii so far, branch `phase-3c-ii-taxonomy`)
+- **Core:** `Tag.lineage` (Q103); `taxonomyDiff` by lineage (a rename is one line), with source, tag order, category order and an added tag's scope; `taxonomyProblems` with `TagInUse` (Q55 in reverse), `LOCKED_CATEGORIES` (Model, Execution Window, Session), name and older-name rules, base lineage, and Q110; `isTaxonomyUnchanged`, `taxonomyVersionLabel`, `taxonomyVersionTitle`.
+- **Migration 0014** on **staging** (24 Nov, Ikram's go-ahead; prod untouched): `tags.lineage_id`, `save_taxonomy_draft` (the only write path; direct writes revoked), Q55 in reverse and Q110 at taxonomy publish. On staging `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and all 33 allowlist checks pass; types regenerated. db-security-auditor: no blocker, findings fixed, re-check clean.
+- **Lab (Checkpoint A, for Ikram):** `/lab/settings/tags/edit` (sample draft), `/edit/publish`, `/edit/refused` (narrowing `wrong trigger` off Traditional SMC), `/versions`, `/versions/1`, `/versions/2` (sample), `/draft-open`; Settings → Tags has a Versions tab and Edit tags. ui-reviewer and rules-auditor findings fixed.
+- **Checkpoint A approved by Ikram (24 Nov)** on the PR #25 preview.
+- **Real pages (3C-ii):** `/settings/tags`, `/categories`, `/versions`, `/versions/<n>` and `/edit` on the real Settings shell; the Settings menu's Content item is live. Used counts read "—" until trades exist.
+  - `lib/taxonomy/data.ts` loads the published versions, the open draft and the tags the models' current fails add (via `loadModelsFor`, so a first visit seeds).
+  - Server actions `saveTaxonomyDraft`, `publishTaxonomyDraft`, `discardTaxonomyDraft` (`lib/taxonomy/actions.ts`): check the user, rebuild the input (`parseTaxonomyContent`), refuse a stale tab, run core `taxonomyProblems` before publish, and map our own refusals to plain words. Publish opens `/settings/tags/versions/<n>?published=1`.
+  - Saved tags carry their `lineage_id` through the mapping (`lib/models/mapping.ts`).
+  - e2e: editor, publish dialog, the reverse-Q55 refusal, blank name and Undo, a read-only version, axe on every new lab route in both themes.
+- **3C-ii approved by Ikram (24 Nov)** after his staging test on the PR #25 preview.
+- **Migration 0014 on prod** (24 Nov, on Ikram's go-ahead): no taxonomy drafts or later versions existed; only 0014 was pending. On prod `strategies_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The CLI is linked back to staging.
+
+## Decided on 25 Nov (UX review and product direction; `docs/research/ux-review.md`)
+- **Commercial product:** Chartemis is for other traders: prop-firm, intraday FX, indices and commodities first, then any rule-based discretionary trader. Onboarding, the empty first day, and fast account and model setup are central.
+- **The app is the source of truth.** The trading docs are the source of Ikram's templates only (Q-F); app edits are never mirrored back. CLAUDE.md non-negotiables 1–3 and 5 are rewritten.
+- **Models:**
+  - unlimited and user-owned (create, rename, reorder, archive);
+  - SLQ, Traditional SMC and SMC 2.0 become optional templates;
+  - one rule system: groups of one-line rules, each a Check, a Hard rule (a miss = "Rule break", Q18 kept) or Info, each with its own "applies to" scope (Q99 kept), and optionally a Mistakes tag added on a miss;
+  - edited inline with autosave; no draft / publish / diff / copy for the docs;
+  - per-trade snapshots replace versions.
+- **Q-B:** a rule group can be a **graded section** (it passes only when all its rules are met). Ikram's I–V stars become five graded sections. A model with no graded sections shows "% of rules followed".
+- **Q-D:** a reworded or archived rule keeps its history in reports under its last name, marked "no longer in the model".
+- **Tags:** one tag library, no taxonomy versions and no structural locks (retires Q110). "Pick one" becomes a property of a category.
+- **Retired:** Q98, Q100, Q102, Q104–Q111, and Q103's taxonomy versions. **Kept:** Q18, Q55's scoping idea (tags can be scoped to models), Q99.
+- **Q-A:** account blueprints prefill **typical** values per category, each labelled "Typical values — check your firm's terms" (reverses the 23 Nov "no firm names or presets"). Users can save any account as a blueprint; named firm presets wait for later.
+- **Q-C:** risk rules, news rules, sessions, execution windows, time zone and instruments become **per-user settings now**, before Phase 4, with Ikram's values as the template.
+- **Q-E:** Inter page titles in place of Cinzel are tried on the lab first, in both themes.
+- **Also from Ikram's 25 Nov answers:**
+  - TradeZella is the layout benchmark, not a constraint; `/lab/dashboard` is the standard;
+  - mythos dialled back slightly (plain wording, not ritual language);
+  - habit loops reward rule adherence and journaling (disciplined no-trade days count), never trading more or P&L chasing;
+  - desktop first (ultrawide). **Mobile is deferred to a later phase** (Ikram, 25 Nov: "perfect the desktop platform first").
+- **Recommended in the review** *(decided 26 Nov in 3R-iv: both accepted)*: Prepare → Grade → Close in place of the five ritual stages; the label "Today".
+- **3R spec approved by Ikram (25 Nov)**, with Q101 decided and corrected the same day: **discretionary is a flag on a trade, not a model**. It names the model it partly follows (optional), is graded against that model's rules with the verdict "Discretionary" in place of "Rule break", is checked against the 0.5% discretion cap, and is shown apart from rule-following trades by default (toggle). playbook §8, audit_rubric §4 (now v3.6) and risk_management §1 reworded; **Ikram to mirror them in the claude.ai Trading project**. Also decided: "Rule break" = a hard rule missed **or** a score below the model's pass mark (templates: 4 of 5); the three automatic fails are hard rules inside sections II and III; new users pick a market template, and Ikram's account gets Restore my setup (since 3R-i-c: the London/NY FX setup, offered to everyone); archiving a linked Mistakes tag warns.
+- **Phase 4 waits** for Phase 3R *(done: 3R complete and live on 26 Nov)*:
+  - 3R-i: rebuild Models (replace migrations 0012–0014);
+  - 3R-ii: Accounts blueprints and per-user risk settings;
+  - 3R-iii: a grading lab (queue and panel, under 30 s per trade);
+  - 3R-iv: shell polish, onboarding skeleton and a Today card.
+- **Found on the staging walk (25 Nov), to fix in 3R:**
+  - mobile has no small-screen layout (at 375px the sidebar covers the page and it scrolls sideways): **deferred with mobile**;
+  - model tab titles read "SLQ · undefined · Models" (`MODEL_TAB_LABEL` is read on the server from a `"use client"` module);
+  - the Settings → Accounts pages have no page title.
+
+## Done on 25 Nov (3R-0a and 3R-0b)
+- **3R-0a** (PR #26, on top of #25): the review, the approved 3R spec, the docs and six subagents updated; B1 (model tab titles) and B2 (Settings titles) fixed.
+- **3R-0b** (branch `phase-3r-0-titles`): the Q-E title-font trial, lab only.
+  - `/lab/titles` compares Cinzel 28, Inter 28 and Inter 24 on the top bar, the Dashboard header and KPI row, real titles and the trade title.
+  - A switch on `/lab` applies the choice to every lab screen in that browser; the real app keeps Cinzel.
+  - Inter-title captures of Dashboard, Models SLQ Rules, Settings → Accounts and the 19 Nov trade are in `design/screens/*__inter__*` and `*__inter-24__*`.
+  - ui-reviewer recommended **Inter 600 24/30**: at 28 the title competes with the KPI row.
+- **Q-E decided (Ikram, 25 Nov): Inter 24.** Applied on the same branch (PR #27):
+  - `type-page-title` is Inter 600 24/30 −1%, and `type-section-title` is Inter 20/28 (section headings and the trade title);
+  - Cinzel stays only on the wordmark, `type-milestone` (the journaling streak numeral, Q66) and `type-signin-headline`; slogans and the loader are Inter; the Discipline score uses `type-kpi`; seven raw headings use `type-section-title`; the Settings header controls are top-aligned like `PageHeader`;
+  - design-direction §5.2 and tokens.json are updated;
+  - the trial (switch, `/lab/titles`, captures, e2e) is removed.
+
+- **3R-0a (PR #26) and 3R-0b (PR #27) approved by Ikram (25 Nov).** PR #25 (3C-ii) was already approved.
+
+## Merged on 25 Nov
+- **PRs #25, #26 and #27 merged** into `main` in order with merge commits (`0294776`, `535f1fc`, `a080196`) on Ikram's go-ahead. `main`'s files match the tested #27 head, and CI is green on `main`.
+
+## Done on 25 Nov (3R-i-a, branch `phase-3r-i-core`)
+- **Core `models/`:**
+  - user-owned models, rule groups, Check / Hard rule / Info, applies-to;
+  - grading: score, verdict ("Rule break" = hard miss or below pass mark; "Discretionary"), A+, Mistakes tags from missed rules;
+  - live-edit ops with exact Undo;
+  - the tag library with pick-one, required and model scopes;
+  - model problems;
+  - the per-trade `GradeSnapshot`.
+- **Core `templates/`:** SLQ, Traditional SMC and SMC 2.0 from audit_rubric §1 v3.6 (each rule with `src`, seven marked reworded), and the tag library template. These are additive; the old `strategy/*` stays until 3R-i-c.
+- **Tests:**
+  - every rule against its own rubric cell;
+  - the fixture month grades identically (stars, rule breaks, A+, Discipline 91);
+  - a guard keeps templates out of app code.
+- **Reviews:** rules-auditor findings fixed. The choices for Ikram are listed in `phase-3r.md` "For Ikram at the 3R-i-b checkpoint" (nine then, eleven after 3R-i-b).
+
+## Done on 25 Nov (3R-i-b, branch `phase-3r-i-lab`, lab only)
+- The new Models experience under `/lab/next/*`: models list, first visit, New model, model page, the inline rules editor with autosave and named Undo, save states, the tag library and a choices page. Details in `phase-3r.md` "Done in 3R-i-b".
+- Past grades come from per-trade snapshots, so editing a model never changes them (tested). Rule cost is defined in feature-parity (proposed, for approval).
+- ui-reviewer, ux-reviewer and rules-auditor findings fixed; minor items listed in the spec.
+- **Checkpoint A (3R-i-b) approved by Ikram (25 Nov)** on the PR #29 preview. **All eleven choices kept as built** (Ikram, 25 Nov), including the Rule cost definition (feature-parity).
+
+## Merged on 25 Nov (3R-i-a, 3R-i-b)
+- **PRs #28 and #29 merged** into `main` (`458d9a7`, `e476dda`) on Ikram's go-ahead. `main`'s files match the tested #29 head (`abd8d03`).
+
+## Decided on 25 Nov (3R-i-c plan)
+- **Restore my setup is offered to everyone** as **"London/NY FX setup (3 models + tags)"**, on the empty Models page and in New model (Ikram, 25 Nov). His name never appears. In 3R-i-c it adds SLQ, Traditional SMC, SMC 2.0 and the tag library; the risk and session settings, with the 0.5% discretion cap, join it in 3R-ii-a (`trading_settings`, 0016).
+- **0015's functions are `security definer`**, as 0012–0014 were, so the tables stay select-only (no direct writes). Each checks `auth.uid()` and touches only the caller's rows. (The spec said invoker; invoker would need table write grants.)
+
+## Done on 25 Nov (3R-i-c so far, branch `phase-3r-i-live`)
+- **Migration 0015** (`supabase/migrations/0015_models_rebuild.sql`, **on staging since 25 Nov** on Ikram's go-ahead; prod untouched): retires 0012–0014; `models`, `rule_groups`, `rules`, `tag_categories`, `tags`, `tag_category_models`, `tag_models` with RLS, composite foreign keys and `rev`; `apply_model_ops`, `apply_tag_ops`, `create_model`, `apply_setup`, `duplicate_model`, `set_model_archived`, `reorder_models`, `delete_model`, `ensure_user_defaults`. A slug is kept across renames and never "new".
+- **db-security-auditor on 0015:** no blockers; its three major findings are fixed, plus the worthwhile minor ones:
+  - a rule that becomes active again (rule, group or model restore, or a copy) is checked against its Mistakes tag's scope;
+  - a tag or category you already scoped gains each new model from a template;
+  - **the retire step refuses to run while any model or taxonomy version is above 1 or is a draft**, since the drop can't be undone. Setting `chartemis.allow_model_data_loss = 'on'` lets it run, after those rows are exported.
+  - Also fixed: line breaks of any kind (Unicode's included) are refused everywhere, and core `LINE_BREAK` / `oneLine` do the same in the app; older tag names are checked one by one; a setup finds your models by template key, not by a predictable id; the default and template categories take a free name ("Mistakes (2)") when one is taken; a payload is capped at 500 tags and 500 rules.
+- **Reviews (ui, rules, ux, docs-sync):** findings fixed or listed in phase-3r.md under 3R-i-c. The main fixes:
+  - a new rule is sent only once it has text (the app would otherwise have stopped saving on Add rule);
+  - edits that 0015 would refuse are not made, and the status line says why;
+  - archived models are read only;
+  - the leave guard lets a model's tabs through;
+  - the setup card hides once you have all its models.
+- **`supabase/tests/models_rls.sql`** replaces `strategies_rls.sql`. It passes (`ALL_CHECKS_PASSED`) on a local Postgres (PGlite) with Supabase stubs, and the real London/NY FX payload applies there (3 models, 18 groups, 62 rules, 9 categories).
+- **Core:** `models/tag-ops.ts` (`TagOp`, `applyTagOp`, `invertTagOp`, `tagLibraryProblems`), `templates/payload.ts` (`templatePayload`, `setupPayload`, `SETUP_TEMPLATES`). `strategy/*` is gone; `reviewVerdict` moved to `review/verdict.ts` for the fixture trade screens. `config/rubric.ts` and `config/taxonomy.ts` stay until Phase 4 rebuilds those screens.
+- **Web:**
+  - one store for the lab and the app (`components/models-next/store.tsx`): core ops applied at once, Undo, and a save queue per model and for tags (one batch at a time, revs, conflict, Retry);
+  - the app backend is server actions (`lib/models/actions.ts`, input rebuilt by `ops-input.ts`); the lab's pretends to save;
+  - real `/models` (list, or the first-visit gallery with the setup), `/models/new`, `/models/[slug]` with Overview · Rules · Trades · Missed · Notes (the tab comes from the URL, so the header and editor stay put), `/settings/tags` (the library, now with Undo and a save status);
+  - archived models can be deleted after a confirm;
+  - `lib/models/templates.ts` is the one app file that reads the templates (guard test);
+  - the lab moved to `/lab/models/*` and `/lab/settings/tags`; the old `/lab/strategies`, versioned tag screens, `/lab/app-shell/models` and `/lab/next/decisions` are gone, and the lab sidebar's Models link opens `/lab/models`.
+- **Staging (25 Nov):**
+  - staging had only the seed: 3 strategy versions and 1 taxonomy version, all version 1 and published, with no drafts. The retire guard passed with no override, so 0015 went on with a plain `db push`;
+  - `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from formatting, relationships and the internal helpers;
+  - the security advisor lists the 9 user functions (as intended: each checks the caller, none is open to anon) and Supabase's own `rls_auto_enable`;
+  - **db-security-auditor re-check on staging:** no blocker. Fixed:
+    - deleting the last model in a tag's or category's scope archives it, instead of leaving it applying to every model; the app mirrors this;
+    - a missing payload key is refused;
+    - an Undo can bring back a Mistakes tag archived since;
+    - nothing is added to an archived group or category.
+    The corrected functions were re-created on staging (all 23 match the file, grants unchanged), and the three checks pass again.
+  - Left as accepted:
+    - restoring a tag or category whose name was taken since is refused with "already taken" (the app refuses it first);
+    - unique group titles are checked in core only.
+
+## 3R-i-c live (26 Nov)
+- **3R-i-c approved by Ikram** after his staging test on the PR #30 preview.
+- **Prod pre-flight** (read-only): no models, versions or drafts, and 1 user, so 0015 deleted nothing.
+- **PR #30 merged** into `main` (`0c30d6e`) with CI green, and **0015 applied to prod** right after it, on Ikram's go-ahead.
+- **On prod:** `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. The security advisor matches staging: the 9 user functions and Supabase's own `rls_auto_enable`.
+- The CLI is linked back to staging. **3R-i-c is complete.**
+
+## Decided on 26 Nov (3R-ii-a plan)
+- **News rules are picked from a built-in list** (Ikram). Core keeps a catalogue of releases with their calendar patterns, moved unchanged from risk_management §4. Each user turns a release on and chooses for it: block the session, block ± N min, or warn. There is no pattern editing.
+- **Q113 closed:** a discretionary trade still misses Playbook match, whether or not it names a model.
+- **3R-ii-a is three stacked PRs:** core, then lab (Checkpoint A), then live (0016).
+
+## Done on 26 Nov (3R-ii-a-1 so far, branch `phase-3r-ii-core`)
+- Every trading rule in core takes the user's settings: sessions, windows, news, risk cap, daily stop, drawdown and pip value. Ikram's values are the London/NY FX trading template (`templates/trading.ts`), copied exactly from the old constants, and `RULES` keeps only the emotions. Details are in phase-3r.md under 3R-ii-a.
+
+## Done on 26 Nov (3R-ii-a-2, branch `phase-3r-ii-lab`, for Checkpoint A)
+- **Checkpoint A (3R-ii-a-2) approved by Ikram (26 Nov)** on the PR #33 preview.
+- The lab Settings pages for your trading rules: Risk, Sessions & windows, News and Instruments. Each autosaves while its checks pass, with Undo and "Start from London/NY FX". Details are in phase-3r.md under "Done in 3R-ii-a-2". ui, ux and rules reviews are done, with their findings fixed.
+
+## Done on 26 Nov (3R-ii-a-3 so far, branch `phase-3r-ii-live`)
+- **Migration 0016** (`trading_settings`, `instruments`, `save_trading_settings`, `save_instruments`, and `apply_setup` now with the trading settings) with `supabase/tests/settings_rls.sql`. Details in phase-3r.md under "Done in 3R-ii-a-3".
+- **Real pages:** Settings → Risk, Sessions & windows, News and Instruments, sharing one store. The top bar's session moon and the Accounts "Your rules" card read your own settings; `lib/settings/template.ts` is gone.
+- **Edge cases (Ikram, 26 Nov):** saving instruments first adds a baseline row (rev 0); the setup still applies the settings over it.
+- **Reviews:** db-security, server, rules, ui and ux findings fixed or listed in phase-3r.md.
+- **0016 on staging** (26 Nov, on Ikram's go-ahead; prod untouched): `settings_rls.sql`, `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. `database.types.ts` is regenerated. The security advisor lists the 11 user functions (0015's 9 plus `save_trading_settings` and `save_instruments`), each checking the caller and none open to anon, plus Supabase's own `rls_auto_enable`.
+- **Applied, to confirm (Ikram):**
+  - C1 instruments save as a whole list, with the list's rev on the settings row;
+  - C2 instruments are archived, never deleted;
+  - C3 no row until the first save, the browser's time zone meanwhile;
+  - C4 the London/NY FX setup never overwrites saved settings, and adds only instruments you lack;
+  - C5 the Accounts card lists your saved risk rules, with no doc sources and no Minimum reward line;
+  - C6 the session moon is a slot fed by your sessions; none saved, no moon;
+  - C7 0016 lists the news catalogue, with a test against core.
+- **3R-ii-a-3 approved by Ikram (26 Nov)** after his staging test on the PR #34 preview.
+- **Merged into `main` in order, with merge commits** (Ikram's go-ahead): #31 (`25bd087`), #32 (`894b58f`), #33 (`c276638`), then #34. The handoff conflicts after #31 were resolved by keeping both sections. 0016 is on staging only.
+- **Q4 closed (Ikram, 26 Nov):** USD/CAD keeps a pip size of 0.0001 in the London/NY FX template (market convention for 4-decimal pairs; not added to risk_management §1). The template's source says so.
+
+## 3R-ii-a-3 live (26 Nov)
+- **0016 applied to prod** on Ikram's go-ahead, after PRs #31–#34 merged into `main` (`d84a323`, CI green). Only 0016 was pending.
+- **On prod:** `settings_rls.sql`, `models_rls.sql` and `accounts_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass. The security advisor matches staging: the 11 user functions and Supabase's own `rls_auto_enable`.
+- The CLI is linked back to staging. **3R-ii-a is complete.**
+
+## Decided on 26 Nov (3R-ii-b plan)
+- **D1:** the Prop funded blueprint has the challenge's loss limits (daily 5%, max 10% static), no target and no minimum days, labelled typical.
+- **D2:** Promote opens Add account prefilled from the account; Create makes the new account and archives the old one atomically.
+- **D3:** 1R for buffers = your Risk per trade × the account's balance now; with it off, buffers are in money only.
+- **D4:** three stacked PRs (core, lab for Checkpoint A, live with 0017). Proposed defaults to confirm at Checkpoint A are in phase-3r.md under 3R-ii-b.
+
+## Done on 26 Nov (3R-ii-b-1 so far, branch `phase-3r-ii-b-core`)
+- Core buffers (`oneR`, `bufferLeft`, `buffers` with today's binding limit) and blueprints (`SYSTEM_BLUEPRINTS`, `blueprintProblems`, `categoryOfType`, `promotionDraft`), with tests. Details in phase-3r.md under 3R-ii-b.
+- Promote to Funded keeps only the loss limits (D1 applied to D2).
+- **To confirm at Checkpoint A:** 1R uses Risk per trade, your cap; on a discretionary trade or after the drawdown cut you risk less, so "R left" counts full-risk trades.
+
+## Done on 26 Nov (3R-ii-b-2, branch `phase-3r-ii-b-lab`, for Checkpoint A)
+- The lab Add account flow in three steps with a live preview, the account status view (Edit, Save as blueprint, Promote) and buffers in money and R on the challenge card. Details are in phase-3r.md under "Done in 3R-ii-b-2".
+- **Checkpoint A approved by Ikram (26 Nov)** on the PR #37 preview. Kept as built: 1R = the full Risk per trade, even during a drawdown cut (D3); the proposed defaults (size chips, Show advanced, Stage off the form, breakevens in step 3, opening on status, My blueprints); Promote's "… · Next" name.
+
+## Done on 26 Nov (3R-ii-b-3 so far, branch `phase-3r-ii-b-live`)
+- **Migration 0017** (type categories, `promoted_from_id`, `account_blueprints`, `save_blueprint` / `rename_blueprint` / `delete_blueprint` / `promote_account`) with `accounts_rls.sql` extended. **On staging since 26 Nov** (Ikram's go-ahead; prod untouched). Details in phase-3r.md under "Done in 3R-ii-b-3 so far".
+- **Real pages:** Add account in three steps, the account page opening on its status (Edit, Save as blueprint, Promote), and buffers in R on the Dashboard.
+- **Reviews:** all six run; their findings fixed (details and the minor leftovers in phase-3r.md). 0017 now limits Promote to prop accounts, once each, never into backtest; blueprint refusals use core's words (drift test). Locally: the three SQL checks pass on PGlite, plus unit tests, lint, build and e2e.
+- **0017 on staging (26 Nov):** pre-flight showed no `min_trading_days = 0` rows. `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass. `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the internal helpers. The security advisor lists 16 user functions (0016's 11, the four blueprint and Promote functions, and `seed_account_types`, now definer), each checking the caller and none open to anon, plus Supabase's own `rls_auto_enable`; it also notes leaked-password protection, which doesn't apply (Google sign-in only).
+- **3R-ii-b-3 approved by Ikram (26 Nov)** on the PR #38 preview. Not yet: merging #36, #37 and #38, and 0017 on prod (each on his go-ahead).
+- **Questions for Ikram:** Q117 (a kind for added types, so they can be prop), Q118 (Promote's base balance), Q119 (Funded → Funded).
+
+## Done on 26 Nov (3R-iii, branch `phase-3r-iii-grading-lab`, stacked on #38; lab only)
+- **The grading lab** (`/lab/grade`): a queue and one panel per trade, keyboard first, the score and verdict live; a trade with no R can't be saved; the model starts on the one logged on the trade. Details and the checkpoint questions in phase-3r.md under "Done in 3R-iii".
+- Core `grade-input.ts` and `suggest.ts`; the practice month saves exactly the fixture snapshots (A+ on the same seven days).
+- rules-auditor, ui-reviewer and ux-reviewer findings fixed. Locally: unit tests, lint, build, e2e and screens pass.
+- **PR #39** opened (stacked on #38). Questions for Ikram: the checkpoint list in phase-3r.md.
+
+## Decided on 26 Nov (Q120, Q121; applied on `phase-3r-iii-grading-lab`)
+- **Q120:**
+  - a risk above the cap **never blocks Save**: it shows an inline warning and makes the verdict **"Rule break"**, with A+ withheld;
+  - a discretionary trade keeps "Discretionary" (Q101), with the warning;
+  - the Mistakes tag you link to the risk cap is added automatically. The London/NY FX template links none; the Risk setting and its column come with Phase 4;
+  - only hard input errors block Save. CLAUDE.md non-negotiable 2 is updated.
+- **Q121:** `GradeSnapshot` keeps `riskPct` and `r` (`number | null`) beside `riskCapPct`.
+- **3R-iii checkpoint: items 1–6 kept as built** (Ikram, 26 Nov). That covers the keys, the Met → Missed → N/A cycle, the starting model, reasons on hard misses only, no-R trades waiting for their stop, and keeping the per-trade timer in Phase 4. Also kept:
+  - exactly on the cap is within it;
+  - the Risk setting for the risk-cap Mistakes tag comes with Phase 4.
+- **Not yet:** approving the 3R-iii lab on the PR #39 preview, and merging #36–#39.
+
+## Decided on 26 Nov (3R-iv)
+- **Label:** the daily screen is **Today**.
+- **Daily flow:** three moments, **Prepare → Grade → Close**, replacing the five ritual stages.
+- **Onboarding:** a **Getting started** card on the Dashboard (market & time zone → account → risk → model; the first-trade step is hidden until Phase 4).
+- **Unbuilt parts:** hidden until real, with no "Soon" in the live app. Calendar events, yesterday's discipline and the grading count wait for their data.
+- **Kept as built (Ikram, 26 Nov, PR #40):**
+  - dismissing Getting started is remembered per browser (a cookie, no migration), so it shows again in another browser until the steps are done;
+  - the risk step is done once Risk per trade is set;
+  - on a no-trade day, Grade counts as done once the day is closed, and Close doesn't wait for grading.
+- Earlier entries in this file use the old names (Start My Day, five stages, Finish my day, Soon) as history.
+
+## Done on 26 Nov (3R-iv so far, branch `phase-3r-iv-shell`, stacked on #39)
+- The live shell shows only built screens; the "Tracking" breadcrumb is gone.
+- The Dashboard has Getting started (five steps, the London/NY FX setup first) and the Today card (buffers in money and R, risk, next session, news rules and warnings, your rules). The buffer shows once.
+- The lab Today page has three moments. No migration and no database writes (the dismiss is a cookie). Details in phase-3r.md under "Done in 3R-iv so far".
+
+## Phase 3R live (26 Nov)
+- **PRs #36–#40 merged** into `main` in order with merge commits, on Ikram's go-ahead: #36 (`eb94806`), #37 (`9f20863`), #38 (`04a94ea`), #39 (`d13fa52`), #40 (`9275746`). Each stacked PR was retargeted to `main` before its merge, with CI green on every PR. `main`'s files match the tested #40 head (`f436b21`).
+- **0017 on prod**, applied right after #38 merged:
+  - pre-flight (read-only): 1 user, no `min_trading_days = 0` rows, and only 0017 pending;
+  - on prod, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - the security advisor matches staging: the 16 user functions (signed-in only) and Supabase's own `rls_auto_enable`. The leaked-password note doesn't apply (Google sign-in only).
+- The CLI is linked back to staging.
+- **Phase 3R is complete** (3R-iv's Today and onboarding were merged on Ikram's "merge"; his look on the live Dashboard is still welcome).
+
+## Decided on 26 Nov (Phase 4 data sources; `docs/research/price-and-calendar-sources.md`)
+- **Calendar:** *(superseded 28 Nov: Bank of Canada added, no Eurostat; see 4D-ii)* the official agency schedules. BLS (ICS), BEA, Census and the Fed's FOMC calendar, plus ECB, Statistics Canada and Eurostat for the Q33 warnings. Free; a daily job fills an `economic_events` table.
+- **Prices:** none in Phase 4. MAE/MFE are entered by hand, and the running P&L stays fills-only. M1 prices come in Phase 5 or V2 *(29 Nov: V2)*, with the commercial source chosen alongside Q112 (cTrader Open API or a vendor's commercial tier).
+- **Dollar index:** none for now. DXY rules stay graded by hand.
+- **#41 merged** (`831005a`); `main`'s CI is green on `9275746`.
+
+## Decided on 26 Nov (Phase 4 spec, `docs/phases/phase-4.md`)
+- **Phase 4 spec approved by Ikram.** Five stacked sub-phases:
+  - 4A core extraction (entry, cTrader import, stats with nullable R);
+  - 4B trades in (0018);
+  - 4C grading live (0019);
+  - 4D Today, calendar and Progress (0020; renumbered 27 Nov, see phase-4.md);
+  - 4E Notebook and attachments (0021, the first Storage bucket).
+- **`economic_events` is a shared table**: the second exception to CLAUDE.md non-negotiable 4, with no `user_id`. Signed-in users read it, only the job writes it, and anon gets nothing.
+- **The calendar job runs on Vercel Cron**: daily, behind `CRON_SECRET`, with a writer key scoped to that one table *(superseded 28 Nov: the `calendar_writer` role; see 4D-ii)*.
+
+## Decided on 26 Nov (4A plan)
+- **Q6:** the excursion check is widened. For a long, MFE ≥ max(entry, exit) and MAE ≤ min(entry, exit), reversed for shorts. The 12 Oct trade now shows two reasons (MFE below exit and below entry). Written into design-direction §3 and feature-parity.
+- **Q115:** an instrument's pip value **names its currency**. The template's are USD, and the currency is absent = USD until 0018 stores it. A trade on an account in another currency gets no R and a flag naming the currency it needs. An imported trade keeps the file's P&L. A typed trade can't be priced without that pip value, so Add trade asks for it before Save (rules-auditor, 26 Nov). Values per currency wait until a non-USD user needs them.
+- **Nullable R** (feature-parity "Metric definitions"): a trade with no R counts in the trade count and in money. It is left out of every R figure and every result-based figure, and those figures say how many trades they used.
+- **4A is split:** 4A-i (core extraction, `phase-4a-core`), then 4A-ii (retire the old rubric, taxonomy and verdict config, `phase-4a-ii-retire`).
+
+## Done on 26 Nov (4A-i so far, branch `phase-4a-core`; no UI or DB change)
+- **Core `trade/entry.ts`** (`deriveEntry`): Add trade on the user's instrument, account currency and settings. Fills are read in the user's zone. A time in a skipped DST hour is refused. The model can be optional (Q101).
+- **Core `import/ctrader.ts`:** parse, group, de-dupe close by close, stop status, and a hold for positions with lots still open (from an open-positions list, Phase 4B). A bad row (unknown symbol, bad side or volume, a skipped server hour, closes that disagree) is listed and left out, and never sinks the file. A zero stop or target is "none".
+- **Core `stats/`:** `tradeResult`, `dayResult`, streaks, `periodStats`, `reportStats`, `expectancyR`, `maxDrawdown`, `recoveryFactor`, `realisedPath`, `dailyDrawdowns`, all with nullable R.
+- **Core time helpers:** `parseWallTime`, `toWallTime`, `dateKeyIn`, `clockIn`. `journalBy` needs its limit (no 07:00 default).
+- **Lab:** `trade-entry`, `import-data`, `trades-data` and `reports-data` are adapters over core, and every lab test passes unchanged. Three visible changes:
+  - the 12 Oct data-quality flag has a second reason (Q6);
+  - the import mapping says "your time zone" in place of "UK";
+  - an average trade over trades with no R reads "— no trades with R" (Reports, synthetic cases only).
+- **rules-auditor fixes:**
+  - any problem row blocks its whole position (`blocked`), so a part never imports as a whole trade;
+  - a duplicate close in one file is left out without blocking;
+  - a stop on some closes and none on others needs the initial stop;
+  - a server time in a repeated (fall-back) hour is a problem, `ambiguous-time`;
+  - closing more lots than were opened is a problem;
+  - times with milliseconds are read;
+  - a mistyped fill time is reported, never dropped;
+  - the average trade's R and a drawdown's R depth are null with no R, never 0R.
+- **For 4B (callers' duty):**
+  - missed and sample trades are filtered out before core stats (`StatTrade` has no trade type);
+  - the lab Overview's gross average trade in R still divides by every trade (lab only, rebuilt in Phase 5);
+  - check a real cTrader row's time format before the real import.
+
+- **PR #43** opened for 4A-i (26 Nov).
+
+## Done on 26 Nov (4A-ii so far, branch `phase-4a-ii-retire`, stacked on #43; no DB change)
+- **Retired from core:** `config/rubric.ts`, `config/taxonomy.ts`, `review/verdict.ts`, and `ModelId` / `Pair` (`config/rules.ts` keeps the emotions). A guard test checks that nothing reads them.
+- **The tag library template is literal data** (`templates/tags.ts`), identical to its old output (checked once when generated). The doc checks of the deleted tests now run on the templates (`templates/tags.test.ts`):
+  - audit_rubric §4 and playbook §8 categories, SLQ picks, scopes (Q29, Q55), the eight mistakes;
+  - each model's five graded sections and its 4-of-5 pass mark;
+  - the automatic fails as hard rules;
+  - the derived window and session labels.
+- **Core:** `isAPlusScore`, the A+ test on a score already taken (`isAPlusGrade` uses it).
+- **Lab:** the fixture screens read the templates.
+  - `lab/fixture-review.ts`: the graded sections, numerals I–V only with five sections, the pass mark, and the hard rules.
+  - `lab/fixture-tags.ts`: the display categories from the tag library and the settings template.
+  - The fixtures name an automatic fail by its Mistakes tag.
+  - `StarRating` and the Notebook list take section grades with their titles and the model's pass mark, and share one tested verdict helper (`lib/review/section-verdict.ts`: Discretionary, the risk cap, an automatic fail at any score, the pass mark, A+). Verdict words come from core `VERDICT_LABELS`.
+  - `TagChip` shows only the description its caller gives; the lab's chips pass the fixture template's (`lab/fixture-tag-chip.tsx`).
+  - The fixture screens still read the fixtures' failed stars and automatic fail (the same figures); per-trade snapshots arrive with grading in 4C.
+- **Visible changes (for Ikram):**
+  - a 4/5 or 5/5 review reads **"Within the rules"** in place of "Acceptable" / "A+ execution" (the laurel still marks A+);
+  - a missed hard rule reads **"Hard rule missed: <rule text>"** everywhere it is named (the flag's tooltip, the recap's rule-break reason, now on its own line under the chip), e.g. "Hard rule missed: DXY swept and closed back inside on M15, before entry."; the table flag reads "Rule break, review required: hard rule missed";
+  - an A+ review reads "Within the rules · A+";
+  - the laurel's title reads "A+". audit_rubric §1's "5/5 = A+ execution · 4/5 = acceptable" stays in the template doc; the app's words differ on purpose (core `VERDICT_LABELS`);
+  - the Trade page's Strategy tab card **"Automatic fails" is now "Hard rules"**: the model's own hard rules in its order, each Met / Missed (with the Automatic fail flag) / Not checked, as the grading panel says them. Traditional SMC shows two (no dual sweep row marked "Not applicable"); SLQ lists dual sweep before DXY. New capture: `/lab/trade/5-nov?tab=strategy`.
+  - still to settle: the Strategy tab's label "graded on version 1 · rubric v3.4" while the rows show the v3.6 template wording (lab pin; real grades keep their own snapshot in 4C).
+
+- **PR #44** opened for 4A-ii (26 Nov), stacked on #43.
+
+## Decided on 26 Nov (4B plan)
+- **Q81:** balance = initial + net of trades − payouts. A **reset** starts the account again at its initial balance: trades before it stay in the journal but no longer count toward limits, buffers or the challenge's trading days. **Fees never change the balance.** (Built in 4B-iii-a from the **base** balance, Q94/Q96; Q124 asks whether a reset should use initial.)
+- **Q86:** a payout lowers the equity peak by the same amount, so it never reads as a drawdown or cuts risk. (Built in 4B-iii.)
+- **4B is three stacked PRs:**
+  - 4B-i: 0018, Add trade and the trade list;
+  - 4B-ii: the real cTrader import, Undo and Import history;
+  - 4B-iii: the trade page, MAE/MFE, Day and Week, and the Dashboard, challenge and Today cards on real trades.
+  Migration numbers stay 0018–0021 *(superseded: 0018–0024, see phase-4.md)*.
+
+## Done on 27 Nov (4B-i so far, branch `phase-4b-trades`, stacked on #44)
+- **Migration 0018** (not applied anywhere yet):
+  - tables `trades` (R nullable, the result decided on net ÷ risk with the account's breakeven), `trade_legs` (de-dupe key unique per account) and `imports` (Undo of the newest only, with a `restore` snapshot for merged positions);
+  - `instruments.pip_value_currency` (Q115, USD by default);
+  - `save_trade` (idempotent on the id; a retried first save is recognised by its payload hash), `set_trade_archived`, `import_trades` (at most 500 positions, close-by-close de-dupe, new closes join their position), `undo_import`;
+  - `delete_model` refuses a model that trades use;
+  - a trigger re-decides an account's results when its breakeven changes.
+- **`supabase/tests/trades_rls.sql`** passes on PGlite with every migration, as do the other three checks (a vitest runs all four).
+- **Core `trade/save.ts`:** `tradePayload` and `tradeProblems`, in 0018's words and order; a drift test runs 27 cases against SQL.
+- **Web:**
+  - Add trade is one component for the lab and the app (`components/entry/entry-context.ts`). The app adds Account, Discretionary (Q101) and the Q115 pip-value message. The lab form is unchanged.
+  - Add trade needs saved settings, so typed times are never read as UTC by guess.
+  - `lib/trades` holds `parseTradeForm`, `loadEntryContext`, `loadTrades` and `saveTrade`. Save works the trade out again on the server through core.
+  - `/add-trade` and `/trades` (Table view, newest 500, colours from the stored result). The app sidebar shows Trades and Add trade.
+  - Hand-written database types for 0018; run `pnpm db:types` after staging and diff.
+- **Reviews:**
+  - db-security: no cross-user leak. Its blocker (a NULL shape check let a trade with no model through) and the majors are fixed: capped numbers, ISO finite times, no account moves, no caller import ids, exact Undo, archived accounts and instruments.
+  - server-code: findings fixed.
+  - rules: findings fixed. A negative commission or fee is now a form problem, never read as 0; the R status must match the stop; results follow the account's breakeven.
+- **Accepted, to note:**
+  - SQL can't check gross, risk or pips without the pip value, so a signed-in user calling `save_trade` directly can only misstate their own trades. Before outside users (Q112), store the pip value used and check gross in SQL.
+  - Time a full 500-position import on staging: Supabase stops a statement at 8 s; PGlite doesn't.
+  - MAE and MFE have columns but no write path until 4B-iii.
+  - Add trade's Setup field is not saved yet; tags arrive with grading (4C).
+- **Question for Ikram:** Q122.
+- **0018 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships, the internal helpers and `seq` (not writable);
+  - the security advisor lists 20 user functions (the 16 before, plus `save_trade`, `set_trade_archived`, `import_trades` and `undo_import`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
+
+- **PR #45** opened (stacked on #44). **4B-i approved by Ikram (27 Nov)** after his staging test on the PR #45 preview.
+
+## Done on 27 Nov (4B-ii so far, branch `phase-4b-trades`, on top of 4B-i; Ikram chose to keep stacking)
+- **Ikram's real export checked** (read locally; no rows in the repo):
+  - times look like `2026-11-19T09:54:37`, which the parser reads;
+  - 29 rows give 25 trades, 3 with partial closes; 20 have their stop and 5 need the initial stop;
+  - no problems and no net mismatches;
+  - all 25 positions make valid saves.
+- **Staging timing:** a 500-position import (1,500 fills) runs in 1.5 s, and the same file again in 0.8 s (the 8 s statement timeout is far off). The test rolled back.
+- **Core `import/payload.ts`** (`importPayload`):
+  - the file's P&L, with commission and swap as positive costs on the closes;
+  - R from the file's stop, a typed initial stop, or none;
+  - risk at the entry rate's pip value, Q115 no-pip-value, session and window.
+  The fixture month comes out exactly through it (rules-auditor). A take profit that differs between closes is no target. A positive commission blocks its position.
+- **Migration 0019** (not applied yet): an imported trade (source ctrader, with its position) may wait for its model until grading. A typed trade still needs a model or the Discretionary flag. 0018 is on staging, so this is its own migration, and later Phase 4 migrations shift by one (4C 0020, 4D 0021, 4E 0022).
+- **Web:**
+  - `lib/imports` holds `previewImportFile`, `importFile` and `undoImport`. The file is read on the server against the user's account, instruments and zone, and de-duped against that file's positions only. Typed stops are checked. On a merge a hand-set stop, or a trade's existing initial stop, is kept.
+  - `/import`: account, Choose file, How to export, then the preview (new trades, trades gaining closes, skipped, positions left out with their reasons, net mismatches, initial stops), Import, and Done with Undo behind a confirm.
+  - Settings → Import history is live, with Undo on the newest.
+  - Trades has Import beside Add trade.
+  - The file cap is 900 KB, under Next's 1 MB action limit.
+- **Reviews:**
+  - db-security on 0019: no blocker, minors fixed.
+  - server-code: findings fixed.
+  - rules: findings fixed (a typed initial stop kept on a merge, a moved take profit dropped, a positive commission blocked).
+- **For later phases:**
+  - **4C:** an imported trade has no model, so grading must offer a model picker. Decide what a merge onto a graded trade does (re-grade, or refuse). Decide whether `save_trade` may clear an imported trade's model.
+  - **4D:** Playbook match must not read "missed" for a trade still waiting for grading. Give it an open state, separate from discretionary (Q113).
+  - **Phase 5:** a trade opened outside every execution window has no window and no session tag. Tag reports must show that bucket.
+  - **Before outside users:** action tests with a mocked client (signed out, another user's account, a bad stop, oversized text).
+  - Privacy: the import preview shows the file's net, masked only in the browser. Accepted, since it is the user's own file being uploaded.
+- **Question for Ikram:** Q123.
+- **0019 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0019 was pending;
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - the security advisor is unchanged from 0018;
+  - no function signature changed, so the types stay as they are.
+
+- **4B-ii approved by Ikram (27 Nov)** after his import test on the PR #45 preview (import, re-import adds 0, Undo).
+
+## Decided on 27 Nov (4B-iii plan)
+- **Q122:** Add trade gets a signed **Swap** column (a charge positive, a credit negative); R stays after all costs.
+- **Q123:** a position still partly open **joins later**: its later closes merge in on the next import. Holding it properly waits for the cTrader API (V2).
+- **4B-iii is two stacked PRs:** 4B-iii-a (real numbers on the Dashboard, no migration), then 4B-iii-b (trade page with MAE/MFE, lab capture first; Day and Week).
+- **Migrations renumbered:** 4B-iii-b adds 0020 (`set_trade_excursion`), so 4C is 0021, 4D 0022 and 4E 0023 (phase-4.md).
+
+## Done on 27 Nov (4B-iii-a so far, branch `phase-4b-iii-a`, stacked on #45; no migration)
+- **Core `accounts/ledger.ts`** (`accountLedger`): balance = base balance + net of closed live trades − payouts; a reset restarts at the base balance and drops earlier trades from the balance, peak, day start and trading days (they stay in the journal); fees never change the balance (Q81); a payout lowers the peak by the same amount (Q86). A transaction counts at the start of its date in your zone; on one date a payout counts before a reset. A payout or reset dated today moves the day start with it, so it never reads as a day loss.
+- **Swap (Q122):** core `EntryFill.swap` (signed), net = gross − commission − fees − swap, the swap on its leg in `tradePayload`; Add trade has a "Swap $" column and a Swap row in the preview.
+- **Dashboard:**
+  - the KPI row on real trades (`lib/trades/kpis.ts`, `components/dashboard/live-kpis.tsx`): net (R, or money in $ mode when the accounts share a currency, Q93), trade win %, profit factor, day win %, average win / average loss. A trade with no R counts in the trade count and money only; each figure that leaves one out says "of N with R". Each trade's result uses its own account's breakeven; a day's uses the band the accounts share, else ±0.1R;
+  - the challenge and Today cards use each account's ledger (balance, peak, day start, trading days; equity = the realised balance, since Phase 4 has no prices);
+  - the header's date range reads "All time"; the next-step card hides once trades exist;
+  - a failed read shows "couldn't be read" on the KPI row and the cards, never base-balance figures that could show a hit limit as clear.
+- **Getting started:** a sixth step, "Your first trade", in the app (the lab keeps five).
+- **Reads:** `lib/trades/ledger.ts` reads trades and prop transactions page by page (PostgREST returns at most 1000 rows), up to 5000.
+- **Lab:** `/lab/app-shell/with-trades`, the fixture month through the live ledger and KPI maths.
+- **Tests:** the 10-trade hand calculation (`kpis.test.ts`, the Phase 4 exit), the fixture month reproducing the Derived line and end balance (`app-shell-trades.test.ts`), ledger cases for today's payouts and resets.
+- **Reviews:** server-code (1000-row cap, failed read, no-op cache) and rules (today's payout and reset, failed read, same-date order, KPI notes and colour) findings fixed.
+- **ui-reviewer** findings fixed:
+  - the live KPI row is built like `/lab/dashboard`: Net is the hero, with the W/BE/L gauges, the profit ring (won / lost R) and the average two-bar, plus % (net ÷ base balance) and gross pips modes;
+  - the header shows "All time" as plain text (Filters and the date picker aren't built yet);
+  - once trades exist the Today card sits under the KPI row;
+  - a single challenge card fills its row;
+  - the empty KPI cards keep their (i) definitions;
+  - Add trade's Swap column fits at 1440 px, with the sign rule in visible text and Swap after Commission and fees in the preview;
+  - "Needs live equity" now says open-position prices aren't tracked yet.
+- **docs-sync** findings fixed: migrations renumbered (4B-iii-b 0020, 4C 0021, 4D 0022, 4E 0023); ledger and Swap lines in feature-parity, master-plan and design-direction §2.5.
+- **Accepted:** privacy hides Dashboard money in the browser, as the live trade table already does (the view mode is a browser setting).
+- **Questions for Ikram:** Q124–Q127.
+- **PR #46** opened (stacked on #45). **4B-iii-a approved by Ikram (27 Nov)** on the PR #46 preview. Q124–Q127 are still open; the ledger keeps the applied choices until he answers.
+
+## Done on 27 Nov (4B-iii-b-1 so far, branch `phase-4b-iii-b`, stacked on #46; lab only, no migration yet)
+- **Plan approved by Ikram (27 Nov):** two stacked PRs, the trade page with MAE/MFE (0020), then Day and Week (phase-4.md).
+- **Core:**
+  - `trade/running.ts` (`runningPoints`): running P&L from the fills. The first point is minus commission and fees, the last is the stored net. It refuses exits that don't close the position, and any non-finite input.
+  - `checkExcursionFills`: Q6 on every fill (Q129).
+  - The lab's running P&L goes through core; all 13 trade pages are unchanged (rules-auditor).
+- **Lab (Checkpoint A):** the Stats tab's MAE / MFE row is entered by hand: "Not recorded" + Add; MAE and MFE price inputs; problems once a field is left, one per field, naming the fill; Save off while a problem stands (Q128); Cancel and Escape discard the draft; Clear asks first (Q27); a far-off price warns of a typo. Routes `/lab/trade/19-nov/excursion` and `/excursion/flag`. A stored value that breaks Q6 still shows the Data quality flag, now naming its fills (12 Oct).
+- **Reviews:** ui-reviewer, ux-reviewer and rules-auditor findings fixed. For the live page: refresh after a save, so the laurel and flags read the stored value (Q80); show a stale-rev conflict with Reload; pass commission and fees as the entry costs.
+- **Questions for Ikram:** Q128–Q130.
+- **Checkpoint A approved by Ikram (27 Nov)** on the PR #47 preview, with Q128–Q130 as built: a typed MAE/MFE that breaks Q6 blocks Save; Q6 is checked on every fill; running P&L starts at minus the full commission while the drawdown path keeps half at entry.
+
+- **0020 and the real trade page (27 Nov, on `phase-4b-iii-b`):**
+  - migration **0020** (on staging since 27 Nov, see below): `set_trade_excursion` stores both or neither, checks Q6 on every leg in SQL, refuses a stale rev, an archived trade or account and a missed trade. `undo_import` is replaced so Undo also refuses when a trade it created has MAE/MFE typed in (its only change). `trades_rls.sql` covers all of it, plus a long, a merge keeping MAE/MFE and Undo after typing on a merged trade; it passes on PGlite;
+  - `/trades/[id]`: Stats (the hero in every view mode, neutral without R, Q78; the reason under it), Executions with each close's gross, Running P&L from fills (or the reason it can't be drawn), hand MAE/MFE, previous/next by open time ("Older" / "Newer"), the view-mode switch, and error and not-found pages. Below the wide breakpoint Executions is a tab; on wide screens it sits under the chart. Stop and target are plain rows. Strategy, Notes, Attachments and the chart wait for 4C / 4E / prices;
+  - the Trades table's pair links to the page; its No stop reason now comes from one helper shared with the page;
+  - lab: `/lab/app-shell/trade/19-nov` and `/12-oct` show the real page on fixtures;
+  - reviews: db-security (no blocker), server-code (no high), ui and ux findings fixed. Left as minor: the shell and header redraw on prev/next (no `[id]` layout yet); no Net ROI row (needs the balance before each trade); no lab capture of the live trade table; the whole row isn't clickable (the pair is the link);
+  - accepted, as on the Dashboard and the trade table: privacy masks money in the browser. Before outside users, mask it on the server (Q112 list).
+- **Questions for Ikram:** Q131, Q132.
+- **0020 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0020 was pending;
+  - `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED`, and all 33 allowlist checks pass;
+  - `database.types.ts` regenerated with no diff from the hand-written entry;
+  - the security advisor lists 21 user functions (the 20 before, plus `set_trade_excursion`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply).
+  - db-security-auditor re-check on staging: no blocker, major or minor; the deployed `set_trade_excursion` and `undo_import` match the file, both definer with `search_path=''` and signed-in execute only; `trades`, `trade_legs` and `imports` stay select-only.
+
+- **4B-iii-b-1 approved by Ikram (27 Nov)** after his staging test on the PR #47 preview. Q131 and Q132 stay as built until he answers (typed MAE/MFE ends Undo for that import, with the warning; no stop edit on the trade page yet).
+
+## Done on 27 Nov (4B-iii-b-2, branch `phase-4b-iii-b-2`, stacked on #47; no migration)
+- **Day and Week on real trades:** `/trades/day` and `/trades/week` beside the Table (`/trades`), one frame and view tabs for all three.
+  - Builder `lib/trades/periods.ts` (pure, tested on the fixture month: 12 days, weeks +3.78R, +3.03R, +3.76R, the Derived line). A trade belongs to the day it **closed** in your zone, as on the Dashboard (Q126 still open). Missed and sample trades are listed but never in the figures.
+  - Money and % follow the selected accounts, as on the Dashboard: with different currencies there are none (Q93), and the money view shows R (one `shownMode` helper, used by the switch, these views and the Dashboard KPI row). A day's breakeven band is the one the selected accounts share, else ±0.1R, as `kpiFigures`.
+  - Colour: a day by its result on summed net R; a week or all-time total by sign as displayed (Q76); money with a no-R trade in it by its own sign (Q78). A breakeven day's curve is neutral; a day with no R draws no bar, never 0R.
+  - The day curve has a point per close, from the first entry (or midnight for a trade opened the day before); no fills are read.
+  - Past 500 trades (501 read, so exactly 500 isn't capped) the oldest, possibly partial weeks are left out and the hero says so.
+  - The hero (net over all time) and the calendar come first in the page, so they sit on top below the wide breakpoint; a calendar jump opens its day card and moves focus there.
+  - Hidden until real: the week's Discipline score (4C), journal and notes (4D/4E), month paging (Phase 5).
+- **Lab:** `/lab/app-shell/trades/day` and `/week` on the fixture month.
+- **Reviews:** rules (Q93 and colour defects fixed), server-code (cap fixed, Trades error page), ui and ux findings fixed. Left as minor: the last Trades view isn't remembered; the trade table in R mode still shows Net $ beside Net R.
+- **PR #48. 4B-iii-b-2 approved by Ikram (27 Nov)** after his staging test on the PR #48 preview. **4B is built and approved.**
+
+## Phase 4A and 4B live (27 Nov)
+- **PRs #43–#48 merged** into `main` in order with merge commits, on Ikram's go-ahead: #43 (`8d65098`), #44 (`67fcd5a`), #45 (`35a0cdf`), #46 (`412b427`), #47 (`6366f02`), #48 (`28eb875`). Each stacked PR was retargeted to `main` first, CI was green on each, and after every merge `main`'s files matched the tested head.
+- **0018, 0019 and 0020 on prod**, applied before #45 merged (the CLI pushes every pending migration at once; 0020 only adds a function and tightens Undo, so it was safe ahead of its code):
+  - pre-flight (read-only): 1 user, no accounts, no instruments, no `trades` table; only 0018–0020 pending;
+  - on prod, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 21 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging.
+- **Phase 4A and 4B are complete.**
+
+## Decided on 27 Nov (4C plan, phase-4.md)
+- **4C is two stacked PRs:** 4C-i (0021, saving grades, the real `/grade`, the risk-cap tag setting), then 4C-ii (grades shown on the trade page, trade tables, Models, week cards and Today).
+- **Q133:** grading sets the trade's model and Discretionary flag. **Q134:** new closes on a graded trade keep the review, marked "graded before new closes", with a nudge to re-grade. **Q135:** once graded, the model changes only by re-grading. **Q136:** re-grading replaces the review. **Q137:** the panel's draft stays in the browser; the server is written on Save. **Q87:** realised equity in Phase 4. **Q138:** the pasted screenshot is hidden until 4E.
+
+## Done on 27 Nov (4C-i, branch `phase-4c-grading`)
+- **Migration 0021** (on staging since 27 Nov, see below; prod untouched):
+  - tables: `trade_reviews` (one per trade, Q136, with the trade's R, net, lots and close as graded), `trade_rule_results`, `trade_tags` (by tag id); `trading_settings.risk_cap_mistake_tag_id`;
+  - `save_review`: one transaction for the panel's stop (when the trade had none; R and risk from core, SQL checks the side and R = net ÷ risk) and the review. It sets the trade's model and flag (Q133). SQL checks the payload's shape, that rules, groups and tags are yours and on the model, results one for one with the snapshot, and a missed hard rule as a rule break unless discretionary. Score, pass mark and risk cap are core's (kept in the snapshot, Q121), as `save_trade` trusts core's gross;
+  - `set_risk_cap_tag` (one field, no rev, so the Risk page's saves never conflict);
+  - a graded trade's model changes only by grading it again (Q135), and it stays live with its stop;
+  - Undo import refuses when a trade it created was graded;
+  - a re-import keeps a graded trade's stop and target (`import_trades` replaced), and SQL checks the snapshot's rule kinds and groups against the model.
+  - `supabase/tests/reviews_rls.sql` passes on PGlite (with the four other checks).
+- **Core:** `models/review.ts` (`reviewPayload`, `reviewProblems`, the same words as SQL).
+- **Web:**
+  - the grading panel runs on any source (`lib/grading/engine.ts`); the lab keeps its fixtures (`lab/grading-lab.ts`) and its tests unchanged;
+  - real `/grade`, `/grade/[id]`, `/grade/done`: your ungraded live trades newest first (50 shown, "of N"), recent graded ones to re-grade (the panel starts from the saved grade and says saving replaces it; "the trade changed since" when R, net, lots or close differ, Q134); Grade in the sidebar;
+  - each trade's own account breakeven, the drawdown cut on realised equity when it opened (Q87, `lib/grading/equity.ts`), the Discretionary flag it was logged with, its pip value at the entry rate;
+  - drafts kept in this browser per user until saved (Q137), restored after hydration, Discard draft; the pasted screenshot hidden until 4E (Q138);
+  - the save: only the draft is sent; the server reads that one trade, works the grade out again through the engine and core, and returns the new rev; a refusal shows beside Save, with Reload on a conflict;
+  - gates: settings first, a model first, no trades yet (with Import and Add trade); an error page;
+  - Settings → Risk: the tag for a risk above your cap (Q120).
+- **Reviews:** db-security (no blocker), server-code, rules and ux/ui findings fixed. Left as minor, to note:
+  - only the newest 500 live trades feed the queue;
+  - drafts aren't cleared on sign-out (they're keyed by user);
+  - privacy masks money in the browser, as on the Dashboard;
+  - action tests with a mocked client wait for the "before outside users" list.
+- **Not yet (4C-ii):** grades shown on the trade page, trade tables, Models, week cards and Today; a "Grade" / "Grade again" link from the trade page.
+
+- **PR #50** opened for 4C-i (27 Nov).
+- **0021 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0021 was pending;
+  - `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from relationships, field order and the internal helper `review_problem`;
+  - the security advisor lists 23 user functions (the 21 before, plus `save_review` and `set_risk_cap_tag`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `review_problem` is not callable from outside.
+  - db-security-auditor re-check on staging: no blocker or major; the five deployed function bodies match the file (md5), grants, RLS and the Q135 trigger as designed. Two minor findings, **fixed in 0021 (Ikram, 27 Nov)**:
+    - a graded trade keeps its stop and target on a merge, as a hand-set stop: 0021 replaces 0018's `import_trades` (one line), and the import action sends the graded stop back. New closes showing another stop used to fail the whole file on the Q135 guard; now that one position is refused by its Position ID;
+    - `review_problem` checks each snapshot rule's kind and group against the model, so a hard rule can't be sent as Info to skip the rule-break check;
+    - `reviews_rls.sql` covers both. The two functions were re-created on staging from the file in one transaction (bodies match the file by md5, grants unchanged), and the five SQL checks and 33 allowlist checks pass again.
+
+- **4C-i approved by Ikram (27 Nov)** after his staging test on the PR #50 preview.
+
+## Done on 27 Nov (4C-ii, branch `phase-4c-ii`, stacked on #50; no migration)
+- **Plan approved by Ikram (27 Nov).** Grades shown across the app, read from each trade's stored snapshot only (non-negotiable 3).
+- **Shared code:**
+  - `lib/grading/figures.ts`: rule stats with rule cost (R as graded), section rates and Discipline, shared by the lab and the app (the lab's tests are unchanged);
+  - `lib/grading/view.ts`: a stored grade's view and a small rating for lists. It carries the **saved verdict, A+ and score basis**, so the screens never decide a stored verdict again; a model graded on rules reads "N of M rules followed";
+  - `lib/grading/reviews.ts`: the server read, 100 ids a chunk, in parallel, paged;
+  - `lib/grading/data-flag.ts`: Q80 for lists. No usable R, or a stored MAE/MFE that breaks Q6, withholds the laurel in the table and on Models, as on the trade page.
+- **Trade page:**
+  - a Strategy tab with the grade card (stars, saved verdict, A+), rules by section as fold-outs (failed ones open), hard rules once, tags and emotion, and Grade (primary) or Grade again;
+  - the Q134 note "New closes joined this trade after it was graded." as an ochre status;
+  - a Rating row in Stats, with a Grade link when ungraded.
+- **Trades:** a Rating column (compact stars, rule-break flags, laurel) in the table and day cards, and the week card's Discipline score with its graded count ("No graded trades" when none). The weeks give 93, 95 and 85, equal to the approved lab weeks.
+- **Models:**
+  - real stats, Discipline, each rule's kept / missed with rule cost, section rates and the Trades tab (the newest 100);
+  - on the selected accounts, in R and pips only (money needs a view-mode switch on Models, Q93);
+  - each trade's own stored result, so its own account's breakeven band;
+  - archived rules, and the rules of archived groups, keep their figures under the text last graded, marked "no longer in the model" (Q-D).
+- **Today card:** "N trades to grade", linking to `/grade`, from two head-only counts with the queue's filters.
+- **Lab:** `/lab/app-shell/trade/<16-nov | 12-nov | 13-nov | 19-nov>/strategy`. 13 Nov shows the Q134 note. The fixture snapshots carry the fixtures.md failed-star reasons. The list rows and trade pages carry the fixture grades.
+- **Failure:** a failed grade read never takes a page down. The trade list shows without ratings, the trade page says its grade couldn't be read, and Models shows your models and rules without figures.
+- **Reviews:** server-code, ui and rules findings fixed. The rules audit's main one (D1, a rules-basis model shown as within the rules) was fixed by carrying the saved verdict.
+- **Decided (Ikram, 27 Nov):**
+  - **Q139:** Discipline is **pooled**: sections passed ÷ sections decided over the graded trades. With every section decided it equals the mean of the section pass rates (fixture month 91, each week as the lab). They differ when sections apply only to winners or losers, and in a week that mixes models;
+  - **Q140:** discretionary trades are left out of a model's figures and of Discipline (Q101 "shown apart"). A toggle to include them can come with the Phase 5 filters;
+  - **Q141:** A+ needs the risk **checked** against a cap: a cap in force and the trade's risk % known. No Risk per trade, or no balance before the trade, withholds A+ (design-direction §6). Built into core `isAPlusScore` (`riskChecked`) and the grading panel. Grades saved before keep the A+ they were saved with (non-negotiable 3).
+- **Not done:** a sidebar badge for the grading count (the layout doesn't reload between pages, so it would go stale); a lab grade for 12 Oct (outside the graded month).
+
+- **PR #51. 4C-ii approved by Ikram (27 Nov)** after his staging test on the PR #51 preview. **4C is built and approved.**
+
+## Phase 4C live (27 Nov)
+- **PRs #50 and #51 merged** into `main` in order with merge commits, on Ikram's go-ahead: #50 (`90a4882`), then #51 (`da5edaf`), retargeted to `main` first. CI was green on each, and `main`'s files match the tested #51 head (`b3ac303`).
+- **0021 on prod**, applied after #50 merged:
+  - pre-flight (read-only): 1 user, no trades, accounts or models; only 0021 pending;
+  - the file on `main` equals the one applied to staging (apart from line endings);
+  - on prod, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 reviews), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 23 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging.
+- **Phase 4C is complete.**
+
+## Done on 27 Nov (4D-i, branch `phase-4d-today`; 0022 on staging, prod untouched)
+- **Plan approved by Ikram (27 Nov):** two stacked PRs (4D-i your day, 4D-ii the calendar); one journal per day across accounts; Progress results worked out on read.
+- **Migration 0022:** `daily_entries` (plan, first-saved time, mood, sleep, confidence, note, closed) and `progress_rules` (the five rules, Journal by's time), with `save_daily_entry`, `set_day_closed`, `ensure_progress_rules`, `save_progress_rule`. The plan's first-saved time is set once and **only on the day itself** (a plan written later for a past day is kept but never counts, Q72); only today can be reopened; a trigger guards the time. `supabase/tests/journal_rls.sql` passes on PGlite with every migration.
+- **Core:** `progress/day.ts` (`dayChecks`): a day's results through the existing evaluators. An unfinished day is never perfect (Q61/Q62); an imported trade waiting for its model keeps Playbook match open (4C note); a trade whose risk can't be checked (no pip value, or no known balance) keeps Max loss per trade open, never 0%; a swap credit shrinks the allowance (Q122). The memo template moved to core `templates/memo.ts`.
+- **Web:**
+  - `/today` (Prepare: the plan, from the Pre-Market Bias Memo, with its first-saved time and "late" chip, beside the Today card) and `/today/close` (Grade N trades first while trades wait, your trades, mood, sleep and confidence 1–10, the day note, Close day / Reopen today);
+  - `/progress` and `/progress/edit` on your last 13 weeks (the lab's Progress screen now takes its data as a prop; the rules editor saves each change);
+  - the Dashboard's Today banner once trades exist (a light read of today only);
+  - Progress in the sidebar; Today is reached from the Dashboard (§2.1: it sits under the page header).
+  - `lib/journal/progress-days.ts` (pure, tested): trades belong to the day they opened; Max loss per trade on the balance just before the trade; Max loss per day on each account's worst realised dip (the trade's whole net at its close, an approximation, Q146); the fixture month through it gives 11 perfect days and a streak of 11 with today open.
+- **Reviews:** db-security (two majors fixed: a backfilled plan counted as on time; reopening changed decided days), server-code (the banner's cost, seeding only when missing, one to-grade definition, no lock-out on a long history), rules (D1–D11 fixed; the daily stop's sign was negated twice, found by the fixture-month test) and ui (Close's primary action and trades list, focus kept while saving, solid focus outlines, Inter for the plan, ultrawide caps, the Progress editor) findings fixed.
+- **Not done (minor):** the date and tabs on their own row under the title; the Marble moon's crescent merges with the card (a shared glyph, earlier); the banner has no loading placeholder.
+- **Questions for Ikram:** Q142–Q148 *(answered 27 Nov, below)*.
+- **PR #53** opened (27 Nov).
+- **0022 on staging (27 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0022 was pending;
+  - `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 day entries), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order; the one change is that function arguments are typed non-null, so `save_progress_rule`'s null time is cast (0022 accepts it);
+  - the security advisor lists 27 user functions (the 23 before, plus `save_daily_entry`, `set_day_closed`, `ensure_progress_rules` and `save_progress_rule`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). `journal_day_problem`, `journal_today` and the guard are not callable from outside.
+
+## Decided on 27 Nov (Q142–Q148, 4D-i)
+- **Q142:** days before your **journal start** (the first day you saved a journal entry; today until you have one) score Journal by as **"not recorded"**, left out of the score, so a new account doesn't start with weeks of missed plans. From then on, a trade day with no plan misses (Q72). Built: core `dayChecks` takes `journalRecorded`.
+- **Q143:** changing a rule or your risk settings re-scores the last 13 weeks; each trade's grade stays locked in its snapshot (non-negotiable 3).
+- **Q144:** a weekend rule break doesn't end the perfect-day streak.
+- **Q145:** **backtest accounts are left out of Today and Progress** (their many trades must not trip the daily caps or the daily stop), as archived accounts are. Built: one account set for both.
+- **Q146:** Max loss per day books each trade's net at its final close in Phase 4.
+- **Q147:** only today's plan can be saved (no plan for tomorrow the evening before).
+- **Q148:** only today can be reopened.
+
+## Decided on 28 Nov (4D-ii plan; Ikram: "Approve all")
+- **Writer:** a `calendar_writer` role that can only run `replace_economic_events` (not the service-role key).
+- **Sources:** BLS, BEA, Census, the Fed Board calendar (FOMC, minutes, Board speeches; regional presidents not covered), the **Bank of Canada** (added), the ECB and StatCan. **Eurostat** has no readable feed, so euro-area CPI and jobs warnings have no source yet (Ikram: leave them out for now).
+- **BLS** refuses anonymous automated requests: the job sends a contact email from `CALENDAR_CONTACT_EMAIL` (set in Vercel only; Ikram chose this over a hand-entered list).
+- **Q37:** a blocking release outside every session is information only. **Q38:** the close-before-high-impact flag fires at the cancel time. **Q116:** the cancel lead applies to ±15 min windows. **Q39:** euro-area figures only. **Q42:** Cleveland CPI is not CPI. **Q88:** accepted as written.
+- **Q40:** the memo's News line reads "no entries X–Y" and has a warnings slot (audit_rubric v3.7 §3). **Ikram to mirror it in the claude.ai Trading project.**
+
+## Done on 28 Nov (4D-ii so far, branch `phase-4d-ii-calendar`, stacked on #53; 0023 not applied anywhere)
+- **Core `calendar/`:** an ICS reader and one parser per source. Titles are written so the news catalogue matches: Employment Situation → non-farm payrolls, Personal Income and Outlays → PCE, Census retail → Retail Sales, FOMC meeting → statement and rate decision, StatCan CPI and jobs. Samples fetched 28 Nov (trimmed; BLS synthetic). ECB and StatCan times are their standing times, marked "usual".
+- **Migration 0023:** shared `economic_events` (the second exception to non-negotiable 4); `calendar_writer` (NOLOGIN, limits, no table rights); `replace_economic_events` (replaces from the earliest time sent; refuses empty, past-only, out-of-range and malformed lists). `supabase/tests/calendar_rls.sql` passes on PGlite.
+- **Job:** `/api/cron/economic-events` and `apps/web/vercel.json` (daily 05:00 UTC). `isCronAuthorised` guards every cron route; one failing source never stops the others; one 50 s deadline; only safe messages are returned.
+- **Screens:** the Event calendar on Today → Prepare (the week, your rules applied, others counted) and "News today" on the Dashboard's Today card. Lab: `/lab/app-shell/day` and `/lab/app-shell/today/news`.
+- **Reviews:** db-security (no blocker; its three majors fixed: the SET ROLE grant, role limits, the login step in phase-4.md), server-code (no high; fixed), ui (no blocker; its five majors fixed: one plain name per release, rows by day with the FOMC statement and press conference sharing a row, News today on its own row, a clear "This week's calendar" link, a third column at 2200px and wider) and rules (fixed: StatCan read nothing on the live page, now tested on the whole page; BEA's state-level PCE no longer opens a Core PCE window; "Employment Situation of Veterans" is not NFP; a multi-day Fed entry is skipped; a StatCan fortnight with no CPI or jobs is not an error; a release outside every session shows only the information line, Q37).
+- **Template doc:** risk_management §4 drops its two "pending" notes (Q38, Q116), says "Today" for Start My Day, and names euro-area figures only (Q39). **Ikram to mirror it in the claude.ai Trading project** (version still v4; Q41 is open).
+- **Not done:** no 2560-wide capture of Today (the third column is from the code only). The ux-reviewer subagent isn't available on this machine, so no UX review ran.
+- **PR #54** opened (28 Nov), stacked on #53.
+- **0023 on staging (28 Nov, Ikram's go-ahead; prod untouched):**
+  - the first push failed and rolled back: Supabase's `postgres` isn't a superuser, so it can't name NOSUPERUSER in ALTER ROLE. The role block now creates `calendar_writer` with every attribute off and refuses to run if a role of that name already exists with superuser, replication or bypassrls;
+  - only 0023 was pending;
+  - `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back, and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order;
+  - the security advisor is unchanged from 0022: 27 user functions (signed-in only), Supabase's own `rls_auto_enable` and the leaked-password note. `replace_economic_events` is not callable by anon or signed-in users.
+  - db-security-auditor re-check on staging: no blocker or major. The deployed `replace_economic_events` matches the file (md5), definer with `search_path=''`, execute for `calendar_writer` only; the role has every attribute off, a limit of 3 connections and its timeouts, belongs to no role, and `authenticator` can't switch to it. Three minor findings:
+    - `service_role` keeps DELETE and TRUNCATE on `economic_events` (the project's default grants), so the job isn't the only possible writer. Server-only and unused by the app; **revoke it in 0024** (0023 is already on staging, so it isn't edited);
+    - `calendar_writer` can make temp tables (PUBLIC's default on the database); accepted, the connection limit and timeouts cap it;
+    - it can call Supabase's `rls_auto_enable`, which only runs as an event trigger; no effect.
+  - Still to check once its login is on: the role's timeouts through the pooler.
+- **4D-ii approved by Ikram (28 Nov)** after 0023 on staging. Not yet: `calendar_writer`'s login, the three Vercel variables and a first run against the real sources; merging #53 and #54, and 0022–0023 on prod (each on his go-ahead).
+- **Setup for Ikram (after 0023 on staging):** set `calendar_writer`'s password and login (phase-4.md "calendar_writer login"), then add `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` in Vercel.
+
+## Phase 4D live (28 Nov)
+- **PRs #53 and #54 merged** into `main` in order with merge commits, on Ikram's go-ahead: #53 (`69f2f0e`), then #54 (`1c554a5`), retargeted to `main` first. CI was green on each (#54's run was cancelled by the retarget and re-run), and `main`'s files match the tested #54 head (`165689c`).
+- **0022 and 0023 on prod**, applied after #54 merged:
+  - pre-flight (read-only): 1 user, no trades, no `daily_entries` or `economic_events`, no `calendar_writer` role; only 0022–0023 pending;
+  - on prod, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 day entries, 0 events), and all 33 allowlist checks pass;
+  - `calendar_writer` exists with every attribute off, no login and a limit of 3 connections;
+  - the security advisor matches staging: 27 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply).
+- The CLI is linked back to staging.
+- **Phase 4D is complete** in code and schema. The calendar fills once `calendar_writer` has its login and the Vercel variables are set (below).
+
+## Decided on 28 Nov (4E plan, phase-4.md; Ikram: "Approve all")
+- **Two stacked PRs:** 4E-i Notebook (0024, which also revokes `service_role`'s leftover rights on `economic_events`), then 4E-ii Attachments (0025, the first Storage bucket).
+- Daily Journal and Sessions Recap read `daily_entries` (no copy); rich text (TipTap) for trade notes and your own notes only; a trade note shows the stored grade above your note; templates are yours (Blank, plus the London/NY FX templates to add in one click); uploads go straight to Storage and a function records them; the grading panel's pasted screenshot uploads at once.
+
+## Done on 28 Nov (4E-i so far, branch `phase-4e-notebook`; 0024 not applied anywhere)
+- **Core:** `notebook/` (`noteBodyProblem`, `noteText`, `templateToDoc`, title, folder and template checks, `NOTEBOOK_LIMITS`) and `templates/notes.ts` (`NOTE_TEMPLATE_LIBRARY`: the memo, the star table, the full review; the lab now reads them from core).
+- **Migration 0024:** `templates`, `note_folders`, `notes`; `ensure_notebook`, `save_note`, `set_note_favorite`, `set_note_trashed`, `delete_note`, `empty_note_trash`, `save_note_folder`, `delete_note_folder`, `save_template`, `delete_template`. A note's body is checked in SQL in core's words (node and mark types, web and mail links only, 100,000 characters of text, nesting and node caps, the JSON at most 600,000 bytes). Undo import refuses to delete a trade you wrote a note on. `service_role` can no longer write `economic_events`. `supabase/tests/notebook_rls.sql` passes on PGlite, with a drift test of core against the SQL helpers.
+- **Web:**
+  - `/notebook` with folders (an ARIA tree, Add folder, rename and delete your own), the note list with search, and the open note: a trade note (figures, rating, View trade details, then your note), your own note (title, favourite, move, trash), Daily Journal (the day's plan, saved through 0022) and Sessions Recap (the Close review, read only); Trash with Restore, Delete for good and Empty trash (each asks first);
+  - `/notebook/templates`: your templates (edit, delete), the London/NY FX ones to add in one click, each folder's default;
+  - the rich-text editor (TipTap 3: bold, italic, underline, strikethrough, links, heading, lists, quote, Undo/Redo) with autosave (one save at a time, rev checked, a conflict stops saving until reload);
+  - a trade note shows the stored grade (the Strategy tab's card) between its figures and your note;
+  - the trade page has a Notes tab in the right pane, beside Running P&L, so Stats stays in view; Notebook is in the sidebar;
+  - Today's plan now offers your own day template (the Daily Journal default, else your first), not the memo from core (non-negotiable 1);
+  - lab: `/lab/app-shell/notebook/{trade,trade-empty,note,trash,day,recap,templates}` and `/lab/app-shell/trade/16-nov/notes`.
+- **Reviews:** db-security (no blocker; fixed: the search text in document order, with a drift test against core `noteSearchText`; the JSON size checked first; empty text nodes, a doc inside a doc and content on a leaf refused; the Undo guard locks the note and counts a title; `save_note` locks the trade; the checks file covers B's attempts, policy roles, anon writes and an empty note), server-code (no high; fixed: autosave stops only on a real conflict, a trade note's first save no longer remounts the editor, a move saves the editor's latest text, edits don't reload the whole Notebook, the list reads only the first 2,000 characters, the trade page loads its note in parallel, bad ids and dates are not-found), rules (fixed: the day result uses the band your selected accounts share, a sample trade isn't called missed, W/BE/L says how many had R, the star table names SLQ and cites audit_rubric §1) and ui (fixed: the stored grade, the title as the heading, View trade details outline, View in Trades opens that day, day rows show net R, readable line length, Blank in the template picker, the recap link). The star table is now plain lines, not a pipe table. The ux-reviewer subagent isn't available on this machine.
+- **Not done (minor):** the toolbar is 12 tab stops (no arrow keys); folder defaults use a native select; Favorites and Trash see only your newest 500 notes.
+- **Decided (Ikram, 28 Nov):**
+  - **Q151:** the offered "Trade review (full)" copy reads "Tags:" in place of audit_rubric §2's "TradeZella Tags:" (no TradeZella copy ships). It was the only TradeZella text in any template; a test now checks every offered template, and the doc test allows only that one change;
+  - **Q152:** a journal day's summary (its row figure and its strip) uses the same accounts as Today and Progress: active, not backtest, whatever the header selects. Trade Notes still follow the header's selection.
+- **Not yet:** attachments (4E-ii).
+- **PR #56** opened (28 Nov).
+- **0024 on staging (28 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0024 was pending; staging runs Postgres 17.11 (0024's `on delete set null (column)` needs 15 or later);
+  - `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 notes, folders or templates), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the generated column's insert type;
+  - the security advisor lists 37 user functions (the 27 before, plus 0024's 10), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply). 0024's helpers are not callable from outside.
+  - db-security-auditor re-check on staging: no blocker or major. All 16 deployed function bodies match the file (md5); grants, RLS, policies, the Undo trigger, the `economic_events` revoke and the generated column are as designed. Minor, project-wide (not new in 0024): Supabase's default grants let `service_role` TRUNCATE every public table (skipping RLS and row triggers, so also past the Undo guard via `trades` cascade), and it keeps MAINTAIN on `economic_events`. Server-only key, never used by the app. **Before outside users (Q112 list):** one migration revoking `truncate, references, trigger, maintain` on public tables from `service_role` (and the default privileges for new tables).
+
+## 4E-i merged (28 Nov)
+- **Decided (Ikram):** Q151 ("Tags:" in the full-review template) and Q152 (the day summary on the Today/Progress accounts); see 4E-i above.
+- **PR #56 merged** into `main` (`d98380b`) on Ikram's go-ahead, with CI green; `main`'s files match the tested head (`9a7d688`).
+- **0024 on prod (28 Nov, Ikram's go-ahead)**, pushed from `main` so 0025 stayed behind:
+  - pre-flight (read-only): `chartemis-prod`, 1 user, no trades, no Notebook tables, Postgres 17.11; only 0024 pending;
+  - on prod, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 notes, folders or templates), and all 33 allowlist checks pass;
+  - the security advisor matches staging: 37 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - the CLI is linked back to staging. **4E-i is complete.**
+
+## Done on 28 Nov (4E-ii so far, branch `phase-4e-ii-attachments`; 0025 not applied anywhere)
+- **Core `attachments/`:** owner and file checks in 0025's words, the limits, the storage path.
+- **Migration 0025:** the private `attachments` bucket (PNG/JPG, 10 MB) with own-folder Storage policies (add, read, remove; no overwrite); the `attachments` table (a trade, a day or a note); `register_attachment` (checks the stored file and its owner, 20 per owner, 900 MB per user) and `delete_attachment` (returns the path); Undo import refuses a trade with screenshots. `supabase/tests/attachments_rls.sql` passes on PGlite, with a Storage stub in the test harnesses and a drift test of the owner check.
+- **Web:** one gallery (drop, paste, Choose files; open larger; Delete asks first; "N of 20") on the trade page's new Attachments tab, under Notebook trade notes, your own notes and day plans, on Today → Prepare, and in the grading panel (a pasted screenshot uploads at once). The browser uploads straight to your folder, then the server records it; a refused file is removed again. Deleting a trashed note for good removes its files too. Lab: `/lab/app-shell/trade/16-nov/attachments` and the Notebook pages, with sample pictures and nothing uploaded.
+- **Reviews:**
+  - db-security: no cross-user leak. Checked on staging first (read-only, plus one rolled-back probe): the migration owner reads `storage.objects` past RLS and can create its policies and the bucket; 0025 now refuses to install otherwise. Its major is fixed: an upload must be **reserved** (`reserve_attachment`, counted against both caps, an hour), Storage accepts a file only at a reserved path of yours, and a recorded file can't be removed around the app. Also fixed: `delete_note` and `empty_note_trash` return the deleted notes' screenshot paths from the same transaction (redefined in 0025), a note's owner row is share-locked, a trade's note can't take screenshots directly, and a user index for the 900 MB sum. The checks file covers reservations, B on A's real trade and file, the note paths and a user removed with screenshots still on a trade;
+  - server-code: no high; fixed: a refused upload's file is always removed (unless already recorded), failed removals are logged, links renew when a picture fails or a tab returns after 45 minutes, an upload during the first load isn't lost, paste stops at the limit and says what was skipped;
+  - ui: no blocker; fixed: the whole drop zone is the control (click, Enter, paste with focus), it shrinks to one line once screenshots exist, larger tiles, focus moves to a neighbour after Delete, a viewer with previous / next and "N of M", a loading shape, the client checks files by the server's rule, Attachments after Executions, "Trade screenshots" on trade notes, a Today capture.
+- **Applied, to confirm (Ikram):** 20 per trade, day or note; 900 MB per user; images only; Undo refuses a trade with screenshots.
+- **PR #57** opened (28 Nov).
+- **0025 on staging (29 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0025 was pending;
+  - `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 attachments, reservations or files; the bucket is private), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order, relationships and the two internal helpers (`attachment_owner`, `attachment_owner_problem`, not callable from outside);
+  - the security advisor lists 40 user functions (the 37 before, plus `reserve_attachment`, `register_attachment` and `delete_attachment`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - db-security-auditor re-check on staging: no blocker or major. All 8 function bodies match the file (md5); the bucket (private, 10 MB, PNG/JPG), the three Storage policies (no other on `storage.objects`, no update policy), table grants, RLS, constraints, indexes and the Undo trigger are as designed. One minor, **fixed in 0025**: `register_attachment` now locks the Storage row it checks (`for share`), so a delete racing the save can't leave a recorded row with no file; the function was re-created on staging from the file (grants unchanged), and the attachments, notebook and allowlist checks pass again. The other minor is the project-wide `service_role` TRUNCATE item, which now covers `attachments` and `attachment_uploads` too (Q112 list).
+- **Before outside users (Q112 list):** remove a user's Storage files when the user is removed (`owner_id` is text, no cascade); a periodic sweep of files with no row and expired reservations; Storage checks the signed-in user only, not the allowlist; check image bytes, not just the declared type; tests of the actions with a mocked client.
+
+## Phase 4E live (29 Nov)
+- **Ikram tested 4E-ii** on the PR #57 preview. **PR #57 merged** into `main` (`df30e45`) on his go-ahead, with CI green; `main`'s files match the tested head (`fcb9be1`).
+- **0025 on prod (29 Nov, Ikram's go-ahead)**, pushed from `main`:
+  - pre-flight (read-only): `chartemis-prod`, 1 user, no trades or notes, no attachments bucket, table or `storage.objects` policy, Postgres 17.11; the migration owner bypasses RLS and can read and lock `storage.objects` (0025's install guard); only 0025 pending;
+  - on prod, `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 attachments, reservations or files), and all 33 allowlist checks pass;
+  - the bucket is private, 10 MB, PNG/JPG only; `storage.objects` has exactly 0025's three policies; `register_attachment` has the Storage row lock;
+  - the security advisor matches staging: 40 user functions (signed-in only), Supabase's own `rls_auto_enable`, and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - the CLI is linked back to staging.
+- **Phase 4 (4A–4E) is built and live.** The calendar fills once Ikram's setup below is done.
+
+## 4E-ii live and Phase 5 planned (29 Nov)
+- **PR #57 merged** into `main` (`df30e45`), and **0025 is on prod**. Checked read-only on 29 Nov: 0025 is in prod's migration list; the `attachments` bucket is private, 10 MB, PNG/JPG only; the three Storage policies; RLS on `attachments` and `attachment_uploads`; 1 user and 0 attachments. **Phase 4 is complete.**
+- **Phase 5 plan approved by Ikram (29 Nov)** in plan mode. Spec in `docs/phases/phase-5.md` (branch `phase-5-spec`): six stacked sub-phases, 5A analytics core and filters, 5B the full Dashboard, 5C Reports part one, 5D Reports part two (0026 `recap_views`) and the new reports, 5E fill-based insights, 5F What-If, pivot grid, custom stats and export.
+- **Decided (Ikram, 29 Nov):**
+  - **Health score (Q9, Q12 closed):** the documented six metrics and weights. Drawdown % and consistency are clamped to 0–100. Below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8. Greyed under 10 trades with R. The fixture month's Health values are added in 5B;
+  - **What-If, pivot grid and custom stats** come last (5F);
+  - **No price data in Phase 5:** the chart, MAE/MFE from prices, the running P&L from prices and price-path insights move to V2, with Q112;
+  - **Q125 closed:** backtest accounts are left out of the Dashboard and Reports, as Q145 does for Today and Progress.
+
+## Done on 29 Nov (5A so far, branch `phase-5a-analytics-core`, stacked on #59; no migration)
+- **Spec approved by Ikram (29 Nov):** "Approve, start 5A".
+- **Core `analytics/`** (filter, days, tags, groups, calendar, recaps, health) with nullable R. Core `stats/` gains `resultCounts` and a per-trade breakeven. Details are in phase-5.md "Done in 5A".
+- **Lab:**
+  - the reports data is an adapter over core; all 534 lab tests pass unchanged;
+  - the Overview's gross average R is fixed;
+  - `/lab/app-shell/with-trades` takes the live URL filters.
+- **Live:**
+  - the Dashboard and Trades headers have Filters and a Date range (presets and custom), kept in the URL, with chips;
+  - the KPI row and the Trades views follow them;
+  - backtest accounts are left out of the figures (Q125).
+- **Search-param "hidden copy":** this is React's streaming swap, not a leftover bug (phase-5.md). An e2e test checks a single copy after a URL change.
+- **Reviews:** rules-auditor, server-code-reviewer and ui-reviewer; their findings fixed (phase-5.md 5A). The ux-reviewer subagent isn't available on this machine.
+- **PR #60** opened (29 Nov), stacked on #59.
+
+## Decided on 29 Nov (5A; Ikram approved the PR #60 preview)
+- **Discretionary trades count by default** on the Dashboard and the trade log, so equity and drawdown stay reconciled; leaving them out is a filter.
+- **Q153:** consistency scores 0 when the period is net losing or flat, has fewer than two profitable days, or its best day is at least its net. Built in core `consistencyPct`.
+- **Q154:** clean = graded, no Mistakes tag, no rule break and no hard rule missed (a discretionary trade that missed one is out, Ikram); mistake-free discretionary trades are in the baseline unless the Discretionary filter leaves them out. Built in core `tagReport`. No fixture figure changed.
+
+## Phase 5A live (29 Nov)
+- **PRs #59 (spec) and #60 (5A) merged** into `main` in order with merge commits, on Ikram's go-ahead: #59 (`4407e41`), then #60 (`886d952`), retargeted to `main` first. No migration.
+- CI: #60 passed (14m55s, against the spec branch); `main`'s tree equals the tested #60 head (`8482520`). #59 (docs only) failed twice on **flaky marble-theme axe contrast checks** (different tests each run; dark-theme text on the light ground, so the theme switch races the check), and the e2e job is close to the 15-minute limit. To fix before 5B.
+- **Phase 5A is complete.**
+
+## Done on 29 Nov (5B-i, branch `phase-5b-dashboard`; lab only, no migration)
+- **Plan approved by Ikram (29 Nov):** two stacked PRs, 5B-i (lab, Checkpoint A) then 5B-ii (live).
+- **Decided (Ikram, 29 Nov):**
+  - **Q30:** keep both bases, labelled (feature-parity "Health score" → "% view");
+  - Health: recovery bands as written; an axis with no data is "—" and left out; a profit with no fall scores recovery factor 100;
+  - realised drawdown is **fill by fill** on the Dashboard and in Health (the fixture month: −1.14% of peak, $1,182.73; −1.15R depth).
+- **`lib/dashboard/figures.ts`:** series, days, balance from the opening balance, fill-level drawdown, scatter (trades with R only), recent trades, Health with each axis's value and score, pooled Discipline (rule-following trades only, discretionary counted apart), and `calendarMonth`. `month-param.ts`: `?month=YYYY-MM`, keeping the filters.
+- **`DashboardGrid`** (rows 2–5) is shared by `/lab/dashboard` and the live twin `/lab/app-shell/with-trades`, which now shows the full grid on the URL's filters. The Health tab is computed (93 on the fixture month; `fixtures.md` Health table, closes Q9). The calendar has month links; recent trades link to their pages; no Open positions tab in the app (Q123).
+- **Reviews:** rules-auditor (opening balance, % drawdown, no-R points and calendar days, radar axes with no data, Discipline counts) and ui-reviewer (the twin's Progress card, greying recolours text for AA, no empty row 5, link cues, our own wording) findings fixed.
+- **Not done (to 5B-ii):** the live page; the dataset's fills, grades' snapshots and journal days; payouts and resets inside a period (the ledger's path); a 2200px-wide four-column layout and a 2560 capture; a capture of the Health tab; "This month" isn't marked current when it is.
+
+## Done on 29 Nov (5B-ii, branch `phase-5b-ii-dashboard-live`, stacked on #63; no migration)
+- **Checkpoint A (5B-i) approved by Ikram (29 Nov)** on the PR #63 preview.
+- **Real Dashboard:** rows 2–5 under the KPI row and challenge cards, on the URL's filters and date range: Scores (Discipline from stored grades, Health), the Progress card (the Progress view's heat map, today's score and the perfect-day streak, with links), cumulative, daily, recent trades (linked), balance (the ledger's), the calendar (month links, journal marks) and drawdown, trade time and duration. The slogan shows once trades exist (Q92). Four columns from 2200px.
+- **Data:** the dataset reads each graded trade's sections; the Dashboard reads the selected trades' legs (8 chunks at a time; a failed read counts each trade at its close and says so). Core `ledgerSteps` / `balanceAtStep` give the balance at any instant without a ledger per trade.
+- **Reviews:** server-code (legs out of the shared dataset, bounded reads, ledger cap, filters and the balance line) and rules (payouts and resets inside a period, overlapping trades, offsetting partials, the app's fills path tested on the fixture month, labels) findings fixed; ui-reviewer on the new captures (Health tab, 2560px).
+- **Decided (Ikram, 29 Nov):** once trades exist, the Today card and the challenge cards sit **below the charts** (the slim Today banner stays on top), so rows 2–3 are above the fold. design-direction §2.2 updated.
+- **To confirm (Ikram):** with a filter other than dates, the balance line is hidden and drawdown % / Health read on the filtered trades from the account's opening balance (feature-parity "On the live Dashboard").
+- **Not checked:** the real page with data (staging): the lab twin and the tests stand in until the PR preview.
+
+## Decided on 30 Nov (5C plan; Ikram)
+- **Q7:** breakeven trades stay out of profit factor (3.54).
+- **Q45:** scratch = breakeven (±0.1R); the Overview row reads "Average hold, breakeven (±0.1R)".
+- **Q77:** a mistake exactly level with the clean average reads "Same as clean trades (n = X). Execution is graded separately from outcome.", neutral, greyed under 10 trades. A rule exactly level reads "Same as when kept (n = X)".
+- **Q43 closed:** Mistakes tags are only saved by grading (`trade_tags` is written by `save_review` alone, 0021), so mistake rows are graded trades by construction.
+- **5C is two stacked PRs:** 5C-i (lab, Checkpoint A), then 5C-ii (live `/reports`).
+- **Questions for Ikram:** Q155, Q156 (at Checkpoint A), Q157.
+
+## Done on 30 Nov (5C-i so far, branch `phase-5c-reports`, stacked on #64; lab only, no migration)
+- **`lib/reports/figures.ts`** (`reportsFigures`, `tagReportFigures`): Performance, Overview and the tag reports from any set of trades, nullable R throughout; the realised drawdown **fill by fill** (`realisedPoints`), as the Dashboard and Health read it.
+- **`lib/reports/models.ts`** (`modelsReport`): per model (rule-following trades only, Q140; pooled Discipline, Q139) and per rule (follow rate, net / win rate / PF when kept, Q56; rule cost; retired rules, Q-D).
+- **Components take data:** a `ReportsProvider` hands the figures, the base for % (null with mixed currencies: money and % read in R) and links to Performance, Overview, the metric chart and the tag report; `TagReport` and `ReportsNav` take their categories and paths; the lab page moved to `lab/reports-page.tsx`. `Table` takes an optional `scrollLabel` (a keyboard-reachable scroll region).
+- **New lab route** `/lab/reports/models` (Reports ▾ → Models and rules).
+- **Checkpoint A (for Ikram): the Reports drawdown, close-only → fill by fill:**
+
+| | Before | After |
+|---|---|---|
+| Max drawdown | −1.11% ($1,147.90) | −1.14% ($1,182.73) |
+| R depth | −1.15R | −1.18R |
+| Peak → trough | 5 → 11 Nov | 5 → 12 Nov |
+| Episodes | 4 | 5 |
+| Average drawdown | −1.04% | −0.86% |
+| Recovery factor | 9.19 | 8.92 |
+
+  The entry half-commissions open small dips, so the trough moves to 12 Nov (its entry, before it won) and a fifth episode appears (Start → 2 Nov, −0.035%: only 2 Nov's entry commission). The R depth is now booked fill by fill too, each fill its share of the trade's R (money ÷ risk), so it agrees with the money fall: −1.18R. Before, each trade's whole R sat on its last fill, so a partial exit at a new peak followed by a loss could show a positive R "drawdown" (rules-auditor, 30 Nov). **This also changes the Dashboard and Health (5B): drawdown −1.15R → −1.18R on the fixture month.** `fixtures.md` keeps the earlier figures until you approve.
+- **Reviews:** rules-auditor (recomputed every drawdown figure to the cent; fixed: R depth fill by fill, cost wording on the value as shown, commission and swap "—" with mixed currencies, the recovery factor after a reset uses the net since it, on Reports and in Health, a consistent month order, % rows masked in privacy) and ui-reviewer (fixed: notes that didn't wrap in table cells, a hero row on Models and rules, rules kept every time folded away, rule cost next to Followed and sorted worst first, "— none kept", W/BE/L, "— no losses", the Sharpe and Sortino rows removed, shorter daily-drawdown rows, the baseline card's wording). Noted for later: the daily drawdown leaves out swap (core `realisedPath`); a rule's win % when kept uses one breakeven band; the Export PDF button stays lab-only until 5F.
+- **Tests:** the builder on the fixture month reproduces the Derived line and every approved Overview figure but the drawdown (`lab/reports-figures.test.ts`); boundary cases (`lib/reports/figures.test.ts`); e2e for the Models report, the drawdown and the Q45 label, axe in both themes.
+- **Checkpoint A (5C-i) approved by Ikram (30 Nov)** on the PR #65 preview: the Reports pages, the Models and rules report and the drawdown fill by fill (−1.18R, 5 → 12 Nov, 5 episodes, average −0.86%, recovery factor 8.92; written into `fixtures.md`). Q155 (recovery factor on the net since a reset) and Q156 (every dip counts as an episode) kept as built.
+
+## Done on 30 Nov (5C-ii so far, branch `phase-5c-ii-reports-live`, stacked on #65; no migration)
+- **Live `/reports`** (Performance, Overview, Reports ▾ → Tags and Models and rules) on the URL's filters and date range, on the selected accounts less backtest ones (Q125), through the 5C-i builders. Compare, Calendar and Recaps stay hidden until 5D; no Export button (3R-iv). `/reports` opens Performance; Reports is in the sidebar. The slogan shows once trades exist (Q92).
+- **Data:** `liveBalances` split out of `liveDashboardFigures` (opening balance, day starts, a reset inside the period, Q93); the dataset's grades carry R as graded and the grade time, and a rule needs its id, text and kind to be read; `lib/reports/live-figures.ts`, `live-categories.ts` (Model, your categories, Execution window, Session, then Mistakes; "No model / window / session" buckets) and `live.ts` (a head count of journal days in the range).
+- **Lab twin:** `/lab/app-shell/reports/{performance,overview,models,empty}` and `/tags/<category>`, on the fixture month through the same live builders; a test shows the live path equals the approved lab figures to the cent.
+- **Reviews fixed:**
+  - server-code: a failed library read on a tag report no longer takes the page down; a note when the daily stop can't be read;
+  - rules: the daily drawdown is left out with a filter other than dates (a day's start counts every trade that day), with a note; kept-rule win rate and PF use each trade's own breakeven band; an unreadable grade never counts as a clean trade, and the Mistakes report says so; the Q93 note on every tab;
+  - ui: greying fades chart marks only, never control icons (Marble contrast; also the Dashboard); any set under 10 trades is greyed and says so, filtered or not (Reports only); the empty state shows the plain period and one action (Import trades, or Add an account with none).
+- **Questions for Ikram:** Q158–Q160.
+- **5C-ii approved by Ikram (30 Nov)** on PR #66. Q158–Q160 stay as built until he answers (combined daily drawdown; discretionary trades under their model in the Model tag report; the menu order). **5C is built and approved.**
+- **Not done (minor, from the reviews):** a 2560 capture and wider Overview layout; Performance's cumulative chart has no Start point; the PF / avg win-loss sublines of the Dashboard; "Best/Lowest month" with one month; the Models report's model nets compete with the hero; one count format in the cross grid; an account missing from the ledger map still opens on its base balance (inherited from 5B-ii); Tags and Models build the summary figures they don't show. The docs-sync auditor and the full e2e suite weren't run (the affected specs were: 81 passed).
+
+## Phase 5B and 5C live (30 Nov)
+- **PRs #63–#66 merged** into `main` in order with merge commits, on Ikram's go-ahead ("merge when green"): #63 (`28b9daa`), #64 (`331ee4f`), #65 (`1a931e5`), #66 (`6708690`). Each stacked PR was retargeted to `main` first; CI was green on each before the retarget (the re-runs the retarget started for #65 and #66 were still pending at merge). `main`'s files equal the tested #66 head (`9b02e1f`). No migration.
+- **Phase 5B and 5C are complete.** Next: 5D (Reports part two: Compare, Calendar, Recaps with 0026 `recap_views`, and the new reports, lab first).
+
+## Done on 30 Nov (5D-i, branch `phase-5d-reports-2`; lab only, no migration)
+- **Plan approved by Ikram (30 Nov):** two stacked PRs, 5D-i (lab, Checkpoint A), then 5D-ii (live, 0026 `recap_views`).
+- **Core `analytics/buckets.ts`:** bucket reports with nullable R (`bucketBy`, `dayTimeBuckets`, `symbolBuckets`, `rBandOf`, `capBandOf`, `quartileBuckets`, `riskAdherence`, `daysPastStop`, `winsVsLosses`, `psychologyBuckets`).
+- **Web builders** shared with 5D-ii: `lib/reports/{buckets,calendar,compare,recaps}.ts`. Compare keeps each group's filters and date range in the URL (`a.*`, `b.*`).
+- **Components take data:** Compare, Calendar, Recaps and the new bucket reports. Lab routes `/lab/reports/{day-time,symbols,risk,wins-losses,psychology,psychology/sample}`; recap ids are now `weekly-2026-11-02` and `monthly-2026-11-01`.
+- **Approved figures unchanged:** Compare, Calendar and Recaps match the old lab path cell by cell (`lab/reports-5d.test.ts`).
+- **Also changed:** the month calendar (Dashboard too) colours a week's total by its sign as shown (Q76), not the ±0.1R band, and takes each day's result from its caller.
+- **Reviews:** rules-auditor and ui-reviewer findings fixed (phase-5.md "Done in 5D-i"). The ux-reviewer isn't available on this machine.
+- **For Checkpoint A (Ikram):** the proposals table in phase-5.md (Wins vs losses, the R, risk, lots, hold and score bands, the headline row, Compare's groups), and Q161–Q164.
+
+## Done on 30 Nov (5D-ii so far, branch `phase-5d-ii-reports-live`, stacked on #68; 0026 on staging, prod untouched)
+- **Checkpoint A (5D-i) approved by Ikram (30 Nov)** on the PR #68 preview: the proposals kept as built. Q161, Q162 and Q164 stay as built until he answers.
+- **Migration 0026** `recap_views` and `mark_recap_viewed`, with `supabase/tests/recaps_rls.sql` (passes on PGlite).
+- **Live Reports part two:** Compare, Calendar, Recaps (list and recap) and the five bucket reports at `/reports/*`, on the same builders as the lab. Details in phase-5.md "Done in 5D-ii".
+- **Applied, to confirm (Ikram):** Compare and Recaps ignore the header's filters (each group and each period chooses its own trades); the Calendar ignores the date range (it shows its own month, and the header shows Filters only); a recap is marked viewed once it has drawn in the browser; Risk leads with your rules, not an R-band ranking.
+- **Reviews:** db-security, server-code, rules and ui findings fixed (phase-5.md "Done in 5D-ii"). Questions for Ikram: Q165, Q166.
+- **PR #69** opened (30 Nov), stacked on #68.
+- **0026 on staging (30 Nov, Ikram's go-ahead; prod untouched):**
+  - only 0026 was pending; this CLI (v3.1) needs `--remote` on `db push` and `db query`, or it targets a local stack (nothing was applied by the first try);
+  - `recaps_rls.sql`, `attachments_rls.sql`, `notebook_rls.sql`, `calendar_rls.sql`, `journal_rls.sql`, `reviews_rls.sql`, `trades_rls.sql`, `accounts_rls.sql`, `models_rls.sql` and `settings_rls.sql` give `ALL_CHECKS_PASSED` and roll back (still 1 user, 0 recap views), and all 33 allowlist checks pass;
+  - `database.types.ts` is regenerated and matches the hand-written version, apart from order;
+  - the security advisor lists 41 user functions (the 40 before, plus `mark_recap_viewed`), each for signed-in users only, plus Supabase's own `rls_auto_enable` and the leaked-password note (Google sign-in only, so it doesn't apply);
+  - db-security-auditor re-check on staging: no blocker or major. `mark_recap_viewed` matches the file (md5), definer with `search_path=''`, execute for signed-in users only; `recap_views` has RLS, its one SELECT policy, select-only grants, the four checks (the 2000 floor included), the key and the cascade; `journal_today` stays out of reach. Minor: the project-wide `service_role` TRUNCATE item now covers `recap_views` too (Q112 list). The CLI's banner calls staging "production" (its environment label): check the project ref before any push.
+- **5D-ii approved by Ikram (30 Nov)** after his staging test on the PR #69 preview. Q165 and Q166 stay as built until he answers. **5D is built and approved.** Not yet: merging #68 and #69, and 0026 on prod (each on his go-ahead).
+
+## Decided on 30 Nov (order)
+- **Finish Phase 5 before Phase 6** (Ikram): 5E, then 5F, then the backtest ledger.
+
+## Done on 30 Nov (5E-i, branch `phase-5e-insights`, stacked on #69; lab only, no migration)
+- **Plan approved by Ikram (30 Nov):** two stacked PRs, 5E-i (core and lab, Checkpoint A) then 5E-ii (live).
+- **Core `analytics/insights/`:** 11 trade and 15 day fill-based insights, computed on read; "your average" over your closed trades in the 60 days before the day (10 needed), never the filtered view. Price-path insights stay V2.
+- **Lab:** the trade header's Insights button, the day-card owl, Insights in the Filters panel, the recap's Insights and weekly Edge scan, and `/lab/insights` (every insight, its proposed rule, a sample sentence, the fixture month's count).
+- **Labels are our own plain words**, replacing TradeZella's names (ui-reviewer). The fixture month gives Closed in parts on 5, 12, 17 Nov and 11 perfect days (`fixtures.md` "Insights").
+- **Reviews:** ui-reviewer and rules-auditor findings fixed (phase-5.md "Done in 5E-i").
+- **For Checkpoint A (Ikram):** the labels and thresholds table in phase-5.md, and Q167–Q170.
+- **Not done (minor):** no capture of the Filters panel on Insights; recap insight rows don't link to their trades yet (5E-ii).
+- **PR #70** opened (30 Nov), stacked on #69.
+- **Checkpoint A (5E-i) approved by Ikram (1 Dec)** on the PR #70 preview: the labels and thresholds kept as proposed; Q167, Q169 and Q170 kept as built. CI on #70 didn't run (GitHub Actions billing; Ikram expects it to reset on 1 Dec).
