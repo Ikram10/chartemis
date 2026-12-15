@@ -13,6 +13,9 @@ import { buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "@/lab/filter-data";
 import { LAB_LIVE_CATEGORIES, labLiveReports, type LabLiveReportsTab } from "@/lab/reports-figures";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { EvidenceLinks } from "@/components/evidence/cost-button";
+import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
+import { LAB_MISTAKE_IDS, labEvidenceView } from "@/lab/evidence-data";
 
 const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 export const LAB_LIVE_REPORTS_BASE = "/lab/app-shell/reports";
@@ -64,7 +67,10 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           ) : !live?.value || !live.body ? (
             <NoMatches />
           ) : (
-            <LiveReportsView value={live.value} body={live.body} scope={live.scope} />
+            <EvidenceLinks mistakeIds={LAB_MISTAKE_IDS}>
+              <LiveReportsView value={live.value} body={live.body} scope={live.scope} />
+              {tab === "models" || (tab === "tags" && category === "mistakes") ? <EvidenceSheet view={labEvidenceView(params)} /> : null}
+            </EvidenceLinks>
           )}
         </ReportsLayout>
       </div>

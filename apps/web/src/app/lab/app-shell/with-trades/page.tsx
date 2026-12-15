@@ -32,6 +32,9 @@ import { labRuleToWatch } from "@/lab/review-data";
 import { calendarMonth } from "@/lib/dashboard/figures";
 import { monthFromParams, monthNav } from "@/lib/dashboard/month-param";
 import { dateRangeFromParams } from "@/lib/analytics/filter-params";
+import { EvidenceLinks } from "@/components/evidence/cost-button";
+import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
+import { labEvidenceView } from "@/lab/evidence-data";
 
 const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 
@@ -61,27 +64,30 @@ async function FilteredWidgets({ searchParams }: { searchParams: PageProps<"/lab
   const nav = monthNav(PATH, params, shown);
   const isThisMonth = `${shown.year}-${String(shown.month).padStart(2, "0")}` === LAB_FILTER_TODAY.slice(0, 7);
   return (
-    <Greyed when={narrowed && isSmallSample(figures.trades)}>
-      <DashboardGrid
-        figures={figures}
-        startBalance={STARTING_BALANCE}
-        tradeHrefBase="/lab/app-shell/trade/"
-        progress={<LabProgress todayHref="/lab/app-shell/day" />}
-        progressAside={<ProgressAside href="/lab/progress" />}
-        calendar={{
-          month: calendarMonth(figures.daily, shown.year, shown.month, LAB_JOURNALED),
-          ...(isThisMonth ? { today: Number(LAB_FILTER_TODAY.slice(8, 10)) } : {}),
-          nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
-        }}
-        // V1.1 P1-12 (F11): the fixture month is November, the lab's "this month".
-        ruleCost={{
-          rules: costlyRules(LAB_MODELS_REPORT),
-          period: "November 2026",
-          modelHref: Object.fromEntries(LAB_MODELS_REPORT.map((m) => [m.id, `/lab/models/${SLUG_OF_TEMPLATE[m.id as keyof typeof SLUG_OF_TEMPLATE]}/rules`])),
-          reportHref: "/lab/app-shell/reports/models",
-        }}
-      />
-    </Greyed>
+    <EvidenceLinks>
+      <Greyed when={narrowed && isSmallSample(figures.trades)}>
+        <DashboardGrid
+          figures={figures}
+          startBalance={STARTING_BALANCE}
+          tradeHrefBase="/lab/app-shell/trade/"
+          progress={<LabProgress todayHref="/lab/app-shell/day" />}
+          progressAside={<ProgressAside href="/lab/progress" />}
+          calendar={{
+            month: calendarMonth(figures.daily, shown.year, shown.month, LAB_JOURNALED),
+            ...(isThisMonth ? { today: Number(LAB_FILTER_TODAY.slice(8, 10)) } : {}),
+            nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
+          }}
+          // V1.1 P1-12 (F11): the fixture month is November, the lab's "this month".
+          ruleCost={{
+            rules: costlyRules(LAB_MODELS_REPORT),
+            period: "November 2026",
+            modelHref: Object.fromEntries(LAB_MODELS_REPORT.map((m) => [m.id, `/lab/models/${SLUG_OF_TEMPLATE[m.id as keyof typeof SLUG_OF_TEMPLATE]}/rules`])),
+            reportHref: "/lab/app-shell/reports/models",
+          }}
+        />
+      </Greyed>
+      <EvidenceSheet view={labEvidenceView(params, { dashboard: true })} />
+    </EvidenceLinks>
   );
 }
 

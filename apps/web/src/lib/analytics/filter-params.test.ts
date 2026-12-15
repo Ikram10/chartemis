@@ -95,3 +95,13 @@ it("execution stars (0036): 1–5 and none from the URL, anything else dropped",
   expect(filterFromParams(new URLSearchParams("stars=5&stars=none&stars=6&stars=x")).stars).toEqual([5, "none"]);
   expect(keysFromParams(new URLSearchParams("stars=4"), spec)).toEqual(["stars:4 stars"]);
 });
+
+it("rule missed (N05): rule ids from the URL, a chip only when the sources name the rule", () => {
+  expect(filterFromParams(new URLSearchParams("rule_missed=r1&rule_missed=r2")).rulesMissed).toEqual(["r1", "r2"]);
+  expect(spec.flatMap((c) => c.groups).some((g) => g.id === "rule_missed")).toBe(false);
+  const withRules = buildFilterSpec({ ...SRC, rules: [{ id: "r1", label: "SLQ · Entry inside the window" }] });
+  const keys = keysFromParams(new URLSearchParams("rule_missed=r1"), withRules);
+  expect(keys).toEqual(["rule_missed:SLQ · Entry inside the window"]);
+  expect(chipLabel(keys[0]!, withRules)).toBe("Rule missed: SLQ · Entry inside the window");
+  expect(paramsFromKeys([], withRules, new URLSearchParams("rule_missed=r1&range=all")).toString()).toBe("range=all");
+});

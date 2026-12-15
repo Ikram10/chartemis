@@ -17,6 +17,8 @@ import { usePageSize } from "@/components/steps-context";
 import { unitIn, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
 import { shownSign } from "@/lib/format";
+import { tagLabel } from "@/lib/tags/label";
+import { CostButton } from "@/components/evidence/cost-button";
 import { AmountText, pct, PlainText, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
 
 type TagRowStats = RepTagRow;
@@ -440,7 +442,13 @@ export function TagReport({
                           <SignedRText value={row.net.r} muted={isSmallSample(row.withR)} className="font-medium" />
                         </TableCell>
                         <TableCell className="text-right max-sm:max-w-24">
-                          {row.costR === undefined ? <span className="text-muted-foreground">—</span> : <CostText costR={row.costR} trades={row.withR} cleanTrades={cleanTrades} />}
+                          {row.costR === undefined ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : (
+                            <CostButton target={{ kind: "mistake", value: row.value }} name={tagLabel(row.value)}>
+                              <CostText costR={row.costR} trades={row.withR} cleanTrades={cleanTrades} />
+                            </CostButton>
+                          )}
                         </TableCell>
                       </>
                     ) : null}

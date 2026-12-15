@@ -46,6 +46,11 @@ export interface FilterSources {
   /** Session and execution-window labels from your settings. */
   readonly sessions: readonly string[];
   readonly windows: readonly string[];
+  /**
+   * Rules graded on your trades (N05, `rule_missed=`), labelled "Model · rule". Optional: without it the
+   * Model category has no "Rule missed" group, and a `rule_missed` param still filters but shows no chip.
+   */
+  readonly rules?: readonly { readonly id: string; readonly label: string }[];
 }
 
 /** "Outside every session / window", "No model": never a label a user can type (server-code-reviewer L2). */
@@ -104,6 +109,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
         g("a_plus", "A+", { options: yesNo("A+", "Not A+"), single: true }),
         g("stars", "Execution stars", { options: [...[5, 4, 3, 2, 1].map((n) => ({ label: `${n} ${n === 1 ? "star" : "stars"}`, value: String(n) })), { label: "Not rated", value: "none" }] }),
         g("outcome", "Rules vs results", { options: PROCESS_OUTCOME_ORDER.map((o) => ({ label: PROCESS_OUTCOME_LABELS[o].label, value: o })) }),
+        ...(src.rules?.length ? [g("rule_missed", "Rule missed", { options: src.rules.map((r) => ({ label: r.label, value: r.id })) })] : []),
       ],
     },
     {
@@ -119,7 +125,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight", "rule_missed"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -259,6 +265,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     outcomes: list("outcome").filter((o): o is ProcessOutcome => (PROCESS_OUTCOME_ORDER as readonly string[]).includes(o)),
     stars: list("stars").flatMap((v): (number | "none")[] => (v === "none" ? ["none"] : /^[1-5]$/.test(v) ? [Number(v)] : [])),
     insights: list("insight").filter((k) => Object.hasOwn(INSIGHTS, k)),
+    rulesMissed: list("rule_missed"),
   };
 }
 

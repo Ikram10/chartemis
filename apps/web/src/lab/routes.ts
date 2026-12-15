@@ -879,6 +879,32 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "5C-ii: each model and rule from the stored grades of the trades the URL selects.",
   },
   {
+    path: "/lab/app-shell/reports/models?evidence=rule%3Aslq.s2.dxy-confirmed" as Route,
+    title: "Evidence, a rule cost",
+    description: "N05: the Evidence sheet behind a rule's cost: missed and kept groups with R, the low-sample group named, overlap as counts only, the trades newest first.",
+  },
+  {
+    path: "/lab/app-shell/reports/models?evidence=rule%3Aslq.s2.dxy-confirmed&w=375" as Route,
+    title: "Evidence, a rule cost at 375px",
+    description: "N05: the Evidence sheet as a bottom sheet on a phone.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/reports/tags/mistakes?evidence=tag%3Amistakes%3Amarket%20chased" as Route,
+    title: "Evidence, a mistake cost",
+    description: "N05: a Mistakes tag's cost against clean graded trades, with its trades and Open in Trades.",
+  },
+  {
+    path: "/lab/app-shell/with-trades?evidence=rule%3Aslq.s2.dxy-confirmed" as Route,
+    title: "Evidence from the Dashboard",
+    description: "N05: the same sheet from a figure in Rules costing you most (this month, every trade).",
+  },
+  {
+    path: "/lab/app-shell/trades/table?rule_missed=slq.s2.dxy-confirmed&disc=exclude" as Route,
+    title: "Trades, filtered by a missed rule",
+    description: "N05: Open in Trades from a rule's evidence: the Rule missed filter and its chip.",
+  },
+  {
     path: "/lab/app-shell/reports/compare" as Route,
     title: "Real Reports, Compare before generating",
     description: "5D-ii: no groups in the URL; the header shows no filters (each group has its own).",

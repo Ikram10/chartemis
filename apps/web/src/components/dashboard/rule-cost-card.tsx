@@ -6,6 +6,7 @@ import { isSmallRuleSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "
 import { signedR } from "@/components/reports/stat-parts";
 import type { CostlyRule } from "@/lib/dashboard/rule-cost";
 import { cn } from "@/lib/utils";
+import { CostButton } from "@/components/evidence/cost-button";
 import { DashboardCard } from "./dashboard-card";
 
 /**
@@ -61,7 +62,9 @@ export function RuleCostList({ rules, modelHref, reportHref, compact = false }: 
                     <span className="sr-only"> ({meta}){low ? " (low sample)" : ""}</span>
                     <span className="block tabular-nums text-muted-foreground">{counts}</span>
                   </span>
-                  <span className={cn("type-label shrink-0 font-semibold tabular-nums", low ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.costR)}</span>
+                  <CostButton target={{ kind: "rule", id: r.ruleId }} name={r.text} className="shrink-0">
+                    <span className={cn("type-label font-semibold tabular-nums", low ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.costR)}</span>
+                  </CostButton>
                 </li>
               );
             }
@@ -81,7 +84,9 @@ export function RuleCostList({ rules, modelHref, reportHref, compact = false }: 
                     {low ? <span className="sr-only"> (low sample)</span> : null}
                   </span>
                 </div>
-                <span className={cn("type-body shrink-0 font-semibold tabular-nums", low ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.costR)}</span>
+                <CostButton target={{ kind: "rule", id: r.ruleId }} name={r.text} className="shrink-0">
+                  <span className={cn("type-body font-semibold tabular-nums", low ? "text-muted-foreground" : "text-terracotta")}>{signedR(r.costR)}</span>
+                </CostButton>
               </li>
             );
           })}

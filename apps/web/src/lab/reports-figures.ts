@@ -15,7 +15,8 @@ import { modelsReport, type ModelReportLine } from "@/lib/reports/models";
 import { liveBuckets, liveCalendar, liveCompare, liveRecap, liveRecapList, monthTrades } from "@/lib/reports/live-5d";
 import { monthFromParams } from "@/lib/dashboard/month-param";
 import { buildFilterSpec } from "@/lib/analytics/filter-params";
-import type { TagLibrary } from "@chartemis/core";
+import type { AnalyticsTrade, TagLibrary } from "@chartemis/core";
+import type { GradedItem } from "@/lib/grading/figures";
 import { LAB_JOURNALED } from "./dashboard-figures";
 import { fixtureTagDescription } from "./fixture-tags";
 import { STARTING_BALANCE } from "./fixtures";
@@ -225,3 +226,14 @@ const LAB_GRADED_BY_TRADE = (Object.values(TEMPLATE_OF_FIXTURE) as (typeof TEMPL
     return t ? [[t.id, g] as const] : [];
   }),
 );
+
+/* ------------------------------------------------------------ Evidence (N05) ------------------------------------------------------------ */
+
+/** The fixture trades the evidence reads (the live Reports twin's: header filters, then the date range) and their grades. */
+export const LAB_EVIDENCE_GRADES: ReadonlyMap<string, GradedItem> = new Map(LAB_GRADED_BY_TRADE);
+
+export function labEvidenceTrades(params: ParamsInput): readonly AnalyticsTrade[] {
+  const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
+  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
+  return filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to });
+}

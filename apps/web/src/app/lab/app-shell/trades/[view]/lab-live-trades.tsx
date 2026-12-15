@@ -9,7 +9,11 @@ import { StepsProvider } from "@/components/steps-context";
 import { LivePeriodsView, LiveViewTabs } from "@/components/trades/live-periods";
 import { LiveTradesPanel } from "@/components/trades/live-trade-table";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
-import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
+import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS, LAB_LIST_SLUG } from "@/lab/app-shell-trades-list";
+import { LiveFilterChips } from "@/components/filters/live-filter-bar";
+import { buildFilterSpec } from "@/lib/analytics/filter-params";
+import { LAB_FILTER_SOURCES } from "@/lab/filter-data";
+import { Suspense } from "react";
 import { LAB_LIVE_INSIGHTS_BY_DAY } from "@/lab/insights-live";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { pageSteps } from "@/lib/steps";
@@ -17,10 +21,12 @@ import { periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 
 const HREFS = { day: "/lab/app-shell/trades/day", week: "/lab/app-shell/trades/week", table: "/lab/app-shell/trades/table" } as const;
 const TZ = "Europe/London";
+const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 
-export function LabLiveTrades({ view, mixed = false }: { view: "day" | "week" | "table"; mixed?: boolean }) {
+export function LabLiveTrades({ view, mixed = false, only }: { view: "day" | "week" | "table"; mixed?: boolean; /** Lab trade ids the URL's filters leave (N05); absent: every trade. */ only?: readonly string[] }) {
   // `mixed` (V1.2 P0-2): the 18 Nov trade reads as a future (contracts, ticks), so its week mixes units and steps.
-  const rows = mixed ? LAB_LIST_ROWS.map((r) => (r.openedAt.startsWith("2026-11-18") ? { ...r, sizeUnit: "contract", stepName: "tick" } : r)) : LAB_LIST_ROWS;
+  const all = mixed ? LAB_LIST_ROWS.map((r) => (r.openedAt.startsWith("2026-11-18") ? { ...r, sizeUnit: "contract", stepName: "tick" } : r)) : LAB_LIST_ROWS;
+  const rows = only ? all.filter((r) => only.includes(LAB_LIST_SLUG.get(r.id) ?? "")) : all;
   const accounts = [LAB_LIST_ACCOUNT];
   const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
   const steps = pageSteps(
@@ -41,6 +47,13 @@ export function LabLiveTrades({ view, mixed = false }: { view: "day" | "week" | 
           account={<AccountSelector accounts={options} value="all" />}
           viewMode={<ViewModeSwitch currency="USD" steps={steps} />}
           actions={<LiveViewTabs view={view} hrefs={HREFS} />}
+          chips={
+            only ? (
+              <Suspense fallback={null}>
+                <LiveFilterChips spec={SPEC} />
+              </Suspense>
+            ) : null
+          }
         />
         <StepsProvider value={steps}>
           {view === "table" ? (

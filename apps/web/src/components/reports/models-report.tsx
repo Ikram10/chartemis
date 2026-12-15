@@ -5,6 +5,7 @@ import { InfoTip } from "@/components/info-tip";
 import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts, SampleSized } from "@/components/sample-size";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
+import { CostButton } from "@/components/evidence/cost-button";
 import type { ModelReportLine, RuleReportLine } from "@/lib/reports/models";
 import { cn } from "@/lib/utils";
 import { AmountText, pct, PlainText, ratio, signedR, SignedRText } from "./stat-parts";
@@ -46,7 +47,13 @@ function RuleRow({ r }: { r: RuleReportLine }) {
         {pct(r.followRatePct)} <span className="type-label text-muted-foreground">{r.kept} of {r.applied}</span>
       </TableCell>
       <TableCell className="text-right">
-        <RuleCost rule={r} />
+        {r.costR === null ? (
+          <RuleCost rule={r} />
+        ) : (
+          <CostButton target={{ kind: "rule", id: r.id }} name={r.text}>
+            <RuleCost rule={r} />
+          </CostButton>
+        )}
       </TableCell>
       <TableCell className="text-right">
         {/* No trade kept the rule: there is nothing to sum, which is not "no R" (non-negotiable 2). */}
