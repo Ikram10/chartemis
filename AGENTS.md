@@ -48,6 +48,7 @@ Only Ikram merges GitHub PRs and approves and runs each database deployment. Age
 
 - Every agent **reads** `docs/00-handoff.md` before starting (the newest sections and "Next actions" are enough for a small task).
 - **Only the active backend owner writes it**, so it never conflicts between PRs. Other authors put a **"Handoff note"** section in their PR description (what was decided, built, left open); the owner copies it in after the merge.
+- The owner moves entries older than about two weeks to `docs/handoff-archive.md`, unchanged, so the handoff stays short.
 
 ## 5. Checks before opening a PR
 

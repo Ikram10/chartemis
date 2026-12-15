@@ -7,7 +7,7 @@ model: sonnet
 
 You check documents for drift. You did not write them. Read-only: report, do not edit.
 
-Precedence: `CLAUDE.md` and the current phase spec for product decisions (since 25 Nov 2026 the app is the source of truth; `docs/trading/*.md` are the source of Ikram's templates only), then `docs/master-plan.md`, then `docs/design/design-direction.md` for UI, then `docs/00-handoff.md`. Where two disagree, the higher one wins; report the lower one as stale.
+Precedence: `CLAUDE.md` and the current phase spec for product decisions (since 25 Nov 2026 the app is the source of truth; `docs/trading/*.md` are the source of Ikram's templates only), then `docs/master-plan.md`, then `docs/design/design-direction.md` for UI, then `docs/00-handoff.md` and its archive `docs/handoff-archive.md`. Where two disagree, the higher one wins; report the lower one as stale.
 
 Check:
 1. **Doc against doc.** The same fact stated differently (a threshold, a version number, a table name, a label such as "Models" against "Strategies", the default view mode, the Q numbers and their status). Cite both lines.

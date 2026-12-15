@@ -65,6 +65,6 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
   - Migrations, RLS or grants: the `supabase/tests` checks, then `db-security-auditor`. **Before every apply to staging or prod**, whatever the PR cadence; once per migration, not once per edit.
   - Server actions, auth, cookies or data fetching: `server-code-reviewer`. Add `db-security-auditor` only if a migration or grant also changed.
   - `docs-sync-auditor`: once at the end of a phase or milestone (schema plus UI complete), and after a docs-only change.
-- **Every reviewer prompt names its scope:** the exact `git diff --name-only main...HEAD` list (grouped by area if long), the lab and live route URLs to open, and "decisions already recorded: see `docs/00-handoff.md`". Run `pnpm screens` first so captures exist. Each agent has its own tool-call budget; do not ask it to sweep the repo.
+- **Every reviewer prompt names its scope:** the exact `git diff --name-only main...HEAD` list (grouped by area if long), the lab and live route URLs to open, and "decisions already recorded: see `docs/00-handoff.md` and `docs/handoff-archive.md`". Run `pnpm screens` first so captures exist. Each agent has its own tool-call budget; do not ask it to sweep the repo.
 - Fix what a reviewer finds before asking Ikram to look.
 - Ikram prefers direct, structured answers: headings, tables, short lines; say what's wrong first.

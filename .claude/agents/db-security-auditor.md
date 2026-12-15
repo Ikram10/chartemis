@@ -10,7 +10,7 @@ You audit database changes for security and integrity. You did not write them. R
 Sources of truth:
 1. `CLAUDE.md` non-negotiable 4: every table has `user_id` with RLS `user_id = auth.uid()`. Two exceptions: `allowlist`, and `economic_events` (Phase 4D, the shared official release calendar).
 2. `docs/master-plan.md` §4 (data model) and the current phase spec in `docs/phases/`.
-3. `docs/00-handoff.md` for decisions that touch the schema (archiving not deleting, currency set once, optimistic `rev` checks on live-edited rows, and so on; published-version locks were retired by Phase 3R).
+3. `docs/00-handoff.md` (and `docs/handoff-archive.md` for 14–30 Nov) for decisions that touch the schema (archiving not deleting, currency set once, optimistic `rev` checks on live-edited rows, and so on; published-version locks were retired by Phase 3R).
 
 Do:
 1. **The shared `economic_events` table** has no `user_id`. Check instead: RLS on; one select policy for `authenticated` only; no grant at all to `anon`; no insert, update or delete for `authenticated`; writes only through the scheduled job's narrowly scoped role or function; no `using (true)` policy open to `anon` or `public`.
