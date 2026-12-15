@@ -18,6 +18,47 @@ test.afterEach(async () => { await db?.close(); });
 // Keep all live route tests on the same worker: they share the loopback Supabase port.
 for (const theme of ["midnight", "marble"]) {
   for (const width of [375, 1440]) {
+    test(`live onboarding in ${theme} at ${width}px`, async ({ page }, info) => {
+      db.onboarding();
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/");
+      const starters = page.getByRole("list", { name: "Starter setups" });
+      await expect(starters).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(starters.getByRole("listitem")).toContainText([
+        /London\/NY FX.*cTrader CSV.*Europe\/London.*USD.*EUR\/USD, USD\/CAD/,
+        /US Indices \/ Futures.*cTrader CSV.*America\/New_York.*USD.*MES, MNQ, ES, NQ/,
+        /Blank custom.*Your time zone.*Account currency.*Your instruments/,
+      ]);
+      await expect(page.getByRole("link", { name: "Set up your first live trade" })).toBeVisible();
+      const notice = page.getByText(/Only cTrader history CSV is supported/);
+      await expect(notice).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath("starters.png"), fullPage: true });
+
+      await notice.getByRole("link", { name: "Instruments" }).click();
+      await expect(page).toHaveURL("/settings/instruments");
+      await page.getByRole("button", { name: "Contract and costs" }).click();
+      const panel = page.getByRole("group", { name: "EURUSD contract and costs" });
+      await panel.getByLabel("Size (lots)").fill("1");
+      await panel.getByLabel("Entry price").fill("1.1000");
+      await panel.getByLabel("Exit price").fill("1.1010");
+      const gross = panel.getByLabel("Expected gross (USD)");
+      await gross.fill("1000");
+      await expect(panel).toContainText("Mismatch");
+      await gross.fill("100");
+      await expect(panel).toContainText("Matches broker spec");
+      await expect(panel).toContainText("No R (add initial stop)");
+      await panel.getByLabel("Initial stop").fill("1.0990");
+      await panel.getByLabel("Commission in USD").fill("5");
+      await expect(panel).toContainText("+0.95R");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: info.outputPath("contract.png"), fullPage: true });
+      expect(db.calls.saves).toBe(0);
+    });
+
     test(`weekly evidence in ${theme} at ${width}px`, async ({ page, context, baseURL }, info) => {
       db.weeklyReview();
       await context.addCookies([{ name: "chartemis.accounts", value: weekly.account, url: baseURL! }]);
