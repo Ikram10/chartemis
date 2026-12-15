@@ -76,11 +76,21 @@ describe("the live Evidence sheet", () => {
     expect(evidenceTradeIds({ kind: "tag", id: setup }, trades, dataset, "mistakes").size).toBe(0);
   });
 
+  it("a historical (archived) Mistake still opens its evidence, and an active tag wins its value", () => {
+    const chased = LAB_MISTAKE_IDS["market chased"]!;
+    const active = new Map([...tagIndexOf(LAB_FILTER_SOURCES)].filter(([id]) => id !== chased));
+    const historical = new Map([...active, ["archived-chased", { category: "mistakes", value: "market chased" }], ["old-pre-target", { category: "mistakes", value: "pre-target exit" }]]);
+    const withArchive = { ...(dataset as object), tagIndex: active, historicalTags: historical } as never;
+    expect(mistakeIdsOf({ sources: LAB_FILTER_SOURCES, ...(withArchive as object) } as never, "mistakes")).toMatchObject({ "market chased": "archived-chased", "pre-target exit": LAB_MISTAKE_IDS["pre-target exit"] });
+    expect([...evidenceTradeIds({ kind: "tag", id: "archived-chased" }, trades, withArchive, "mistakes")]).toEqual(["3-nov"]);
+  });
+
   it("names the accounts read and the Mistakes ids", () => {
     expect(liveEvidenceScope({ accounts: [{ name: "FTMO 100k" }] } as never, "November 2026", true)).toBe("November 2026 · the header's filters · FTMO 100k");
     expect(liveEvidenceScope({ accounts: [{}, {}] } as never, "All dates", false)).toBe("All dates · 2 live accounts");
-    expect(mistakeIdsOf({ sources: LAB_FILTER_SOURCES } as never, "mistakes")).toEqual(LAB_MISTAKE_IDS);
-    expect(mistakeIdsOf({ sources: LAB_FILTER_SOURCES } as never, null)).toEqual({});
+    const index = tagIndexOf(LAB_FILTER_SOURCES);
+    expect(mistakeIdsOf({ sources: LAB_FILTER_SOURCES, tagIndex: index } as never, "mistakes")).toEqual(LAB_MISTAKE_IDS);
+    expect(mistakeIdsOf({ sources: LAB_FILTER_SOURCES, tagIndex: index } as never, null)).toEqual({});
   });
 });
 

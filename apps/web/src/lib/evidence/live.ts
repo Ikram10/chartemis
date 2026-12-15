@@ -14,10 +14,20 @@ export const liveTradePage = (id: string) => `/trades/${id}?tab=strategy`;
 /** Your Mistakes category's id, or null when the library has none. */
 export const mistakesCategoryOf = (library: TagLibrary): string | null => library.find((c) => c.kind === "mistakes")?.id ?? null;
 
-/** The Mistakes tags' filter ids by value, for the cost buttons (`EvidenceLinks`). */
-export function mistakeIdsOf(dataset: Pick<Dataset, "sources">, mistakesCategory: string | null): Readonly<Record<string, string>> {
-  const category = dataset.sources.tagCategories.find((c) => c.id === mistakesCategory);
-  return Object.fromEntries((category?.tags ?? []).map((t) => [t.value, t.id]));
+/** Every tag by id, archived ones too (a past trade keeps its tags); the filter's index when not read. */
+const tagsOf = (dataset: Pick<Dataset, "tagIndex" | "historicalTags">) => dataset.historicalTags ?? dataset.tagIndex;
+
+/**
+ * The Mistakes tags' ids by value, for the cost buttons (`EvidenceLinks`): archived tags included, so
+ * a historical Mistake's cost opens its evidence too. An active tag wins over an archived one of the
+ * same value.
+ */
+export function mistakeIdsOf(dataset: Pick<Dataset, "sources" | "tagIndex" | "historicalTags">, mistakesCategory: string | null): Readonly<Record<string, string>> {
+  if (mistakesCategory === null) return {};
+  const out: Record<string, string> = {};
+  for (const [id, t] of tagsOf(dataset)) if (t.category === mistakesCategory && !(t.value in out)) out[t.value] = id;
+  for (const [id, t] of dataset.tagIndex) if (t.category === mistakesCategory) out[t.value] = id;
+  return out;
 }
 
 /** What the figure read, for the sheet's footer: "1–30 Nov 2026 · the header's filters · FTMO 100k". */
@@ -35,7 +45,7 @@ export const evidenceRefOf = (params: Readonly<Record<string, string | readonly 
  */
 export async function liveEvidenceView(input: {
   readonly ref: EvidenceRef | null;
-  readonly dataset: Pick<Dataset, "grades" | "tagIndex" | "accounts">;
+  readonly dataset: Pick<Dataset, "grades" | "tagIndex" | "historicalTags" | "accounts">;
   readonly trades: readonly LiveTrade[];
   readonly models: readonly ModelReportLine[];
   readonly mistakesCategory: string | null;
@@ -49,7 +59,7 @@ export async function liveEvidenceView(input: {
     grades: input.dataset.grades,
     models: input.models,
     mistakesCategory: input.mistakesCategory,
-    tagIndex: input.dataset.tagIndex,
+    tagIndex: tagsOf(input.dataset),
     scope: input.scope,
     tradePage: liveTradePage,
     tradesBase: LIVE_TRADES_TABLE,
@@ -65,9 +75,9 @@ export async function liveEvidenceView(input: {
  * as the sheet, so the table lists exactly its rows within the page's filters. An id that isn't a
  * rule or a Mistakes tag lists none.
  */
-export function evidenceTradeIds(ref: EvidenceRef, trades: readonly LiveTrade[], dataset: Pick<Dataset, "grades" | "tagIndex">, mistakesCategory: string | null): Set<string> {
+export function evidenceTradeIds(ref: EvidenceRef, trades: readonly LiveTrade[], dataset: Pick<Dataset, "grades" | "tagIndex" | "historicalTags">, mistakesCategory: string | null): Set<string> {
   if (ref.kind === "rule") return new Set(ruleEvidence(trades, dataset.grades, ref.id, mistakesCategory ?? "").rows.map((r) => r.id));
-  const tag = dataset.tagIndex.get(ref.id);
+  const tag = tagsOf(dataset).get(ref.id);
   if (!tag || mistakesCategory === null || tag.category !== mistakesCategory) return new Set();
   return new Set(mistakeEvidence(trades, dataset.grades, mistakesCategory, tag.value).rows.map((r) => r.id));
 }

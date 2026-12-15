@@ -52,6 +52,11 @@ export interface Dataset {
   readonly sources: FilterSources;
   readonly tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }>;
   /**
+   * Every tag a past trade can carry, archived ones too, by id (N05: a historical Mistake's cost opens
+   * its evidence). The filter picker keeps using `tagIndex`, which leaves archived tags out.
+   */
+  readonly historicalTags?: ReadonlyMap<string, { readonly category: string; readonly value: string }>;
+  /**
    * Each graded trade's sections and rules as graded, R as graded and the grade time, for Discipline
    * (Q139, Q140) and the Models report's rule figures: from its stored snapshot only (non-negotiable 3).
    */
@@ -191,6 +196,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     accounts,
     timeZone,
     tagIndex: tagIndexOf({ tagCategories }),
+    historicalTags: tagOf,
   };
   const models = library.entries.filter((e) => !e.model.archived).map((e) => ({ id: e.model.id, name: e.model.name }));
   const names = new Map(library.entries.map((e) => [e.model.id, e.model.name] as const));

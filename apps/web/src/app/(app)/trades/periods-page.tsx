@@ -131,8 +131,10 @@ export async function narrowedFor(pathname: string, rows: readonly TradeListRow[
     if (ref) {
       const ids = evidenceTradeIds(ref, scoped.trades, scoped.dataset, mistakesCategoryOf((await loadLibrary(pathname)).library));
       const rest = new URLSearchParams(carriedQuery(params)).toString();
+      // Loaded by id, not taken from the table's own read (newest 20,000 by open time), so a long-held
+      // trade that closed recently is never missing from the list (Codex, 15 Dec).
       return {
-        rows: narrowRows(rows, { ...scoped, trades: scoped.trades.filter((t) => ids.has(t.id)), filtered: true }, timeZone),
+        rows: await journalRows(pathname, scoped.trades.filter((t) => ids.has(t.id))),
         failed: false,
         scope: { label: `${scoped.range.label}${scoped.filtered ? " · filtered" : ""} · the trades behind a cost figure`, clearHref: `${pathname}${rest ? `?${rest}` : ""}` },
       };
