@@ -3,6 +3,7 @@ import type { StepName } from "@chartemis/core";
 import { usePageSteps } from "@/components/steps-context";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { roundTo } from "./format";
+import { REVIEW_PRIVACY } from "./review/links";
 
 /**
  * View modes (master-plan §1): $, %, R, pips and privacy; R is the default.
@@ -27,6 +28,16 @@ export const useViewMode = create<ViewModeState>((set) => ({
   setMode: (mode) => set(mode === "privacy" ? { mode } : { mode, lastUnit: mode }),
   togglePrivacy: () => set((s) => ({ mode: s.mode === "privacy" ? s.lastUnit : "privacy" })),
 }));
+
+// Mirror just the privacy bit for the review loader, so a private navigation never streams note text.
+if (typeof document !== "undefined") {
+  if (document.cookie.split("; ").includes(`${REVIEW_PRIVACY}=1`)) useViewMode.setState({ mode: "privacy" });
+  useViewMode.subscribe(({ mode }, previous) => {
+    if ((mode === "privacy") !== (previous.mode === "privacy")) {
+      document.cookie = `${REVIEW_PRIVACY}=${mode === "privacy" ? "1" : "0"}; Path=/; SameSite=Lax`;
+    }
+  });
+}
 
 /** One amount in every unit a view mode can show. R and $ are net of costs; pips are the gross price move. */
 export interface Amount {

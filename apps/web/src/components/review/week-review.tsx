@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
@@ -249,24 +250,28 @@ function TradeEvidenceStrip({ trade, privacy }: { trade: ReviewSpotlightTrade; p
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
-        <Link href={trade.strategyHref as Route} className={evidenceLinkCls}>
+        <Link prefetch={false} href={trade.strategyHref as Route} className={evidenceLinkCls}>
           Open trade
         </Link>
         {hasNote ? (
-          <Link href={trade.notesHref as Route} className={evidenceLinkCls}>
+          <Link prefetch={false} href={trade.notesHref as Route} className={evidenceLinkCls}>
             <NotebookPen aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
             Note
           </Link>
         ) : null}
         {screenshotCount > 0 ? (
-          <Link href={trade.attachmentsHref as Route} className={evidenceLinkCls}>
+          <Link prefetch={false} href={trade.attachmentsHref as Route} className={evidenceLinkCls}>
             <ImageIcon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
             Screenshots ({screenshotCount})
           </Link>
         ) : null}
-        {!hasAny ? <span className="type-label text-muted-foreground">No note or screenshots attached</span> : null}
+        {!hasAny ? (
+          <span className="type-label text-muted-foreground">
+            {trade.evidenceUnavailable ? "Notes and screenshots unavailable" : "No note or screenshots attached"}
+          </span>
+        ) : null}
       </div>
-      {hasNote && noteExcerpt ? (
+      {hasNote && (privacy || noteExcerpt) ? (
         privacy ? (
           <p className="type-label text-muted-foreground">Note excerpt hidden in privacy mode.</p>
         ) : (
@@ -282,6 +287,7 @@ function SpotlightTradeHeadline({ trade }: { trade: ReviewSpotlightTrade }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <Link
+        prefetch={false}
         href={trade.href as Route}
         className="rounded-sm text-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -347,6 +353,11 @@ function RecurringMistakeCostLine({ mistake: m }: { mistake: ReviewSpotlightRecu
  */
 function TradesToLookAt({ v }: { v: RepWeekReview }) {
   const privacy = useViewMode((s) => s.mode === "privacy");
+  const router = useRouter();
+  useEffect(() => {
+    // Fetch the omitted excerpts only after privacy is turned off.
+    if (v.excerptsHidden && useViewMode.getState().mode !== "privacy") router.refresh();
+  }, [privacy, router, v.excerptsHidden]);
   const { profitableRuleBreak: lucky, disciplinedLoss: goodLoss, recurringMistake: mistake } = v.spotlight;
   if (!lucky && !goodLoss && !mistake) return null;
   const gradedOfTotal = Math.max(0, v.figures.trades - v.ungradedCount);
@@ -436,7 +447,7 @@ function TradesToLookAt({ v }: { v: RepWeekReview }) {
               )}
             </div>
             {mistake.drillDownHref ? (
-              <Link href={mistake.drillDownHref as Route} className={cn(evidenceLinkCls, "self-start")}>
+              <Link prefetch={false} href={mistake.drillDownHref as Route} className={cn(evidenceLinkCls, "self-start")}>
                 View all {mistake.trades} trades with {mistake.value}
                 <ArrowUpRight aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
               </Link>

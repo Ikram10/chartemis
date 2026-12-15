@@ -119,6 +119,12 @@ export interface ReviewTradeEvidence {
   readonly screenshotCount: number;
 }
 
+/** Live analytics already has the stored grade mark and the snapshot fields used for selection. */
+type SpotlightGrade = GradeSnapshot | (GradedItem["snapshot"] & Pick<GradeSnapshot, "verdict"> & {
+  readonly score: Pick<GradeSnapshot["score"], "passed" | "total"> | null;
+  readonly letter: LetterGrade | null;
+});
+
 /** Trade + stored grade snapshot passed into `pickWeeklyExamples` (shared by lab and live callers). */
 export interface ReviewSpotlightTradeInput {
   readonly id: string;
@@ -140,7 +146,7 @@ export interface ReviewSpotlightTradeInput {
   /** Quiet setup context line for disciplined losses (e.g., "London sweep Asia · 8–9am"). */
   readonly setupContext?: string | null;
   /** Stored grade snapshot (never recomputed, non-negotiable 3); null if ungraded. */
-  readonly snapshot: GradeSnapshot | null;
+  readonly snapshot: SpotlightGrade | null;
   /** Whether the stored grade earns A+ (Q17, Q80 — unresolved data flag withholds A+). */
   readonly aPlus?: boolean;
   /** Optional 1–5 subjective execution rating (moonlight stars, never alters verdict or Discipline). */
@@ -175,6 +181,7 @@ export interface ReviewSpotlightTrade {
     readonly noteExcerpt: string | null;
     readonly screenshotCount: number;
   };
+  readonly evidenceUnavailable?: boolean;
 }
 
 /** Slot 3: recurring mistake with C05 dual figures and W2 B 4-week fallback. */
@@ -258,6 +265,8 @@ export interface RepWeekReview {
   readonly curve: readonly { readonly label: string; readonly r: number; readonly cumulative: number }[];
   /** Focused behavioural spotlight (max 3 deduplicated slots; absent categories omitted). */
   readonly spotlight: ReviewSpotlight;
+  /** The server omitted note text while the browser was in privacy mode. */
+  readonly excerptsHidden?: boolean;
   /** The rules missed this week that cost R, costliest first, each with its marks per trade. */
   readonly missedRules: readonly ReviewMissedRule[];
   /** Missed rules that cost nothing or did better when missed (luck, not a gain), shown apart. */
@@ -396,12 +405,12 @@ export function ruleMarks(ruleId: string, graded: readonly GradedItem[]): RuleMa
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
 const BREAKEVEN_R = DEFAULT_BREAKEVEN_R;
 
-const hasHardRuleMissed = (s: GradeSnapshot) => s.groups.some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed"));
-const isAllKept = (s: GradeSnapshot) => s.verdict === "ok" && s.score.total > 0 && s.score.passed === s.score.total;
+const hasHardRuleMissed = (s: SpotlightGrade) => s.groups.some((g) => g.rules.some((r) => r.kind === "hard" && r.result === "missed"));
+const isAllKept = (s: SpotlightGrade) => s.verdict === "ok" && s.score !== null && s.score.total > 0 && s.score.passed === s.score.total;
 const tabHref = (base: string, tab: string) => `${base}${base.includes("?") ? "&" : "?"}tab=${tab}`;
 const compareDesc = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
 
-function snapshotBreakReason(s: GradeSnapshot): string | null {
+function snapshotBreakReason(s: SpotlightGrade): string | null {
   if (s.verdict !== "rule-break") return null;
   for (const g of s.groups) {
     for (const r of g.rules) {
@@ -416,8 +425,8 @@ function toSpotlightTrade(t: ReviewSpotlightTradeInput): ReviewSpotlightTrade {
   const s = t.snapshot;
   const allKept = s !== null && isAllKept(s);
   const aPlus = s !== null && (t.aPlus ?? allKept) && t.r !== null;
-  const letter = s ? letterOfSnapshot(s, aPlus, t.r === null) : null;
-  const score = s && s.score.total > 0 ? { passed: s.score.passed, total: s.score.total } : null;
+  const letter = s ? ("letter" in s ? s.letter : letterOfSnapshot(s, aPlus, t.r === null)) : null;
+  const score = s?.score && s.score.total > 0 ? { passed: s.score.passed, total: s.score.total } : null;
   const excerpt = t.evidence?.noteExcerpt?.trim() || null;
   return {
     id: t.id,

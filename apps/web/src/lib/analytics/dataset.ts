@@ -157,8 +157,12 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
   const accounts = scopeAccounts(selection.accounts, all, backtest, scope);
   const timeZone = saved.settings?.timeZone ?? "UTC";
   const tagCategories = library.library
-    .filter((c) => !c.archived)
-    .map((c) => ({ id: c.id, label: c.label, tags: c.tags.filter((t) => !t.archived).map((t) => ({ id: t.id, value: t.value })) }));
+    .filter((c) => !c.archived || (scope.kind === "journal" && c.kind === "mistakes"))
+    .map((c) => ({
+      id: c.id, label: c.label,
+      // A saved grade can still carry an archived mistake. Its drill-down needs the original id.
+      tags: c.tags.filter((t) => !t.archived || (scope.kind === "journal" && c.kind === "mistakes")).map((t) => ({ id: t.id, value: t.value })),
+    }));
   // Every tag, archived ones too: a past trade keeps the tags it was given.
   const tagOf = new Map(library.library.flatMap((c) => c.tags.map((t) => [t.id, { category: c.id, value: t.value }] as const)));
   const base = {
