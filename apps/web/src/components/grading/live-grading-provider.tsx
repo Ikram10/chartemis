@@ -56,6 +56,6 @@ export function LiveGradingProvider({
     };
   });
   // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).
-  useDraftSync(value.useGrading, data.serverDrafts);
+  useDraftSync(value.useGrading, data.serverDrafts, { key: data.draftKey, trades: value.src.trades });
   return <GradingProvider value={value}>{children}</GradingProvider>;
 }

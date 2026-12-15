@@ -28,6 +28,7 @@ const REVIEWED: Record<string, string> = {
   "lib/backtest/workbench.ts": "one account (the session's)",
   "lib/grading/count.ts": "ids from the caller (the live selection)",
   "lib/grading/data-flag.ts": "ids from the caller",
+  "lib/grading/draft-actions.ts": "ids from this browser's own drafts; reads only whether each is open, never figures",
   "lib/grading/data.ts": "live selection, or one trade by id",
   "lib/grading/reviews.ts": "ids from the caller",
   "lib/imports/actions.ts": "one account (the import's)",

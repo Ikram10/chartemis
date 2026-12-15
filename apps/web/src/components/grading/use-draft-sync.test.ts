@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LAB_SOURCE } from "../../lab/grading-lab";
+import { createGrading } from "@/lib/grading/engine";
+
+const actions = vi.hoisted(() => ({
+  saveGradingDraft: vi.fn(),
+  deleteGradingDraft: vi.fn(),
+  draftStatus: vi.fn(),
+}));
+vi.mock("@/lib/grading/draft-actions", () => actions);
+
+import { RETRY_LIMIT, retryDelay, startDraftSync } from "./use-draft-sync";
+
+const SLUG = "19-nov";
+const AGAIN = { ok: false, message: "Your draft couldn't be kept on the server just now.", retry: true };
+
+let onLine = true;
+const listeners = new Map<string, () => void>();
+const storage = new Map<string, string>();
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  onLine = true;
+  listeners.clear();
+  storage.clear();
+  vi.stubGlobal("navigator", { get onLine() { return onLine; } });
+  vi.stubGlobal("window", {
+    addEventListener: (name: string, fn: () => void) => listeners.set(name, fn),
+    removeEventListener: (name: string) => listeners.delete(name),
+  });
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+  for (const f of Object.values(actions)) f.mockReset();
+  actions.deleteGradingDraft.mockResolvedValue({ ok: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** A store with this page's trades, synced; returns it with its cleanup. */
+async function synced(stored?: Parameters<typeof startDraftSync>[2]) {
+  const g = createGrading(LAB_SOURCE);
+  const stop = startDraftSync(g, {}, stored);
+  await vi.advanceTimersByTimeAsync(0);
+  return { g, stop };
+}
+const edit = (g: ReturnType<typeof createGrading>, stars: number) => g.getState().change(SLUG, (d) => ({ ...d, executionStars: stars }));
+
+describe("retrying a failed draft push (#200 review)", () => {
+  it("waits 2 s, doubling, at most a minute", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map(retryDelay)).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]);
+  });
+
+  it("retries a push that failed while online, with backoff, then stops after the limit", async () => {
+    actions.saveGradingDraft.mockResolvedValue(AGAIN);
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+    for (let attempt = 1; attempt <= RETRY_LIMIT; attempt++) {
+      await vi.advanceTimersByTimeAsync(retryDelay(attempt) - 1);
+      expect(actions.saveGradingDraft).toHaveBeenCalledTimes(attempt);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(actions.saveGradingDraft).toHaveBeenCalledTimes(attempt + 1);
+    }
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(RETRY_LIMIT + 1);
+    stop();
+  });
+
+  it("treats a thrown request (network gone mid-flight) like a passing failure", async () => {
+    actions.saveGradingDraft.mockRejectedValueOnce(new Error("fetch failed")).mockResolvedValue({ ok: true, rev: 4 });
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(1_200 + 2_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(2);
+    expect(g.getState().draftRevs[SLUG]).toBe(4);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("does not retry a refusal; the next edit sends again", async () => {
+    actions.saveGradingDraft.mockResolvedValue({ ok: false, message: "This draft is too long to keep on the server." });
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+    edit(g, 4);
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("leaves an offline failure to the online listener, which starts the count again", async () => {
+    actions.saveGradingDraft.mockImplementation(async () => {
+      onLine = false;
+      return null;
+    });
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+    onLine = true;
+    actions.saveGradingDraft.mockReset().mockResolvedValue({ ok: true, rev: 2 });
+    listeners.get("online")!();
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+    expect(g.getState().draftRevs[SLUG]).toBe(2);
+    stop();
+  });
+
+  it("restarts the count after a new edit during backoff, and sends the newest draft", async () => {
+    actions.saveGradingDraft.mockResolvedValueOnce(AGAIN).mockResolvedValueOnce(AGAIN).mockResolvedValue({ ok: true, rev: 9 });
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(1_200 + 2_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(2);
+    edit(g, 5);
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(3);
+    expect(actions.saveGradingDraft.mock.calls[2]![2]).toMatchObject({ executionStars: 5 });
+    expect(g.getState().draftRevs[SLUG]).toBe(9);
+    stop();
+  });
+
+  it("stops retrying once the page is left", async () => {
+    actions.saveGradingDraft.mockResolvedValue(AGAIN);
+    const { g, stop } = await synced();
+    edit(g, 3);
+    await vi.advanceTimersByTimeAsync(1_200);
+    stop();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("pruning drafts settled on another device (#200 review)", () => {
+  const KEY = "chartemis-grade-drafts:test";
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const draft = { modelId: null, discretionary: false, results: {}, reasons: {}, tagIds: [], emotion: null, executionStars: 2, stopText: "" };
+  const seed = (revs: Record<string, number | undefined>) =>
+    storage.set(KEY, JSON.stringify({
+      version: 1,
+      state: {
+        drafts: Object.fromEntries(Object.keys(revs).map((s) => [s, draft])),
+        draftRevs: Object.fromEntries(Object.entries(revs).filter(([, r]) => r !== undefined)),
+      },
+    }));
+  const left = () => Object.keys(JSON.parse(storage.get(KEY)!).state.drafts).sort();
+
+  it("drops only carried drafts the server settled, keeping unsent and still-held ones", async () => {
+    // 1: synced, then saved elsewhere (no server draft). 2: synced, still on the server. 3: never sent.
+    // 4: trade removed. 5: lab slug, never checked.
+    seed({ [id(1)]: 3, [id(2)]: 5, [id(3)]: undefined, [id(4)]: 0, "12-oct": 1 });
+    actions.draftStatus.mockResolvedValue({ open: [id(1), id(2), id(3)], drafted: [id(2)] });
+    const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(actions.draftStatus).toHaveBeenCalledWith([id(1), id(2), id(3), id(4)]);
+    expect(left()).toEqual([id(2), id(3), "12-oct"].sort());
+    stop();
+  });
+
+  it("prunes nothing when the status couldn't be read", async () => {
+    seed({ [id(1)]: 3, [id(4)]: 0 });
+    actions.draftStatus.mockResolvedValue(null);
+    const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left()).toEqual([id(1), id(4)]);
+    stop();
+  });
+
+  it("never checks this page's own trades (reconcile handles them)", async () => {
+    seed({ [SLUG]: 3 });
+    const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(actions.draftStatus).not.toHaveBeenCalled();
+    stop();
+  });
+});

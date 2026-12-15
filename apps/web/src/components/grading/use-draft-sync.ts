@@ -1,11 +1,25 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { deleteGradingDraft, saveGradingDraft } from "@/lib/grading/draft-actions";
-import { draftKey, type ServerDraft } from "@/lib/grading/server-drafts";
-import type { GradingStore } from "@/lib/grading/engine";
+import { deleteGradingDraft, draftStatus, saveGradingDraft } from "@/lib/grading/draft-actions";
+import { draftKey, settledCarried, type ServerDraft } from "@/lib/grading/server-drafts";
+import { carriedDrafts, dropStoredDrafts, type GradingSource, type GradingStore } from "@/lib/grading/engine";
 
 const DEBOUNCE_MS = 1200;
+/** Pushes that failed while online are tried again this many times (about two minutes in all). */
+export const RETRY_LIMIT = 6;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The wait before retry `attempt` (1, 2, …): 2 s, doubling, at most a minute (#200 review). */
+export function retryDelay(attempt: number): number {
+  return Math.min(60_000, 2_000 * 2 ** Math.max(0, attempt - 1));
+}
+
+/** This browser's stored drafts, for pruning those settled on another device. */
+export interface StoredDraftsRef {
+  readonly key: string;
+  readonly trades: GradingSource["trades"];
+}
 
 /**
  * Keeps this browser's grading drafts on the server (0038; Q137 reopened by the Codex trader review):
@@ -14,111 +28,144 @@ const DEBOUNCE_MS = 1200;
  * panel asks about (`DraftConflictNote`); nothing is pushed for that trade until it is answered.
  * A draft dropped here (Discard) is dropped on the server; a saved grade ends it there through 0038's trigger.
  */
-export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Record<string, ServerDraft>> | null) {
+export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Record<string, ServerDraft>> | null, stored?: StoredDraftsRef) {
   // Reconciled once per mount: a refreshed page brings a new object, possibly older than a push in flight.
   const first = useRef(serverDrafts);
-  useEffect(() => {
-    const server = first.current;
-    let live = true;
-    const timers = new Map<string, ReturnType<typeof setTimeout>>();
-    /** The draft each trade last matched on the server, so an unchanged draft is never sent again. */
-    const sent = new Map<string, string>();
-    const pushing = new Set<string>();
-    let unsubscribe: (() => void) | undefined;
+  const storedRef = useRef(stored);
+  useEffect(() => startDraftSync(useGrading, first.current, storedRef.current), [useGrading]);
+}
 
-    const push = async (slug: string) => {
-      timers.delete(slug);
-      const s = useGrading.getState();
-      const draft = s.drafts[slug];
-      if (!draft || s.conflicts[slug] || !navigator.onLine) return;
-      if (pushing.has(slug)) return schedule(slug);
-      const key = draftKey(draft);
-      if (sent.get(slug) === key) return;
-      const savedBefore = s.saved[slug];
-      pushing.add(slug);
-      // The network can disappear while a server action is in flight. Keep the browser copy.
-      const result = await saveGradingDraft(slug, s.draftRevs[slug] ?? 0, draft).catch(() => null);
-      pushing.delete(slug);
-      if (!live || !result) return;
-      const now = useGrading.getState();
-      // Graded or discarded while the push was in flight: the trigger or the delete ran first, so end the
-      // draft this push just wrote, on its own rev.
-      if (now.saved[slug] !== savedBefore || !now.drafts[slug]) {
-        if (result.ok) void deleteGradingDraft(slug, result.rev).catch(() => {});
-        return;
-      }
-      if (result.ok) {
-        sent.set(slug, key);
-        now.setDraftRev(slug, result.rev);
-        // Edited again while saving: send the newer draft on the new rev.
-        if (draftKey(now.drafts[slug]) !== key) schedule(slug);
-      } else if ("conflict" in result) {
-        if (result.conflict.theirs && draftKey(result.conflict.theirs) === draftKey(now.drafts[slug])) {
-          sent.set(slug, draftKey(now.drafts[slug]));
-          now.setDraftRev(slug, result.conflict.rev);
-        } else now.setConflict(slug, result.conflict);
-      }
-      // Any other failure: the draft stays in this browser and is sent with its next change.
-    };
-    const schedule = (slug: string) => {
-      const t = timers.get(slug);
-      if (t) clearTimeout(t);
-      timers.set(slug, setTimeout(() => void push(slug), DEBOUNCE_MS));
-    };
-    const resume = () => {
-      const { drafts, conflicts } = useGrading.getState();
-      for (const [slug, draft] of Object.entries(drafts)) {
-        if (!conflicts[slug] && sent.get(slug) !== draftKey(draft)) schedule(slug);
-      }
-    };
+/**
+ * The sync itself, outside React so it can be tested with fake timers. Returns the cleanup.
+ * A push that fails while online (the server or the network, not a refusal) is tried again after
+ * `retryDelay`, up to `RETRY_LIMIT` times; a new edit or coming back online starts the count again.
+ */
+export function startDraftSync(useGrading: GradingStore, server: Readonly<Record<string, ServerDraft>> | null, stored?: StoredDraftsRef): () => void {
+  let live = true;
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Failed pushes in a row, per trade, while online. */
+  const failures = new Map<string, number>();
+  /** The draft each trade last matched on the server, so an unchanged draft is never sent again. */
+  const sent = new Map<string, string>();
+  const pushing = new Set<string>();
+  let unsubscribe: (() => void) | undefined;
 
-    void (async () => {
-      await useGrading.persist?.rehydrate();
-      if (!live) return;
-      // A failed read is not proof that a synced draft was finished on another device.
-      if (server) useGrading.getState().syncFromServer(server);
-      const start = useGrading.getState();
-      for (const [slug, d] of Object.entries(server ?? {})) {
-        const mine = start.drafts[slug];
-        if (mine && draftKey(mine) === draftKey(d.body)) sent.set(slug, draftKey(mine));
-      }
-      // This browser's drafts the server lacks or holds older: send them.
-      resume();
-      window.addEventListener("online", resume);
+  const push = async (slug: string) => {
+    timers.delete(slug);
+    const s = useGrading.getState();
+    const draft = s.drafts[slug];
+    if (!draft || s.conflicts[slug] || !navigator.onLine) return;
+    if (pushing.has(slug)) return schedule(slug);
+    const key = draftKey(draft);
+    if (sent.get(slug) === key) return;
+    const savedBefore = s.saved[slug];
+    pushing.add(slug);
+    // The network can disappear while a server action is in flight. Keep the browser copy.
+    const result = await saveGradingDraft(slug, s.draftRevs[slug] ?? 0, draft).catch(() => null);
+    pushing.delete(slug);
+    if (!live) return;
+    if (!result || (!result.ok && "message" in result)) {
+      // Offline: the online listener sends it. A refusal won't pass as it is: it waits for the next change.
+      if (!navigator.onLine || (result && !result.retry)) return;
+      const attempt = (failures.get(slug) ?? 0) + 1;
+      if (attempt > RETRY_LIMIT) return;
+      failures.set(slug, attempt);
+      return schedule(slug, retryDelay(attempt));
+    }
+    failures.delete(slug);
+    const now = useGrading.getState();
+    // Graded or discarded while the push was in flight: the trigger or the delete ran first, so end the
+    // draft this push just wrote, on its own rev.
+    if (now.saved[slug] !== savedBefore || !now.drafts[slug]) {
+      if (result.ok) void deleteGradingDraft(slug, result.rev).catch(() => {});
+      return;
+    }
+    if (result.ok) {
+      sent.set(slug, key);
+      now.setDraftRev(slug, result.rev);
+      // Edited again while saving: send the newer draft on the new rev.
+      if (draftKey(now.drafts[slug]) !== key) schedule(slug);
+    } else if ("conflict" in result) {
+      if (result.conflict.theirs && draftKey(result.conflict.theirs) === draftKey(now.drafts[slug])) {
+        sent.set(slug, draftKey(now.drafts[slug]));
+        now.setDraftRev(slug, result.conflict.rev);
+      } else now.setConflict(slug, result.conflict);
+    }
+  };
+  const schedule = (slug: string, wait = DEBOUNCE_MS) => {
+    const t = timers.get(slug);
+    if (t) clearTimeout(t);
+    timers.set(slug, setTimeout(() => void push(slug), wait));
+  };
+  const resume = () => {
+    failures.clear();
+    const { drafts, conflicts } = useGrading.getState();
+    for (const [slug, draft] of Object.entries(drafts)) {
+      if (!conflicts[slug] && sent.get(slug) !== draftKey(draft)) schedule(slug);
+    }
+  };
 
-      unsubscribe = useGrading.subscribe((next, prev) => {
-        for (const [slug, draft] of Object.entries(next.drafts)) {
-          if (draft === prev.drafts[slug] && !(prev.conflicts[slug] && !next.conflicts[slug])) continue;
-          if (next.conflicts[slug]) continue;
-          // Took the other device's draft: it is what the server holds.
-          if (prev.conflicts[slug] && next.draftRevs[slug] === prev.conflicts[slug].rev && draft !== prev.drafts[slug]) {
-            sent.set(slug, draftKey(draft));
-            continue;
-          }
-          // Kept this one: write it over the server's on its rev.
-          if (prev.conflicts[slug]) sent.delete(slug);
-          schedule(slug);
+  /** Drops this browser's copies of other pages' drafts that were saved or discarded elsewhere. */
+  const prune = async ({ key, trades }: StoredDraftsRef) => {
+    const carried = carriedDrafts(key, trades);
+    const ids = Object.keys(carried).filter((slug) => UUID.test(slug));
+    if (!ids.length || !navigator.onLine) return;
+    const status = await draftStatus(ids).catch(() => null);
+    if (!live || !status) return;
+    // Only what the server read (it reads at most 200 at once); the rest wait for the next load.
+    const checked = new Set(ids.slice(0, 200));
+    dropStoredDrafts(key, settledCarried(carriedDrafts(key, trades), status, checked));
+  };
+
+  void (async () => {
+    await useGrading.persist?.rehydrate();
+    if (!live) return;
+    // A failed read is not proof that a synced draft was finished on another device.
+    if (server) useGrading.getState().syncFromServer(server);
+    const start = useGrading.getState();
+    for (const [slug, d] of Object.entries(server ?? {})) {
+      const mine = start.drafts[slug];
+      if (mine && draftKey(mine) === draftKey(d.body)) sent.set(slug, draftKey(mine));
+    }
+    // This browser's drafts the server lacks or holds older: send them.
+    resume();
+    window.addEventListener("online", resume);
+    if (stored) void prune(stored);
+
+    unsubscribe = useGrading.subscribe((next, prev) => {
+      for (const [slug, draft] of Object.entries(next.drafts)) {
+        if (draft === prev.drafts[slug] && !(prev.conflicts[slug] && !next.conflicts[slug])) continue;
+        if (next.conflicts[slug]) continue;
+        // Took the other device's draft: it is what the server holds.
+        if (prev.conflicts[slug] && next.draftRevs[slug] === prev.conflicts[slug].rev && draft !== prev.drafts[slug]) {
+          sent.set(slug, draftKey(draft));
+          continue;
         }
-        for (const slug of Object.keys(prev.drafts)) {
-          if (slug in next.drafts) continue;
-          const t = timers.get(slug);
-          if (t) clearTimeout(t);
-          timers.delete(slug);
-          sent.delete(slug);
-          // A save ends it in the database. Only an explicit discard should delete a server draft.
-          const rev = prev.draftRevs[slug];
-          if (next.saved[slug] === prev.saved[slug] && rev && !prev.conflicts[slug]) {
-            void deleteGradingDraft(slug, rev).catch(() => {});
-          }
+        // Kept this one: write it over the server's on its rev.
+        if (prev.conflicts[slug]) sent.delete(slug);
+        failures.delete(slug);
+        schedule(slug);
+      }
+      for (const slug of Object.keys(prev.drafts)) {
+        if (slug in next.drafts) continue;
+        const t = timers.get(slug);
+        if (t) clearTimeout(t);
+        timers.delete(slug);
+        sent.delete(slug);
+        failures.delete(slug);
+        // A save ends it in the database. Only an explicit discard should delete a server draft.
+        const rev = prev.draftRevs[slug];
+        if (next.saved[slug] === prev.saved[slug] && rev && !prev.conflicts[slug]) {
+          void deleteGradingDraft(slug, rev).catch(() => {});
         }
-      });
-    })();
+      }
+    });
+  })();
 
-    return () => {
-      live = false;
-      window.removeEventListener("online", resume);
-      unsubscribe?.();
-      for (const t of timers.values()) clearTimeout(t);
-    };
-  }, [useGrading]);
+  return () => {
+    live = false;
+    window.removeEventListener("online", resume);
+    unsubscribe?.();
+    for (const t of timers.values()) clearTimeout(t);
+  };
 }

@@ -104,3 +104,23 @@ export function reconcile(
   }
   return { drafts, revs, conflicts };
 }
+
+/**
+ * Which of this browser's carried drafts (trades outside the page, with their last synced rev) were
+ * settled elsewhere, by the same rule `reconcile` applies on the page (#200 review):
+ * - the trade is gone, removed or not yours: it can't be graded, so its draft goes;
+ * - the draft had reached the server and the server no longer holds one: it was saved (0038's trigger)
+ *   or discarded on another device, so this copy goes.
+ * A draft that never reached the server (rev 0) on an open trade is kept, as are drafts the server still holds.
+ */
+export function settledCarried(
+  carried: Readonly<Record<string, number>>,
+  status: { readonly open: readonly string[]; readonly drafted: readonly string[] },
+  checked: ReadonlySet<string>,
+): string[] {
+  const open = new Set(status.open);
+  const drafted = new Set(status.drafted);
+  return Object.entries(carried)
+    .filter(([slug, rev]) => checked.has(slug) && (!open.has(slug) || (rev > 0 && !drafted.has(slug))))
+    .map(([slug]) => slug);
+}

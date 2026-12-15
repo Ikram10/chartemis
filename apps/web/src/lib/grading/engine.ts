@@ -505,6 +505,47 @@ function draftsForStorage(key: string, trades: GradingSource["trades"], state: G
   return { drafts, draftRevs };
 }
 
+/**
+ * This browser's stored drafts for trades outside this page's source, with the server rev each was
+ * last synced at (0 = never reached the server). Kept for the page that grades them (`draftsForStorage`),
+ * and checked against the server so drafts settled on another device don't linger (#200 review).
+ */
+export function carriedDrafts(key: string, trades: GradingSource["trades"]): Record<string, number> {
+  const out: Record<string, number> = {};
+  try {
+    const raw = localStorage.getItem(key);
+    const stored = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
+    if (stored?.version !== 1) return out;
+    for (const slug of Object.keys(stored.state.drafts ?? {})) {
+      if (Object.hasOwn(trades, slug)) continue;
+      const rev = stored.state.draftRevs?.[slug];
+      out[slug] = Number.isInteger(rev) && rev! > 0 ? rev! : 0;
+    }
+  } catch {
+    // Unreadable storage: nothing to prune.
+  }
+  return out;
+}
+
+/** Removes these trades' drafts from this browser's stored copy, leaving every other draft as it is. */
+export function dropStoredDrafts(key: string, slugs: readonly string[]): void {
+  if (!slugs.length) return;
+  try {
+    const raw = localStorage.getItem(key);
+    const stored = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
+    if (stored?.version !== 1) return;
+    const drafts = { ...stored.state.drafts };
+    const draftRevs = { ...stored.state.draftRevs };
+    for (const slug of slugs) {
+      delete drafts[slug];
+      delete draftRevs[slug];
+    }
+    localStorage.setItem(key, JSON.stringify({ ...stored, state: { ...stored.state, drafts, draftRevs } }));
+  } catch {
+    // Left as it was: pruning is housekeeping, never worth losing a draft over.
+  }
+}
+
 /** One grading store over a source. `persistKey`: drafts survive a reload in this browser (Q137). */
 export function createGrading(src: GradingSource, opts: { readonly persistKey?: string; readonly initialHideResults?: boolean } = {}): GradingStore {
   const initial = {
