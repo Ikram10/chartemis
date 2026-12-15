@@ -626,12 +626,15 @@ test("N06: Resume fills the row's date, open and pair and focuses Entry; twice t
   await page.keyboard.press("Shift+Enter");
   await expect(r.getByRole("status")).toHaveText(/^Trade #\d+ saved\./);
   await expect(trades).toHaveCount(before + 1);
-  // R3: offered, one click, never automatic.
+  // R3: offered, one click, never automatic; the offer is announced and replaces the old "Row set" line.
   await expect(b).toContainText("Tue 17 Mar 2026 · 10:35");
+  await expect(b.locator("[data-bookmark-status]")).toHaveText("");
+  await expect(b.getByRole("status").filter({ hasText: "Trade saved, closed 11:20." })).toHaveCount(1);
   await b.getByRole("button", { name: "Move bookmark to 11:20" }).click();
   await expect(b).toContainText("Tue 17 Mar 2026 · 11:20 London · EUR/USD · M5");
   await expect(b).toContainText("Next: London sweep of the Asia low into 1.0720");
   await expect(b.getByRole("button", { name: /Move bookmark/ })).toHaveCount(0);
+  await expect(b.locator("[data-bookmark-status]")).toHaveText("Bookmark moved to 11:20.");
 });
 
 test("N06: Edit checks its fields, Esc changes nothing, Save bookmark keeps it", async ({ page }) => {

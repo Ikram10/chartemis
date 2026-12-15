@@ -31,7 +31,7 @@ export const zoneName = (z: string) => (z === "UTC" ? "UTC" : (z.split("/").pop(
 
 const toggle = (on: boolean) =>
   cn(
-    "type-label inline-flex h-8 items-center rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "type-label inline-flex h-10 items-center md:h-8 rounded-md px-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
     on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
   );
 
@@ -62,7 +62,10 @@ export function BookmarkEditor({
     const sel = focusNext.current;
     if (!sel) return;
     focusNext.current = null;
-    (root.current?.querySelector(sel) as HTMLElement | null)?.focus();
+    // A problem focuses the first marked input in the form's order (a skipped line's own field), else its field.
+    const problem = sel.startsWith("problem:");
+    const el = (problem ? root.current?.querySelector('input[aria-invalid="true"], button[aria-invalid="true"]') : null) ?? root.current?.querySelector(problem ? sel.slice(8) : sel);
+    (el as HTMLElement | null)?.focus();
   });
   useEffect(() => {
     (root.current?.querySelector('[data-field="date"]') as HTMLElement | null)?.focus();
@@ -89,7 +92,8 @@ export function BookmarkEditor({
     setTried(true);
     const first = (Object.keys(problems) as BookmarkProblemKey[])[0];
     if (first) {
-      focusNext.current = `[data-field="${FIELD_OF[first]}"]`;
+      // The first marked input (in the form's order); else the problem's field.
+      focusNext.current = `problem:[data-field="${FIELD_OF[first]}"]`;
       setF((x) => ({ ...x }));
       return;
     }
@@ -105,6 +109,7 @@ export function BookmarkEditor({
     <form
       ref={root}
       aria-label="Edit bookmark"
+      noValidate
       aria-busy={busy || undefined}
       className="flex flex-col gap-4 border-t border-border pt-4"
       onSubmit={(e) => {
@@ -171,7 +176,7 @@ export function BookmarkEditor({
               onChange={(e) => set("timeframe", e.target.value)}
               aria-invalid={shown("timeframe") ? true : undefined}
               aria-describedby={described("timeframe")}
-              className="h-8 w-20"
+              className="h-10 w-20 md:h-8"
             />
           </div>
         </div>
@@ -185,7 +190,7 @@ export function BookmarkEditor({
         <label htmlFor={`${id}-url`} className="type-label text-muted-foreground">
           Chart link (optional)
         </label>
-        <Input id={`${id}-url`} data-field="chartUrl" type="url" inputMode="url" placeholder="https://" value={f.chartUrl} onChange={(e) => set("chartUrl", e.target.value)} aria-invalid={shown("chartUrl") ? true : undefined} aria-describedby={described("chartUrl")} className="h-9 w-full max-w-xl" />
+        <Input id={`${id}-url`} data-field="chartUrl" inputMode="url" placeholder="https://" value={f.chartUrl} onChange={(e) => set("chartUrl", e.target.value)} aria-invalid={shown("chartUrl") ? true : undefined} aria-describedby={described("chartUrl")} className="h-9 w-full max-w-xl" />
         {problem("chartUrl")}
       </div>
 

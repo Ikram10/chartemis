@@ -68,7 +68,15 @@ export function BookmarkStrip({
 }) {
   const id = useId();
   const [editing, setEditing] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  // One status line, visible and announced; a failure reads as a warning.
+  const [status, setStatusState] = useState<{ readonly text: string; readonly warn: boolean } | null>(null);
+  const setStatus = (text: string | null, warn = false) => setStatusState(text ? { text, warn } : null);
+  // A new move offer replaces what the strip said before (it said "Nothing was saved" about the row).
+  const [offerSeen, setOfferSeen] = useState<BookmarkMoveOffer | null>(null);
+  if (moveOffer !== offerSeen) {
+    setOfferSeen(moveOffer);
+    if (moveOffer) setStatusState(null);
+  }
   const [showSkipped, setShowSkipped] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   // Relative time only in the browser, so the server and the first render agree.
@@ -92,9 +100,10 @@ export function BookmarkStrip({
     if (!bookmark) return;
     const row = resumeRow(bookmark, rowZone, symbols);
     if (!row) {
-      setStatus("This bookmark's time can't be read in the chart's zone. Edit it to fix the time.");
+      setStatus("This bookmark's time can't be read in the chart's zone. Edit it to fix the time.", true);
       return;
     }
+    onDismissMove?.();
     onResume(row);
     setStatus(
       row.missingSymbol
@@ -106,7 +115,7 @@ export function BookmarkStrip({
     if (!moveOffer) return;
     const next = bookmark ? moveBookmark(bookmark, moveOffer.at, rowZone, moveOffer.symbol) : bookmarkAt(moveOffer.at, rowZone, moveOffer.symbol);
     const res = await onSave(next);
-    setStatus(res.ok ? `Bookmark moved to ${moveOffer.at.slice(11, 16)}.` : res.message);
+    setStatus(res.ok ? `Bookmark moved to ${moveOffer.at.slice(11, 16)}.` : `The bookmark didn't move: ${res.message}`, !res.ok);
     if (res.ok) onDismissMove?.();
   };
 
@@ -154,6 +163,7 @@ export function BookmarkStrip({
               aria-expanded={editing}
               onClick={() => {
                 setStatus(null);
+                onDismissMove?.();
                 setEditing((e) => !e);
               }}
             >
@@ -186,6 +196,7 @@ export function BookmarkStrip({
           ))}
         </ul>
       ) : null}
+      <div role="status" className="contents">
       {moveOffer && !archived && !editing ? (
         <div className="type-label flex flex-wrap items-center gap-2 text-muted-foreground">
           <span>{`Trade saved, closed ${moveOffer.at.slice(11, 16)}.`}</span>
@@ -197,6 +208,7 @@ export function BookmarkStrip({
           </Button>
         </div>
       ) : null}
+      </div>
       {editing ? (
         <BookmarkEditor
           initial={
@@ -206,17 +218,12 @@ export function BookmarkStrip({
           }
           instruments={instruments}
           onSave={save}
-          onCancel={() => close("Nothing was changed.")}
+          onCancel={() => close(null)}
         />
       ) : null}
-      <p role="status" className="sr-only" data-bookmark-status>
-        {status}
+      <p role="status" data-bookmark-status className={status?.warn ? "type-label text-warn" : "type-label text-muted-foreground"}>
+        {editing ? null : status?.text}
       </p>
-      {status && !editing ? (
-        <p className="type-label text-muted-foreground" aria-hidden>
-          {status}
-        </p>
-      ) : null}
     </section>
   );
 }
