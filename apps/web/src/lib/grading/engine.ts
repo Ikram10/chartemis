@@ -709,14 +709,29 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
     syncFromServer(server) {
       set((s) => {
         const r = reconcile(s.drafts, s.draftRevs, server, new Set(Object.keys(src.trades)));
-        return { drafts: r.drafts, draftRevs: r.revs, conflicts: r.conflicts };
+        // A trade with an open local conflict keeps it, and its draft and rev, until the choice.
+        const drafts = { ...r.drafts };
+        const draftRevs = { ...r.revs };
+        const conflicts = { ...r.conflicts };
+        for (const [slug, c] of Object.entries(s.conflicts)) {
+          if (!c.local) continue;
+          conflicts[slug] = c;
+          if (s.drafts[slug]) drafts[slug] = s.drafts[slug];
+          else delete drafts[slug];
+          if (s.draftRevs[slug] !== undefined) draftRevs[slug] = s.draftRevs[slug];
+          else delete draftRevs[slug];
+        }
+        return { drafts, draftRevs, conflicts };
       });
     },
     setDraftRev(slug, rev) {
       set((s) => ({ draftRevs: { ...s.draftRevs, [slug]: rev } }));
     },
     setConflict(slug, conflict) {
-      set((s) => ({ conflicts: { ...s.conflicts, [slug]: conflict } }));
+      // An open local conflict holds until the trader chooses: a server conflict arriving meanwhile (a push
+      // sent before it) must not replace it, or the next write would put this tab's refused edit over
+      // another tab's unsent draft (#205 review). The server's copy is met again when the choice is pushed.
+      set((s) => (s.conflicts[slug]?.local && !conflict.local ? {} : { conflicts: { ...s.conflicts, [slug]: conflict } }));
     },
     useTheirs(slug) {
       const c = get().conflicts[slug];
@@ -819,7 +834,8 @@ export function createGrading(src: GradingSource, opts: { readonly persistKey?: 
         delete drafts[slug];
         delete undo[slug];
         delete draftRevs[slug];
-        delete conflicts[slug];
+        // A local conflict stays open: discarding here is this tab's side of it, not the choice.
+        if (!conflicts[slug]?.local) delete conflicts[slug];
         return { drafts, undo, draftRevs, conflicts };
       });
     },

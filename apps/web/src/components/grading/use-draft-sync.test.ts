@@ -263,6 +263,36 @@ describe("retrying a failed draft push (#200 review)", () => {
       stop();
     });
 
+    it.each(["edit", "discard"] as const)("a server conflict landing while a local one is open (after a stale %s) never puts A's copy over B's unsent draft", async (action) => {
+      let answer!: (v: unknown) => void;
+      actions.saveGradingDraft.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+      const { a, stop } = await start();
+      a.getState().change(SLUG, (d) => ({ ...d, executionStars: 3 }));
+      await vi.advanceTimersByTimeAsync(1_200); // A's push is in flight
+      const b = createGrading(src, { persistKey: KEY });
+      await b.persist!.rehydrate();
+      b.getState().change(SLUG, (d) => ({ ...d, executionStars: 5 })); // B's unsent edit
+      if (action === "edit") a.getState().change(SLUG, (d) => ({ ...d, emotion: "Calm" as const }));
+      else a.getState().discard(SLUG);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(a.getState().conflicts[SLUG]).toMatchObject({ local: true });
+      // B had moved the server on: A's old push comes back as a server conflict.
+      const serverBody = { ...b.getState().drafts[SLUG]!, executionStars: 4 };
+      answer({ ok: false, message: "Changed elsewhere", conflict: { theirs: serverBody, rev: 7 } });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(a.getState().conflicts[SLUG]).toMatchObject({ local: true, theirs: { executionStars: 5 } });
+      expect(actions.deleteGradingDraft).not.toHaveBeenCalled();
+      const reload = createGrading(src, { persistKey: KEY });
+      await reload.persist!.rehydrate();
+      expect(reload.getState().drafts[SLUG]?.executionStars).toBe(5);
+      // A later load's server check doesn't close the local conflict either.
+      a.getState().syncFromServer({ [SLUG]: { body: serverBody, rev: 7 } });
+      expect(a.getState().conflicts[SLUG]).toMatchObject({ local: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await (async () => { const r = createGrading(src, { persistKey: KEY }); await r.persist!.rehydrate(); return r; })()).getState().drafts[SLUG]?.executionStars).toBe(5);
+      stop();
+    });
+
     it("an ordinary discard still deletes the server draft once", async () => {
       const { a, stop } = await start();
       a.getState().discard(SLUG);
