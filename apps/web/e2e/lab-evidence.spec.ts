@@ -17,10 +17,12 @@ async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "
 }
 
 const sheet = (page: Page) => page.getByRole("dialog");
+/** A cost figure on the page: streamed sections sit in a hidden copy for a moment before React swaps them in. */
+const visibleFigure = (page: Page, selector: string) => page.locator(selector).filter({ visible: true });
 
 test("a rule cost opens its evidence, and Esc hands focus back to the figure", async ({ page }) => {
   await open(page, MODELS);
-  const figure = page.locator(`[data-evidence="rule:${RULE}"]`);
+  const figure = visibleFigure(page, `[data-evidence="rule:${RULE}"]`);
   await expect(figure).toHaveAttribute("aria-haspopup", "dialog");
   await figure.click();
   await expect(sheet(page)).toBeVisible();
@@ -43,7 +45,7 @@ test("a rule cost opens its evidence, and Esc hands focus back to the figure", a
 
 test("the sheet's figure equals the report's", async ({ page }) => {
   await open(page, MODELS);
-  const figure = page.locator(`[data-evidence="rule:${RULE}"]`);
+  const figure = visibleFigure(page, `[data-evidence="rule:${RULE}"]`);
   const shown = (await figure.innerText()).match(/[−+]?\d+\.\d{2}R/)![0];
   await figure.click();
   await expect(sheet(page).getByText(shown, { exact: true }).first()).toBeVisible();
@@ -72,7 +74,7 @@ test("Open in Trades lists the same trades, keeping the page's filters", async (
 
 test("a mistake cost opens its evidence against clean graded trades", async ({ page }) => {
   await open(page, MISTAKES);
-  await page.locator('[data-evidence="tag:mistakes:market chased"]').click();
+  await visibleFigure(page, '[data-evidence="tag:mistakes:market chased"]').click();
   await expect(sheet(page)).toContainText("Clean graded");
   await expect(sheet(page)).toContainText("With the mistake");
   await expect(sheet(page).getByRole("link", { name: /Open in Trades/ })).toHaveAttribute("href", /evidence=tag%3Amistakes%3Amarket/);
@@ -80,7 +82,7 @@ test("a mistake cost opens its evidence against clean graded trades", async ({ p
 
 test("the Dashboard's rule costs open the same sheet", async ({ page }) => {
   await open(page, DASHBOARD);
-  const figures = page.locator("[data-evidence^='rule:']");
+  const figures = visibleFigure(page, "[data-evidence^='rule:']");
   await expect(figures.first()).toBeVisible();
   await figures.first().click();
   await expect(sheet(page)).toContainText("November 2026");

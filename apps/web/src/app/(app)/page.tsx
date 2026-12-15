@@ -46,6 +46,9 @@ import { calendarMonth } from "@/lib/dashboard/figures";
 import { journaledDays, liveDashboardFigures } from "@/lib/dashboard/live";
 import { monthFromParams, monthKey, monthNav } from "@/lib/dashboard/month-param";
 import type { Route } from "next";
+import { EvidenceLinks } from "@/components/evidence/cost-button";
+import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
+import { evidenceRefOf, liveEvidenceScope, liveEvidenceView, mistakesCategoryOf } from "@/lib/evidence/live";
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -228,15 +231,31 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
   ]);
   // An unread ledger (or one past its row cap) leaves out the balance, drawdown and money axes, never guessed from the base.
   const bands = [...new Set(dataset.accounts.map((a) => a.breakevenR))];
+  const costReport = library && costTrades ? liveModelsReport(dataset, costTrades, library.entries.map((e) => e.model), bands.length === 1 ? bands[0]! : 0.1) : null;
+  const period = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${thisMonth}-01T00:00:00Z`));
+  const monthQuery = carriedQuery(paramsWithRange(params, { preset: "this-month" }));
   const ruleCost: RuleCostProps | undefined =
-    library && costTrades
+    library && costReport
       ? {
-          rules: costlyRules(liveModelsReport(dataset, costTrades, library.entries.map((e) => e.model), bands.length === 1 ? bands[0]! : 0.1)),
-          period: new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${thisMonth}-01T00:00:00Z`)),
+          rules: costlyRules(costReport),
+          period,
           modelHref: Object.fromEntries(library.entries.map((e) => [e.model.id, `/models/${e.slug}/rules`])),
-          reportHref: `/reports/models?${carriedQuery(paramsWithRange(params, { preset: "this-month" }))}`,
+          reportHref: `/reports/models?${monthQuery}`,
         }
       : undefined;
+  // N05: a rule cost opens its evidence on the card's own trades (the header's filters, this month).
+  const evidenceSheet =
+    library && costReport && costTrades
+      ? await liveEvidenceView({
+          ref: evidenceRefOf(params),
+          dataset,
+          trades: costTrades,
+          models: costReport,
+          mistakesCategory: mistakesCategoryOf(library.library),
+          scope: liveEvidenceScope(dataset, period, filtered),
+          carried: monthQuery,
+        })
+      : null;
   const { figures, startBalance, balanceNote, drawdownNote } = liveDashboardFigures(dataset, trades, ledgers.failed ? null : ledgers.trades, { fills, filtered });
   const narrowed = filtered || range.preset !== "all";
   const notes = [
@@ -246,29 +265,32 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
     ...(dataset.unreadableGrades ? [`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so Discipline leaves ${dataset.unreadableGrades === 1 ? "it" : "them"} out.`] : []),
   ];
   return (
-    <Greyed when={narrowed && isSmallSample(trades.length)}>
-      <DashboardGrid
-        figures={figures}
-        startBalance={startBalance}
-        balanceNote={balanceNote}
-        notes={notes}
-        tradeHrefBase="/trades/"
-        calendar={{
-          month: calendarMonth(figures.daily, shown.year, shown.month, journaled),
-          ...(monthKey(shown) === today.slice(0, 7) ? { today: Number(today.slice(8, 10)) } : {}),
-          nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
-        }}
-        ruleCost={ruleCost}
-        progressAside={<ProgressAside href="/progress" />}
-        progress={
-          journal && journal.settings && journal.progress ? (
-            <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
-          ) : (
-            <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
-          )
-        }
-      />
-    </Greyed>
+    <EvidenceLinks>
+      <Greyed when={narrowed && isSmallSample(trades.length)}>
+        <DashboardGrid
+          figures={figures}
+          startBalance={startBalance}
+          balanceNote={balanceNote}
+          notes={notes}
+          tradeHrefBase="/trades/"
+          calendar={{
+            month: calendarMonth(figures.daily, shown.year, shown.month, journaled),
+            ...(monthKey(shown) === today.slice(0, 7) ? { today: Number(today.slice(8, 10)) } : {}),
+            nav: { prev: nav.prev as Route, next: nav.next as Route, current: nav.current as Route },
+          }}
+          ruleCost={ruleCost}
+          progressAside={<ProgressAside href="/progress" />}
+          progress={
+            journal && journal.settings && journal.progress ? (
+              <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
+            ) : (
+              <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+            )
+          }
+        />
+      </Greyed>
+      <EvidenceSheet view={evidenceSheet} />
+    </EvidenceLinks>
   );
 }
 

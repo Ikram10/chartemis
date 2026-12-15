@@ -47,7 +47,7 @@ export const LAB_DASHBOARD = figuresFor(LAB_TRADES);
 /** The fixture month narrowed by the URL's filters and date range, as the live page does. */
 export function labDashboardFor(params: ParamsInput): { figures: DashboardFigures | null; narrowed: boolean } {
   const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
-  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES), { rulesMissed: true });
+  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
   const trades = filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to });
   return { figures: trades.length ? figuresFor(trades) : null, narrowed: !isEmptyFilter(base) || range.preset !== "all" };
 }

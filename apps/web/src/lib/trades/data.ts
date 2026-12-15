@@ -166,7 +166,7 @@ async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]
   return listRows(tradeRows);
 }
 
-/** Hydrate exactly the review's matches, without reapplying the selector or a second, open-date cap. */
+/** Hydrate exactly these matches (the weekly review's, or an Evidence sheet's, N05), without reapplying the selector or a second, open-date cap. */
 export async function journalRows(pathname: string, matches: readonly LiveTrade[]): Promise<TradeListRow[]> {
   await requireUser(pathname);
   const db = await createClient();

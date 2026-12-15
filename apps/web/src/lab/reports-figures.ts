@@ -100,7 +100,7 @@ const LAB_LIBRARY = [
 
 export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, category?: string) {
   const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
-  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES), { rulesMissed: true });
+  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
   const keyed = (list: typeof LAB_TRADES): LiveTrade[] => list.map((t) => ({ ...t, accountId: FTMO_ACCOUNT.id, model: t.model ? TEMPLATE_OF_FIXTURE[t.model as keyof typeof TEMPLATE_OF_FIXTURE] : null }));
   // Compare and Recaps take every trade; Calendar the filters over its own month; the rest the filters and range,
   // filtered on the fixture's model names (the lab's filter ids), then keyed by template, as the grades are.
@@ -196,7 +196,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
       ? (() => {
           const report = liveTagReport(trades, categories, category ?? "", balances.breakevenR);
           return report
-            ? { tab, report, categories: categories.map(({ id, label }) => ({ id, label })), basePath: "/lab/app-shell/reports/tags/", descriptions: LAB_TAG_DESCRIPTIONS, query: carriedQuery(params, { rulesMissed: true }) }
+            ? { tab, report, categories: categories.map(({ id, label }) => ({ id, label })), basePath: "/lab/app-shell/reports/tags/", descriptions: LAB_TAG_DESCRIPTIONS, query: carriedQuery(params) }
             : null;
         })()
       : tab === "models"
@@ -234,6 +234,6 @@ export const LAB_EVIDENCE_GRADES: ReadonlyMap<string, GradedItem> = new Map(LAB_
 
 export function labEvidenceTrades(params: ParamsInput): readonly AnalyticsTrade[] {
   const range = dateRangeFromParams(params, LAB_FILTER_TODAY);
-  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES), { rulesMissed: true });
+  const base = filterFromParams(params, tagIndexOf(LAB_FILTER_SOURCES));
   return filterTrades(LAB_TRADES, { ...base, from: range.from, to: range.to });
 }

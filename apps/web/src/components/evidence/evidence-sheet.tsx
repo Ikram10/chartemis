@@ -193,7 +193,7 @@ export function EvidenceSheet({ view }: { view: EvidenceView | null }) {
             {rows.length ? (
               <ul className="-mx-2 flex flex-col divide-y divide-border">
                 {rows.map((r) => (
-                  <Row key={r.id} row={r} href={view.tradeHref[r.id]} screenshots={view.screenshots ? (view.screenshots[r.id] ?? 0) : undefined} />
+                  <Row key={r.id} row={r} href={view.tradeHref[r.id]} screenshots={view.screenshots?.[r.id]} />
                 ))}
               </ul>
             ) : (

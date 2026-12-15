@@ -37,6 +37,10 @@ import { monthFromParams } from "@/lib/dashboard/month-param";
 import { BUCKET_TABS, type BucketTab } from "@/lib/reports/tabs";
 import { reportsFigures } from "@/lib/reports/figures";
 import { loadTradingSettings } from "@/lib/settings/data";
+import { EvidenceLinks } from "@/components/evidence/cost-button";
+import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
+import { evidenceRefOf, liveEvidenceScope, liveEvidenceView, mistakeIdsOf, mistakesCategoryOf } from "@/lib/evidence/live";
+import type { ModelReportLine } from "@/lib/reports/models";
 
 export type LiveTab = ReportsTab;
 
@@ -198,12 +202,17 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
   }
 
   let body: LiveReportsBody;
+  // N05: the cost figures on Models and on the Mistakes tag report open their evidence.
+  let evidence: { models: readonly ModelReportLine[]; mistakesCategory: string | null } | null = null;
   if (tab === "tags") {
     let categories: Awaited<ReturnType<typeof categoriesFor>>;
     let descriptions: Readonly<Record<string, string>>;
+    let mistakesCategory: string | null;
     try {
       categories = await categoriesFor(pathname);
-      descriptions = tagDescriptions((await loadLibrary(pathname)).library);
+      const { library } = await loadLibrary(pathname);
+      descriptions = tagDescriptions(library);
+      mistakesCategory = mistakesCategoryOf(library);
     } catch (e) {
       unstable_rethrow(e);
       return <FiguresUnavailable label="Tag report" what="Your tag report" />;
@@ -213,6 +222,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       notes.push(`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so ${dataset.unreadableGrades === 1 ? "its trade is" : "their trades are"} left out of the clean baseline.`);
     if (!report) return <FiguresUnavailable label="Tag report" what="This tag category" />;
     body = { tab, report, categories: categories.map(({ id, label }) => ({ id, label })), basePath: "/reports/tags/", descriptions, query: carriedQuery(await searchParams) };
+    if (report.mistakes) evidence = { models: [], mistakesCategory };
   } else if (tab === "models") {
     let library: Awaited<ReturnType<typeof loadLibrary>>;
     try {
@@ -223,7 +233,9 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     }
     if (dataset.unreadableGrades)
       notes.push(`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn't be read, so the rule figures leave ${dataset.unreadableGrades === 1 ? "it" : "them"} out.`);
-    body = { tab, models: liveModelsReport(dataset, trades, library.entries.map((e) => e.model), balances.breakevenR) };
+    const models = liveModelsReport(dataset, trades, library.entries.map((e) => e.model), balances.breakevenR);
+    body = { tab, models };
+    evidence = { models, mistakesCategory: mistakesCategoryOf(library.library) };
   } else if (tab === "compare") {
     const spec = buildFilterSpec(dataset.sources);
     // A group that asks for insights (5E-ii): the trades its other filters and dates select carry their insight keys first.
@@ -345,12 +357,28 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     body = buckets.tab === "day-time" && buckets.scatter ? { ...buckets, scatter: { ...buckets.scatter, zoneLabel: dataset.timeZone }, closeHref: "/today/close" } : { ...buckets, closeHref: "/today/close" };
   } else body = tab === "performance" ? { tab } : { tab: "overview" };
 
-  return (
+  const view = (
     <LiveReportsView
       value={{ figures, startBalance: balances.startBalance, periodLabel: calendarMonth ? `${MONTHS[calendarMonth.month - 1]} ${calendarMonth.year}` : range.label, tradeHrefBase: "/trades/", dayHrefBase: "/trades/day#day-", dayAnchor: "key" }}
       body={body}
       scope={narrowed ? { trades: trades.length, rangeLabel: range.label } : null}
       notes={notes}
     />
+  );
+  if (!evidence) return view;
+  const sheet = await liveEvidenceView({
+    ref: evidenceRefOf(params),
+    dataset,
+    trades,
+    models: evidence.models,
+    mistakesCategory: evidence.mistakesCategory,
+    scope: liveEvidenceScope(dataset, range.label, filtered),
+    carried: carriedQuery(params),
+  });
+  return (
+    <EvidenceLinks mistakeIds={mistakeIdsOf(dataset, evidence.mistakesCategory)}>
+      {view}
+      <EvidenceSheet view={sheet} />
+    </EvidenceLinks>
   );
 }

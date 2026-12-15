@@ -27,6 +27,7 @@ const REVIEWED: Record<string, string> = {
   "lib/backtest/live-compare.ts": "live side drops backtest account types",
   "lib/backtest/workbench.ts": "one account (the session's)",
   "lib/grading/count.ts": "ids from the caller (the live selection)",
+  "lib/evidence/screenshot-counts.ts": "ids from the live dataset's evidence rows, rechecked live with no session",
   "lib/grading/data-flag.ts": "ids from the caller",
   "lib/grading/draft-actions.ts": "ids from this browser's own drafts; reads only whether each is open, never figures",
   "lib/grading/data.ts": "live selection, or one trade by id",

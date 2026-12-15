@@ -30,7 +30,9 @@ import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedJournalTrades, scopedTrades } from "@/lib/analytics/scope";
 import { narrowRows } from "@/lib/analytics/narrow";
 import { unstable_rethrow } from "next/navigation";
-import { asksForFilters, buildFilterSpec, type ParamsInput } from "@/lib/analytics/filter-params";
+import { asksForFilters, buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
+import { evidenceRefOf, evidenceTradeIds, mistakesCategoryOf } from "@/lib/evidence/live";
+import { loadLibrary } from "@/lib/models/data";
 
 export const TRADES_VIEWS: Readonly<Record<LiveTradesView, string>> = { day: "/trades/day", week: "/trades/week", table: "/trades" };
 
@@ -116,17 +118,32 @@ export interface Narrowed {
   readonly rows: TradeListRow[];
   readonly failed: boolean;
   /** Set when the URL narrows the trades: what the header's filters and dates cover. */
-  readonly scope: { readonly label: string } | null;
+  readonly scope: { readonly label: string; /** Set for an evidence list: the same page without it. */ readonly clearHref?: string } | null;
 }
 
 export async function narrowedFor(pathname: string, rows: readonly TradeListRow[], timeZone: string, searchParams: Promise<ParamsInput>): Promise<Narrowed> {
+  const params = await searchParams;
+  // N05 "Open in Trades": `evidence=` keeps the page's filters and dates and lists only the cost
+  // figure's own trades among them (the sheet's builder), never a trade the sheet doesn't list.
+  const ref = evidenceRefOf(params);
   try {
     const scoped = await scopedTrades(pathname, searchParams);
+    if (ref) {
+      const ids = evidenceTradeIds(ref, scoped.trades, scoped.dataset, mistakesCategoryOf((await loadLibrary(pathname)).library));
+      const rest = new URLSearchParams(carriedQuery(params)).toString();
+      // Loaded by id, not taken from the table's own read (newest 20,000 by open time), so a long-held
+      // trade that closed recently is never missing from the list (Codex, 15 Dec).
+      return {
+        rows: await journalRows(pathname, scoped.trades.filter((t) => ids.has(t.id))),
+        failed: false,
+        scope: { label: `${scoped.range.label}${scoped.filtered ? " · filtered" : ""} · the trades behind a cost figure`, clearHref: `${pathname}${rest ? `?${rest}` : ""}` },
+      };
+    }
     const narrowed = scoped.filtered || scoped.range.preset !== "all";
     return { rows: narrowRows(rows, scoped, timeZone), failed: false, scope: narrowed ? { label: `${scoped.range.label}${scoped.filtered ? " · filtered" : ""}` } : null };
   } catch (e) {
     unstable_rethrow(e);
-    const asked = asksForFilters(await searchParams);
+    const asked = ref !== null || asksForFilters(params);
     return asked ? { rows: [], failed: true, scope: null } : { rows: [...rows], failed: false, scope: null };
   }
 }
@@ -138,6 +155,14 @@ export function CappedScope({ capped, scope }: { capped: boolean; scope: Narrowe
     <p className="type-label text-muted-foreground" role="status">
       {capped ? `Filtered within your newest ${MAX_TRADES_READ.toLocaleString("en-GB")} trades: ` : "Filtered: "}
       {scope.label}
+      {scope.clearHref ? (
+        <>
+          {" · "}
+          <Link href={scope.clearHref as Route} className="text-foreground underline underline-offset-2 hover:no-underline">
+            Show every trade these filters select
+          </Link>
+        </>
+      ) : null}
     </p>
   );
 }

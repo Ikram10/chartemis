@@ -125,15 +125,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight"] as const;
-
-/**
- * Lab-only filter params (N05): read, detected and carried only when a caller opts in
- * (`FilterParamOptions`), so a live URL that names one behaves as if it didn't.
- */
-export const LAB_FILTER_PARAMS = ["rule_missed"] as const;
-
-const paramsFor = (options: FilterParamOptions): readonly string[] => (options.rulesMissed ? [...FILTER_PARAMS, ...LAB_FILTER_PARAMS] : FILTER_PARAMS);
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight", "rule_missed"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -199,17 +191,17 @@ export function paramsFromKeys(keys: readonly string[], spec: readonly SpecCateg
 }
 
 /** The URL's filters and date range as a query string, to carry across tabs (other params, such as `month`, stay behind). */
-export function carriedQuery(input: ParamsInput, options: FilterParamOptions = {}): string {
+export function carriedQuery(input: ParamsInput): string {
   const p = toSearch(input);
   const out = new URLSearchParams();
-  for (const k of [...paramsFor(options), "range", "from", "to"]) for (const v of p.getAll(k)) out.append(k, v);
+  for (const k of [...FILTER_PARAMS, "range", "from", "to"]) for (const v of p.getAll(k)) out.append(k, v);
   return out.toString();
 }
 
 /** The URL sets a filter or a date range. */
-export function asksForFilters(input: ParamsInput, options: FilterParamOptions = {}): boolean {
+export function asksForFilters(input: ParamsInput): boolean {
   const p = toSearch(input);
-  return [...paramsFor(options), "range", "from", "to"].some((k) => p.has(k));
+  return [...FILTER_PARAMS, "range", "from", "to"].some((k) => p.has(k));
 }
 
 /** A key as its chip reads: "Side: Short", "Mistakes: market chased", "R-multiple ≥ 1.5 R". */
@@ -236,15 +228,7 @@ function flag(values: readonly string[]): boolean | undefined {
  * The filter the URL describes. Tag params are tag ids, turned into category → values through the
  * spec's tag groups (`tagIndex`: tag id → category id and value).
  */
-export interface FilterParamOptions {
-  /**
-   * Read `rule_missed=` (N05). Lab only until the live dataset carries each grade's missed rules:
-   * a live trade has no `missedRuleIds`, so the filter would drop every trade.
-   */
-  readonly rulesMissed?: boolean;
-}
-
-export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }> = new Map(), options: FilterParamOptions = {}): TradeFilter {
+export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<string, { readonly category: string; readonly value: string }> = new Map()): TradeFilter {
   const p = toSearch(input);
   const list = (name: string) => [...new Set(p.getAll(name).filter((v) => v !== ""))].slice(0, MAX_VALUES);
   const nullable = (values: readonly string[]) => values.map((v) => (v === NONE ? null : v));
@@ -283,7 +267,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     outcomes: list("outcome").filter((o): o is ProcessOutcome => (PROCESS_OUTCOME_ORDER as readonly string[]).includes(o)),
     stars: list("stars").flatMap((v): (number | "none")[] => (v === "none" ? ["none"] : /^[1-5]$/.test(v) ? [Number(v)] : [])),
     insights: list("insight").filter((k) => Object.hasOwn(INSIGHTS, k)),
-    rulesMissed: options.rulesMissed ? list("rule_missed") : [],
+    rulesMissed: list("rule_missed"),
   };
 }
 

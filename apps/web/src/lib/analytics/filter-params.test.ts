@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { isEmptyFilter } from "@chartemis/core";
 import { asksForFilters, buildFilterSpec, carriedQuery, chipLabel, dateRangeFromParams, filterFromParams, keysFromParams, paramsFromKeys, paramsWithRange, tagIndexOf, type FilterSources } from "./filter-params";
 
 const SRC: FilterSources = {
@@ -98,17 +97,11 @@ it("execution stars (0036): 1–5 and none from the URL, anything else dropped",
 });
 
 it("rule missed (N05): rule ids from the URL, a chip only when the sources name the rule", () => {
-  expect(filterFromParams(new URLSearchParams("rule_missed=r1&rule_missed=r2"), new Map(), { rulesMissed: true }).rulesMissed).toEqual(["r1", "r2"]);
-  // Live pages don't opt in: their trades carry no missed rules, so the param must narrow nothing there.
-  const live = filterFromParams(new URLSearchParams("rule_missed=r1"));
-  expect(live.rulesMissed).toEqual([]);
-  expect(isEmptyFilter(live)).toBe(true);
-  // Nor is it detected or carried across tabs on a live page (Codex, 15 Dec): only the lab opts in.
+  expect(filterFromParams(new URLSearchParams("rule_missed=r1&rule_missed=r2"), new Map()).rulesMissed).toEqual(["r1", "r2"]);
+  // Detected and carried like every filter (live since the dataset carries each grade's missed rules).
   const onlyRule = new URLSearchParams("rule_missed=r1");
-  expect(asksForFilters(onlyRule)).toBe(false);
-  expect(carriedQuery(new URLSearchParams("rule_missed=r1&side=long"))).toBe("side=long");
-  expect(asksForFilters(onlyRule, { rulesMissed: true })).toBe(true);
-  expect(carriedQuery(onlyRule, { rulesMissed: true })).toBe("rule_missed=r1");
+  expect(asksForFilters(onlyRule)).toBe(true);
+  expect(carriedQuery(onlyRule)).toBe("rule_missed=r1");
   expect(spec.flatMap((c) => c.groups).some((g) => g.id === "rule_missed")).toBe(false);
   const withRules = buildFilterSpec({ ...SRC, rules: [{ id: "r1", label: "SLQ · Entry inside the window" }] });
   const keys = keysFromParams(new URLSearchParams("rule_missed=r1"), withRules);
