@@ -108,7 +108,7 @@ export function reconcile(
 /**
  * Which of this browser's carried drafts (trades outside the page, with their last synced rev) were
  * settled elsewhere, by the same rule `reconcile` applies on the page (#200 review):
- * - the trade is gone, removed or not yours: it can't be graded, so its draft goes;
+ * - the trade is gone or not yours: it can't be graded, so its draft goes (a removed trade keeps it, as it can be restored);
  * - the draft had reached the server and the server no longer holds one: it was saved (0038's trigger)
  *   or discarded on another device, so this copy goes.
  * A draft that never reached the server (rev 0) on an open trade is kept, as are drafts the server still holds.

@@ -63,11 +63,12 @@ export async function deleteGradingDraft(tradeId: unknown, rev: unknown): Promis
 const DRAFT_STATUS_MAX = 200;
 
 /**
- * Which of these trades are still open to grade, and which have a draft on the server: read only, for
+ * Which of these trades still exist (yours, removed or not), and which have a draft on the server: read only, for
  * pruning this browser's copies of drafts that were saved or discarded on another device (#200 review).
  * Null when it couldn't be read, so nothing is pruned on a guess.
  */
 export async function draftStatus(tradeIds: unknown): Promise<{ readonly open: string[]; readonly drafted: string[] } | null> {
+  // `open`: your trades that still exist, removed ones included (a removed trade can be restored).
   await requireUser("/grade");
   if (!Array.isArray(tradeIds)) return null;
   const ids = [...new Set(tradeIds.filter(isUuid))].slice(0, DRAFT_STATUS_MAX);
@@ -75,7 +76,7 @@ export async function draftStatus(tradeIds: unknown): Promise<{ readonly open: s
   const supabase = await createClient();
   // RLS keeps both reads to your own rows: a trade that isn't yours reads as gone.
   const [trades, drafts] = await Promise.all([
-    supabase.from("trades").select("id").in("id", ids).is("archived_at", null),
+    supabase.from("trades").select("id").in("id", ids),
     supabase.from("grading_drafts").select("trade_id").in("trade_id", ids),
   ]);
   if (trades.error || drafts.error || !trades.data || !drafts.data) return null;

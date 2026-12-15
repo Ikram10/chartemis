@@ -527,16 +527,22 @@ export function carriedDrafts(key: string, trades: GradingSource["trades"]): Rec
   return out;
 }
 
-/** Removes these trades' drafts from this browser's stored copy, leaving every other draft as it is. */
-export function dropStoredDrafts(key: string, slugs: readonly string[]): void {
-  if (!slugs.length) return;
+/**
+ * Removes these trades' drafts from this browser's stored copy, leaving every other draft as it is.
+ * `slugs`: each with the rev it had when the decision was made; one another tab has synced since
+ * (a different rev now) is kept.
+ */
+export function dropStoredDrafts(key: string, slugs: Readonly<Record<string, number>>): void {
+  if (!Object.keys(slugs).length) return;
   try {
     const raw = localStorage.getItem(key);
     const stored = raw ? JSON.parse(raw) as { version: number; state: StoredDrafts } : null;
     if (stored?.version !== 1) return;
     const drafts = { ...stored.state.drafts };
     const draftRevs = { ...stored.state.draftRevs };
-    for (const slug of slugs) {
+    for (const [slug, was] of Object.entries(slugs)) {
+      const rev = draftRevs[slug];
+      if ((Number.isInteger(rev) && rev! > 0 ? rev! : 0) !== was) continue;
       delete drafts[slug];
       delete draftRevs[slug];
     }

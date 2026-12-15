@@ -28,6 +28,11 @@ beforeEach(() => {
     addEventListener: (name: string, fn: () => void) => listeners.set(name, fn),
     removeEventListener: (name: string) => listeners.delete(name),
   });
+  vi.stubGlobal("document", {
+    visibilityState: "visible",
+    addEventListener: (name: string, fn: () => void) => listeners.set(name, fn),
+    removeEventListener: (name: string) => listeners.delete(name),
+  });
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
@@ -68,6 +73,10 @@ describe("retrying a failed draft push (#200 review)", () => {
     }
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(actions.saveGradingDraft).toHaveBeenCalledTimes(RETRY_LIMIT + 1);
+    // Back to the tab: the count starts again.
+    listeners.get("visibilitychange")!();
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(actions.saveGradingDraft).toHaveBeenCalledTimes(RETRY_LIMIT + 2);
     stop();
   });
 
@@ -154,13 +163,26 @@ describe("pruning drafts settled on another device (#200 review)", () => {
 
   it("drops only carried drafts the server settled, keeping unsent and still-held ones", async () => {
     // 1: synced, then saved elsewhere (no server draft). 2: synced, still on the server. 3: never sent.
-    // 4: trade removed. 5: lab slug, never checked.
+    // 4: trade gone. 5: lab slug, never checked.
     seed({ [id(1)]: 3, [id(2)]: 5, [id(3)]: undefined, [id(4)]: 0, "12-oct": 1 });
     actions.draftStatus.mockResolvedValue({ open: [id(1), id(2), id(3)], drafted: [id(2)] });
     const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
     await vi.advanceTimersByTimeAsync(0);
     expect(actions.draftStatus).toHaveBeenCalledWith([id(1), id(2), id(3), id(4)]);
     expect(left()).toEqual([id(2), id(3), "12-oct"].sort());
+    stop();
+  });
+
+  it("keeps a draft another tab synced while the status was being read", async () => {
+    // Synced at rev 3; while the (stale) status reads "no server draft", another tab syncs it at rev 6.
+    seed({ [id(1)]: 3 });
+    actions.draftStatus.mockImplementation(async () => {
+      seed({ [id(1)]: 6 });
+      return { open: [id(1)], drafted: [] };
+    });
+    const { stop } = await synced({ key: KEY, trades: LAB_SOURCE.trades });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(left()).toEqual([id(1)]);
     stop();
   });
 

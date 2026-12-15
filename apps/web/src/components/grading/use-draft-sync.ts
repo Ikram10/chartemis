@@ -38,7 +38,7 @@ export function useDraftSync(useGrading: GradingStore, serverDrafts: Readonly<Re
 /**
  * The sync itself, outside React so it can be tested with fake timers. Returns the cleanup.
  * A push that fails while online (the server or the network, not a refusal) is tried again after
- * `retryDelay`, up to `RETRY_LIMIT` times; a new edit or coming back online starts the count again.
+ * `retryDelay`, up to `RETRY_LIMIT` times; a new edit, coming back online or returning to the tab starts the count again.
  */
 export function startDraftSync(useGrading: GradingStore, server: Readonly<Record<string, ServerDraft>> | null, stored?: StoredDraftsRef): () => void {
   let live = true;
@@ -97,6 +97,9 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     if (t) clearTimeout(t);
     timers.set(slug, setTimeout(() => void push(slug), wait));
   };
+  const visible = () => {
+    if (document.visibilityState === "visible") resume();
+  };
   const resume = () => {
     failures.clear();
     const { drafts, conflicts } = useGrading.getState();
@@ -113,8 +116,9 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     const status = await draftStatus(ids).catch(() => null);
     if (!live || !status) return;
     // Only what the server read (it reads at most 200 at once); the rest wait for the next load.
+    // Decided on the snapshot taken before the read: a draft another tab synced meanwhile is kept.
     const checked = new Set(ids.slice(0, 200));
-    dropStoredDrafts(key, settledCarried(carriedDrafts(key, trades), status, checked));
+    dropStoredDrafts(key, Object.fromEntries(settledCarried(carried, status, checked).map((slug) => [slug, carried[slug]!])));
   };
 
   void (async () => {
@@ -130,6 +134,8 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
     // This browser's drafts the server lacks or holds older: send them.
     resume();
     window.addEventListener("online", resume);
+    // Retries spent while the browser thought it was online: coming back to the tab tries again.
+    document.addEventListener("visibilitychange", visible);
     if (stored) void prune(stored);
 
     unsubscribe = useGrading.subscribe((next, prev) => {
@@ -165,6 +171,7 @@ export function startDraftSync(useGrading: GradingStore, server: Readonly<Record
   return () => {
     live = false;
     window.removeEventListener("online", resume);
+    document.removeEventListener("visibilitychange", visible);
     unsubscribe?.();
     for (const t of timers.values()) clearTimeout(t);
   };
