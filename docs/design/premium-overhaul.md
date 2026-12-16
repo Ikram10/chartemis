@@ -202,3 +202,51 @@ Wave 1 can start now, and should: on live data the R figures are currently wrong
 ## 6. Kept as decided
 
 No change to: R after costs and the ±0.1R breakeven band; saved grades and snapshots (a corrected stop never rewrites one; re-grading is the trader's choice); brass only for the hunt line and the active nav edge; gold only for action, active, focus and achievement; Inter for titles and figures, Cinzel for the wordmark; no visible keyboard hints; the Progress card on the Dashboard; quiet UI with no coaching sentences; no remote database writes by any agent.
+
+---
+
+## 7. Neon's delta audit (16 Dec 2026): response
+
+Antigravity Neon reviewed this plan read-only on the lab twins at 375 and 1440px (`premium-overhaul-delta-audit.md`, N1–N14). Claude checked the main claims against `main` (`e74ae3f`) before accepting them.
+
+### Verified and accepted
+
+| Item | Checked | Goes into |
+|---|---|---|
+| **D4 flaw** | True: Ikram's template has `discretionRiskPct 0.5` and a −5% drawdown cut to `0.5` (`core/templates/trading.ts:32–38`), both 50% of `maxRiskPct 1`. A 60% threshold would flag every half-risk trade, and he is below −5% now. | PR 2, revised D4 below |
+| **N2** Enter saves from any button | True: `grade-panel.tsx:1203–1212` exempts only links and the conflict buttons, so Enter on Discard draft, Undo, Reveal or a `<summary>` saves the grade. | new PR 2b (bugs) |
+| **N3** Today Reload keeps a stale rev | True: `LiveToday` holds `rev` in state with no key or sync (`live-today.tsx:100`, `today-page.tsx:61`). | PR 2b |
+| **N1** Grade queue overflow at 375px | Plausible from the markup (`grade-frame.tsx:61–64`, no `min-w-0`); to reproduce in PR 2b. | PR 2b |
+| **L8 cause** duplicate journal reads | True: `loadJournal` is cached by pathname, and the shell streak calls `loadJournal("/progress")` while Today calls `loadJournal("/today")`, so the 91-day read runs twice per visit. | new PR 2c (loading) |
+| **D2 premise** | Right: phones don't have 40px controls today; PR 4 raises them. | PR 4 (with N4, N9) |
+| **D1 guards** | Agreed: a `card-well` for nested panels (no card in a card), hairline edges on dialogs, popovers, selects and menus, a darker Midnight dialog overlay (N6), and selection rings that replace the edge. | PR 3 |
+| **D3 gaps** | Agreed: Instruments joins explicit Save; Discard resets only the page you're on and marks other unsaved pages in the Settings menu; an in-app leave guard, since `beforeunload` doesn't fire on client navigation. | PR 8 |
+| **D7 contrast** | Agreed: colour at 60% fails 4.5:1. Revised: full-contrast sign colour plus the Low sample pill. | PR 1 |
+| **D8 scope** | Agreed: 13px for chrome, tables and cards; notes and long prose stay 14px; phone fields 16px. | PR 4 |
+| Live gate on bulk confirm | Agreed: `confirm_trade_stops` doesn't exclude session trades itself, so the Trades action checks every id is in the live selection and the new readers join `live-gate.test.ts`. | PR 2 |
+| L6, L7 left out of the PRs | Agreed: L7 (Discipline greying) to PR 1, L6 (KPI clipping) to PR 4. | PR 1, PR 4 |
+| N5, N7, N9, N11–N14 | Accepted as polish, each to the PR that touches the file (N13 tab focus ring to PR 4; N7, N11 phone sheets to PR 4; N12 timeline lanes to PR 8; N9 plan fields to PR 7). N5 to be reproduced first: the widths look like a 15px Windows scrollbar at 1440. | various |
+
+### Changed from Neon's proposal
+
+- **N8** (drawer backdrop under the top bar): raise the backdrop above the top bar instead of lowering the top bar to `z-30`, which would put it under the sticky page header (`z-30`).
+- **N10** is lab only (`/lab/grade/[day]/[state]`): fixed in PR 12, not a blocker.
+- **Loader:** the arrow loader only for full-route navigation, shown after a 300 ms delay; shaped skeletons stay for every card grid, with Marble's skeleton fill raised to 3:1 against white.
+
+### Revised decisions
+
+| # | Revised question | Recommended |
+|---|---|---|
+| D4 | Flag a stop as "likely moved" when its risk is under **half of the smallest risk your rules allow at entry** (the drawdown cut and the discretionary cap included: 0.25% of balance for you today), and, when Risk per trade is off, when the stop is under 1 pip from entry. | **Yes.** The $4.50 trade is 0.005% of balance. |
+| D7 | Low-sample figures keep full sign colour, marked with the Low sample pill (no dimming). | **Yes** |
+| D9 (new) | Q78 says a trade with no R keeps a neutral net. Keep it on Trades (L9), now that fewer winners will lack R after PR 2? | **Keep Q78** |
+| D10 (new) | Wire the arrow loader for full-route loads (300 ms delay), with shaped skeletons elsewhere, after the duplicate reads are removed. | **Yes** |
+
+### Revised Wave 1
+
+1. **PR 1** R format, axes, D7, L7.
+2. **PR 2** moved stops with the revised D4 and the live gate.
+3. **PR 2b** grading and Today bugs: N2, N3, N1.
+4. **PR 2c** loading: one cached read per request for settings and the journal, a light Today loader (no 91-day sweep), the arrow loader and visible skeletons (D10).
+
+Waves 2–4 as in §4, with the items above folded in.
