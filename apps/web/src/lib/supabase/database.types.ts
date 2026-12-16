@@ -360,7 +360,7 @@ export type Database = {
       }
       backtest_bookmarks: {
         Row: {
-          body: Json
+          body: NonNullable<Json>
           rev: number
           session_id: string
           updated_at: string
@@ -368,20 +368,28 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          body: Json
+          body: NonNullable<Json>
           rev?: number
           session_id: string
           updated_at?: string
           user_id?: string
         }
         Update: {
-          body?: Json
+          body?: NonNullable<Json>
           rev?: number
           session_id?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "backtest_bookmarks_session_id_user_id_fkey"
+            columns: ["session_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "backtest_sessions"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       backtest_sessions: {
         Row: {
@@ -550,7 +558,7 @@ export type Database = {
       }
       grading_drafts: {
         Row: {
-          body: Json
+          body: NonNullable<Json>
           rev: number
           trade_id: string
           updated_at: string
@@ -558,20 +566,28 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          body: Json
+          body: NonNullable<Json>
           rev?: number
           trade_id: string
           updated_at?: string
           user_id?: string
         }
         Update: {
-          body?: Json
+          body?: NonNullable<Json>
           rev?: number
           trade_id?: string
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "grading_drafts_trade_id_user_id_fkey"
+            columns: ["trade_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "trades"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
       imports: {
         Row: {
@@ -1568,8 +1584,8 @@ export type Database = {
           rev: number
           risk: number | null
           save_hash: string | null
-          sized_balance: number | null
           session: string | null
+          sized_balance: number | null
           source: string
           stop: number | null
           stop_source: string | null
@@ -1616,8 +1632,8 @@ export type Database = {
           rev?: number
           risk?: number | null
           save_hash?: string | null
-          sized_balance?: number | null
           session?: string | null
+          sized_balance?: number | null
           source?: string
           stop?: number | null
           stop_source?: string | null
@@ -1663,8 +1679,8 @@ export type Database = {
           rev?: number
           risk?: number | null
           save_hash?: string | null
-          sized_balance?: number | null
           session?: string | null
+          sized_balance?: number | null
           source?: string
           stop?: number | null
           stop_source?: string | null
@@ -1833,7 +1849,15 @@ export type Database = {
           watch_rule_id?: string | null
           week_start?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "weekly_reviews_watch_rule_id_user_id_fkey"
+            columns: ["watch_rule_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
       }
     }
     Views: {
@@ -1869,12 +1893,23 @@ export type Database = {
         Args: { p: Json; p_size: number }
         Returns: string
       }
-      confirm_trade_stops: { Args: { p_import?: string; p_stops: Json }; Returns: number }
+      bookmark_line_ok: { Args: { p: Json; p_max: number }; Returns: boolean }
+      bookmark_wall_problem: {
+        Args: { p_at: string; p_zone: string }
+        Returns: string
+      }
+      confirm_trade_stops: {
+        Args: { p_import?: string; p_stops: Json }
+        Returns: number
+      }
       create_model: { Args: { p_id: string; p_payload: Json }; Returns: string }
       delete_attachment: { Args: { p_id: string }; Returns: string }
       delete_blueprint: { Args: { p_id: string }; Returns: undefined }
+      delete_grading_draft: {
+        Args: { p_rev: number; p_trade: string }
+        Returns: undefined
+      }
       delete_model: { Args: { p_id: string }; Returns: undefined }
-      delete_grading_draft: { Args: { p_rev: number; p_trade: string }; Returns: undefined }
       delete_note: { Args: { p_id: string; p_rev: number }; Returns: string[] }
       delete_note_folder: {
         Args: { p_id: string; p_rev: number }
@@ -2036,6 +2071,10 @@ export type Database = {
         Args: { p: Json; p_day: string; p_rev: number }
         Returns: number
       }
+      save_grading_draft: {
+        Args: { p_body: Json; p_rev: number; p_trade: string }
+        Returns: number
+      }
       save_instruments: {
         Args: { p_rev: number; p_rows: Json }
         Returns: number
@@ -2062,6 +2101,10 @@ export type Database = {
         Args: { p_name: string; p_query: string; p_screen: string }
         Returns: string
       }
+      save_session_bookmark: {
+        Args: { p_body: Json; p_rev: number; p_session: string }
+        Returns: number
+      }
       save_template: {
         Args: { p: Json; p_id: string; p_rev: number }
         Returns: number
@@ -2069,14 +2112,6 @@ export type Database = {
       save_trade: { Args: { p_rev: number; p_trade: Json }; Returns: number }
       save_trading_settings: {
         Args: { p_rev: number; p_settings: Json }
-        Returns: number
-      }
-      save_grading_draft: {
-        Args: { p_body: Json; p_rev: number; p_trade: string }
-        Returns: number
-      }
-      save_session_bookmark: {
-        Args: { p_body: Json; p_rev: number; p_session: string }
         Returns: number
       }
       save_weekly_review: {
@@ -2153,6 +2188,7 @@ export type Database = {
         Args: { p_body: string; p_name: string }
         Returns: string
       }
+      trade_fx_ok: { Args: { fx: Json }; Returns: boolean }
       trade_leg_shape_ok: { Args: { p: Json }; Returns: boolean }
       trade_num_ok: { Args: { p: Json }; Returns: boolean }
       trade_owner_problem: {
