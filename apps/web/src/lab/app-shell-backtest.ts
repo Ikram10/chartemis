@@ -1,4 +1,4 @@
-import { dateKeyIn, presentRuleHash } from "@chartemis/core";
+import { dateKeyIn, presentRuleHash, type BacktestBookmark } from "@chartemis/core";
 import type { BacktestData, LiveSession } from "@/lib/backtest/data";
 import { rangeLabel } from "@/lib/backtest/view";
 import type { WorkbenchData } from "@/lib/backtest/workbench";
@@ -100,3 +100,21 @@ export function labWorkbench(id: string): WorkbenchData | null {
     stopDistances: { [WORKBENCH_INSTRUMENT.symbol]: [0.0004, 0.0005, 0.0006, 0.0007, 0.0008] },
   };
 }
+
+/**
+ * N06 (#181): the March session's sample replay bookmark (`/lab/app-shell/backtest/mar/bookmark`), in
+ * the session's own zone (no chart zone set, so yours: London). Nothing is saved in the lab.
+ */
+export const LAB_BOOKMARK: BacktestBookmark = {
+  at: "2026-03-17T10:35",
+  zone: LAB_BACKTEST.timeZone,
+  symbol: "EURUSD",
+  timeframe: "M5",
+  chartUrl: "https://www.tradingview.com/chart/",
+  skipped: [
+    { at: "2026-03-17T08:10", note: "Asia low swept, but no displacement before 08:30" },
+    { at: "2026-03-17T09:45", note: "Second sweep into the 1.0720 pool; spread too wide" },
+  ],
+  next: "London sweep of the Asia low into 1.0720",
+  openTrade: { direction: "long", entry: 1.0688, plan: "exit at 1.0740 or 15:00" },
+};

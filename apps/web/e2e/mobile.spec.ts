@@ -28,6 +28,7 @@ const ROUTES = [
   "/lab/app-shell/day/close",
   "/lab/app-shell/day/close/no-trades",
   "/lab/app-shell/day/close/limits",
+  "/lab/app-shell/backtest/mar/bookmark",
 ] as const;
 
 test.use({ viewport: { width: 375, height: 812 } });
