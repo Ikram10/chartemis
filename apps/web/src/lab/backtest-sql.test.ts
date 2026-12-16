@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
-import { EXIT_REASONS, SESSION_PROBLEMS, sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
+import { BOOKMARK_LIMITS, BOOKMARK_PROBLEMS, EXIT_REASONS, SESSION_PROBLEMS, sessionProblems, type BacktestSessionPayload } from "@chartemis/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -173,5 +173,19 @@ describe("0034 (Q190, Q199, Q200)", () => {
   it("keeps 0031's stale-rates refusal for every new session trade", () => {
     expect(sql).toContain(`'${SESSION_PROBLEMS.ratesChanged.replace(/'/g, "''")}'`);
     expect(sql).toContain("    if not v_known then\n");
+  });
+});
+
+describe("0040 (replay bookmarks, N06)", () => {
+  const sql = readFileSync(path.join(MIGRATIONS, "0040_backtest_bookmarks.sql"), "utf8");
+  it("refuses each problem in core's words", () => {
+    for (const words of Object.values(BOOKMARK_PROBLEMS)) expect(sql).toContain(`'${words.replace(/'/g, "''")}'`);
+  });
+  it("keeps core's limits", () => {
+    expect(sql).toContain(`octet_length(body::text) <= ${BOOKMARK_LIMITS.bodyBytes}`);
+    expect(sql).toContain(`<= ${BOOKMARK_LIMITS.chartUrl}`);
+    expect(sql).toContain(`> ${BOOKMARK_LIMITS.skipped} then`);
+    expect(sql).toContain(`{1,${BOOKMARK_LIMITS.timeframe}}$'`);
+    for (const max of [BOOKMARK_LIMITS.skippedNote, BOOKMARK_LIMITS.next, BOOKMARK_LIMITS.plan]) expect(sql).toContain(`, ${max})`);
   });
 });

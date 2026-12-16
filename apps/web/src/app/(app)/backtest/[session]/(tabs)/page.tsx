@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { isValidTimeZone } from "@chartemis/core";
 import { notFound } from "next/navigation";
+import { BookmarkProvider, BookmarkWorkbench, LiveBookmarkStrip } from "@/components/backtest/bookmark-live";
 import { SessionGrading } from "@/components/backtest/session-grading";
 import { SessionPage } from "@/components/backtest/session-page";
-import { Workbench } from "@/components/backtest/workbench";
 import { saveQuickTrade, setSessionTradeRemoved, undoQuickTrade } from "@/lib/backtest/actions";
+import { saveBookmark } from "@/lib/backtest/bookmark-actions";
+import { loadBookmark } from "@/lib/backtest/bookmark-data";
 import { loadBacktest } from "@/lib/backtest/data";
 import { loadSessionGrading } from "@/lib/backtest/grading-actions";
 import { isUuid } from "@/lib/backtest/input";
@@ -30,19 +32,27 @@ export default async function SessionRoute({ params }: PageProps<"/backtest/[ses
   const view = sessionView(data, id);
   if (!view) notFound();
   const sid = view.session.id;
-  const workbench = view.session.archived ? null : await loadWorkbench(view.session, view.trades.map((t) => t.openedAt));
+  const [workbench, bookmark] = await Promise.all([
+    view.session.archived ? null : loadWorkbench(view.session, view.trades.map((t) => t.openedAt)),
+    loadBookmark(sid),
+  ]);
+  // The list's times, the row's and the bookmark's resume are as the chart shows them (0032).
+  const chartZone = view.session.chartZone && isValidTimeZone(view.session.chartZone) ? view.session.chartZone : data.timeZone;
   return (
     // V1.2 P1: Enter on the row, and "Grade #N", grade in a drawer over this page.
     <SessionGrading session={sid} load={loadSessionGrading} initialHideResults={await initialHideResults()}>
+    {/* N06: the replay bookmark (0040) above the entry row; Resume fills the row, never saves. */}
+    <BookmarkProvider session={sid} initial={bookmark} save={saveBookmark}>
     <SessionPage
       view={view}
       gradesRead={data.gradesRead}
       links={sessionLinks(sid)}
       remove={setSessionTradeRemoved}
-      // The list's times are as the chart shows them, like the row's (0032).
-      timeZone={view.session.chartZone && isValidTimeZone(view.session.chartZone) ? view.session.chartZone : data.timeZone}
-      workbench={workbench ? <Workbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} addInstrument={addInstrument} shots /> : null}
+      timeZone={chartZone}
+      bookmark={<LiveBookmarkStrip archived={view.session.archived} rowZone={workbench?.chartZone ?? workbench?.settings.timeZone ?? chartZone} instruments={(workbench?.instruments ?? []).map((i) => ({ symbol: i.symbol, label: i.label }))} />}
+      workbench={workbench ? <BookmarkWorkbench data={workbench} save={saveQuickTrade} undo={undoQuickTrade} gradeBase={`/backtest/${sid}/grade`} editHref={`/backtest/${sid}/edit?focus=rates`} addInstrument={addInstrument} shots /> : null}
     />
+    </BookmarkProvider>
     </SessionGrading>
   );
 }
