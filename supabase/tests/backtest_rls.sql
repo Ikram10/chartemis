@@ -1,4 +1,4 @@
--- Checks for migration 0027 (backtest sessions), with 0030–0032 and 0034. One DO block: it creates two throwaway users, runs
+-- Checks for migration 0027 (backtest sessions), with 0030–0032, 0034 and 0040 (replay bookmarks). One DO block: it creates two throwaway users, runs
 -- every check, then ALWAYS raises an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -23,6 +23,7 @@ declare
   s1 uuid := gen_random_uuid();
   s2 uuid := gen_random_uuid();
   s3 uuid := gen_random_uuid();
+  s4 uuid := gen_random_uuid();
   t1 uuid := gen_random_uuid();
   s_zone uuid := gen_random_uuid();
   t_live uuid := gen_random_uuid();
@@ -44,6 +45,7 @@ declare
   ok boolean;
   msg text;
   tc record;
+  bm jsonb;
 begin
   insert into auth.users (id, email) values
     (a, 'rls-check-a-' || a || '@example.invalid'),
@@ -608,6 +610,146 @@ begin
   if not ok then raise exception 'FAILED: a session note moved session'; end if;
   perform public.save_note(n1, jsonb_build_object('folder_id', f_bt, 'trade_id', null, 'backtest_session_id', s1, 'title', 'January', 'body', body), 1);
 
+  -- 0040 replay bookmarks: select only, one per session, a rev, each problem in core's words.
+  if not (select c.relrowsecurity from pg_class c join pg_namespace ns on ns.oid = c.relnamespace where ns.nspname = 'public' and c.relname = 'backtest_bookmarks') then
+    raise exception 'FAILED: backtest_bookmarks is missing or has RLS off';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'backtest_bookmarks' and (cmd <> 'SELECT' or roles <> '{authenticated}')) then
+    raise exception 'FAILED: backtest_bookmarks has a write policy, or a policy for another role';
+  end if;
+  if has_table_privilege('authenticated', 'public.backtest_bookmarks', 'insert') or has_table_privilege('authenticated', 'public.backtest_bookmarks', 'update')
+    or has_table_privilege('authenticated', 'public.backtest_bookmarks', 'delete') or has_table_privilege('anon', 'public.backtest_bookmarks', 'select') then
+    raise exception 'FAILED: backtest_bookmarks can be written, or read by anon';
+  end if;
+  if has_function_privilege('anon', 'public.save_session_bookmark(uuid, integer, jsonb)', 'execute')
+    or not has_function_privilege('authenticated', 'public.save_session_bookmark(uuid, integer, jsonb)', 'execute')
+    or has_function_privilege('authenticated', 'public.bookmark_wall_problem(text, text)', 'execute')
+    or has_function_privilege('authenticated', 'public.bookmark_line_ok(jsonb, integer)', 'execute')
+    or has_function_privilege('anon', 'public.bookmark_wall_problem(text, text)', 'execute')
+    or has_function_privilege('anon', 'public.bookmark_line_ok(jsonb, integer)', 'execute') then
+    raise exception 'FAILED: bookmark function grants';
+  end if;
+  if exists (select 1 from pg_proc pr join pg_namespace ns on ns.oid = pr.pronamespace
+             where ns.nspname = 'public' and pr.proname = 'save_session_bookmark' and (not pr.prosecdef or not ('search_path=""' = any (pr.proconfig) or 'search_path=' = any (pr.proconfig)))) then
+    raise exception 'FAILED: save_session_bookmark is not definer with an empty search_path';
+  end if;
+  bm := '{"at": "2026-03-17T10:35", "zone": "Europe/London", "symbol": "EURUSD", "timeframe": "M5", "chartUrl": "https://www.tradingview.com/chart/abc/",
+          "skipped": [{"at": "2026-03-17T09:10", "note": "Sweep with no displacement"}], "next": "Wait for the London sweep", "openTrade": null}';
+  v := public.save_session_bookmark(s1, 0, bm);
+  if v <> 1 or (select bb.body from public.backtest_bookmarks bb where bb.session_id = s1) <> bm then raise exception 'FAILED: first bookmark (rev %)', v; end if;
+  if (select rev from public.backtest_sessions where id = s1) <> 4 then raise exception 'FAILED: a bookmark save bumped the session''s rev'; end if;
+  v := public.save_session_bookmark(s1, 1, bm || '{"at": "2026-03-17T11:05", "openTrade": {"direction": "long", "entry": 1.0921, "plan": "Hold to the Asia high"}}');
+  if v <> 2 or (select bb.body ->> 'at' from public.backtest_bookmarks bb where bb.session_id = s1) <> '2026-03-17T11:05' then raise exception 'FAILED: bookmark update (rev %)', v; end if;
+  -- A stale rev, and a second "first" save, are refused.
+  for v in select unnest(array[0, 1, 3]) loop
+    ok := false;
+    begin
+      perform public.save_session_bookmark(s1, v, bm);
+    exception when serialization_failure then ok := true; end;
+    if not ok then raise exception 'FAILED: a stale bookmark rev % saved', v; end if;
+  end loop;
+  -- Each problem in core's words (BOOKMARK_PROBLEMS).
+  for tc in
+    select * from (values
+      ('no time', bm || '{"at": "17 Mar"}', 'Give the market date and time you stopped at.'),
+      ('31 Feb', bm || '{"at": "2026-02-31T10:00"}', 'Give the market date and time you stopped at.'),
+      ('25:00', bm || '{"at": "2026-03-17T25:00"}', 'Give the market date and time you stopped at.'),
+      ('skipped hour', bm || '{"at": "2026-03-29T01:30"}', 'That time falls in the hour skipped by a clock change. Pick another minute.'),
+      ('unknown zone', bm || '{"zone": "Mars/Base"}', 'The bookmark''s time zone isn''t one we know.'),
+      ('not an instrument', bm || '{"symbol": "XAUUSD"}', 'Pick one of this session''s instruments.'),
+      ('long timeframe', bm || '{"timeframe": "M5 chart"}', 'A timeframe is up to 8 letters or digits, such as M5 or H1.'),
+      ('http link', bm || '{"chartUrl": "http://www.tradingview.com/"}', 'A chart link must start with https:// and be a full web address.'),
+      ('javascript link', bm || '{"chartUrl": "javascript:alert(1)"}', 'A chart link must start with https:// and be a full web address.'),
+      ('user in link', bm || '{"chartUrl": "https://me:pw@evil.example/"}', 'A chart link must start with https:// and be a full web address.'),
+      ('long link', bm || jsonb_build_object('chartUrl', 'https://x.example/' || repeat('a', 490)), 'A chart link must start with https:// and be a full web address.'),
+      ('11 skipped', bm || jsonb_build_object('skipped', (select jsonb_agg(jsonb_build_object('at', '2026-03-17T09:10', 'note', 'x')) from generate_series(1, 11))), 'Up to 10 skipped setups.'),
+      ('skipped no time', bm || '{"skipped": [{"at": "9:10", "note": "x"}]}', 'Give each skipped setup a time (HH:MM).'),
+      ('skipped blank', bm || '{"skipped": [{"at": "2026-03-17T09:10", "note": ""}]}', 'Describe each skipped setup in one line of up to 140 characters.'),
+      ('skipped 141', bm || jsonb_build_object('skipped', jsonb_build_array(jsonb_build_object('at', '2026-03-17T09:10', 'note', repeat('é', 141)))), 'Describe each skipped setup in one line of up to 140 characters.'),
+      ('next two lines', bm || jsonb_build_object('next', E'a\nb'), 'Next focus is one line of up to 280 characters.'),
+      ('next U+2028', bm || jsonb_build_object('next', 'a' || chr(8232) || 'b'), 'Next focus is one line of up to 280 characters.'),
+      ('entry 0', bm || '{"openTrade": {"direction": "short", "entry": 0, "plan": "x"}}', 'Give the open trade''s entry as a price above 0.'),
+      ('plan 281', bm || jsonb_build_object('openTrade', jsonb_build_object('direction', 'short', 'entry', 1.2, 'plan', repeat('a', 281))), 'The open trade''s plan is one line of up to 280 characters.')
+    ) c(label, doc, want)
+  loop
+    msg := null;
+    begin
+      perform public.save_session_bookmark(s1, 2, tc.doc::jsonb);
+    exception when check_violation then msg := sqlerrm; end;
+    if msg is distinct from tc.want then raise exception 'FAILED: bookmark %: "%"', tc.label, msg; end if;
+  end loop;
+  -- 280 characters of é and 10 skipped setups fit.
+  v := public.save_session_bookmark(s1, 2, bm || jsonb_build_object('next', repeat('é', 280),
+    'skipped', (select jsonb_agg(jsonb_build_object('at', '2026-03-17T09:10', 'note', repeat('é', 140))) from generate_series(1, 10))));
+  if v <> 3 then raise exception 'FAILED: a bookmark at its limits (rev %)', v; end if;
+  -- A bad shape is a bad payload: an unknown key, a missing key, a wrong type, a bad side.
+  for tc in
+    select * from (values
+      ('extra key', bm || '{"x": 1}', ''),
+      ('missing key', bm - 'next', ''),
+      ('at a number', bm || '{"at": 1}', ''),
+      ('skipped an object', bm || '{"skipped": {}}', ''),
+      ('skipped item extra', bm || '{"skipped": [{"at": "2026-03-17T09:10", "note": "x", "y": 1}]}', ''),
+      ('side up', bm || '{"openTrade": {"direction": "up", "entry": 1, "plan": "x"}}', ''),
+      ('entry text', bm || '{"openTrade": {"direction": "long", "entry": "1", "plan": "x"}}', '')
+    ) c(label, doc, want)
+  loop
+    ok := false;
+    begin
+      perform public.save_session_bookmark(s1, 3, tc.doc::jsonb);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'FAILED: bookmark shape % saved', tc.label; end if;
+  end loop;
+  ok := false;
+  begin
+    perform public.save_session_bookmark(s1, -1, bm);
+  exception when invalid_parameter_value then ok := true; end;
+  if not ok then raise exception 'FAILED: a negative bookmark rev'; end if;
+  -- An archived instrument isn't offered, so it can't be bookmarked; a session that isn't yours is not found.
+  perform set_config('role', 'postgres', true);
+  update public.instruments set archived_at = now() where id = inst;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.save_session_bookmark(s1, 3, bm);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'Pick one of this session''s instruments.' then raise exception 'FAILED: an archived instrument bookmarked (%)', msg; end if;
+  perform set_config('role', 'postgres', true);
+  update public.instruments set archived_at = null where id = inst;
+  perform set_config('role', 'authenticated', true);
+  ok := false;
+  begin
+    perform public.save_session_bookmark(gen_random_uuid(), 0, bm);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: a bookmark on no session'; end if;
+  -- An archived session keeps its bookmark, read only.
+  v := public.set_backtest_session_archived(s1, true, 4);
+  msg := null;
+  begin
+    perform public.save_session_bookmark(s1, 3, bm);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This session is archived. Restore it to change it.' then raise exception 'FAILED: an archived session''s bookmark changed (%)', msg; end if;
+  v := public.set_backtest_session_archived(s1, false, v);
+  if (select rev from public.backtest_bookmarks where session_id = s1) <> 3 then raise exception 'FAILED: archiving moved the bookmark'; end if;
+  -- No direct writes.
+  ok := false;
+  begin
+    update public.backtest_bookmarks bb set body = bm where bb.session_id = s1;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: a bookmark was updated directly'; end if;
+  ok := false;
+  begin
+    insert into public.backtest_bookmarks values (s2, a, bm, 1, now());
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAILED: a bookmark was inserted directly'; end if;
+  -- A second session's bookmark, removed with its session.
+  perform public.save_backtest_session(s4, sess || jsonb_build_object('name', 'Bookmarked'), 0);
+  perform public.save_session_bookmark(s4, 0, bm);
+  perform set_config('role', 'postgres', true);
+  delete from public.backtest_sessions where id = s4;
+  if exists (select 1 from public.backtest_bookmarks where session_id = s4) then raise exception 'FAILED: a bookmark survived its session'; end if;
+  perform set_config('role', 'authenticated', true);
+
   -- User B sees none of A's sessions and can't touch them.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   select count(*) into n from public.backtest_sessions;
@@ -627,6 +769,13 @@ begin
     perform public.set_backtest_session_archived(s1, true, 4);
   exception when no_data_found then ok := true; end;
   if not ok then raise exception 'FAILED: B archived A''s session'; end if;
+  -- B sees and saves no bookmark of A's.
+  if exists (select 1 from public.backtest_bookmarks) then raise exception 'FAILED: user B can see A''s bookmark'; end if;
+  ok := false;
+  begin
+    perform public.save_session_bookmark(s1, 3, bm);
+  exception when no_data_found then ok := true; end;
+  if not ok then raise exception 'FAILED: B saved A''s bookmark'; end if;
   perform set_config('role', 'postgres', true);
   insert into public.instruments (id, user_id, symbol, label, asset_class, pip_size, pip_value_kind, pip_value_amount)
     values (gen_random_uuid(), b, 'EURUSD', 'EUR/USD', 'forex', 0.0001, 'fixed', 10);

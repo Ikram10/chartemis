@@ -358,6 +358,31 @@ export type Database = {
           },
         ]
       }
+      backtest_bookmarks: {
+        Row: {
+          body: Json
+          rev: number
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: Json
+          rev?: number
+          session_id: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          body?: Json
+          rev?: number
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       backtest_sessions: {
         Row: {
           account_id: string
@@ -2048,6 +2073,10 @@ export type Database = {
       }
       save_grading_draft: {
         Args: { p_body: Json; p_rev: number; p_trade: string }
+        Returns: number
+      }
+      save_session_bookmark: {
+        Args: { p_body: Json; p_rev: number; p_session: string }
         Returns: number
       }
       save_weekly_review: {
