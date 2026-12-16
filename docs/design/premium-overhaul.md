@@ -4,11 +4,25 @@
 
 Ikram's brief (16 Dec 2026): bring Chartemis up to the polish, clarity and authority of FTMO, Alpha Capital and the flagship journals, and fix R when an imported trade's stop was moved. FTMO, Alpha Capital and TradeZella are benchmarks for density and hierarchy only: no logos, icons, illustrations, copy or brand colours are copied (CLAUDE.md non-negotiable 5).
 
-How this was checked: `main` at `e74ae3f`, `next dev` on port 3003, every screen below opened in Midnight and Marble at 1440×900 (fixture month, `/lab/app-shell/*` twins, which render the same components as the signed-in pages), plus computed-style probes for control heights and hover colours. The signed-in app itself wasn't opened: this container has no staging login.
+How this was checked: `main` at `e74ae3f`, `next dev` on port 3003, every screen below opened in Midnight and Marble at 1440×900 (fixture month, `/lab/app-shell/*` twins, which render the same components as the signed-in pages), plus computed-style probes for control heights and hover colours. Then a **live click-through on production** (`chartemis-xi.vercel.app`, Ikram's signed-in Chrome, Marble, 16 Dec 12:22): Dashboard, Trades, a trade page, Today and Settings → Sessions, on his real 47 trades (100k Alpha Pro 10%).
 
 ---
 
 ## 1. What the click-through found
+
+### 1.0 Live production: what real data exposes (most urgent)
+
+| # | Finding | Evidence |
+|---|---|---|
+| L1 | **The headline R contradicts the money.** Net R **+135.23R** while net is **−$5,166.15 (−5.17%)**; trade win 11% yet profit factor 4.46 and expectancy +3.76R; avg win 43.57R. | Dashboard KPI row |
+| L2 | **One moved stop makes +157R.** 11 Dec USD/CAD long: entry 1.43465, file stop **1.43463** (0.2 pip under entry), trade risk **$4.50**, net +$707.22 → **+157.06R**, planned +440.50R. The stop was moved up to just under breakeven before the export, still on the loss side, so the parser took it as the initial stop (gap G1). It reads "Unconfirmed · from a closing row" on the trade page only. | `/trades/4e9b73e7…`, `ctrader.ts:350` |
+| L3 | **Moved-stop winners drop out of R, losers stay in.** 9 of 47 trades won money, but only 4 have R: the other 5 winners (27 Nov ×2, 17 Nov, 11 Nov, 5 Nov; +$11,000 together) had their stop moved to or past entry, so they imported with **No stop**. Losers stopped at their original stop keep R. Every R figure is biased toward losses (11% win rate "of 36 with R"). | Trades table |
+| L4 | **R axes break on a wide range.** `rAxis` steps by 1R or 2R only, so a 0–160R range draws about 80 tick labels: the Cumulative net R and Daily net R axes are a solid smear of text. | `components/charts/chart-theme.ts:35` |
+| L5 | **The account card hides the danger.** Balance $94,833.85 against a **$90,000 max loss floor** ($4,834 of room) and a daily floor of $88,610.94 that is lower than the max floor, so the daily line never binds. The card lists both floors at equal weight and never says which binds or how much room is left. | Dashboard "Your account today" |
+| L6 | KPI cards clip their text at 1463px: "of 36 with R" under the profit-factor beam and "−1.22R" in Avg win/loss run into the card edge. | Dashboard KPI row |
+| L7 | Discipline shows 0 / 100 bars and a score of 40 from **1 graded trade**, with no low-sample greying. | Dashboard Scores |
+| L8 | Today: the plan and the right column leave a 470px empty band at 1463px; yesterday's releases sit above Today in the calendar; date headings are smaller than event names. Loading states are blank white cards for 2–4 s on each page. | `/today`, `/settings/sessions` |
+| L9 | Trades table: money on No-stop trades is uncoloured (+$2,084.08 in ink) while R rows are coloured; "Rules kept" header over execution stars. | `/trades?view=table` |
 
 ### 1.1 Across the app (why it reads as an engineering v1)
 
@@ -94,6 +108,7 @@ Traced through `packages/core/src/trade/{r,stop,excursion}.ts`, `packages/core/s
 | G3 | **Unconfirmed stops aren't visible in aggregate.** No count, filter or bulk confirm, so a month of imports can carry inferred stops into expectancy unnoticed. | Trust in the headline R. |
 | G4 | After a stop is corrected on a **graded** trade, the page says "changed since graded" but offers no one-click re-grade. | Two R values (live and as-graded) diverge with no prompt. |
 | G5 | Undo of an import restores the stop but not its source (handoff "Left (minor)"). | A restored stop can read "Confirmed by you". |
+| G6 | **Survivorship in R.** A winner whose stop was moved to or past entry asks for the initial stop; left blank, it imports with No stop and leaves every R figure, while a loser stopped at its original stop keeps its R. | Live: 5 of 9 winners have no R, so R stats lean to losses (L3). |
 
 **R formatting.** `lib/format.ts` `formatR` is right (sign, U+2212 minus, 2 dp, half away from zero). But three other formatters exist: `signedR` in `components/reports/stat-parts.tsx:117` (duplicate), `fmtR` in `lib/review/week.ts:340` (no rounding: −0.004 prints "−0.00R", 0 prints "+0.00R"), and four hand-built `toFixed(2)}R` (planned R unsigned in Overview, bucket report and model page, but signed "+5.00R" on the trade page). Colour is applied per call site, and greyed figures drop it (A6).
 
@@ -139,8 +154,8 @@ Each PR branches from fresh `origin/main` as `claude/…`, runs on port 3003, an
 
 | PR | Branch | Scope | Migration | Reviews |
 |---|---|---|---|---|
-| **1. R formatting** | `claude/r-format` | `RValue` and `formatR` everywhere; remove `signedR` and `fmtR` (fixes "−0.00R" / "+0.00R"); planned R unsigned everywhere; greyed figures keep sign colour; the unconfirmed-stop ⚠ marker. Unit tests for every state. | none | rules-auditor, ui-reviewer |
-| **2. Moved stops** | `claude/moved-stop-r` | **G1:** the import preview flags a given stop as **likely moved** when its risk is under a share of your Risk per trade at entry (D4), and asks for the initial stop as it does for a moved one, prefilled with the file's stop and "Keep file stop". **G2:** "Set initial stop" on the trade page for an imported trade with no usable stop (the existing `set_trade_stop`, which needs no prior stop). **G3:** "N stops unconfirmed" on the Trades summary, a `stop=unconfirmed` filter and **Confirm all shown** (existing `confirm_trade_stops`, rev-checked). **G4:** after a correction on a graded trade, "Stop changed since graded · Re-grade" opens grading on that trade; the old snapshot stays until a new grade is saved. Core tests for the heuristic and the R before and after. | none (G5 deferred: an `undo_import` revision would be 0041, only on Ikram's go-ahead) | rules-auditor, server-code-reviewer, ux-reviewer |
+| **1. R formatting and axes** | `claude/r-format` | Fix `rAxis` (L4): nice 1, 2, 5, 10, 20, 50R steps, at most about six ticks. `RValue` and `formatR` everywhere; remove `signedR` and `fmtR` (fixes "−0.00R" / "+0.00R"); planned R unsigned everywhere; greyed figures keep sign colour; the unconfirmed-stop ⚠ marker. Unit tests for every state. | none | rules-auditor, ui-reviewer |
+| **2. Moved stops** | `claude/moved-stop-r` | **G1:** the import preview flags a given stop as **likely moved** when its risk is under a share of your Risk per trade at entry (D4; the live +157R trade risked $4.50 against about $950), and asks for the initial stop as it does for a moved one, prefilled with the file's stop and "Keep file stop". The same test runs on read for trades already in: a **Check stops** list on Trades ("N stops look moved") with Correct or Keep per trade, so the 11 Dec trade is fixed without a re-import. **G6:** Import's summary and the Trades header say how many winners have no R and why, with "Type initial stops" leading to them (Grade already asks; this makes the bias visible). **G2:** "Set initial stop" on the trade page for an imported trade with no usable stop (the existing `set_trade_stop`, which needs no prior stop). **G3:** "N stops unconfirmed" on the Trades summary, a `stop=unconfirmed` filter and **Confirm all shown** (existing `confirm_trade_stops`, rev-checked). **G4:** after a correction on a graded trade, "Stop changed since graded · Re-grade" opens grading on that trade; the old snapshot stays until a new grade is saved. Core tests for the heuristic and the R before and after. | none (G5 deferred: an `undo_import` revision would be 0041, only on Ikram's go-ahead) | rules-auditor, server-code-reviewer, ux-reviewer |
 
 ### Wave 2: the design system
 
@@ -154,7 +169,7 @@ Each PR branches from fresh `origin/main` as `claude/…`, runs on port 3003, an
 
 | PR | Branch | Scope | Reviews |
 |---|---|---|---|
-| **6. Your account today** | `claude/account-today` | Challenge card in three divided groups: **Target** (a profit-target ring, D5: progress in laurel, the balance and "$X to go" inside, "Reached" with the laurel mark), **Room** (daily and max loss as room left in money and R with a bar to each floor; the floor itself small beneath), **Days** (n of minimum). Stronger band headings. The Today strip: room as its one figure, the rest in quiet groups. | ui, ux, rules-auditor (room maths unchanged, shown differently) |
+| **6. Your account today** | `claude/account-today` | Lead with the **binding limit's room** (live: $4,834 to the $90,000 max loss floor, L5), and mark a floor that can't bind. Challenge card in three divided groups: **Target** (a profit-target ring, D5: progress in laurel, the balance and "$X to go" inside, "Reached" with the laurel mark), **Room** (daily and max loss as room left in money and R with a bar to each floor; the floor itself small beneath), **Days** (n of minimum). Stronger band headings. The Today strip: room as its one figure, the rest in quiet groups. | ui, ux, rules-auditor (room maths unchanged, shown differently) |
 | **7. Today** | `claude/today-calendar` | Event calendar: each day a dated block (weekday and date anchored left, today marked), events as rows with a fixed time column, restriction chips aligned; quieter footnotes. Today card sub-grouped (room · risk and trades left · rule to watch). Plan inputs on the new scale. | ui, ux |
 | **8. Sessions and Save** | `claude/settings-save` | Each session a card with its windows nested inside; sessions without windows read as "No entries" rows. **Explicit Save** (D3) for Risk, Sessions and News: edits stay local, the sticky bar shows **Unsaved changes · Discard · Save**, then Saving… and Saved ✓ with the time; a leave guard; Undo kept. Validation runs on Save and focuses the first problem. | ux, server-code-reviewer (store and actions) |
 | **9. Trades** | `claude/trades-net-queue` | One header across Day, Week and Table: **Net** as a 40px hero card (net R with net money, W / BE / L split, graded count, unconfirmed stops). "Rules kept" column renamed **Execution** (stars plus laurel or ✕). Queue (D6): the Grade rail restyled as list rows in the table's style (pair, side, date, net, a ⚠ for "Stop needed"), and a **To grade** view beside Day · Week · Table. | ui, ux |
@@ -167,7 +182,7 @@ Each PR branches from fresh `origin/main` as `claude/…`, runs on port 3003, an
 | **11. Copy pass** | `claude/copy-pass` | Every sentence in §1.9's class across the app: definitions into (i) tips, labels to 1–3 words, empty states to one line and one action. A copy table in this doc, before and after. | ux-reviewer, docs-sync-auditor |
 | **12. Lab twins and docs** | `claude/premium-docs` | Twins brought level with the live header (A7), `pnpm screens` refreshed, design-direction and the handoff updated. | docs-sync-auditor |
 
-Wave 1 can start now. Waves 2–3 depend on D1–D2; PR 6 on D5, PR 8 on D3, PR 9 on D6. `design/screens/` is a high-collision path (AGENTS.md §1): only PR 12 rewrites it in bulk; other PRs capture their own routes.
+Wave 1 can start now, and should: on live data the R figures are currently wrong (L1–L3). Waves 2–3 depend on D1–D2; PR 6 on D5, PR 8 on D3, PR 9 on D6. `design/screens/` is a high-collision path (AGENTS.md §1): only PR 12 rewrites it in bulk; other PRs capture their own routes.
 
 ---
 
@@ -178,7 +193,7 @@ Wave 1 can start now. Waves 2–3 depend on D1–D2; PR 6 on D5, PR 8 on D3, PR 
 | D1 | Give every card a 1px hairline edge (reverses design-direction §1 "elevation, not borders")? | **Yes**: the clearest single step to the FTMO / TradeZella crispness |
 | D2 | Desktop controls 28px with 13px text (inputs now 32, selects 36)? | **Yes**; phones stay 40px |
 | D3 | Risk, Sessions and News: replace autosave with an explicit Save (dirty, saving, saved, leave guard)? Models keep autosave. | **Yes** |
-| D4 | Flag an imported stop as "likely moved" when its risk is under **60%** of your Risk per trade at entry (a data check on your own setting, not a trading rule)? Or ask for every imported stop? | **60%, asked once per trade** |
+| D4 | Flag a stop as "likely moved" when its risk is under **60%** of your Risk per trade at entry (a data check on your own setting, not a trading rule), at import and on trades already in? Or ask for every imported stop? | **60%, asked once per trade** (catches the live $4.50-risk trade) |
 | D5 | A profit-target ring on the challenge card (laurel progress, no brass)? | **Yes** |
 | D6 | "Trade queue": restyle the Grade rail and add a To grade view on Trades? | **Yes, both** |
 | D7 | Low-sample figures keep their sign colour at 60% (now grey)? | **Yes** |
