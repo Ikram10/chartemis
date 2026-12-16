@@ -25,6 +25,13 @@ interface BookmarkState {
   readonly dismissMove: () => void;
 }
 
+type StoredBookmarkView = { readonly bookmark: BacktestBookmark | null; readonly rev: number; readonly savedAt: string | null; readonly failed?: boolean };
+
+/** Whether a server render brought a different stored bookmark than the one last taken from the server. */
+export function serverMoved(seen: StoredBookmarkView, next: StoredBookmarkView): boolean {
+  return next.rev !== seen.rev || next.savedAt !== seen.savedAt || !!next.failed !== !!seen.failed;
+}
+
 const Ctx = createContext<BookmarkState | null>(null);
 
 export function BookmarkProvider({
@@ -34,38 +41,43 @@ export function BookmarkProvider({
   children,
 }: {
   session: string;
-  initial: { readonly bookmark: BacktestBookmark | null; readonly rev: number; readonly savedAt: string | null; readonly failed?: boolean };
+  initial: StoredBookmarkView;
   save: (sessionId: unknown, rev: unknown, bookmark: unknown) => Promise<BookmarkResult>;
   children: ReactNode;
 }) {
   const router = useRouter();
   const [stored, setStored] = useState(initial);
-  // The rev the next save is based on, read at call time, so a second save never reuses a spent rev.
-  const rev = useRef(initial.rev);
+  // A refresh (after a conflict, or any server render) brings a newer stored bookmark: take it and its rev,
+  // so the strip shows it and the next save is based on it.
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen && serverMoved(seen, initial)) {
+    setSeen(initial);
+    setStored(initial);
+  }
+  // One save at a time, so a second save never reuses the rev the first one spends.
   const busy = useRef(false);
   const [resume, setResume] = useState<EntryRowResume | null>(null);
   const [moveOffer, setMoveOffer] = useState<BookmarkMoveOffer | null>(null);
 
   const saveBookmark = useCallback(
     async (b: BacktestBookmark) => {
-      if (initial.failed) return { ok: false as const, message: "Your bookmark couldn't be loaded, so nothing was saved. Reload the page, then try again." };
+      if (stored.failed) return { ok: false as const, message: "Your bookmark couldn't be loaded, so nothing was saved. Reload the page, then try again." };
       if (busy.current) return { ok: false as const, message: "The last bookmark save is still going. Try again in a moment." };
       busy.current = true;
       try {
-        const res = await save(session, rev.current, b);
+        const res = await save(session, stored.rev, b);
         if (!res.ok) {
           // Another tab or device saved first: fetch the page again so its bookmark shows.
           if (res.conflict) router.refresh();
           return { ok: false as const, message: res.message };
         }
-        rev.current = res.rev;
-        setStored({ bookmark: b, rev: res.rev, savedAt: res.savedAt });
+        setStored({ bookmark: b, rev: res.rev, savedAt: res.savedAt, failed: false });
         return { ok: true as const };
       } finally {
         busy.current = false;
       }
     },
-    [save, session, initial.failed, router],
+    [save, session, stored.failed, stored.rev, router],
   );
   const onResume = useCallback((row: { date: string; open: string; symbol: string | null }) => setResume((r) => ({ n: (r?.n ?? 0) + 1, date: row.date, open: row.open, symbol: row.symbol })), []);
   const onSaved = useCallback((saved: { readonly symbol: string; readonly closeAt: string }) => setMoveOffer({ at: saved.closeAt, symbol: saved.symbol }), []);
