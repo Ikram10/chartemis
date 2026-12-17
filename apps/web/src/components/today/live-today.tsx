@@ -1,6 +1,6 @@
 "use client";
 
-import { adoptEntry } from "./adopt-entry";
+import { adoptEntry, encodeDraft, restoreCloseDraft, restorePlanDraft } from "./adopt-entry";
 import type { LetterGrade } from "@chartemis/core";
 import { Check, Circle, Flag, RotateCcw } from "lucide-react";
 import type { Route } from "next";
@@ -126,9 +126,8 @@ export function LiveToday({
   useEffect(() => {
     if (tab !== "prepare" || closed) return;
     try {
-      const draft = window.localStorage.getItem(planDraftKey);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restored after hydration, as grading drafts are
-      if (draft !== null && draft !== savedPlan.current) setPlan(draft);
+      const draft = restorePlanDraft(window.localStorage.getItem(planDraftKey), savedPlan.current);
+      if (draft !== null) setPlan(draft);
     } catch {}
   }, [tab, closed, planDraftKey]);
 
@@ -138,7 +137,7 @@ export function LiveToday({
     const dirty = plan !== savedPlan.current;
     try {
       if (!dirty) window.localStorage.removeItem(planDraftKey);
-      else window.localStorage.setItem(planDraftKey, plan);
+      else window.localStorage.setItem(planDraftKey, encodeDraft(plan, savedPlan.current));
     } catch {}
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -150,23 +149,15 @@ export function LiveToday({
   useEffect(() => {
     if (tab !== "close" || closed) return;
     try {
-      const raw = window.localStorage.getItem(closeDraftKey);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<{
-        mood: number | null;
-        sleep: number | null;
-        confidence: number | null;
-        note: string;
-        tomorrow: string;
-      }>;
-      if (parsed && typeof parsed === "object") {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- restored after hydration, as grading drafts are
-        if (parsed.mood === null || typeof parsed.mood === "number") setMood(parsed.mood);
-        if (parsed.sleep === null || typeof parsed.sleep === "number") setSleep(parsed.sleep);
-        if (parsed.confidence === null || typeof parsed.confidence === "number") setConfidence(parsed.confidence);
-        if (typeof parsed.note === "string") setNote(parsed.note);
-        if (typeof parsed.tomorrow === "string") setTomorrow(parsed.tomorrow);
-      }
+      // Only the fields changed in the draft come back; the rest stay as last saved (N3: a remote save
+      // adopted while you were on Prepare is never undone by a stale Close draft).
+      const draft = restoreCloseDraft(window.localStorage.getItem(closeDraftKey), savedClose.current);
+      if (!draft) return;
+      setMood(draft.mood);
+      setSleep(draft.sleep);
+      setConfidence(draft.confidence);
+      setNote(draft.note);
+      setTomorrow(draft.tomorrow);
     } catch {}
   }, [tab, closed, closeDraftKey]);
 
@@ -177,7 +168,7 @@ export function LiveToday({
     const dirty = mood !== s.mood || sleep !== s.sleep || confidence !== s.confidence || note !== s.note || tomorrow !== s.tomorrow;
     try {
       if (!dirty) window.localStorage.removeItem(closeDraftKey);
-      else window.localStorage.setItem(closeDraftKey, JSON.stringify({ mood, sleep, confidence, note, tomorrow }));
+      else window.localStorage.setItem(closeDraftKey, encodeDraft({ mood, sleep, confidence, note, tomorrow }, s));
     } catch {}
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();

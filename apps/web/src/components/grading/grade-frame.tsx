@@ -107,7 +107,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
               // HH:MM only: a chip is a pointer to the trade, not its record (premium plan N1, 17 Dec 2026).
               const when = `${t.dateLabel}${t.openTime ? ` · ${t.openTime.slice(0, 5)}` : ""}`;
               return (
-                <li key={slug} className="shrink-0 snap-start max-sm:max-w-[80%] xl:shrink">
+                <li key={slug} className="relative shrink-0 snap-start max-sm:max-w-[80%] xl:shrink">
                   <Link
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
