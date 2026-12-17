@@ -11,7 +11,7 @@ export function LabCheckStops({ rows }: { rows: readonly MovedStopRow[] }) {
     <CheckStops
       rows={rows}
       checked={500}
-      hasRiskRule
+      unconfirmed={rows.length + 3}
       actions={{
         confirm: async () => (await wait(), { ok: true }),
         correct: async () => (await wait(), { ok: true, rev: 99 }),

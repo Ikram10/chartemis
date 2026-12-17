@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatR } from "@/lib/format";
 import { parsePrice } from "@/lib/grading/engine";
-import { correctionPreview, type MovedStopRow } from "@/lib/trades/moved-stop-rows";
+import { correctionPreview, type CorrectionPreview, type MovedStopRow } from "@/lib/trades/moved-stop-rows";
 import type { StopResult } from "@/lib/trades/stop-actions";
 import type { StopSource } from "@/lib/trades/trade-page";
 
@@ -25,24 +25,41 @@ export type StopActions = {
 /** What computeR needs to show a corrected stop's new R before it is saved (premium plan D4). */
 export type StopPreviewInput = Pick<MovedStopRow, "direction" | "entry" | "preview"> & { readonly r: number | null };
 
-/** One line under the stop field: the new R, or why there is none, and what a save recalculates. */
-export function StopPreviewLine({ id, input, value, graded }: { id: string; input: StopPreviewInput | undefined; value: string; graded: boolean }) {
-  if (!input) return graded ? <span id={id} className="type-label w-full text-muted-foreground">The saved grade stays as it was graded.</span> : null;
-  const p = value.trim() ? correctionPreview(input, parsePrice(value)) : null;
+/** The new R, or why there is none, and what a save recalculates: short lines under the stop field. */
+export function StopPreviewText({ id, r, preview: p, graded }: { id: string; r: number | null; preview: CorrectionPreview | null; graded: boolean }) {
   return (
-    <span id={id} aria-live="polite" className="type-label w-full text-muted-foreground">
-      {!p
-        ? "Type the stop to see the trade's R before you save."
-        : p.ok
-          ? `R ${input.r !== null ? formatR(input.r) : "none"} → ${formatR(p.r)}. Net is unchanged. The Dashboard, Reports and expectancy use the new R${graded ? "; the saved grade, and the model and rule figures built from it, keep the R as graded until you grade again" : ""}.`
-          : p.reason === "wrong-side"
+    <span id={id} aria-live="polite" className="type-label flex w-full flex-col gap-0.5 text-muted-foreground">
+      {!p ? (
+        <span>Type the stop to see the trade&apos;s R before you save.</span>
+      ) : p.ok ? (
+        <>
+          <span>
+            R {r !== null ? formatR(r) : "none"} → <span className="text-foreground">{formatR(p.r)}</span> · net unchanged. The Dashboard, Reports and expectancy use the new R.
+          </span>
+          {graded ? <span>Its grade, and the model, rule, mistake and rules-vs-results figures from it, keep the graded R until you grade again.</span> : null}
+        </>
+      ) : (
+        <span>
+          {p.reason === "wrong-side"
             ? "The stop must be on the loss side of the entry."
             : p.reason === "no-pip-value"
               ? "This instrument has no pip value in your account's currency, so its R can't be worked out."
               : "Type the stop as a price."}
+        </span>
+      )}
     </span>
   );
 }
+
+/** The trade page's version: works out the preview from the typed text. */
+export function StopPreviewLine({ id, input, value, graded }: { id: string; input: StopPreviewInput | undefined; value: string; graded: boolean }) {
+  if (!input) return graded ? <span id={id} className="type-label w-full text-muted-foreground">The saved grade stays as it was graded.</span> : null;
+  return <StopPreviewText id={id} r={input.r} preview={value.trim() ? correctionPreview(input, parsePrice(value)) : null} graded={graded} />;
+}
+
+/** Save stays off until a preview can work out the new R (or, with no preview, until something is typed). */
+export const canSaveStop = (input: StopPreviewInput | undefined, value: string): boolean =>
+  input ? correctionPreview(input, parsePrice(value)).ok : Boolean(value.trim());
 
 export const STOP_SOURCE_WORDS: Record<StopSource, string> = {
   typed: "Confirmed by you",
@@ -146,7 +163,7 @@ export function StopSourceLine({
               aria-describedby={[problem ? problemId : null, previewId].filter(Boolean).join(" ")}
               onChange={(e) => setValue(e.target.value)}
             />
-            <Button type="submit" size="sm" disabled={busy || !value.trim()}>
+            <Button type="submit" size="sm" disabled={busy || !canSaveStop(preview, value)}>
               Save stop
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => { setEditing(false); setProblem(null); }}>
@@ -242,7 +259,7 @@ export function SetInitialStop({
           The stop you opened with
         </label>
         <Input id={inputId} autoFocus inputMode="decimal" className="h-8 w-32 font-mono" placeholder="Initial stop" value={value} aria-describedby={previewId} onChange={(e) => setValue(e.target.value)} />
-        <Button type="submit" size="sm" disabled={busy || !value.trim()}>
+        <Button type="submit" size="sm" disabled={busy || !canSaveStop(preview, value)}>
           Save stop
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>

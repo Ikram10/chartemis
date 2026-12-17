@@ -73,3 +73,18 @@ describe("correctionPreview", () => {
     expect(correctionPreview(row!, null)).toEqual({ ok: false, reason: "unreadable" });
   });
 });
+
+describe("movedStopRows edge cases", () => {
+  it("a rule but no balance falls back to the instrument's step, not to a guess", () => {
+    const [row] = movedStopRows([trade({ balanceBefore: null })], prov(), ikram);
+    expect(row).toMatchObject({ basis: "step", check: { reason: "under-one-step" } });
+  });
+  it("a short whose stop sits just above entry is asked about", () => {
+    const short = trade({ direction: "Short", entry: 1.05212, stopField: 1.05221, rResult: { kind: "ok", r: 31.97, grossR: 32.78, costR: 0.42, risk: 36, stopPips: 0.9, netPnl: 1_165 } });
+    expect(movedStopRows([short], prov(), ikram)[0]).toMatchObject({ direction: "short", check: { reason: "small-risk" } });
+  });
+  it("no pip value: listed (the risk is known from the stored R) but the preview can't work out a new R", () => {
+    const [row] = movedStopRows([trade({ pipValuePerLot: null })], prov(), ikram);
+    expect(correctionPreview(row!, 1.43165)).toEqual({ ok: false, reason: "no-pip-value" });
+  });
+});

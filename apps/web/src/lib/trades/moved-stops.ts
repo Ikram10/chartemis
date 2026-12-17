@@ -4,6 +4,8 @@ import "server-only";
  * grading reads them (loadGradingData: live accounts only, never a backtest one), plus each trade's
  * import source, stop provenance and the cap its saved grade recorded.
  */
+import { requireUser } from "@/lib/auth/user";
+import { loadSelection } from "@/lib/accounts/data";
 import { loadGradingData } from "@/lib/grading/data";
 import { createClient } from "@/lib/supabase/server";
 import { movedStopRows, type MovedStopRow, type StopProvenance } from "./moved-stop-rows";
@@ -12,7 +14,8 @@ export interface MovedStops {
   readonly rows: readonly MovedStopRow[];
   /** How many trades were checked (grading's window: your newest 500 in the selection). */
   readonly checked: number;
-  readonly hasRiskRule: boolean;
+  /** Every unconfirmed imported stop in the selected accounts, moved-looking or not. */
+  readonly unconfirmed: number;
 }
 
 const capOf = (snapshot: unknown): number | null => {
@@ -21,11 +24,12 @@ const capOf = (snapshot: unknown): number | null => {
 };
 
 export async function loadMovedStops(): Promise<MovedStops> {
-  const data = await loadGradingData();
+  await requireUser("/trades/stops");
+  const [data, { selection }] = await Promise.all([loadGradingData(), loadSelection()]);
+  const unconfirmed = await countUnconfirmedStops(selection.accounts.map((a) => a.id));
   const trades = Object.values(data.trades);
   const ids = trades.map((t) => t.slug);
-  const hasRiskRule = data.risk.maxRiskPct !== null || data.risk.discretionRiskPct !== null || data.risk.drawdown !== null;
-  if (!ids.length) return { rows: [], checked: 0, hasRiskRule };
+  if (!ids.length) return { rows: [], checked: 0, unconfirmed };
   const supabase = await createClient();
   const [rows, reviews] = await Promise.all([
     supabase.from("trades").select("id, source, stop_source").in("id", ids),
@@ -36,7 +40,7 @@ export async function loadMovedStops(): Promise<MovedStops> {
   const provenance = new Map<string, StopProvenance>(
     (rows.data ?? []).map((r) => [r.id, { source: r.source, stopSource: r.stop_source, gradedCapPct: capOfTrade.get(r.id) ?? null }]),
   );
-  return { rows: movedStopRows(trades, provenance, data.risk), checked: ids.length, hasRiskRule };
+  return { rows: movedStopRows(trades, provenance, data.risk), checked: ids.length, unconfirmed };
 }
 
 /**
@@ -45,14 +49,19 @@ export async function loadMovedStops(): Promise<MovedStops> {
  */
 export async function countUnconfirmedStops(accountIds: readonly string[]): Promise<number> {
   if (!accountIds.length) return 0;
-  const supabase = await createClient();
-  const { count, error } = await supabase
+  try {
+    const supabase = await createClient();
+    const { count, error } = await supabase
     .from("trades")
     .select("id", { count: "exact", head: true })
     .in("account_id", accountIds)
     .is("archived_at", null)
     .eq("trade_type", "live")
     .neq("source", "manual")
-    .eq("stop_source", "inferred");
-  return error ? 0 : (count ?? 0);
+      .eq("stop_source", "inferred");
+    return error ? 0 : (count ?? 0);
+  } catch {
+    // A count is a hint: an unread one never takes a page down.
+    return 0;
+  }
 }

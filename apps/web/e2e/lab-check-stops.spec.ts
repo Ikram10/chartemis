@@ -7,8 +7,7 @@ test("lists the sample's moved stops and previews a correction's R before saving
   await page.goto("/lab/app-shell/trades/stops");
   await expect(page.getByRole("heading", { name: "2 stops look moved" })).toBeVisible();
   const first = page.getByRole("listitem").filter({ hasText: "11 Dec 2026" });
-  await expect(first).toContainText("under half of the smallest risk your settings allow today (0.50%)");
-  await expect(first).toContainText("+157.06R");
+  await expect(first).toContainText("Now +157.06R. It risked 0.005% of balance. Your smallest allowed risk is 0.50%, so a stop this tight was probably moved.");
   await first.getByRole("button", { name: "Correct" }).click();
   const input = first.getByLabel("The stop you opened with");
   await expect(input).toBeFocused();
@@ -18,12 +17,13 @@ test("lists the sample's moved stops and previews a correction's R before saving
   await expect(first).toContainText("The stop must be on the loss side of the entry.");
   await expect(save).toBeDisabled();
   await input.fill("1.43165");
-  await expect(first).toContainText("R +157.06R → +1.09R. Net is unchanged.");
+  await expect(first).toContainText("R +157.06R → +1.09R · net unchanged.");
   await save.click();
-  await expect(page.getByRole("status").filter({ hasText: "stop corrected" })).toBeVisible();
+  const doneRow = page.getByRole("listitem").filter({ hasText: "stop corrected" });
+  await expect(doneRow).toBeFocused();
   await expect(page.getByRole("heading", { name: "1 stop looks moved" })).toBeVisible();
   // Ungraded: no Re-grade link.
-  await expect(page.getByRole("link", { name: /Re-grade/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Grade again" })).toHaveCount(0);
 });
 
 test("a graded trade's correction says the grade keeps its R and offers Re-grade; Keep confirms the file's stop", async ({ page }) => {
@@ -31,13 +31,28 @@ test("a graded trade's correction says the grade keeps its R and offers Re-grade
   const graded = page.getByRole("listitem").filter({ hasText: "8 Dec 2026" });
   await graded.getByRole("button", { name: "Correct" }).click();
   await graded.getByLabel("The stop you opened with").fill("1.05512");
-  await expect(graded).toContainText("keep the R as graded until you re-grade");
+  await expect(graded).toContainText("keep the graded R until you grade again");
   await graded.getByLabel("The stop you opened with").press("Enter");
-  await expect(page.getByRole("link", { name: "Stop changed since graded · Re-grade" })).toHaveAttribute("href", "/grade/8-dec-eurusd");
+  await expect(page.getByRole("link", { name: "Grade again" })).toHaveAttribute("href", "/grade/8-dec-eurusd");
   const first = page.getByRole("listitem").filter({ hasText: "11 Dec 2026" });
-  await first.getByRole("button", { name: "Keep the file's stop" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "the file's stop is confirmed" })).toBeVisible();
+  await first.getByRole("button", { name: "Confirm stop" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "stop confirmed" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "No stops look moved" })).toBeVisible();
+});
+
+test("Cancel and Esc return focus to Correct and clear the typed stop", async ({ page }) => {
+  await page.goto("/lab/app-shell/trades/stops");
+  const first = page.getByRole("listitem").filter({ hasText: "11 Dec 2026" });
+  const correct = first.getByRole("button", { name: "Correct" });
+  await correct.click();
+  await first.getByLabel("The stop you opened with").fill("1.43");
+  await page.keyboard.press("Escape");
+  await expect(correct).toBeFocused();
+  await correct.press("Enter");
+  await expect(first.getByLabel("The stop you opened with")).toHaveValue("");
+  await first.getByRole("button", { name: "Cancel" }).click();
+  await expect(correct).toBeFocused();
+  await expect(page.getByText("3 other imported stops are unconfirmed")).toBeVisible();
 });
 
 for (const theme of ["midnight", "marble"] as const) {
