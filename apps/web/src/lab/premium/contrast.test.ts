@@ -13,6 +13,11 @@ for (const theme of ["midnight", "marble"]) {
         .filter(([, selector]) => (theme === "marble" || !selector!.includes("marble")) &&
           (variant === "c" || !selector!.includes("premium=c")))
         .flatMap(([, , body]) => Array.from(body!.matchAll(/--ct-([\w-]+):\s*(#[a-f0-9]{6})/gi), ([, key, hex]) => [key, parseHex(hex!)])));
+      if (theme === "marble") {
+        it("uses moonlight for the focus ring", () => {
+          expect(palette.ring).toEqual(palette.moonlight);
+        });
+      }
       for (const ground of ["background", "surface", "raised"]) {
         it(`keeps text and essential graphics legible on ${ground}`, () => {
           for (const ink of ["foreground", "muted", "laurel", "terracotta", "moonlight", "ring", "brass"]) {

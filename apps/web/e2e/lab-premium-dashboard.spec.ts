@@ -94,3 +94,42 @@ for (const [width, height] of [[375, 812], [1920, 1080], [2560, 1440]] as const)
     }
   });
 }
+
+test.describe("phone touch targets", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+  for (const variant of ["b", "c"]) {
+    for (const theme of ["midnight", "marble"]) {
+      test(`${variant} in ${theme}`, async ({ page }) => {
+        await page.addInitScript(t => localStorage.setItem("theme", t), theme);
+        await page.goto("/lab/premium/dashboard?variant=" + variant);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.locator(".recharts-area-curve").first()).toBeVisible();
+
+        const checkTargets = async (selector: string) => {
+          const targets = page.locator(selector).filter({ visible: true });
+          await expect(targets.first()).toBeVisible();
+          const undersized = await targets.evaluateAll(elements => elements
+            .filter(el => {
+              const { width, height } = el.getBoundingClientRect();
+              return width < 40 || height < 40;
+            })
+            .map(el => el.getAttribute("aria-label") || el.textContent));
+          expect(undersized, selector).toEqual([]);
+        };
+
+        if (variant === "b") await checkTargets("main a.bg-primary");
+        await page.getByRole("button", { name: "Open the menu" }).tap();
+        const menu = page.getByRole("dialog", { name: "Menu" });
+        await expect(menu.getByRole("link", { name: "Add trade" })).toBeFocused();
+        await checkTargets('[role="dialog"] nav a');
+        await page.keyboard.press("Escape");
+
+        const view = page.getByRole("button", { name: /^View · Nov/ });
+        await view.tap();
+        await expect(view).toHaveAttribute("aria-expanded", "true");
+        await checkTargets(".header-toolbar button");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+    }
+  }
+});

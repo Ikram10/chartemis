@@ -36,10 +36,19 @@
 [data-premium].premium-root[data-premium=b] {font-size:13px}
 [data-premium].premium-root[data-premium=b] .type-body {font-size:13px}
 [data-premium].premium-root[data-premium=b] :is(nav a, .header-toolbar button, main a.bg-primary) {
-  min-height:28px;
+  min-height:44px;
   font-size:13px;
 }
-[data-premium].premium-root[data-premium=b] :is(nav a, .header-toolbar button, main a.bg-primary) {height:28px}
+@media (width < 640px) {
+  [data-premium].premium-root .header-toolbar {row-gap:6px}
+  [data-premium].premium-root .header-toolbar button {min-width:40px}
+}
+@media (min-width:640px) {
+  [data-premium].premium-root[data-premium=b] :is(nav a, .header-toolbar button, main a.bg-primary) {
+    height:28px;
+    min-height:28px;
+  }
+}
 [data-premium].premium-root .card-surface {box-shadow:var(--depth); border:1px solid var(--edge)}
 [data-premium].premium-root :is(a,button,input,[tabindex]):focus-visible {outline:2px solid var(--ct-ring);outline-offset:2px}
 [data-premium].premium-root :is(nav a:not([aria-current]),tbody tr):hover {background:var(--hover)}
@@ -74,7 +83,7 @@
   --ct-primary:#0F1626;
   --ct-primary-foreground:#FFFFFF;
   --ct-brass:#89631F;
-  --ct-ring:#2F58B8;
+  --ct-ring:#365EB5;
   --ct-laurel:#087653;
   --ct-terracotta:#B33E37;
   --ct-crimson:#A52050;
@@ -93,7 +102,10 @@
   & .type-card-title {font-size:16px;line-height:24px}
   & .type-kpi {font-size:30px;line-height:36px}
   & h1 {font-size:26px;line-height:34px}
-  & .header-toolbar button {min-height:34px;font-size:13px}
+  & .header-toolbar button {min-height:44px;font-size:13px}
+  @media (min-width:640px) {
+    & .header-toolbar button {min-height:34px}
+  }
   & header.sticky {height:64px}
   & nav[aria-label=Main] {width:248px}
   & nav[aria-label=Main]:has(.sr-only:is(span.truncate)) {width:68px}
