@@ -1331,4 +1331,24 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Mobile floor for multi-market onboarding and contract verification.",
     width: 375,
   },
+  {
+    path: "/lab/premium/dashboard?variant=a" as Route,
+    title: "Premium Dashboard · Current",
+    description: "Fixture month comparison in Midnight and Marble.",
+  },
+  {
+    path: "/lab/premium/dashboard?variant=b" as Route,
+    title: "Premium Dashboard · Compact",
+    description: "Fixture month comparison in Midnight and Marble.",
+  },
+  {
+    path: "/lab/premium/dashboard?variant=c" as Route,
+    title: "Premium Dashboard · Revised",
+    description: "Fixture month comparison in Midnight and Marble.",
+  },
+  {
+    path: "/lab/premium/dashboard?variant=c&marble=brass" as Route,
+    title: "Premium Dashboard · Revised brass",
+    description: "Fixture month comparison in Midnight and Marble.",
+  },
 ];
