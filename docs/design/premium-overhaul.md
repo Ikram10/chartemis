@@ -1,5 +1,7 @@
 # Premium overhaul and the moved-stop R fix: plan
 
+> The [decisions record](premium-overhaul-decisions.md) takes precedence throughout this plan. Marble uses ink for primary actions and moonlight for focus. The brass alternative in section A is for Variant C comparison only.
+
 ## Benchmark revision · 17 December 2026
 
 **Proposal for Ikram.** This section controls visual implementation wherever the original plan below differs, including §§3–7 and old PR ownership. The original text from Claude’s 464d9fc1 is retained for decision history. Keep §7’s corrected Wave 1 sequence. D1 uses selective edges, D2 and D8 use the scale below, D6 keeps the queue, D10 keeps the 300ms delay. D3 explicit Save remains a separate behaviour decision. Keep existing autosave until approved. D4, D5, D7 and D9 remain proposals. Preserve grey figures under ten trades with counts pending a rule change.
