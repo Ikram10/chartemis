@@ -119,6 +119,8 @@ export function LiveToday({
   });
   const planDraftKey = `chartemis.plan-draft.${day}`;
   const closeDraftKey = `chartemis.close-draft.${day}`;
+  // Bumped when a newer saved entry is adopted, so the draft effects re-check what is still unsaved.
+  const [savedVersion, setSavedVersion] = useState(0);
 
   // Prepare draft: restore after hydration only on Prepare when not closed.
   useEffect(() => {
@@ -142,7 +144,7 @@ export function LiveToday({
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [tab, closed, plan, planDraftKey]);
+  }, [tab, closed, plan, planDraftKey, savedVersion]);
 
   // Close draft: restore after hydration only on Close when not closed.
   useEffect(() => {
@@ -181,7 +183,7 @@ export function LiveToday({
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [tab, closed, mood, sleep, confidence, note, tomorrow, closeDraftKey]);
+  }, [tab, closed, mood, sleep, confidence, note, tomorrow, closeDraftKey, savedVersion]);
 
   const [status, setStatus] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -206,6 +208,7 @@ export function LiveToday({
     setTomorrow(merged.tomorrow);
     savedPlan.current = next.plan;
     savedClose.current = { mood: next.mood, sleep: next.sleep, confidence: next.confidence, note: next.note, tomorrow: next.tomorrow };
+    setSavedVersion((v) => v + 1);
     setConflict(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when a newer saved entry arrives; reads the fields as typed then
   }, [entry]);
@@ -274,6 +277,7 @@ export function LiveToday({
     setBusy(false);
     if (res.ok) {
       markSaved();
+      seenRev.current = res.rev;
       setRev(res.rev);
       setStatus("Saved.");
       setConflict(false);
@@ -299,11 +303,13 @@ export function LiveToday({
       }
       markSaved();
       current = saved.rev;
+      seenRev.current = saved.rev;
       setRev(saved.rev);
     }
     const res = await actions.setClosed(day, to, current);
     setBusy(false);
     if (res.ok) {
+      seenRev.current = res.rev;
       setRev(res.rev);
       setStatus(to ? "Day closed." : "Day reopened.");
       if (to && prepared && summary.ungraded === 0) setSwept((n) => n + 1);
