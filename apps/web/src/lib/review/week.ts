@@ -19,6 +19,7 @@ import {
   type GradeSnapshot,
   type LetterGrade,
 } from "@chartemis/core";
+import { formatR } from "@/lib/format";
 import { resultIn, sectionIn, type GradedItem } from "@/lib/grading/figures";
 import { letterOfSnapshot } from "@/lib/grading/view";
 import type { RepAmount } from "@/lib/reports/figures";
@@ -337,7 +338,8 @@ export function weekLabels(monday: string): { label: string; rangeLabel: string 
   return { label: `Week of ${a.getUTCDate()} ${am}`, rangeLabel: range };
 }
 
-const fmtR = (r: number) => `${r < 0 ? "−" : "+"}${Math.abs(r).toFixed(2)}R`;
+// One R formatter (premium plan PR 1): rounds half away from zero, and a figure that rounds to zero has no sign.
+const fmtR = (r: number) => formatR(r);
 
 /**
  * The rule to suggest watching: the one that cost you most this week (rule cost below −0.005R, so

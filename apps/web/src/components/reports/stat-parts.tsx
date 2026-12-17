@@ -10,7 +10,7 @@ import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
 import type { Currency } from "@/lib/accounts/model";
 import { unitIn, useViewMode, type ViewMode } from "@/lib/view-mode";
-import { roundTo, shownSign } from "@/lib/format";
+import { formatR, roundTo, shownSign } from "@/lib/format";
 import { useReportsBase, useROnly } from "./reports-context";
 
 const TONES = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
@@ -114,10 +114,8 @@ export const signedPct = (v: number | null) => {
   return `${shown > 0 ? "+" : shown < 0 ? "−" : ""}${Math.abs(shown).toFixed(1)}%`;
 };
 export const ratio = (v: number | null) => (v === null ? "—" : roundTo(v, 2).toFixed(2));
-export const signedR = (v: number) => {
-  const shown = roundTo(v, 2);
-  return `${shown > 0 ? "+" : shown < 0 ? "−" : ""}${Math.abs(shown).toFixed(2)}R`;
-};
+/** Same as `formatR` (one R formatter, premium plan PR 1); kept as a name for the report call sites. */
+export const signedR = (v: number) => formatR(v);
 export function duration(minutes: number | null): string {
   if (minutes === null) return "—";
   const m = Math.round(minutes);

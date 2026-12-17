@@ -164,6 +164,8 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   const h = f.health;
   const healthGreyed = isSmallSample(h.withR);
   const d = f.discipline;
+  // L7: a Discipline score from a handful of graded trades is greyed with its count, as Health is (D7, 17 Dec 2026).
+  const disciplineGreyed = d.score !== null && isSmallSample(d.graded);
   const recentShownMode = shown === "pips" ? grossStepsLabel(step) : "Net";
 
   return (
@@ -195,7 +197,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           </TabsList>
           <TabsContent value="discipline" className="flex flex-col items-center gap-4">
             {d.axes ? (
-              <SectionBars title="Discipline score by section" axes={d.axes} />
+              <SectionBars title="Discipline score by section" axes={d.axes} greyed={disciplineGreyed} />
             ) : (
               <p className="type-label self-start text-muted-foreground">
                 {d.graded
@@ -208,9 +210,10 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
             <div className="flex w-full items-end justify-between gap-6">
               <div className="flex flex-col gap-1">
                 <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
-                <p className={cn("type-kpi tabular-nums", d.score === null && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
+                <p className={cn("type-kpi tabular-nums", (d.score === null || disciplineGreyed) && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
                 <p className="type-label whitespace-nowrap text-muted-foreground">
                   {d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}
+                  {disciplineGreyed ? " · under 10, so it's greyed" : ""}
                 </p>
               </div>
               <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />

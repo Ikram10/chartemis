@@ -88,7 +88,7 @@ export function Fig({ label, children, muted, tip, sub }: { label: string; child
 }
 
 const RANGE_TIP = "If you kept trading these rules, the true figure is likely in this range (95%). Shown from 10 trades with R.";
-const rangeR = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}${Math.abs(x).toFixed(2)}R`;
+const rangeR = (x: number) => formatR(x);
 
 export function FigureRow({ f }: { f: BtFigures }) {
   const small = isSmallSample(f.trades);

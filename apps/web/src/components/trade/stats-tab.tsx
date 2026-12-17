@@ -10,7 +10,7 @@ import { ResultBadge, resultOf } from "@/components/result-badge";
 import { RValue } from "@/components/r-value";
 import { StarRating } from "@/components/star-rating";
 import { FixtureTagChip as TagChip } from "@/lab/fixture-tag-chip";
-import { formatR, roundTo, sideLabel } from "@/lib/format";
+import { formatPlannedR, roundTo, sideLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { unitFor, useLots, useViewMode } from "@/lib/view-mode";
 import { slugOfModel } from "@/lab/models-data";
@@ -216,7 +216,7 @@ export function StatsTab({ trade, excursion }: { trade: TradePageData; excursion
         <LevelField label="Stop loss" price={trade.stopField} lots={lots(trade.lots)} flag={stopFlag} />
         <dl className="flex flex-col">
           <Row label="Trade risk">{risk === null ? <span className="text-muted-foreground">No stop</span> : money(-risk)}</Row>
-          <Row label="Planned R">{trade.plannedR === null ? <span className="text-muted-foreground">No stop</span> : formatR(trade.plannedR)}</Row>
+          <Row label="Planned R">{trade.plannedR === null ? <span className="text-muted-foreground">No stop</span> : formatPlannedR(trade.plannedR)}</Row>
           <Row label="Realized R (net)">
             <RValue value={trade.rResult} />
           </Row>

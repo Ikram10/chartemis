@@ -171,6 +171,8 @@ export interface SectionBarsProps {
   /** Names the list for assistive technology. */
   readonly title: string;
   readonly className?: string;
+  /** Under 10 graded trades: bars and figures turn muted, as other low-sample figures do (D7). */
+  readonly greyed?: boolean;
 }
 
 /**
@@ -179,7 +181,7 @@ export interface SectionBarsProps {
  * Bars read faster than a polygon when every section sits near 100. A section with no data
  * shows "—" and no bar, never 0.
  */
-export function SectionBars({ axes, title, className }: SectionBarsProps) {
+export function SectionBars({ axes, title, className, greyed = false }: SectionBarsProps) {
   return (
     <ul aria-label={title} className={cn("flex w-full flex-col gap-2.5", className)}>
       {axes.map((axis) => {
@@ -190,9 +192,9 @@ export function SectionBars({ axes, title, className }: SectionBarsProps) {
               {axis.name}
             </span>
             <span aria-hidden className="relative h-2 rounded-[3px] bg-muted-foreground/15">
-              {value === null ? null : <span className="absolute inset-y-0 left-0 rounded-[3px] bg-moonlight" style={{ width: `${value}%` }} />}
+              {value === null ? null : <span className={cn("absolute inset-y-0 left-0 rounded-[3px]", greyed ? "bg-muted-foreground/50" : "bg-moonlight")} style={{ width: `${value}%` }} />}
             </span>
-            <span className={cn("type-label text-right font-semibold tabular-nums", value === null ? "text-muted-foreground" : "text-foreground")}>
+            <span className={cn("type-label text-right font-semibold tabular-nums", value === null || greyed ? "text-muted-foreground" : "text-foreground")}>
               <span className="sr-only">: </span>
               {value === null ? "—" : value}
             </span>

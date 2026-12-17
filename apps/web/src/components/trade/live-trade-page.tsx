@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
-import { formatR, pairLabel, rangeLabel, roundTo, sideLabel } from "@/lib/format";
+import { formatPlannedR, formatR, pairLabel, rangeLabel, roundTo, sideLabel } from "@/lib/format";
 import type { SaveExcursionResult } from "@/lib/trades/actions";
 import { noStopReason } from "@/lib/trades/mapping";
 import type { LiveTrade, NoRunning } from "@/lib/trades/trade-page";
@@ -267,7 +267,7 @@ export function LiveTradeBody({
                   ? { label: "Realised R", text: formatR(trade.r!), tone: resultTone }
                   : null
           }
-          planned={trade.plannedR === null ? null : formatR(trade.plannedR)}
+          planned={trade.plannedR === null ? null : formatPlannedR(trade.plannedR)}
           held={missed ? null : trade.held}
           note={missed ? `Not taken. Planned entry ${price(trade.entry)}.` : !hasR ? noRReason(trade) : null}
           rating={missed ? null : trade.grade?.view ? (
@@ -394,7 +394,7 @@ export function LiveTradeBody({
                     {trade.plannedR === null ? (
                       <span className="text-muted-foreground">{trade.rStatus === "no-pip-value" || hasR || missed ? "No target" : "No usable stop"}</span>
                     ) : (
-                      formatR(trade.plannedR)
+                      formatPlannedR(trade.plannedR)
                     )}
                   </Row>
                 </dl>
