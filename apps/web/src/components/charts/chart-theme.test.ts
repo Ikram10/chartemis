@@ -22,5 +22,22 @@ describe("rAxis", () => {
 
   it("handles an empty or all-zero series", () => {
     expect(rAxis([])).toEqual({ domain: [0, 0], ticks: [0] });
+    expect(rAxis([0, 0])).toEqual({ domain: [0, 0], ticks: [0] });
+  });
+
+  it("keeps a wide R range to a handful of gridlines (L4: live 0–160R drew about 80 labels)", () => {
+    expect(rAxis([0, 157.06])).toEqual({ domain: [0, 200], ticks: [0, 50, 100, 150, 200] });
+    expect(rAxis([-3.2, 135.23])).toEqual({ domain: [-50, 150], ticks: [-50, 0, 50, 100, 150] });
+    expect(rAxis([-12, 18]).ticks).toEqual([-20, -10, 0, 10, 20]);
+    for (const hi of [5, 9.9, 13, 27, 61, 140, 480, 1234]) {
+      const { ticks } = rAxis([-0.4, hi]);
+      expect(ticks.length, `0–${hi}R`).toBeLessThanOrEqual(7);
+      expect(ticks).toContain(0);
+      expect(ticks.every((t) => Number.isInteger(t)), `whole R at ${hi}`).toBe(true);
+    }
+  });
+
+  it("keeps 2R steps up to a 10R range, so the fixture month's axes don't move", () => {
+    expect(rAxis([-2.1, 7.9]).ticks).toEqual([-4, -2, 0, 2, 4, 6, 8]);
   });
 });

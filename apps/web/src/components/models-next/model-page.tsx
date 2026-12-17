@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { RulesEditor } from "./rules-editor";
 import { LIVE_MODEL_TABS, NEXT_MODEL_TAB_LABEL, NEXT_MODEL_TABS, type NextModelTab } from "./tabs";
 import { NextModelIcon, passMarkLabel, plural } from "./shared";
-import { roundTo } from "@/lib/format";
+import { formatPlannedR, roundTo } from "@/lib/format";
 import { useFigures, useModels, useModelsBackend, type ModelEntry, type SaveStatus } from "./store";
 
 
@@ -320,7 +320,7 @@ function Missed({ entry }: { entry: ModelEntry }) {
               <td className="py-2 text-right font-mono tabular-nums">{priceText(trade.entry)}</td>
               <td className="py-2 text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.stop)}</td>
               <td className="py-2 text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.target)}</td>
-              <td className="py-2 text-right tabular-nums text-muted-foreground">{trade.plannedR === null ? "—" : `${roundTo(trade.plannedR, 2).toFixed(2)}R`}</td>
+              <td className="py-2 text-right tabular-nums text-muted-foreground">{trade.plannedR === null ? "—" : formatPlannedR(trade.plannedR)}</td>
             </tr>
           ))}
         </tbody>

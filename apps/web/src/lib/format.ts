@@ -26,6 +26,15 @@ export function formatR(r: number, digits = 2): string {
   return `${sign}${Math.abs(rounded).toFixed(digits)}R`;
 }
 
+/**
+ * A planned (target) R: never signed, since it is a plan, not a result: "2.00R". A negative
+ * value (a target on the loss side) keeps its minus so it is never hidden.
+ */
+export function formatPlannedR(r: number, digits = 2): string {
+  const rounded = roundTo(r, digits);
+  return `${rounded < 0 ? MINUS : ""}${Math.abs(rounded).toFixed(digits)}R`;
+}
+
 /** "58%". */
 export function formatPercent(value: number, digits = 0): string {
   return `${roundTo(value, digits).toFixed(digits)}%`;

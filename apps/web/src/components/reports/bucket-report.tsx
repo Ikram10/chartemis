@@ -12,7 +12,7 @@ import { TagChip } from "@/components/tag-chip";
 import { buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { shownSign } from "@/lib/format";
+import { formatPlannedR, shownSign } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { MASK, unitIn, useLots, useViewMode } from "@/lib/view-mode";
 import type { BucketSection, PsychologyView, RepBucket, RepResultSide, RiskView, WinsLossesView } from "@/lib/reports/buckets";
@@ -441,7 +441,7 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
           <span className="text-muted-foreground">—</span>
         ) : (
           <span className="tabular-nums">
-            {s.avgPlannedR.toFixed(2)}R<span className="type-label ml-1 text-muted-foreground">of {s.plannedRTrades}</span>
+            {formatPlannedR(s.avgPlannedR)}<span className="type-label ml-1 text-muted-foreground">of {s.plannedRTrades}</span>
           </span>
         ),
     },

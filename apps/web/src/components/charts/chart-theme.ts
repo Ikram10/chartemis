@@ -30,10 +30,24 @@ export const chartTheme = {
 
 /**
  * Y axis for an R series: always includes zero, ends on whole gridlines, and keeps every grid
- * step the same size (1R, or 2R once the range is wider than 4R).
+ * step the same size: 1R up to a 4R range, then the smallest of 2, 5, 10, 20, 50, 100R… that
+ * keeps the axis to about six steps, so a 0–160R range reads 0, 50, 100, 150, 200 rather than
+ * eighty labels (premium plan L4, 17 Dec 2026).
  */
 export function rAxis(values: readonly number[]): { domain: [number, number]; ticks: number[] } {
-  return evenAxis(values, (span) => (span > 4 ? 2 : 1));
+  return evenAxis(values, rStep);
+}
+
+/** The R grid step for a range: whole R only; past 4R at most five steps of span, so six or seven gridlines once snapped. */
+export function rStep(span: number): number {
+  if (!(span > 4)) return 1;
+  for (let power = 1; ; power *= 10) {
+    for (const m of [2, 5, 10]) {
+      // A step counts the span it covers once both ends snap outward, so test the snapped span.
+      const step = m * power;
+      if (span / step <= 5 + 1e-9) return step;
+    }
+  }
 }
 
 /**

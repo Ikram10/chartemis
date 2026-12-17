@@ -6,6 +6,7 @@ import { isSmallSample } from "@/components/sample-size";
 import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
 import { DailyRBars, type DailyPoint } from "@/components/charts/series-charts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatPlannedR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/info-tip";
 import { usePageSize } from "@/components/steps-context";
@@ -310,7 +311,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
         </StatGroup>
         <StatGroup title="Risk">
           <Row label="Average planned R" note={`(target ÷ stop, before costs; ${s.plannedRTrades} trades with a stop)`}>
-            <PlainText>{s.avgPlannedR === null ? "—" : `${s.avgPlannedR.toFixed(2)}R`}</PlainText>
+            <PlainText>{s.avgPlannedR === null ? "—" : formatPlannedR(s.avgPlannedR)}</PlainText>
           </Row>
           {dd ? (
             <>
