@@ -92,6 +92,8 @@ export interface LiveTrade {
   readonly fills: readonly LiveFill[];
   /** Money per pip per lot at entry, when known. */
   readonly pipValuePerLot: number | null;
+  /** The instrument's pip value at the entry rate (never implied from the result): the figure a stop correction saves R on. */
+  readonly entryPipValuePerLot: number | null;
   /** A live trade's ECB conversion (Q115 reopened, 0039): 1 `from` = `rate` in the account's currency, on `date`. */
   readonly fx: { readonly from: string; readonly rate: number; readonly date: string } | null;
   /** Decimals the instrument's prices are quoted to. */
@@ -218,7 +220,10 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
   const instrument = saved.instruments.find((i) => i.id === row.instrument_id) ?? null;
   // The pip value the stored gross implies, when there are pips; else the instrument's at entry.
   const implied = row.gross !== null && row.pips && row.lots ? row.gross / (row.pips * row.lots) : null;
-  const pipValuePerLot = implied ?? (instrument ? pipValueFor(instrument, account.currency, row.entry, !sessionRow.error && sessionRow.data ? ratesOf(sessionRow.data.fx_rates) : ratesOfTradeFx(row.fx)) : null);
+  // The instrument's pip value at the entry rate: what a stop correction saves R on (stop-actions,
+  // through grading's data), so the trade page previews a correction on the same figure.
+  const entryPipValuePerLot = instrument ? pipValueFor(instrument, account.currency, row.entry, !sessionRow.error && sessionRow.data ? ratesOf(sessionRow.data.fx_rates) : ratesOfTradeFx(row.fx)) : null;
+  const pipValuePerLot = implied ?? entryPipValuePerLot;
   const sign = direction === "long" ? 1 : -1;
   const fills: LiveFill[] = (legs.data ?? []).map((l) => {
     const at = new Date(l.at);
@@ -319,6 +324,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     fx: tradeFxOf(row.fx),
     priceDigits: instrument ? priceDigitsOf(instrument.pipSize) : 5,
     pipSize: instrument ? instrument.pipSize : null,
+    entryPipValuePerLot,
     instrumentKnown: instrument !== null,
     sizeSpec: { unit: instrument?.unit, stepName: instrument?.stepName, sizeStep: instrument?.sizeStep, minSize: instrument?.minSize },
     running,

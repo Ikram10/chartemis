@@ -35,6 +35,7 @@ export function CheckStops({
   rows,
   checked,
   unconfirmed,
+  unconfirmedChecked,
   actions,
 }: {
   rows: readonly MovedStopRow[];
@@ -42,12 +43,22 @@ export function CheckStops({
   checked: number;
   /** Every unconfirmed imported stop in the selected accounts, moved-looking or not. */
   unconfirmed: number;
+  /** Of those, how many were among the trades checked. */
+  unconfirmedChecked: number;
   actions: StopActions;
 }) {
   const [done, setDone] = useState<Record<string, Done>>({});
   const [said, setSaid] = useState("");
-  const open = rows.filter((r) => !done[r.id]);
-  const others = Math.max(0, unconfirmed - rows.length);
+  // A saved row leaves the server's list on the next refresh: keep it, in place, so its result, focus
+  // and Grade again stay (Codex review of #219, P2).
+  const [seen, setSeen] = useState<readonly MovedStopRow[]>(rows);
+  const shown = mergeRows(seen, rows, done);
+  if (shown !== seen) setSeen(shown);
+  const open = shown.filter((r) => !done[r.id]);
+  // The server's two counts move together: a stop confirmed or corrected leaves both.
+  const others = Math.max(0, unconfirmedChecked - rows.length);
+  const unchecked = Math.max(0, unconfirmed - unconfirmedChecked);
+  const currentBasis = open.some((r) => r.basis === "current");
   return (
     <section aria-labelledby="stops-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
@@ -64,13 +75,23 @@ export function CheckStops({
             {others} other imported {others === 1 ? "stop is" : "stops are"} unconfirmed but {others === 1 ? "doesn't" : "don't"} look moved; confirm {others === 1 ? "it" : "them"} on each trade.
           </p>
         ) : null}
+        {unchecked ? (
+          <p className="type-label text-warn">
+            {unchecked} older unconfirmed {unchecked === 1 ? "stop wasn't" : "stops weren't"} checked: only your newest {checked.toLocaleString("en-GB")} trades are. Narrow the accounts in the header to check {unchecked === 1 ? "it" : "them"}.
+          </p>
+        ) : null}
+        {currentBasis ? (
+          <p className="type-label text-muted-foreground">
+            Trades you haven&apos;t graded are checked against your risk settings today, since past settings aren&apos;t stored. If your caps were different then, a stop can be asked about that was fine, or one that looks moved can be missed.
+          </p>
+        ) : null}
       </div>
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
       {rows.length ? (
         <ul className="flex flex-col gap-3">
-          {rows.map((row) => (
+          {shown.map((row) => (
             <StopRow
               key={row.id}
               row={row}
@@ -219,4 +240,17 @@ function StopRow({ row, actions, state, onDone }: { row: MovedStopRow; actions: 
       ) : null}
     </li>
   );
+}
+
+/** The server's rows in place, with rows saved here kept where they were after the server drops them. */
+function mergeRows(seen: readonly MovedStopRow[], rows: readonly MovedStopRow[], done: Readonly<Record<string, Done>>): readonly MovedStopRow[] {
+  const fresh = new Map(rows.map((r) => [r.id, r]));
+  const out: MovedStopRow[] = [];
+  for (const r of seen) {
+    const now = fresh.get(r.id);
+    if (now) out.push(now);
+    else if (done[r.id]) out.push(r);
+  }
+  for (const r of rows) if (!seen.some((x) => x.id === r.id)) out.push(r);
+  return out.length === seen.length && out.every((r, i) => r === seen[i]) ? seen : out;
 }

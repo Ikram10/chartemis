@@ -23,6 +23,7 @@ import type { LiveTrade, NoRunning } from "@/lib/trades/trade-page";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useLots, useViewMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { ExcursionField, type Excursion } from "./excursion-field";
+import { stopPreviewOf } from "@/lib/trades/moved-stop-rows";
 import { SetInitialStop, StopSourceLine, type StopActions, type StopPreviewInput } from "./stop-source";
 import { formatPips, formatPrice } from "./price-format";
 import { sizeLabels } from "./size-labels";
@@ -243,10 +244,7 @@ export function LiveTradeBody({
   };
 
   // The corrected stop's new R before saving (premium plan D4), worked out as the save will.
-  const stopPreview: StopPreviewInput | undefined =
-    trade.pipSize !== null && trade.lots !== null && trade.gross !== null
-      ? { direction: trade.direction, entry: trade.entry, r: trade.r, preview: { lots: trade.lots, pipSize: trade.pipSize, pipValuePerLot: trade.pipValuePerLot, gross: trade.gross, commission: trade.commission, swap: trade.swap, priceDigits: trade.priceDigits } }
-      : undefined;
+  const stopPreview: StopPreviewInput | undefined = stopPreviewOf(trade);
   const stopFlag = trade.rStatus === "no-stop" || trade.rStatus === "invalid-stop" ? <NoStopFlag reason={noStopReason(trade.rStatus, trade.stop, trade.entry)} /> : null;
 
   return (

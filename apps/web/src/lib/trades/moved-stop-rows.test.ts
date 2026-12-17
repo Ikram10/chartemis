@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GradeTrade } from "@/lib/grading/engine";
-import { correctionPreview, movedStopRows, type StopProvenance } from "./moved-stop-rows";
+import { correctionPreview, movedStopRows, stopPreviewOf, type StopProvenance } from "./moved-stop-rows";
 
 const ikram = { maxRiskPct: 1, discretionRiskPct: 0.5, drawdown: { triggerPct: -5, reducedRiskPct: 0.5, restoreFraction: 0.5 } };
 
@@ -86,5 +86,18 @@ describe("movedStopRows edge cases", () => {
   it("no pip value: listed (the risk is known from the stored R) but the preview can't work out a new R", () => {
     const [row] = movedStopRows([trade({ pipValuePerLot: null })], prov(), ikram);
     expect(correctionPreview(row!, 1.43165)).toEqual({ ok: false, reason: "no-pip-value" });
+  });
+});
+
+describe("stopPreviewOf (Codex P1)", () => {
+  it("previews on the pip value at the entry rate, as the save does, never the one the result implies", () => {
+    const input = stopPreviewOf({ direction: "long", entry: 1.43465, r: 157.06, lots: 3.1, pipSize: 0.0001, entryPipValuePerLot: 6.97, gross: 722.22, commission: 15, swap: 0, priceDigits: 5 });
+    expect(input?.preview.pipValuePerLot).toBe(6.97);
+    const p = correctionPreview(input!, 1.43165);
+    // The save (stop-actions correctStop) computes R on grading data's pip value at entry: 6.97 here.
+    expect(p.ok && p.r).toBeCloseTo(707.22 / (30 * 3.1 * 6.97), 6);
+  });
+  it("has no preview without a size, step or gross", () => {
+    expect(stopPreviewOf({ direction: "long", entry: 1.1, r: null, lots: null, pipSize: 0.0001, entryPipValuePerLot: 10, gross: 5, commission: 0, swap: 0, priceDigits: 5 })).toBeUndefined();
   });
 });

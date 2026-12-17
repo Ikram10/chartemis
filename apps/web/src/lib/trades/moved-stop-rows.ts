@@ -98,3 +98,28 @@ export function correctionPreview(row: Pick<MovedStopRow, "direction" | "entry" 
   const res = computeR({ direction: row.direction, entry: row.entry, stop, lots: p.lots, pipSize: p.pipSize, pipValuePerLot: p.pipValuePerLot!, grossPnl: p.gross, commission: p.commission, swap: p.swap });
   return res.kind === "ok" ? { ok: true, r: res.r, risk: res.risk } : { ok: false, reason: "wrong-side" };
 }
+
+/**
+ * The trade page's preview input (Codex review of #219, P1): the pip value is the instrument's at the
+ * entry rate, the same figure the correction saves R on, never the one implied by the result.
+ */
+export function stopPreviewOf(t: {
+  readonly direction: "long" | "short";
+  readonly entry: number;
+  readonly r: number | null;
+  readonly lots: number | null;
+  readonly pipSize: number | null;
+  readonly entryPipValuePerLot: number | null;
+  readonly gross: number | null;
+  readonly commission: number;
+  readonly swap: number;
+  readonly priceDigits: number;
+}): (Pick<MovedStopRow, "direction" | "entry" | "preview"> & { readonly r: number | null }) | undefined {
+  if (t.pipSize === null || t.lots === null || t.gross === null) return undefined;
+  return {
+    direction: t.direction,
+    entry: t.entry,
+    r: t.r,
+    preview: { lots: t.lots, pipSize: t.pipSize, pipValuePerLot: t.entryPipValuePerLot, gross: t.gross, commission: t.commission, swap: t.swap, priceDigits: t.priceDigits },
+  };
+}

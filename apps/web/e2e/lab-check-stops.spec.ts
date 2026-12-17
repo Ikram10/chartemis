@@ -33,7 +33,12 @@ test("a graded trade's correction says the grade keeps its R and offers Re-grade
   await graded.getByLabel("The stop you opened with").fill("1.05512");
   await expect(graded).toContainText("keep the graded R until you grade again");
   await graded.getByLabel("The stop you opened with").press("Enter");
-  await expect(page.getByRole("link", { name: "Grade again" })).toHaveAttribute("href", "/grade/8-dec-eurusd");
+  // Codex P2: the saved row stays (with Grade again and focus) after the list it came from drops it.
+  const regrade = page.getByRole("link", { name: "Grade again" });
+  await expect(regrade).toHaveAttribute("href", "/grade/8-dec-eurusd");
+  await page.waitForTimeout(400);
+  await expect(regrade).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "stop corrected" })).toBeFocused();
   const first = page.getByRole("listitem").filter({ hasText: "11 Dec 2026" });
   await first.getByRole("button", { name: "Confirm stop" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "stop confirmed" })).toBeFocused();
@@ -53,6 +58,10 @@ test("Cancel and Esc return focus to Correct and clear the typed stop", async ({
   await first.getByRole("button", { name: "Cancel" }).click();
   await expect(correct).toBeFocused();
   await expect(page.getByText("3 other imported stops are unconfirmed")).toBeVisible();
+  // Codex P2: older stops beyond the checked window are named as unchecked, never as fine.
+  await expect(page.getByText("2 older unconfirmed stops weren't checked: only your newest 500 trades are.")).toBeVisible();
+  // Codex P2: the page says when today's risk settings are used, and what that can get wrong.
+  await expect(page.getByText(/checked against your risk settings today, since past settings aren't stored/)).toBeVisible();
 });
 
 for (const theme of ["midnight", "marble"] as const) {

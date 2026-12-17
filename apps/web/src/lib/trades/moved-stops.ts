@@ -16,6 +16,8 @@ export interface MovedStops {
   readonly checked: number;
   /** Every unconfirmed imported stop in the selected accounts, moved-looking or not. */
   readonly unconfirmed: number;
+  /** Of those, how many were in the checked window (the rest are older and were not checked). */
+  readonly unconfirmedChecked: number;
 }
 
 const capOf = (snapshot: unknown): number | null => {
@@ -29,7 +31,7 @@ export async function loadMovedStops(): Promise<MovedStops> {
   const unconfirmed = await countUnconfirmedStops(selection.accounts.map((a) => a.id));
   const trades = Object.values(data.trades);
   const ids = trades.map((t) => t.slug);
-  if (!ids.length) return { rows: [], checked: 0, unconfirmed };
+  if (!ids.length) return { rows: [], checked: 0, unconfirmed, unconfirmedChecked: 0 };
   const supabase = await createClient();
   const [rows, reviews] = await Promise.all([
     supabase.from("trades").select("id, source, stop_source").in("id", ids),
@@ -40,7 +42,11 @@ export async function loadMovedStops(): Promise<MovedStops> {
   const provenance = new Map<string, StopProvenance>(
     (rows.data ?? []).map((r) => [r.id, { source: r.source, stopSource: r.stop_source, gradedCapPct: capOfTrade.get(r.id) ?? null }]),
   );
-  return { rows: movedStopRows(trades, provenance, data.risk), checked: ids.length, unconfirmed };
+  const inWindow = trades.filter((t) => {
+    const p = provenance.get(t.slug);
+    return p && p.source !== "manual" && p.stopSource === "inferred" && t.stopField !== null;
+  }).length;
+  return { rows: movedStopRows(trades, provenance, data.risk), checked: ids.length, unconfirmed, unconfirmedChecked: inWindow };
 }
 
 /**
