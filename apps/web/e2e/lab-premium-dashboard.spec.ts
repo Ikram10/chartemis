@@ -18,7 +18,10 @@ for (const theme of ["midnight", "marble"]) {
       expect(cell?.height).toBe(cell?.width);
       if (variant === "c") {
         await expect(page.locator("h1")).toHaveCSS("font-size", "26px");
-        await expect(cards.locator("section").nth(2).locator("svg[role=img]")).toHaveCSS("height", "8px");
+        const beam = cards.getByRole("img", { name: /Gross profit .*gross loss/ });
+        await expect(beam.locator("rect")).toHaveCount(2);
+        await expect(beam.locator("rect").first()).toBeVisible();
+        await expect(beam.locator("rect").last()).toBeVisible();
       }
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

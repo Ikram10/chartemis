@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
 import { FIXTURE_TRADES } from "@/lab/fixtures";
-import { grossIn } from "@/lab/dashboard-data";
 import { LAB_NOW_UK } from "@/lab/start-my-day-data";
 import type { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { buttonVariants } from "@/components/ui/button";
@@ -33,11 +31,4 @@ export function Today({ now }: { now: typeof LAB_NOW }) {
       <Link href="/lab/grade" className={buttonVariants()}>Grade {TODAY_UNGRADED} {TODAY_UNGRADED === 1 ? "trade" : "trades"}</Link>
     </section>
   );
-}
-
-// Retain the shared KPI's exact gross amounts and accessible label.
-export function Figures({ children }: { children: ReactNode }) {
-  const { profit, loss } = grossIn("r");
-  const total = profit + loss;
-  return <div className="premium-figures" style={{ "--profit": total ? (100 * profit / total) + "%" : "0%" } as CSSProperties}>{children}</div>;
 }
