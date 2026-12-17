@@ -548,6 +548,14 @@ function SnapshotPreview({
 }
 
 /** `onSaved`: the session's grading drawer (V1.2 P1) closes after Save, instead of going on through the queue. */
+/**
+ * Where Enter keeps its own meaning inside the grading panel: links, the conflict choice, a fold
+ * (`summary`) and any ordinary button (Discard draft, Undo, Reveal result, Next unanswered rule…).
+ * Only the picking controls (rules, tags, emotions, stars: `role="radio"` / `role="checkbox"`),
+ * fields, a button that is marked done ("Marked") and the panel itself turn Enter into Save (premium plan N2, 17 Dec 2026).
+ */
+export const ENTER_ACTIVATES = 'a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([aria-disabled="true"])';
+
 export function GradePanel({
   slug,
   preset,
@@ -1201,9 +1209,9 @@ export function GradePanel({
       aria-labelledby="grade-title"
       className={cn("flex flex-col gap-5 outline-none", arrived && "grade-arrive")}
       onKeyDownCapture={(e) => {
-        // Catch Enter before a focused rule, chip or star can turn it into a selection.
+        // Catch Enter before a focused rule, chip or star can turn it into a selection (Ikram, #191: Enter saves).
         if (e.key !== "Enter" || keysOpen || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
-        if (e.target instanceof Element && e.target.closest('a[href], [role="link"], [data-draft-conflict] button')) return;
+        if (e.target instanceof Element && e.target.closest(ENTER_ACTIVATES)) return;
         e.preventDefault();
         e.stopPropagation();
         if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;

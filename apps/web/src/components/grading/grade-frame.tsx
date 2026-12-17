@@ -86,7 +86,7 @@ export function GradeFrame({ current, children }: { current?: string; children: 
           </div>
           <ol
             ref={list}
-            className="flex w-full min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-1 xl:min-h-0 xl:flex-1 xl:flex-col xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0"
+            className="flex w-full min-w-0 snap-x flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain pb-1 xl:min-h-0 xl:flex-1 xl:flex-col xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0"
           >
             {queue.map((slug) => {
               const t = src.trades[slug];
@@ -104,9 +104,10 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                       ? "text-laurel"
                       : "text-terracotta";
               const pair = pairLabel(t.pair);
-              const when = `${t.dateLabel}${t.openTime ? ` · ${t.openTime}` : ""}`;
+              // HH:MM only: a chip is a pointer to the trade, not its record (premium plan N1, 17 Dec 2026).
+              const when = `${t.dateLabel}${t.openTime ? ` · ${t.openTime.slice(0, 5)}` : ""}`;
               return (
-                <li key={slug} className="shrink-0 xl:shrink">
+                <li key={slug} className="shrink-0 snap-start max-sm:max-w-[80%] xl:shrink">
                   <Link
                     href={`${GRADE_PATH}/${slug}` as Route}
                     aria-current={slug === current ? "page" : undefined}
@@ -123,14 +124,16 @@ export function GradeFrame({ current, children }: { current?: string; children: 
                         <span className="font-normal text-muted-foreground">· {t.direction}</span>
                       </span>
                       {stop ? (
-                        <span className="shrink-0 text-warn">Stop needed</span>
+                        <span className="shrink-0 text-warn">
+                          Stop<span className="max-sm:sr-only"> needed</span>
+                        </span>
                       ) : itemHidden ? null : r !== null ? (
                         <span className={cn("shrink-0 font-medium", rTone)}>{formatR(r)}</span>
                       ) : (
                         <span className="shrink-0 text-muted-foreground">—</span>
                       )}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="truncate text-[11px] text-muted-foreground">
                       {when}
                       {done?.seconds != null ? ` · ${done.seconds} s` : ""}
                     </span>

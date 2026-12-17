@@ -763,3 +763,26 @@ for (const route of ["/lab/grade/19-nov/conflict", "/lab/grade/19-nov/saved-won"
     }
   }
 }
+
+test("N2: Enter on an ordinary button in the panel activates it and never saves", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await page.getByRole("radio", { name: "SLQ", exact: true }).click();
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(footer(page).getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("19 Nov");
+});
+
+test.describe("N1: the queue at 375px", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test("chips stay inside the screen width, with times in HH:MM", async ({ page }) => {
+    await page.goto("/lab/grade/19-nov");
+    const nav = page.getByRole("navigation", { name: "Trades to grade" });
+    const chip = nav.getByRole("link", { name: /12 Oct/ });
+    await expect(chip).toContainText("Stop needed");
+    await expect(chip).not.toContainText(/\d\d:\d\d:\d\d/);
+    expect((await chip.boundingBox())!.width).toBeLessThanOrEqual(343 * 0.8 + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { adoptEntry } from "./adopt-entry";
 import type { LetterGrade } from "@chartemis/core";
 import { Check, Circle, Flag, RotateCcw } from "lucide-react";
 import type { Route } from "next";
@@ -185,6 +186,29 @@ export function LiveToday({
   const [status, setStatus] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // A newer saved entry reached the page (Reload after "Changed elsewhere", or a refresh after another
+  // device saved): take its rev, so the next Save isn't refused again, and its values for every field
+  // you haven't changed here. Fields you changed keep your text (premium plan N3, 17 Dec 2026).
+  const seenRev = useRef(entry.rev);
+  useEffect(() => {
+    if (entry.rev <= seenRev.current) return;
+    seenRev.current = entry.rev;
+    setRev((r) => Math.max(r, entry.rev));
+    const last = { plan: savedPlan.current, ...savedClose.current };
+    const next = { plan: entry.plan ?? "", mood: entry.mood, sleep: entry.sleep, confidence: entry.confidence, note: entry.note ?? "", tomorrow: entry.tomorrow ?? "" };
+    const merged = adoptEntry({ plan, mood, sleep, confidence, note, tomorrow }, last, next);
+    setPlan(merged.plan);
+    setMood(merged.mood);
+    setSleep(merged.sleep);
+    setConfidence(merged.confidence);
+    setNote(merged.note);
+    setTomorrow(merged.tomorrow);
+    savedPlan.current = next.plan;
+    savedClose.current = { mood: next.mood, sleep: next.sleep, confidence: next.confidence, note: next.note, tomorrow: next.tomorrow };
+    setConflict(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when a newer saved entry arrives; reads the fields as typed then
+  }, [entry]);
   // Closing a day with all three steps done: one brass sweep across the stepper (design refresh Phase 4).
   const [swept, setSwept] = useState(0);
   // Close day and Reopen share one place: when one turns into the other, focus follows it.
