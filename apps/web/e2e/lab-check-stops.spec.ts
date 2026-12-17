@@ -46,6 +46,10 @@ test("a graded trade's correction says the grade keeps its R and offers Re-grade
   await first.getByRole("button", { name: "Confirm stop" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "stop confirmed" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "No stops look moved" })).toBeVisible();
+  // Once the server's list is empty, both saved rows still show what happened (Codex P2).
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("listitem").filter({ hasText: "stop confirmed" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grade again" })).toBeVisible();
 });
 
 test("Cancel and Esc return focus to Correct and clear the typed stop", async ({ page }) => {

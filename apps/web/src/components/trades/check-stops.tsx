@@ -89,7 +89,7 @@ export function CheckStops({
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
-      {rows.length ? (
+      {shown.length ? (
         <ul className="flex flex-col gap-3">
           {shown.map((row) => (
             <StopRow
