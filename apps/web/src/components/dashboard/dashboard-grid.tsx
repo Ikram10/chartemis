@@ -9,7 +9,7 @@ import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumu
 import { ScoreBar, ScoreRadar, SectionBars } from "@/components/charts/score-radar";
 import { BalanceChart, DailyRBars, DrawdownChart, type DailyPoint } from "@/components/charts/series-charts";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
-import { isSmallSample } from "@/components/sample-size";
+import { isSmallSample, LowSamplePill, SMALL_SAMPLE } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -211,12 +211,12 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
               <div className="flex flex-col gap-1">
                 <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
                 <p className={cn("type-kpi tabular-nums", (d.score === null || disciplineGreyed) && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
-                <p className="type-label whitespace-nowrap text-muted-foreground">
-                  {d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}
-                  {disciplineGreyed ? " · under 10, so it's greyed" : ""}
+                <p className="type-label flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+                  <span className="whitespace-nowrap">{d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}</span>
+                  {disciplineGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} graded trades: too few to read as a pattern.`} /> : null}
                 </p>
               </div>
-              <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" />
+              <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" greyed={disciplineGreyed} />
             </div>
           </TabsContent>
           <TabsContent value="rules-vs-results" className="flex flex-col gap-4">
@@ -251,12 +251,12 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
               <div className="flex flex-col gap-1">
                 <p className="type-label whitespace-nowrap text-muted-foreground">Health score</p>
                 <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
-                <p className="type-label whitespace-nowrap text-muted-foreground">
-                  {h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}
-                  {healthGreyed ? " · under 10, so it's greyed" : ""}
+                <p className="type-label flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+                  <span className="whitespace-nowrap">{h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}</span>
+                  {healthGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} trades with R: too few to read as a pattern.`} /> : null}
                 </p>
               </div>
-              <ScoreBar value={h.score === null ? null : Math.round(h.score)} label="Health score" />
+              <ScoreBar value={h.score === null ? null : Math.round(h.score)} label="Health score" greyed={healthGreyed} />
             </div>
           </TabsContent>
         </Tabs>

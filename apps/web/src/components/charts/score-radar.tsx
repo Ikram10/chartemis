@@ -137,12 +137,14 @@ export interface ScoreBarProps {
   /** The 0–100 scale under the bar; off where a numeral beside it already gives the value. */
   readonly ticks?: boolean;
   readonly className?: string;
+  /** Under 10 trades: the bar turns muted, as the figure beside it does (D7). */
+  readonly greyed?: boolean;
 }
 
 const TICKS = [0, 20, 40, 60, 80, 100];
 
 /** The 0–100 bar under a score radar. */
-export function ScoreBar({ value, label, ticks = true, className }: ScoreBarProps) {
+export function ScoreBar({ value, label, ticks = true, className, greyed = false }: ScoreBarProps) {
   return (
     <div
       className={cn("flex w-full max-w-64 flex-col gap-1.5", className)}
@@ -151,7 +153,7 @@ export function ScoreBar({ value, label, ticks = true, className }: ScoreBarProp
     >
       <div className="relative h-1.5 rounded-full bg-raised">
         {value === null ? null : (
-          <span className="absolute inset-y-0 left-0 rounded-full bg-moonlight" style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+          <span className={cn("absolute inset-y-0 left-0 rounded-full", greyed ? "bg-muted-foreground/75" : "bg-moonlight")} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
         )}
       </div>
       {ticks ? (
@@ -192,7 +194,7 @@ export function SectionBars({ axes, title, className, greyed = false }: SectionB
               {axis.name}
             </span>
             <span aria-hidden className="relative h-2 rounded-[3px] bg-muted-foreground/15">
-              {value === null ? null : <span className={cn("absolute inset-y-0 left-0 rounded-[3px]", greyed ? "bg-muted-foreground/50" : "bg-moonlight")} style={{ width: `${value}%` }} />}
+              {value === null ? null : <span className={cn("absolute inset-y-0 left-0 rounded-[3px]", greyed ? "bg-muted-foreground/85" : "bg-moonlight")} style={{ width: `${value}%` }} />}
             </span>
             <span className={cn("type-label text-right font-semibold tabular-nums", value === null || greyed ? "text-muted-foreground" : "text-foreground")}>
               <span className="sr-only">: </span>

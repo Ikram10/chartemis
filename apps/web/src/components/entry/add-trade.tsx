@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatR, formatRatio } from "@/lib/format";
+import { formatPlannedR, formatR } from "@/lib/format";
 import { tagLabel } from "@/lib/tags/label";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
@@ -737,7 +737,7 @@ export function AddTrade({
           </h2>
           {form.missed ? (
             <p className="type-label text-muted-foreground">
-              A missed trade has no fills, so no result. Planned {d.plannedR === null ? "R needs entry, stop and target" : `${formatRatio(d.plannedR)}R`}.
+              A missed trade has no fills, so no result. Planned {d.plannedR === null ? "R needs entry, stop and target" : formatPlannedR(d.plannedR)}.
             </p>
           ) : d.pipValueNeeded ? (
             <p className="type-label inline-flex items-start gap-1 text-warn">
@@ -772,7 +772,7 @@ export function AddTrade({
                 <dt className="text-muted-foreground">Risk</dt>
                 <dd className="text-right tabular-nums">{d.r.kind === "ok" ? money(d.r.risk) : d.r.kind === "no-stop" ? "No stop, no risk" : "Stop unusable, no risk"}</dd>
                 <dt className="text-muted-foreground">Planned</dt>
-                <dd className="text-right tabular-nums">{d.plannedR === null ? "—" : `${formatRatio(d.plannedR)}R`}</dd>
+                <dd className="text-right tabular-nums">{d.plannedR === null ? "—" : formatPlannedR(d.plannedR)}</dd>
                 <dt className="text-muted-foreground">{`Gross ${words.steps}`}</dt>
                 <dd className={cn("text-right font-mono tabular-nums", d.grossPips !== null && signed(d.grossPips))}>
                   {d.grossPips === null ? "—" : `${d.grossPips > 0 ? "+" : d.grossPips < 0 ? "−" : ""}${Math.abs(d.grossPips).toFixed(1)}`}
