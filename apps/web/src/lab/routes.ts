@@ -185,6 +185,11 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "V1.2 P0-2: 18 Nov reads as a future, so its week's volume and gross pips read \"—\" with the reason beside them (never summed across units or steps).",
   },
   {
+    path: "/lab/app-shell/trades/stops" as Route,
+    title: "Check stops",
+    description: "Premium plan D4: imported stops that look moved (risk under half your smallest allowed risk), with Correct and its R before → after, or Keep the file's stop.",
+  },
+  {
     path: "/lab/app-shell/trades/table" as Route,
     title: "Real Trades, Table view",
     description: "V1.1 P1-12 (F13): the live trade table on the fixture month with Export CSV (the shown trades and their stored grades).",

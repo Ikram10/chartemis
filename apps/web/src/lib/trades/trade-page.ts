@@ -96,6 +96,8 @@ export interface LiveTrade {
   readonly fx: { readonly from: string; readonly rate: number; readonly date: string } | null;
   /** Decimals the instrument's prices are quoted to. */
   readonly priceDigits: number;
+  /** The instrument's pip (tick, point) size; null when it isn't in your instruments. */
+  readonly pipSize: number | null;
   /** The instrument's size and step words (V1.2 P0-2: a lot in pips unless it says otherwise). */
   readonly sizeSpec: Pick<Instrument, "unit" | "stepName" | "sizeStep" | "minSize">;
   /** False when the trade's instrument isn't in your instruments: sizes and steps read as lots and pips, and the page says so (V1.2 P2-a). */
@@ -316,6 +318,7 @@ export const loadLiveTrade = cache(async (id: string): Promise<LiveTrade | null>
     pipValuePerLot,
     fx: tradeFxOf(row.fx),
     priceDigits: instrument ? priceDigitsOf(instrument.pipSize) : 5,
+    pipSize: instrument ? instrument.pipSize : null,
     instrumentKnown: instrument !== null,
     sizeSpec: { unit: instrument?.unit, stepName: instrument?.stepName, sizeStep: instrument?.sizeStep, minSize: instrument?.minSize },
     running,

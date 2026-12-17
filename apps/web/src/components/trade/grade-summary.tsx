@@ -246,7 +246,7 @@ export function GradeSummaryCard({ trade, gradeHref, executionStars }: { trade: 
       {grade.changedSince ? (
         <p role="status" className="type-label chip-warn flex items-center gap-2 rounded-md px-3 py-2">
           <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" />
-          New closes joined this trade after it was graded.
+          This trade changed after it was graded (a corrected stop, new closes or an edit). The grade keeps the R it was graded on until you grade again.
         </p>
       ) : null}
 
@@ -351,7 +351,7 @@ export function GradeSummaryBar({ trade, gradeHref, modelHref }: { trade: LiveTr
         {grade.changedSince ? (
           <p role="status" className="type-label chip-warn flex items-center gap-2 rounded-md px-3 py-2">
             <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" />
-            New closes joined this trade after it was graded.
+            This trade changed after it was graded (a corrected stop, new closes or an edit). The grade keeps the R it was graded on until you grade again.
           </p>
         ) : null}
         {view ? <RuleSections view={view} /> : <p className="type-body text-muted-foreground">Discretionary, with no model: no rules to grade against.</p>}
