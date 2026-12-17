@@ -41,3 +41,56 @@ for (const theme of ["midnight", "marble"]) {
     });
   }
 }
+
+for (const [width, height] of [[375, 812], [1920, 1080], [2560, 1440]] as const) {
+  test.describe(`selected C at ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width === 375 });
+    for (const theme of ["midnight", "marble"]) {
+      test(theme, async ({ page }) => {
+        await page.addInitScript(t => localStorage.setItem("theme", t), theme);
+        await page.goto("/lab/premium/dashboard?variant=c");
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.locator(".recharts-area-curve").first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const cards = page.locator("[aria-labelledby=kpis] section");
+        await expect(cards).toHaveCount(5);
+        await expect(cards.getByRole("img", { name: /Gross profit/ })).toBeVisible();
+        await expect(page.locator("#progress")).toBeVisible();
+        const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        expect(await fits()).toBe(true);
+        const overflow = await page.locator(".premium-stack .card-surface").evaluateAll(nodes =>
+          nodes.filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.getAttribute("aria-labelledby")));
+        expect(overflow).toEqual([]);
+        const box = async (id: string) => page.locator(id).evaluate(el => el.getBoundingClientRect().toJSON());
+        const today = await box(".premium-today");
+        expect(today.height).toBeLessThanOrEqual(width === 375 ? 190 : 80);
+        expect(today.width).toBeLessThanOrEqual(2000);
+        if (width === 375) {
+          expect(today.width).toBe(343);
+          expect((await box("[aria-labelledby=kpis] section:last-child")).width).toBe(343);
+        } else {
+          expect((await box("#calendar")).top).toBeCloseTo((await box("#cumulative")).top, 0);
+          expect((await box("[aria-labelledby=recent]")).right).toBeCloseTo(today.right, 0);
+        }
+        if (process.env.CAPTURE_PREMIUM === "1") {
+          await page.screenshot({ path: `../../design/screens/premium-dashboard-variant-c-${width}__${theme}.png`, fullPage: true });
+        }
+        if (width === 375) {
+          const open = page.getByRole("button", { name: "Open the menu" });
+          await open.tap();
+          const menu = page.getByRole("dialog", { name: "Menu" });
+          await expect(menu.getByRole("link", { name: "Add trade" })).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(open).toBeFocused();
+          const view = page.getByRole("button", { name: /^View · Nov/ });
+          await view.tap();
+          await expect(view).toHaveAttribute("aria-expanded", "true");
+          expect(await fits()).toBe(true);
+          await view.tap();
+        }
+        await page.getByRole("tab", { name: "Health", exact: true }).click();
+        expect(await fits()).toBe(true);
+      });
+    }
+  });
+}
