@@ -1351,4 +1351,34 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Premium Dashboard · Revised brass",
     description: "Fixture month comparison in Midnight and Marble.",
   },
+  {
+    path: "/lab/system/tokens?design=premium" as Route,
+    title: "Variant C · Colour tokens",
+    description: "Compare surfaces, controls and results. Switch the lab palette here.",
+  },
+  {
+    path: "/lab/dashboard?design=premium" as Route,
+    title: "Variant C · Dashboard",
+    description: "Review the premium palette on fixture data.",
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium" as Route,
+    title: "Variant C · Trades week",
+    description: "Review the premium palette on fixture data.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium" as Route,
+    title: "Variant C · Notebook",
+    description: "Review the premium palette on fixture data.",
+  },
+  {
+    path: "/lab/settings/risk?design=premium" as Route,
+    title: "Variant C · Settings risk",
+    description: "Review the premium palette on fixture data.",
+  },
+  {
+    path: "/lab/app-shell/reports/performance?design=premium" as Route,
+    title: "Variant C · Reports performance",
+    description: "Review the premium palette on fixture data.",
+  },
 ];
