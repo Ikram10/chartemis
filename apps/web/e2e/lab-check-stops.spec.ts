@@ -39,6 +39,9 @@ test("a graded trade's correction says the grade keeps its R and offers Re-grade
   await page.waitForTimeout(400);
   await expect(regrade).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "stop corrected" })).toBeFocused();
+  // Let the correction's page refresh finish before the next action (a refresh in flight can replace
+  // the lab twin's in-memory list on a slow runner; the live list comes from the server each time).
+  await page.waitForLoadState("networkidle");
   const first = page.getByRole("listitem").filter({ hasText: "11 Dec 2026" });
   await first.getByRole("button", { name: "Confirm stop" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "stop confirmed" })).toBeFocused();
