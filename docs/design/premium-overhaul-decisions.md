@@ -127,7 +127,10 @@ CONTENT RULES (all variants)
 
 ACCEPTANCE
   1. Captures at 1440×900 of A, B and C in Midnight and Marble (6), plus C with &marble=brass in Marble,
-     saved as design/screens/premium-dashboard-{a,b,c,c-brass}__{midnight,marble}.png.
+     named by the existing screen generator (apps/web/screens/capture.spec.ts derives the name from
+     the URL): premium-dashboard-variant-a, -variant-b, -variant-c and -variant-c-marble-brass, each
+     __midnight and __marble. The Midnight capture of the brass URL is kept to show the Marble switch
+     has no effect in Midnight.
   2. A is visually identical to /lab/dashboard at 1440 in both themes (same components, same data).
   3. Every existing route's capture is unchanged by this branch (run pnpm screens and diff;
      anti-aliasing only). git diff --name-only main...HEAD lists only permitted files.
