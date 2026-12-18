@@ -4,18 +4,26 @@ import { settled } from "./settled";
 
 const SPECIMEN = "/lab/system/controls";
 
-/** Effective hit-box rect: union of the element box and any expanded ::after touch target. */
+/**
+ * Effective hit-box rect: union of the element's border box and any absolutely positioned ::after
+ * touch target (positioned relative to the element's padding box, inside its borders).
+ */
 async function hitRect(locator: Locator) {
   return locator.evaluate((el) => {
     const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
     const after = getComputedStyle(el, "::after");
     if (after.content === "none" || after.position !== "absolute") {
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
     }
-    const aLeft = r.left + (parseFloat(after.left) || 0);
-    const aTop = r.top + (parseFloat(after.top) || 0);
-    const aRight = r.right - (parseFloat(after.right) || 0);
-    const aBottom = r.bottom - (parseFloat(after.bottom) || 0);
+    const bl = parseFloat(cs.borderLeftWidth) || 0;
+    const bt = parseFloat(cs.borderTopWidth) || 0;
+    const br = parseFloat(cs.borderRightWidth) || 0;
+    const bb = parseFloat(cs.borderBottomWidth) || 0;
+    const aLeft = r.left + bl + (parseFloat(after.left) || 0);
+    const aTop = r.top + bt + (parseFloat(after.top) || 0);
+    const aRight = r.right - br - (parseFloat(after.right) || 0);
+    const aBottom = r.bottom - bb - (parseFloat(after.bottom) || 0);
     const left = Math.min(r.left, aLeft);
     const top = Math.min(r.top, aTop);
     const right = Math.max(r.right, aRight);
