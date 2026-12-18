@@ -426,7 +426,7 @@ export function AttachmentGallery({
             // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, never optimised
             <img src={open.url} alt={`Screenshot ${openAt + 1}, added ${dateOf(open.createdAt)}`} onError={onImageError} className="min-h-0 w-full flex-1 object-contain" />
           ) : null}
-          <DialogFooter>
+          <DialogFooter className="in-data-[design=premium]:max-sm:gap-3 in-data-[design=premium]:sm:pointer-coarse:gap-4">
             <Button variant="secondary" size="icon" disabled={openAt <= 0} onClick={() => step(-1)} aria-label="Previous screenshot">
               <ChevronLeft aria-hidden strokeWidth={1.5} />
             </Button>
@@ -448,7 +448,7 @@ export function AttachmentGallery({
             <DialogTitle>Delete this screenshot?</DialogTitle>
             <DialogDescription>It is deleted for good and can&apos;t be brought back.</DialogDescription>
           </DialogHeader>
-          <DialogFooter>
+          <DialogFooter className="in-data-[design=premium]:max-sm:gap-3 in-data-[design=premium]:sm:pointer-coarse:gap-4">
             <Button variant="secondary" onClick={() => setConfirm(null)}>
               Cancel
             </Button>

@@ -75,6 +75,9 @@ export default function ControlsSpecimen() {
             <Button variant="secondary" size="xs" data-testid="btn-grade">
               Met
             </Button>
+            <Button variant="ghost" size="icon" aria-label="Action menu" data-testid="btn-icon">
+              <SlidersHorizontal aria-hidden strokeWidth={1.75} />
+            </Button>
             <Button variant="ghost" size="icon-sm" aria-label="Configure columns" data-testid="btn-icon-sm">
               <SlidersHorizontal aria-hidden strokeWidth={1.75} />
             </Button>
@@ -108,7 +111,7 @@ export default function ControlsSpecimen() {
               <TabsTrigger value="health">Health</TabsTrigger>
             </TabsList>
             <TabsContent value="discipline" className="pt-2 text-muted-foreground">
-              Content tabs use 44px height with a 2px primary underline and clean focus outline.
+              Content tabs use 36px desktop height (44px touch) with a 2px primary underline and clean focus outline.
             </TabsContent>
             <TabsContent value="rules" className="pt-2 text-muted-foreground">
               Passed model and rule break quadrants stay aligned.
