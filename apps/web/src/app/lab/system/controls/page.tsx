@@ -28,7 +28,7 @@ export default function ControlsSpecimen() {
         </div>
       </header>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
         <section aria-labelledby="specimen-type" className="card-surface space-y-3 p-5">
           <h2 id="specimen-type" className="type-card-title">
             Type scale (Variant C §B)
@@ -75,19 +75,28 @@ export default function ControlsSpecimen() {
             <Button variant="secondary" size="xs" data-testid="btn-grade">
               Met
             </Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Configure columns" data-testid="btn-icon">
+            <Button variant="ghost" size="icon-sm" aria-label="Configure columns" data-testid="btn-icon-sm">
               <SlidersHorizontal aria-hidden strokeWidth={1.75} />
+            </Button>
+            <Button variant="ghost" size="icon-xs" aria-label="Compact action" data-testid="btn-icon-xs">
+              <Filter aria-hidden strokeWidth={1.75} />
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 pt-1">
+          <div className="flex flex-wrap items-center gap-6 pt-1">
             <Toggle variant="outline" data-testid="toggle-default">
               Include BE
             </Toggle>
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-h-11 items-center gap-2.5">
               <Switch id="specimen-switch" defaultChecked data-testid="switch-default" />
               <label htmlFor="specimen-switch" className="type-label cursor-pointer">
                 Hide results while grading
+              </label>
+            </div>
+            <div className="flex min-h-11 items-center gap-2.5">
+              <Switch id="specimen-switch-sm" size="sm" data-testid="switch-sm" />
+              <label htmlFor="specimen-switch-sm" className="type-label cursor-pointer">
+                Compact switch
               </label>
             </div>
           </div>

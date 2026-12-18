@@ -1,8 +1,35 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { settled } from "./settled";
 
 const SPECIMEN = "/lab/system/controls";
+
+/** Effective hit-box rect: union of the element box and any expanded ::after touch target. */
+async function hitRect(locator: Locator) {
+  return locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const after = getComputedStyle(el, "::after");
+    if (after.content === "none" || after.position !== "absolute") {
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    }
+    const aLeft = r.left + (parseFloat(after.left) || 0);
+    const aTop = r.top + (parseFloat(after.top) || 0);
+    const aRight = r.right - (parseFloat(after.right) || 0);
+    const aBottom = r.bottom - (parseFloat(after.bottom) || 0);
+    const left = Math.min(r.left, aLeft);
+    const top = Math.min(r.top, aTop);
+    const right = Math.max(r.right, aRight);
+    const bottom = Math.max(r.bottom, aBottom);
+    return { left, right, top, bottom, width: right - left, height: bottom - top };
+  });
+}
+
+function rectsOverlap(
+  a: { left: number; right: number; top: number; bottom: number },
+  b: { left: number; right: number; top: number; bottom: number },
+) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
 
 for (const theme of ["midnight", "marble"] as const) {
   test(`${theme} desktop: switch-off keeps baseline; switch-on applies Variant C §B scale and passes axe`, async ({ page }) => {
@@ -13,14 +40,16 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(html).toHaveAttribute("data-theme", theme);
     await expect(html).not.toHaveAttribute("data-design");
 
-    // Switch-off baseline (no live/default regression).
+    // Switch-off baseline (strict lab isolation: no layout or position drift).
     expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
     await expect(page.locator("h1.type-page-title")).toHaveCSS("font-size", "24px");
     await expect(page.getByTestId("btn-primary")).toHaveCSS("height", "28px");
     await expect(page.getByTestId("input-text")).toHaveCSS("height", "32px");
     await expect(page.getByTestId("tabs-line")).toHaveCSS("height", "32px");
+    await expect(page.getByTestId("btn-icon-sm")).toHaveCSS("position", "static");
+    await expect(page.getByTestId("btn-icon-xs")).toHaveCSS("position", "static");
 
-    // Enable Premium switch via URL/switch.
+    // Enable Premium switch via URL.
     await page.goto(`${SPECIMEN}?design=premium`);
     await expect(html).toHaveAttribute("data-design", "premium");
     await settled(page);
@@ -44,14 +73,23 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(page.getByTestId("input-text")).toHaveCSS("height", "38px");
     await expect(page.getByTestId("input-numeric")).toHaveCSS("font-variant-numeric", "tabular-nums");
     await expect(page.getByTestId("select-default")).toHaveCSS("height", "38px");
-    await expect(page.getByTestId("tabs-line")).toHaveCSS("height", "44px");
     await expect(page.getByTestId("tabs-segmented")).toHaveCSS("height", "36px");
     await expect(page.getByTestId("toggle-default")).toHaveCSS("height", "36px");
     const textareaHeight = await page.getByTestId("textarea-default").evaluate((el) => el.getBoundingClientRect().height);
     expect(textareaHeight).toBeGreaterThanOrEqual(112);
 
+    // Individual content tab triggers reach >= 44px height & width on desktop.
+    const lineTabs = page.getByTestId("tabs-line").getByRole("tab");
+    const lineTabCount = await lineTabs.count();
+    expect(lineTabCount).toBe(3);
+    for (let i = 0; i < lineTabCount; i++) {
+      const box = await lineTabs.nth(i).evaluate((el) => el.getBoundingClientRect());
+      expect(box.height, `line tab ${i} height`).toBeGreaterThanOrEqual(44);
+      expect(box.width, `line tab ${i} width`).toBeGreaterThanOrEqual(44);
+    }
+
     // Clean 2px focus outline on content tabs (N13) and zero horizontal overflow.
-    const firstTab = page.getByTestId("tabs-line").getByRole("tab").first();
+    const firstTab = lineTabs.first();
     await firstTab.focus();
     await expect(firstTab).toHaveCSS("outline-width", "2px");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -66,48 +104,85 @@ for (const theme of ["midnight", "marble"] as const) {
     expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
   });
 
-  test(`${theme} mobile 375px: 44px touch targets, 16px inputs, and 0px overflow`, async ({ page }) => {
-    await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`${SPECIMEN}?design=premium`);
-    await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+  for (const device of [
+    { label: "mobile 375px", width: 375, height: 812, hasTouch: true },
+    { label: "coarse tablet 820px", width: 820, height: 1180, hasTouch: true },
+  ] as const) {
+    test(`${theme} ${device.label}: 44x44px touch targets, 16px inputs, no hit-area overlap, and 0px overflow`, async ({ browser }) => {
+      const context = await browser.newContext({
+        viewport: { width: device.width, height: device.height },
+        hasTouch: device.hasTouch,
+      });
+      await context.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      const page = await context.newPage();
 
-    // 44px touch inputs with 16px font size (no iOS zoom) and 10px radius.
-    await expect(page.getByTestId("input-text")).toHaveCSS("height", "44px");
-    await expect(page.getByTestId("input-text")).toHaveCSS("font-size", "16px");
-    await expect(page.getByTestId("input-text")).toHaveCSS("border-top-left-radius", "10px");
-    await expect(page.getByTestId("select-default")).toHaveCSS("height", "44px");
-    await expect(page.getByTestId("select-default")).toHaveCSS("font-size", "16px");
+      try {
+        await page.goto(`${SPECIMEN}?design=premium`);
+        await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
 
-    // >= 44px buttons & tabs on mobile (>= 40px minimum regression floor).
-    for (const id of ["btn-primary", "btn-secondary", "btn-toolbar", "toggle-default", "tabs-line", "tabs-segmented"]) {
-      const h = await page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height);
-      expect(h, id).toBeGreaterThanOrEqual(44);
-    }
+        // 44px touch inputs with 16px font size (no iOS zoom) and 10px radius.
+        await expect(page.getByTestId("input-text")).toHaveCSS("height", "44px");
+        await expect(page.getByTestId("input-text")).toHaveCSS("font-size", "16px");
+        await expect(page.getByTestId("input-text")).toHaveCSS("border-top-left-radius", "10px");
+        await expect(page.getByTestId("select-default")).toHaveCSS("height", "44px");
+        await expect(page.getByTestId("select-default")).toHaveCSS("font-size", "16px");
 
-    // Compact switch keeps its visual pill while expanding its hit area via ::after (>= 44px).
-    const switchHitHeight = await page.getByTestId("switch-default").evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      const after = getComputedStyle(el, "::after");
-      const top = parseFloat(after.top) || 0;
-      const bottom = parseFloat(after.bottom) || 0;
-      return box.height - top - bottom;
+        // Buttons (including xs) & toggle reach >= 44x44px.
+        for (const id of ["btn-primary", "btn-secondary", "btn-toolbar", "btn-grade", "toggle-default"]) {
+          const r = await hitRect(page.getByTestId(id));
+          expect(r.height, `${id} height`).toBeGreaterThanOrEqual(44);
+          expect(r.width, `${id} width`).toBeGreaterThanOrEqual(44);
+        }
+
+        // Individual clickable tab triggers (both line and segmented) reach >= 44x44px.
+        for (const listId of ["tabs-line", "tabs-segmented"]) {
+          const tabs = page.getByTestId(listId).getByRole("tab");
+          const count = await tabs.count();
+          for (let i = 0; i < count; i++) {
+            const r = await hitRect(tabs.nth(i));
+            expect(r.height, `${listId} tab ${i} height`).toBeGreaterThanOrEqual(44);
+            expect(r.width, `${listId} tab ${i} width`).toBeGreaterThanOrEqual(44);
+          }
+        }
+
+        // Compact icon buttons & switches (default and sm) reach >= 44x44px via expanded ::after hit areas.
+        const iconSm = await hitRect(page.getByTestId("btn-icon-sm"));
+        const iconXs = await hitRect(page.getByTestId("btn-icon-xs"));
+        const switchDefault = await hitRect(page.getByTestId("switch-default"));
+        const switchSm = await hitRect(page.getByTestId("switch-sm"));
+        for (const [name, r] of [
+          ["btn-icon-sm", iconSm],
+          ["btn-icon-xs", iconXs],
+          ["switch-default", switchDefault],
+          ["switch-sm", switchSm],
+        ] as const) {
+          expect(r.height, `${name} hit height`).toBeGreaterThanOrEqual(44);
+          expect(r.width, `${name} hit width`).toBeGreaterThanOrEqual(44);
+        }
+
+        // Expanded hit areas must not overlap neighbouring controls.
+        expect(rectsOverlap(iconSm, iconXs), "icon-sm vs icon-xs overlap").toBe(false);
+        expect(rectsOverlap(switchDefault, switchSm), "switch-default vs switch-sm overlap").toBe(false);
+        const toggleRect = await hitRect(page.getByTestId("toggle-default"));
+        expect(rectsOverlap(toggleRect, switchDefault), "toggle vs switch-default overlap").toBe(false);
+
+        // 0px horizontal overflow across key lab routes.
+        for (const route of [
+          `${SPECIMEN}?design=premium`,
+          "/lab/dashboard?design=premium",
+          "/lab/app-shell/trades/week?design=premium",
+          "/lab/app-shell/notebook/trade?design=premium",
+          "/lab/settings/risk?design=premium",
+          "/lab/settings/sessions?design=premium",
+          "/lab/grade?design=premium",
+        ]) {
+          await page.goto(route);
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(overflow, `${device.label} ${route}`).toBeLessThanOrEqual(0);
+        }
+      } finally {
+        await context.close();
+      }
     });
-    expect(switchHitHeight).toBeGreaterThanOrEqual(44);
-
-    // 0px horizontal overflow across key lab routes at 375px with Premium on.
-    for (const route of [
-      `${SPECIMEN}?design=premium`,
-      "/lab/dashboard?design=premium",
-      "/lab/app-shell/trades/week?design=premium",
-      "/lab/app-shell/notebook/trade?design=premium",
-      "/lab/settings/risk?design=premium",
-      "/lab/settings/sessions?design=premium",
-      "/lab/grade?design=premium",
-    ]) {
-      await page.goto(route);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow, route).toBeLessThanOrEqual(0);
-    }
-  });
+  }
 }
