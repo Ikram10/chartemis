@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AA_TEXT, AA_UI, blend, contrastRatio, parseHex } from "./contrast";
 import { CALENDAR_TINT } from "@/lib/calendar-tint";
-import { colour, grounds, INK_CHIP_TOKENS, TEXT_TOKENS, THEME_IDS, TINT_STRENGTH, TINTED_TOKENS, UI_TOKENS, VEINING_OPACITY } from "./tokens";
+import { colour, grounds, INK_CHIP_TOKENS, TEXT_TOKENS, THEME_IDS, THEME_TINT_STRENGTH, TINTED_TOKENS, UI_TOKENS, VEINING_OPACITY } from "./tokens";
 
 describe("contrast maths", () => {
   it("black on white is 21:1 and a colour on itself is 1:1", () => {
@@ -23,7 +23,7 @@ describe("contrast maths", () => {
 describe.each(THEME_IDS)("%s theme contrast", (theme) => {
   const allGrounds = Object.entries(grounds(theme));
 
-  it.each(TEXT_TOKENS)("%s reaches 4.5:1 on every ground", (name) => {
+  it.each([...TEXT_TOKENS, "laurel-cb", "terracotta-cb"] as const)("%s reaches 4.5:1 on every ground", (name) => {
     for (const [ground, rgb] of allGrounds) {
       expect(contrastRatio(colour(name, theme), rgb), `${name} on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
     }
@@ -37,15 +37,17 @@ describe.each(THEME_IDS)("%s theme contrast", (theme) => {
 
   it.each(TINTED_TOKENS)("%s text on its own tinted chip reaches 4.5:1 on every ground", (name) => {
     const token = colour(name, theme);
+    const tint = THEME_TINT_STRENGTH[theme];
     for (const [ground, rgb] of allGrounds) {
-      expect(contrastRatio(token, blend(rgb, token, TINT_STRENGTH)), `${name} chip on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
+      expect(contrastRatio(token, blend(rgb, token, tint)), `${name} chip on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
     }
   });
 
   it.each(INK_CHIP_TOKENS)("ink text on a %s chip reaches 4.5:1, and its edge 3:1, on every ground", (name) => {
     const token = colour(name, theme);
+    const tint = THEME_TINT_STRENGTH[theme];
     for (const [ground, rgb] of allGrounds) {
-      const fill = blend(rgb, token, TINT_STRENGTH);
+      const fill = blend(rgb, token, tint);
       expect(contrastRatio(colour("foreground", theme), fill), `text on ${name} chip on ${ground}`).toBeGreaterThanOrEqual(AA_TEXT);
       expect(contrastRatio(token, fill), `${name} edge on ${ground}`).toBeGreaterThanOrEqual(AA_UI);
     }

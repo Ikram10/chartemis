@@ -24,11 +24,11 @@ test("Midnight is the default theme and the toggle switches to Marble", async ({
   await page.goto("/lab/dashboard");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "midnight");
-  await expect(html).toHaveCSS("background-color", "rgb(10, 14, 25)");
+  await expect(html).toHaveCSS("background-color", "rgb(10, 15, 26)");
 
   await page.getByRole("button", { name: "Switch theme" }).first().click();
   await expect(html).toHaveAttribute("data-theme", "marble");
-  await expect(html).toHaveCSS("background-color", "rgb(237, 239, 243)");
+  await expect(html).toHaveCSS("background-color", "rgb(242, 244, 247)");
 
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "marble");

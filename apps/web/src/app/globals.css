@@ -11,131 +11,70 @@
  */
 [data-theme="midnight"] {
   color-scheme: dark;
-  --ct-background: #0A0E19;
-  --ct-background-gradient-end: #0A0E19;
-  --ct-surface: #111726;
-  --ct-raised: #182032;
-  --ct-border: #232C42;
-  --ct-foreground: #E7E9EE;
-  --ct-muted: #8D96AA;
-  --ct-primary: #D8B36A;
-  --ct-primary-foreground: #0A0E19;
-  --ct-ring: #D8B36A;
+  --ct-background: #0A0F1A;
+  --ct-background-gradient-end: #0A0F1A;
+  --ct-surface: #131B2A;
+  --ct-raised: #1B2537;
+  --ct-hairline: #253044;
+  --ct-border: #334158;
+  --ct-control-border: #75849B;
+  --ct-skeleton: #75849B;
+  --ct-foreground: #F1F5FA;
+  --ct-muted: #A4B0C3;
+  --ct-primary: #DDBB76;
+  --ct-primary-foreground: #0A0F1A;
+  --ct-ring: #DDBB76;
   --ct-bronze: #B8975A;
-  --ct-brass: #D8B36A;
-  --ct-laurel: #4FB98A;
-  --ct-terracotta: #EE6A5E;
+  --ct-brass: #DDBB76;
+  --ct-laurel: #47C99A;
+  --ct-terracotta: #F17F75;
   --ct-laurel-cb: #6CB4F5;
   --ct-terracotta-cb: #F59E5B;
   --ct-crimson: #F28AB3;
   --ct-ochre: #E9A23B;
-  --ct-moonlight: #86A6F0;
-  --ct-phase-lit: #E7E9EE;
-  --ct-phase-shadow: #0A0E19;
-  --ct-shadow-card: 0 1px 2px rgba(0,0,0,0.35);
+  --ct-moonlight: #97B8FF;
+  --ct-phase-lit: #F1F5FA;
+  --ct-phase-shadow: #0A0F1A;
+  --ct-shadow-card: 0 2px 6px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04);
   --ct-shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
   --ct-veining-opacity: 0;
 }
 
 [data-theme="marble"] {
   color-scheme: light;
-  --ct-background: #EDEFF3;
-  --ct-background-gradient-end: #EDEFF3;
-  --ct-surface: #FFFFFF;
-  --ct-raised: #EEF0F3;
-  --ct-border: #E1E4EA;
-  --ct-foreground: #0F1626;
-  --ct-muted: #566074;
-  --ct-primary: #0F1626;
-  --ct-primary-foreground: #FFFFFF;
-  --ct-ring: #2F58B8;
-  --ct-bronze: #8A6A3A;
-  --ct-brass: #9A7328;
-  --ct-laurel: #12734F;
-  --ct-terracotta: #B53A27;
-  --ct-laurel-cb: #1F5FA8;
-  --ct-terracotta-cb: #A84A0E;
-  --ct-crimson: #9E1F54;
-  --ct-ochre: #A85200;
-  --ct-moonlight: #2F58B8;
-  --ct-phase-lit: #FFFFFF;
-  --ct-phase-shadow: #0F1626;
-  --ct-shadow-card: 0 1px 2px rgba(15,22,38,0.08);
-  --ct-shadow-pop: 0 12px 32px rgba(15,22,38,0.14);
-  --ct-veining-opacity: 0;
-}
-
-/* Variant C. Only the lab layout opts into this palette. */
-[data-design="premium"][data-theme="midnight"] {
-  --ct-background: #0A0F1A;
-  --ct-surface: #131B2A;
-  --ct-raised: #1B2537;
-  --ct-hairline: #253044;
-  --ct-border: #334158;
-  --ct-control-border: #75849B;
-  --ct-foreground: #F1F5FA;
-  --ct-muted: #A4B0C3;
-  --ct-primary: #DDBB76;
-  --ct-primary-foreground: #0A0F1A;
-  --ct-brass: #DDBB76;
-  --ct-laurel: #47C99A;
-  --ct-terracotta: #F17F75;
-  --ct-crimson: #F28AB3;
-  --ct-ochre: #E9A23B;
-  --ct-moonlight: #97B8FF;
-  --ct-laurel-cb: #6CB4F5;
-  --ct-terracotta-cb: #F59E5B;
-  --ct-bronze: #B8975A;
-  --ct-skeleton: #75849B;
-  --ct-ring: var(--ct-primary);
-  --ct-background-gradient-end: var(--ct-background);
-  --ct-phase-lit: var(--ct-foreground);
-  --ct-phase-shadow: var(--ct-background);
-  --ct-shadow-card: 0 2px 6px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04);
-  --ct-shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
-  --ct-state-hover: color-mix(in srgb, var(--ct-moonlight) 6%, var(--ct-surface));
-  --ct-state-selected: color-mix(in srgb, var(--ct-moonlight) 12%, var(--ct-surface));
-  --ct-nav-active: color-mix(in srgb, var(--ct-primary) 12%, var(--ct-surface));
-}
-
-[data-design="premium"][data-theme="marble"] {
-  --tint-strength: 8%;
   --ct-background: #F2F4F7;
+  --ct-background-gradient-end: #F2F4F7;
   --ct-surface: #FFFFFF;
   --ct-raised: #F8FAFC;
   --ct-hairline: #E1E6ED;
   --ct-border: #CCD4DF;
   --ct-control-border: #818B9B;
+  --ct-skeleton: #818B9B;
   --ct-foreground: #142033;
   --ct-muted: #59677B;
   --ct-primary: #0F1626;
   --ct-primary-foreground: #FFFFFF;
+  --ct-ring: #365EB5;
+  --ct-bronze: #8A6A3A;
   --ct-brass: #89631F;
   --ct-laurel: #087653;
   --ct-terracotta: #B33E37;
+  --ct-laurel-cb: #1F5FA8;
+  --ct-terracotta-cb: #A84A0E;
   --ct-crimson: #A52050;
   --ct-ochre: #945700;
   --ct-moonlight: #365EB5;
-  --ct-laurel-cb: #1F5FA8;
-  --ct-terracotta-cb: #A84A0E;
-  --ct-bronze: #8A6A3A;
-  --ct-skeleton: #818B9B;
-  --ct-ring: var(--ct-moonlight);
-  --ct-background-gradient-end: var(--ct-background);
-  --ct-phase-lit: var(--ct-surface);
-  --ct-phase-shadow: var(--ct-foreground);
+  --ct-phase-lit: #FFFFFF;
+  --ct-phase-shadow: #142033;
   --ct-shadow-card: 0 2px 6px rgba(20,32,51,0.06);
   --ct-shadow-pop: 0 12px 32px rgba(20,32,51,0.16);
-  --ct-state-hover: color-mix(in srgb, var(--ct-moonlight) 5%, var(--ct-surface));
-  --ct-state-selected: color-mix(in srgb, var(--ct-moonlight) 9%, var(--ct-surface));
-  --ct-nav-active: color-mix(in srgb, var(--ct-primary) 9%, var(--ct-surface));
+  --ct-veining-opacity: 0;
 }
 
 /* Colour-blind P&L (V1.1 P1-12, F12): gains blue and losses orange, off the red–green axis
    (Okabe–Ito hues), chosen in this browser. The values sit in each theme block (-cb); both pass
    4.5:1 on surface, raised and background in each theme. */
-[data-pnl="cb"],
-[data-design="premium"][data-pnl="cb"] {
+[data-pnl="cb"] {
   --ct-laurel: var(--ct-laurel-cb);
   --ct-terracotta: var(--ct-terracotta-cb);
 }
@@ -159,6 +98,7 @@
   --color-background: var(--ct-background);
   --color-surface: var(--ct-surface);
   --color-raised: var(--ct-raised);
+  --color-hairline: var(--ct-hairline);
   --color-border: var(--ct-border);
   --color-foreground: var(--ct-foreground);
   --color-muted-foreground: var(--ct-muted);
@@ -214,17 +154,13 @@
   --tint-strength: 14%;
 
   /*
-   * Boundary of a control (input, select, checkbox, toggle). The border token is a hairline
-   * (about 1.3–1.5:1); a control's edge needs 3:1 (WCAG 1.4.11). Built from muted, which
-   * reaches 4.7:1 or better on surface and raised in both themes.
+   * Boundary of a control (input, select, checkbox, toggle): backed by --ct-control-border
+   * from each theme block (≥3:1 on background, surface and raised).
    */
-  --ct-control-border: color-mix(in srgb, var(--ct-muted) 88%, transparent);
   --control-border: var(--ct-control-border);
-  --ct-hairline: var(--ct-border);
-  --ct-skeleton: var(--ct-raised);
-  --ct-state-hover: color-mix(in srgb, var(--ct-raised) 30%, transparent);
-  --ct-state-selected: var(--ct-raised);
-  --ct-nav-active: var(--ct-raised);
+  --ct-state-hover: color-mix(in srgb, var(--ct-moonlight) 6%, var(--ct-surface));
+  --ct-state-selected: color-mix(in srgb, var(--ct-moonlight) 12%, var(--ct-surface));
+  --ct-nav-active: color-mix(in srgb, var(--ct-primary) 12%, var(--ct-surface));
   /* Secondary buttons: a hairline that their label, not their outline, makes read as a button (Ikram, 9 Dec 2026). */
   --control-border-quiet: color-mix(in srgb, var(--ct-muted) 45%, transparent);
 
@@ -242,8 +178,12 @@
 }
 
 [data-theme="marble"] {
-  /* Marble lifts cards with a soft shadow instead of a top highlight. */
+  /* Marble lifts cards with a soft shadow instead of a top highlight, and uses 8% tints. */
   --elev-highlight: transparent;
+  --tint-strength: 8%;
+  --ct-state-hover: color-mix(in srgb, var(--ct-moonlight) 5%, var(--ct-surface));
+  --ct-state-selected: color-mix(in srgb, var(--ct-moonlight) 9%, var(--ct-surface));
+  --ct-nav-active: color-mix(in srgb, var(--ct-primary) 9%, var(--ct-surface));
   /* The zero line and crosshair need more ink on a light ground. */
   --chart-cursor: color-mix(in srgb, var(--ct-foreground) 40%, transparent);
   --chart-grid: color-mix(in srgb, var(--ct-foreground) 6%, transparent);
@@ -427,15 +367,18 @@
   box-shadow: inset 0 0 0 1px var(--ct-foreground);
 }
 
-/* A card (tier 2, a panel): surface colour, 16px radius, elevation instead of a border (design refresh Phase 2). */
+/* A card (tier 2, a panel): surface colour, 1px hairline edge (D1), elevation shadow. */
 @utility card-surface {
   background-color: var(--ct-surface);
+  border: 1px solid var(--ct-hairline);
   border-radius: var(--ct-radius-panel);
-  box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
+  box-shadow: var(--ct-shadow-card);
+}
 
-  [data-design="premium"] & {
-    box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-hairline);
-  }
+/* An explicit inner well nested inside a card-surface: raised fill, no competing card hairline or shadow (D1). */
+@utility card-well {
+  background-color: var(--ct-raised);
+  border-radius: var(--ct-radius-lg);
 }
 
 /*
@@ -756,9 +699,9 @@
  * A line that already holds its own icon gets no second one; that icon takes the ochre.
  */
 @utility text-warn {
-  color: var(--color-foreground);
+  color: var(--ct-foreground);
   & svg {
-    color: var(--color-ochre);
+    color: var(--ct-ochre);
   }
   &:not(:has(svg))::before {
     content: "";
@@ -768,7 +711,7 @@
     height: 1.1em;
     margin-right: 0.35em;
     vertical-align: -0.2em;
-    background-color: var(--color-ochre);
+    background-color: var(--ct-ochre);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 }
@@ -778,10 +721,10 @@
  * with an amber edge; the amber carries the meaning, the words stay readable (never amber text on its tint).
  */
 @utility chip-warn {
-  color: var(--color-foreground);
-  background-color: color-mix(in srgb, var(--color-ochre) var(--tint-strength), transparent);
-  box-shadow: inset 0 0 0 1px var(--color-ochre);
+  color: var(--ct-foreground);
+  background-color: color-mix(in srgb, var(--ct-ochre) var(--tint-strength), transparent);
+  box-shadow: inset 0 0 0 1px var(--ct-ochre);
   & svg {
-    color: var(--color-ochre);
+    color: var(--ct-ochre);
   }
 }
