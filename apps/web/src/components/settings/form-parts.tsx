@@ -83,7 +83,7 @@ export function Pick<T extends string>({
 } & Describable) {
   return (
     <Select items={options.map((o) => ({ value: o.value, label: o.label }))} value={value || null} disabled={disabled} onValueChange={(v) => v && onChange(v as T)}>
-      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} aria-required={ariaRequired} data-warning={warning} className="h-9 w-full data-[size=default]:h-9">
+      <SelectTrigger id={id} aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || ariaInvalid || undefined} aria-required={ariaRequired} data-warning={warning} className="w-full">
         <SelectValue placeholder="Choose" />
       </SelectTrigger>
       <SelectContent>
@@ -112,7 +112,7 @@ export function Money({ usd, symbol = "$", className }: { usd: number; symbol?: 
  */
 export function MoneyInput({ id, value, onChange, symbol = "$", revealed = false, placeholder, ...rest }: { id: string; value: number | null; onChange: (v: number) => void; symbol?: string; revealed?: boolean; placeholder?: string } & Describable) {
   const hidden = usePrivacy() && !revealed;
-  if (hidden) return <Input id={id} readOnly value={MASK} {...rest} className="h-9 tabular-nums" />;
+  if (hidden) return <Input id={id} readOnly value={MASK} {...rest} className="tabular-nums" />;
   return (
     <div className="relative">
       <span aria-hidden className="type-body pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground">
@@ -125,7 +125,7 @@ export function MoneyInput({ id, value, onChange, symbol = "$", revealed = false
         onChange={(e) => onChange(parseDecimal(e.target.value, { thousands: true }))}
         placeholder={placeholder}
         {...rest}
-        className="h-9 pl-6 tabular-nums"
+        className="pl-6 tabular-nums"
       />
     </div>
   );

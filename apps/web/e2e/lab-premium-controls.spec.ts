@@ -204,6 +204,15 @@ for (const theme of ["midnight", "marble"] as const) {
     for (let i = 0; i < 2; i++) {
       await expect(desktopMetricSelects.nth(i)).toHaveCSS("font-size", "13px");
     }
+
+    // Account settings inputs/selects use 32px desktop height; Backtest +1d uses 28px desktop toolbar height.
+    await page.goto("/lab/settings/accounts/ftmo-100k/edit", { waitUntil: "networkidle" });
+    await expect(page.locator("#acc-name")).toHaveCSS("height", "32px");
+    await expect(page.locator("#acc-balance")).toHaveCSS("height", "32px");
+    await expect(page.locator("#acc-type")).toHaveCSS("height", "32px");
+
+    await page.goto("/lab/app-shell/backtest/apr", { waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "+1d: next market day" })).toHaveCSS("height", "28px");
   });
 
   for (const device of [
@@ -399,6 +408,27 @@ for (const theme of ["midnight", "marble"] as const) {
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
           `${device.label} /lab/app-shell/reports/performance`,
+        ).toBeLessThanOrEqual(0);
+
+        // Account settings edit preserves 44px / 16px touch inputs & selects.
+        await page.goto("/lab/settings/accounts/ftmo-100k/edit", { waitUntil: "networkidle" });
+        await expect(page.locator("#acc-name")).toHaveCSS("height", "44px");
+        await expect(page.locator("#acc-name")).toHaveCSS("font-size", "16px");
+        await expect(page.locator("#acc-type")).toHaveCSS("height", "44px");
+        await expect(page.locator("#acc-type")).toHaveCSS("font-size", "16px");
+
+        // Screenshot Delete keeps compact absolute visual box with 44x44px hit area and no overlap/overflow.
+        await page.goto("/lab/app-shell/trade/16-nov/attachments", { waitUntil: "networkidle" });
+        const delShot1 = page.getByRole("button", { name: "Delete screenshot 1" });
+        await expect(delShot1).toBeVisible();
+        await expect(delShot1).toHaveCSS("position", "absolute");
+        const delShot1Rect = await hitRect(delShot1);
+        expect(delShot1Rect.height, "Delete screenshot 1 hit height").toBeGreaterThanOrEqual(44);
+        expect(delShot1Rect.width, "Delete screenshot 1 hit width").toBeGreaterThanOrEqual(44);
+        await assertElementHit(delShot1, `${device.label} Delete screenshot 1`, true);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          `${device.label} /lab/app-shell/trade/16-nov/attachments`,
         ).toBeLessThanOrEqual(0);
       } finally {
         await context.close();

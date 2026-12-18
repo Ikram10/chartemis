@@ -236,7 +236,7 @@ function LimitRow({
                 inputMode="decimal"
                 defaultValue={Number.isNaN(limit.value) ? "" : String(limit.value)}
                 onChange={(e) => onChange({ mode: limit.mode, value: parseDecimal(e.target.value) })}
-                className="h-9 tabular-nums"
+                className="tabular-nums"
               />
             </Field>
           )}
@@ -360,10 +360,10 @@ export function AccountFormView({
         {hidden ? <p className="type-label text-muted-foreground">Privacy is on, so amounts are hidden and can&apos;t be edited. Turn it off to change them.</p> : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field id="acc-name" label="Name" required issue={issueFor("name")}>
-            <Input id="acc-name" defaultValue={form.name} placeholder="e.g. FTMO 100k Challenge" onChange={(e) => set({ name: e.target.value })} className="h-9" />
+            <Input id="acc-name" defaultValue={form.name} placeholder="e.g. FTMO 100k Challenge" onChange={(e) => set({ name: e.target.value })} />
           </Field>
           <Field id="acc-firm" label="Firm" hint="Leave empty for a personal account." issue={issueFor("firm")}>
-            <Input id="acc-firm" defaultValue={form.firm} placeholder="e.g. FTMO" onChange={(e) => set({ firm: e.target.value })} className="h-9" />
+            <Input id="acc-firm" defaultValue={form.firm} placeholder="e.g. FTMO" onChange={(e) => set({ firm: e.target.value })} />
           </Field>
           <div className="flex flex-col gap-1.5">
             <Field id="acc-type" label="Type" issue={issueFor("type")}>
@@ -378,12 +378,12 @@ export function AccountFormView({
           ) : (
             <div className="flex flex-col gap-1.5">
               <span className="type-label text-muted-foreground">Currency</span>
-              <p className="type-body flex h-9 items-center">{form.currency}</p>
+              <p className="type-body flex h-8 items-center">{form.currency}</p>
               <span className="type-label text-muted-foreground">Set when the account was added, so amounts keep their meaning.</span>
             </div>
           )}
           <Field id="acc-start" label="Start date" required issue={issueFor("startDate")}>
-            <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} className="h-9" />
+            <Input id="acc-start" type="date" defaultValue={form.startDate} onChange={(e) => set({ startDate: e.target.value })} />
           </Field>
           <Field id="acc-balance" label="Initial balance" required issue={issueFor("initialBalance")}>
             <MoneyInput
@@ -414,7 +414,7 @@ export function AccountFormView({
           </Field>
           <div className="flex flex-col gap-1.5">
             <span className="type-label text-muted-foreground">Breakeven threshold</span>
-            <p className="type-body flex h-9 items-center tabular-nums">±{form.breakevenR}R</p>
+            <p className="type-body flex h-8 items-center tabular-nums">±{form.breakevenR}R</p>
             {isNew ? (
               <span className="type-label text-muted-foreground">Change it in Trading after saving.</span>
             ) : dirty ? (
@@ -436,7 +436,7 @@ export function AccountFormView({
                 <Pick id="daily-from" value={r.dailyLoss.basis} options={DAILY_LOSS_BASES} onChange={(basis) => setRule("dailyLoss", { ...r.dailyLoss!, basis })} />
               </Field>
               <Field id="daily-reset" label="Resets at" issue={issueFor("dailyReset")}>
-                <Input id="daily-reset" type="time" defaultValue={r.dailyLoss.resetTime} onChange={(e) => setRule("dailyLoss", { ...r.dailyLoss!, resetTime: e.target.value })} className="h-9 tabular-nums" />
+                <Input id="daily-reset" type="time" defaultValue={r.dailyLoss.resetTime} onChange={(e) => setRule("dailyLoss", { ...r.dailyLoss!, resetTime: e.target.value })} className="tabular-nums" />
               </Field>
               <Field id="daily-zone" label="Time zone" issue={issueFor("dailyZone")}>
                 <Pick id="daily-zone" value={r.dailyLoss.resetZone} options={zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))} onChange={(resetZone) => setRule("dailyLoss", { ...r.dailyLoss!, resetZone })} />
@@ -489,14 +489,14 @@ export function AccountFormView({
                 const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
                 setRule("minTradingDays", digits === "" ? undefined : Number(digits));
               }}
-              className="h-9 tabular-nums"
+              className="tabular-nums"
             />
           </Field>
           <Field id="payouts" label="Payout dates" hint="For example: every 14 days from the first trade." issue={issueFor("payoutDates")}>
-            <Input id="payouts" defaultValue={r.payoutDates ?? ""} onChange={(e) => setRule("payoutDates", e.target.value || undefined)} className="h-9" />
+            <Input id="payouts" defaultValue={r.payoutDates ?? ""} onChange={(e) => setRule("payoutDates", e.target.value || undefined)} />
           </Field>
           <Field id="rules-source" label="Rules source" hint="Optional. Where these limits come from, such as your firm's terms." issue={issueFor("source")} className="sm:col-span-2">
-            <Input id="rules-source" defaultValue={r.source ?? ""} placeholder="e.g. FTMO's published terms" onChange={(e) => setRule("source", e.target.value || undefined)} className="h-9" />
+            <Input id="rules-source" defaultValue={r.source ?? ""} placeholder="e.g. FTMO's published terms" onChange={(e) => setRule("source", e.target.value || undefined)} />
           </Field>
         </div>
         <div className="flex flex-col gap-1 border-t border-border pt-4">
@@ -603,7 +603,6 @@ export function ArchivedAccountView({
                 setName(e.target.value);
                 setStatus(null);
               }}
-              className="h-9"
             />
           </Field>
           <Button type="submit" size="lg" variant="outline" disabled={saving} className="mt-[22px]">

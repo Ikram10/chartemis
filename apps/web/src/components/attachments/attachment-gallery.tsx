@@ -339,7 +339,7 @@ export function AttachmentGallery({
                 variant="outline"
                 aria-label={`Delete screenshot ${i + 1}`}
                 onClick={() => setConfirm(item)}
-                className="absolute top-1.5 right-1.5 size-7 bg-surface opacity-70 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                className="absolute top-1.5 right-1.5 size-7 bg-surface opacity-70 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 max-sm:after:-inset-[9px] sm:pointer-coarse:after:-inset-[9px]"
               >
                 <Trash2 aria-hidden strokeWidth={1.5} className="size-3.5" />
               </Button>

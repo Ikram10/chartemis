@@ -922,6 +922,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         <Button
           type="button"
           variant="outline"
+          size="sm"
           className="self-end px-2.5 tabular-nums"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
