@@ -83,13 +83,8 @@
   --ct-radius-sm: 6px;
   --ct-radius-md: 8px;
   --ct-radius-lg: 12px;
-  --ct-radius-panel: 16px;
-  --ct-radius-full: 9999px;
-}
-
-/* PR 4 (Variant C §B): 12px panel radius, lab-switched behind [data-design="premium"]. */
-[data-design="premium"] {
   --ct-radius-panel: 12px;
+  --ct-radius-full: 9999px;
 }
 
 /* Ultrawide (2200px), in rem like every other breakpoint: a pixel arbitrary breakpoint (min-[2200px])
@@ -244,14 +239,10 @@
  */
 @utility type-page-title {
   font-family: var(--font-titles);
-  font-size: 24px;
-  line-height: 30px;
+  font-size: 26px;
+  line-height: 34px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  [data-design="premium"] & {
-    font-size: 26px;
-    line-height: 34px;
-  }
 }
 /* Section headings and the trade page's title ("EURUSD"); 0 tracking keeps capitals open. */
 @utility type-section-title {
@@ -284,66 +275,45 @@
  */
 @utility type-kpi {
   font-family: var(--font-figures);
-  font-size: 28px;
-  line-height: 34px;
+  font-size: 30px;
+  line-height: 36px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  [data-design="premium"] & {
-    font-size: 30px;
-    line-height: 36px;
-  }
 }
 @utility type-kpi-hero {
   font-family: var(--font-figures);
   font-size: 40px;
-  line-height: 46px;
+  line-height: 48px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.015em;
-  [data-design="premium"] & {
-    line-height: 48px;
-  }
 }
 @utility type-figure {
   font-family: var(--font-figures);
   font-size: 20px;
-  line-height: 26px;
+  line-height: 28px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.005em;
-  [data-design="premium"] & {
-    line-height: 28px;
-  }
 }
 @utility type-card-title {
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
-  [data-design="premium"] & {
-    font-size: 16px;
-    line-height: 24px;
-  }
 }
 @utility type-body {
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 22px;
+  line-height: 20px;
   font-weight: 400;
-  [data-design="premium"] & {
-    line-height: 20px;
-  }
 }
 @utility type-label {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  [data-design="premium"] & {
-    font-size: 13px;
-    line-height: 18px;
-  }
 }
 @utility type-micro {
   font-family: var(--font-sans);
@@ -648,8 +618,8 @@
 /* The note editor's text (4E-i): headings, lists, quotes and code inside a note, in the Inter voice. */
 @layer components {
   .note-prose {
-    font-size: 14px;
-    line-height: 22px;
+    font-size: 16px;
+    line-height: 26px;
     color: var(--color-foreground);
     overflow-wrap: anywhere;
   }
@@ -662,8 +632,8 @@
     font-weight: 600;
   }
   .note-prose h2 {
-    font-size: 18px;
-    line-height: 26px;
+    font-size: 20px;
+    line-height: 28px;
     font-weight: 600;
   }
   .note-prose h3 {
@@ -721,16 +691,6 @@
     float: left;
     height: 0;
     pointer-events: none;
-  }
-  [data-design="premium"] .note-prose {
-    font-size: 16px;
-    line-height: 26px;
-  }
-  [data-design="premium"] .note-prose h1,
-  [data-design="premium"] .note-prose h2 {
-    font-size: 20px;
-    line-height: 28px;
-    font-weight: 600;
   }
 }
 

@@ -53,7 +53,7 @@ export function SessionIndicator({ now, settings }: { now: SessionNow; settings:
   return (
     <Tooltip>
       <TooltipTrigger
-        className="type-label inline-flex h-8 items-center gap-2 rounded-md px-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="type-label relative inline-flex h-8 items-center gap-2 rounded-md px-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:after:absolute max-sm:after:-inset-1.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
         aria-label={`Session: ${label}${next ? `. ${next}` : ""}`}
       >
         <Clock aria-hidden strokeWidth={1.5} className="size-4" />

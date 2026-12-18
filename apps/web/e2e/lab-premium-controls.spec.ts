@@ -40,29 +40,16 @@ function rectsOverlap(
 }
 
 for (const theme of ["midnight", "marble"] as const) {
-  test(`${theme} desktop: switch-off keeps baseline; switch-on applies Variant C §B scale and passes axe`, async ({ page }) => {
+  test(`${theme} desktop: promoted live V2 defaults match Variant C §B scale and pass axe`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(SPECIMEN);
     const html = page.locator("html");
     await expect(html).toHaveAttribute("data-theme", theme);
     await expect(html).not.toHaveAttribute("data-design");
-
-    // Switch-off baseline (strict lab isolation: no layout or position drift).
-    expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
-    await expect(page.locator("h1.type-page-title")).toHaveCSS("font-size", "24px");
-    await expect(page.getByTestId("btn-primary")).toHaveCSS("height", "28px");
-    await expect(page.getByTestId("input-text")).toHaveCSS("height", "32px");
-    await expect(page.getByTestId("tabs-line")).toHaveCSS("height", "32px");
-    await expect(page.getByTestId("btn-icon-sm")).toHaveCSS("position", "static");
-    await expect(page.getByTestId("btn-icon-xs")).toHaveCSS("position", "static");
-
-    // Enable Premium switch via URL.
-    await page.goto(`${SPECIMEN}?design=premium`);
-    await expect(html).toHaveAttribute("data-design", "premium");
     await settled(page);
 
-    // 12px panel radius & Variant C §B typography.
+    // Promoted live defaults: 12px panel radius & Variant C §B typography (no data-design needed).
     expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("12px");
     await expect(page.locator(".card-surface").first()).toHaveCSS("border-top-left-radius", "12px");
     await expect(page.locator("h1.type-page-title")).toHaveCSS("font-size", "26px");
@@ -102,14 +89,16 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(firstTab).toHaveCSS("outline-width", "2px");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-    // Axe accessibility check with Premium active.
+    // Axe accessibility check on live default V2 styles.
     const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations).toEqual([]);
 
-    // Live route isolation: ?design=premium must never set data-design on /sign-in.
+    // Lab switch remains functional for V3 and never leaks onto live routes.
+    await page.goto(`${SPECIMEN}?design=premium`);
+    await expect(html).toHaveAttribute("data-design", "premium");
     await page.goto("/sign-in?design=premium");
     await expect(html).not.toHaveAttribute("data-design");
-    expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
+    expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("12px");
   });
 
   for (const device of [
@@ -125,8 +114,8 @@ for (const theme of ["midnight", "marble"] as const) {
       const page = await context.newPage();
 
       try {
-        await page.goto(`${SPECIMEN}?design=premium`);
-        await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+        await page.goto(SPECIMEN);
+        await expect(page.locator("html")).not.toHaveAttribute("data-design");
 
         // 44px touch inputs with 16px font size (no iOS zoom) and 10px radius.
         await expect(page.getByTestId("input-text")).toHaveCSS("height", "44px");
@@ -174,20 +163,35 @@ for (const theme of ["midnight", "marble"] as const) {
         const toggleRect = await hitRect(page.getByTestId("toggle-default"));
         expect(rectsOverlap(toggleRect, switchDefault), "toggle vs switch-default overlap").toBe(false);
 
-        // 0px horizontal overflow across key lab routes.
+        // 0px horizontal overflow across key lab routes (live defaults, no ?design=premium needed).
         for (const route of [
-          `${SPECIMEN}?design=premium`,
-          "/lab/dashboard?design=premium",
-          "/lab/app-shell/trades/week?design=premium",
-          "/lab/app-shell/notebook/trade?design=premium",
-          "/lab/settings/risk?design=premium",
-          "/lab/settings/sessions?design=premium",
-          "/lab/grade?design=premium",
+          SPECIMEN,
+          "/lab/dashboard",
+          "/lab/app-shell/trades/week",
+          "/lab/app-shell/notebook/trade",
+          "/lab/settings/risk",
+          "/lab/settings/sessions",
+          "/lab/grade",
         ]) {
           await page.goto(route);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${device.label} ${route}`).toBeLessThanOrEqual(0);
         }
+
+        // Verify real-screen compact touch targets promoted in PR 4 live: Session button & Notebook toolbar.
+        await page.goto("/lab/dashboard", { waitUntil: "networkidle" });
+        const sessionBtn = page.locator("header button[aria-label^='Session:']").first();
+        await expect(sessionBtn).toBeVisible();
+        const sessionRect = await hitRect(sessionBtn);
+        expect(sessionRect.height, "Session button hit height").toBeGreaterThanOrEqual(44);
+        expect(sessionRect.width, "Session button hit width").toBeGreaterThanOrEqual(44);
+
+        await page.goto("/lab/app-shell/notebook/trade", { waitUntil: "networkidle" });
+        const boldBtn = page.locator("[role='toolbar'] button[aria-label='Bold']").first();
+        await expect(boldBtn).toBeVisible();
+        const boldRect = await hitRect(boldBtn);
+        expect(boldRect.height, "Notebook Bold button hit height").toBeGreaterThanOrEqual(44);
+        expect(boldRect.width, "Notebook Bold button hit width").toBeGreaterThanOrEqual(44);
       } finally {
         await context.close();
       }

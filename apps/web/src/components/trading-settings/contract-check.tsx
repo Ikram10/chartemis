@@ -274,7 +274,7 @@ export function ContractCheck({
             value={accountCurrency}
             onChange={(e) => setAccountCurrency(e.target.value.toUpperCase())}
             maxLength={3}
-            className="h-8 font-mono uppercase"
+            className="font-mono uppercase"
           />
         </div>
 
@@ -300,7 +300,7 @@ export function ContractCheck({
             inputMode="decimal"
             value={size}
             onChange={(e) => setSize(e.target.value)}
-            className="h-8 font-mono tabular-nums"
+            className="font-mono tabular-nums"
           />
         </div>
 
@@ -314,7 +314,7 @@ export function ContractCheck({
             placeholder="e.g. 25.00"
             value={expectedGross}
             onChange={(e) => setExpectedGross(e.target.value)}
-            className="h-8 font-mono tabular-nums"
+            className="font-mono tabular-nums"
           />
         </div>
 
@@ -327,7 +327,7 @@ export function ContractCheck({
             inputMode="decimal"
             value={entry}
             onChange={(e) => setEntry(e.target.value)}
-            className="h-8 font-mono tabular-nums"
+            className="font-mono tabular-nums"
           />
         </div>
 
@@ -340,7 +340,7 @@ export function ContractCheck({
             inputMode="decimal"
             value={exit}
             onChange={(e) => setExit(e.target.value)}
-            className="h-8 font-mono tabular-nums"
+            className="font-mono tabular-nums"
           />
         </div>
 
@@ -354,7 +354,7 @@ export function ContractCheck({
             placeholder="Optional"
             value={stop}
             onChange={(e) => setStop(e.target.value)}
-            className="h-8 font-mono tabular-nums"
+            className="font-mono tabular-nums"
           />
         </div>
 
@@ -370,7 +370,7 @@ export function ContractCheck({
               placeholder="Comm"
               value={commission}
               onChange={(e) => setCommission(e.target.value)}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
             />
             <Input
               id={`${id}-swap`}
@@ -379,7 +379,7 @@ export function ContractCheck({
               placeholder="Swap"
               value={swap}
               onChange={(e) => setSwap(e.target.value)}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
             />
           </div>
         </div>

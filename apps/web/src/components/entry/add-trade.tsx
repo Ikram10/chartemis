@@ -71,7 +71,7 @@ function Pick<T extends string>({
   const text = (i: T) => labels?.[i] ?? i;
   return (
     <Select items={items.map((i) => ({ value: i, label: text(i) }))} value={value} onValueChange={(v) => v && onChange(v as T)} disabled={disabled}>
-      <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} className="h-9 w-full">
+      <SelectTrigger id={id} aria-label={label} aria-required={required || undefined} className="w-full">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -93,7 +93,7 @@ function parseNum(v: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 const numText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
-const priceInput = "h-9 font-mono tabular-nums";
+const priceInput = "font-mono tabular-nums";
 /** Privacy mode (Ikram, 11 Dec 2026): size and cost inputs are blurred at rest and clear while focused, so a screen share hides them while typing stays checkable. */
 const privateInput = "blur-sm focus:blur-none";
 /** A fill row: its typed clock, "next day", and raw numeric drafts beside the parsed values (V1.1 P1-5, P0-1). */
@@ -441,7 +441,7 @@ export function AddTrade({
           {form.missed ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field id={`${id}-ptime`} label={context.allowDiscretionary ? "Planned time" : "Planned time (UK)"} required>
-                <Input id={`${id}-ptime`} type="datetime-local" aria-required className="h-9" value={form.planned.time} onChange={(e) => set({ planned: { ...form.planned, time: e.target.value } })} />
+                <Input id={`${id}-ptime`} type="datetime-local" aria-required value={form.planned.time} onChange={(e) => set({ planned: { ...form.planned, time: e.target.value } })} />
               </Field>
               <Field id={`${id}-pside`} label="Side" required>
                 <Pick id={`${id}-pside`} value={form.planned.side} items={["Buy", "Sell"] as const} onChange={(side) => set({ planned: { ...form.planned, side } })} placeholder="Side" required />
@@ -466,7 +466,7 @@ export function AddTrade({
             <div className="flex flex-col gap-2">
               <div className="w-48">
                 <Field id={`${id}-date`} label={context.allowDiscretionary ? "Date" : "Date (UK)"} required>
-                  <Input id={`${id}-date`} type="date" aria-required className="h-9" value={date} onChange={(e) => changeDate(e.target.value)} />
+                  <Input id={`${id}-date`} type="date" aria-required value={date} onChange={(e) => changeDate(e.target.value)} />
                   {session?.range && date && (date < session.range.from || date > session.range.to) ? (
                     <p className="type-label text-warn">{`Outside this session's market dates (${session.range.from} to ${session.range.to}). It still saves.`}</p>
                   ) : null}
@@ -501,7 +501,7 @@ export function AddTrade({
                               aria-required
                               inputMode="numeric"
                               placeholder="HH:MM"
-                              className="h-9 w-20 font-mono tabular-nums"
+                              className="w-20 font-mono tabular-nums"
                               value={f.clock}
                               onChange={(e) => setFill(f.key, { clock: e.target.value })}
                               onKeyDown={(e) => {
@@ -563,7 +563,7 @@ export function AddTrade({
                             aria-label={`Fill ${i + 1} commission`}
                             type="text"
                             inputMode="decimal"
-                            className={cn("h-9 tabular-nums", veil)}
+                            className={cn("tabular-nums", veil)}
                             value={f.commissionText}
                             onChange={(e) => {
                               const commissionText = e.target.value;
@@ -576,7 +576,7 @@ export function AddTrade({
                             aria-label={`Fill ${i + 1} fee`}
                             type="text"
                             inputMode="decimal"
-                            className={cn("h-9 tabular-nums", veil)}
+                            className={cn("tabular-nums", veil)}
                             value={f.feeText}
                             onChange={(e) => {
                               const feeText = e.target.value;
@@ -590,7 +590,7 @@ export function AddTrade({
                             title="A charge positive, a credit negative"
                             type="text"
                             inputMode="decimal"
-                            className={cn("h-9 tabular-nums", veil)}
+                            className={cn("tabular-nums", veil)}
                             value={f.swapText}
                             onChange={(e) => {
                               const swapText = e.target.value;

@@ -59,7 +59,7 @@ export function ImportUpload() {
               Time zone of the file
             </label>
             <Select items={ZONES} defaultValue="server">
-              <SelectTrigger id={`${id}-zone`} className="h-9 w-full">
+              <SelectTrigger id={`${id}-zone`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -77,7 +77,7 @@ export function ImportUpload() {
               File currency
             </label>
             <Select items={CURRENCIES} defaultValue="USD">
-              <SelectTrigger id={`${id}-currency`} className="h-9 w-full">
+              <SelectTrigger id={`${id}-currency`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -177,7 +177,7 @@ function TradeRowView({ t, stopValue, onStop, note }: { t: ImportTrade; stopValu
               inputMode="decimal"
               aria-describedby={`${id}-file`}
               aria-invalid={invalid ? true : undefined}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
               value={stopValue}
               onChange={(e) => onStop?.(e.target.value)}
             />

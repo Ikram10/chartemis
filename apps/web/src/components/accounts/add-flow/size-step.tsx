@@ -69,7 +69,7 @@ export function SizeStep() {
                 aria-pressed={form.initialBalance === n}
                 onClick={() => store.getState().setSize(n, true)}
                 className={cn(
-                  "type-body h-9 rounded-md border px-3 tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "type-body h-9 rounded-md border px-3 tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11",
                   form.initialBalance === n ? "border-foreground bg-raised font-medium text-foreground" : "border-[var(--control-border)] text-muted-foreground hover:text-foreground",
                 )}
               >

@@ -54,7 +54,7 @@ const BLOCKS: readonly ToolButton[] = [
   { id: "quote", label: "Quote", Icon: Quote, active: (e) => e.isActive("blockquote"), run: (e) => e.chain().focus().toggleBlockquote().run() },
 ];
 
-const toolClass = "inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
+const toolClass = "inline-flex size-8 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:size-11 pointer-coarse:size-11";
 
 function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
   const state = useEditorState({
@@ -145,7 +145,6 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
                   editor.commands.focus();
                 }
               }}
-              className="h-8"
             />
             {linkError ? (
               <p id={`${linkId}-error`} className="type-label text-warn">
