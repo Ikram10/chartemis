@@ -77,7 +77,100 @@ export const LAB_GBP_ACCOUNT: AccountForm = {
   rules: {},
 };
 export const LAB_ARCHIVED_ACCOUNT: AccountForm = { ...FTMO_ACCOUNT, id: "ftmo-100k-first", name: "FTMO 100k · First attempt", status: "archived" };
-export const LAB_SELECTOR_ACCOUNTS = [FTMO_ACCOUNT, LAB_GBP_ACCOUNT, LAB_ARCHIVED_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+
+/** Maps an AccountForm fixture into SelectorAccount metadata (deduplicated at display time). */
+export const toSelectorAccount = (a: AccountForm) => ({
+  id: a.id,
+  name: a.name,
+  currency: a.currency,
+  status: a.status,
+  stage: a.stage,
+  typeId: a.typeId,
+  typeLabel: a.typeId,
+  initialBalance: a.initialBalance,
+  baseBalance: a.baseBalance,
+});
+
+export const LAB_SELECTOR_ACCOUNTS = [FTMO_ACCOUNT, LAB_GBP_ACCOUNT, LAB_ARCHIVED_ACCOUNT].map(toSelectorAccount);
+
+/** Searchable (>8 accounts) lab fixture covering scaled baseBalance, long names, missing metadata, mixed currency and archived accounts. */
+export const LAB_MANY_SELECTOR_ACCOUNTS = [
+  toSelectorAccount(FTMO_ACCOUNT),
+  toSelectorAccount(LAB_GBP_ACCOUNT),
+  {
+    id: "ftmo-funded-scaled",
+    name: "FTMO Funded",
+    currency: "USD" as const,
+    status: "active" as const,
+    stage: "Funded",
+    typeId: "Funded",
+    typeLabel: "Funded",
+    initialBalance: 100_000,
+    baseBalance: 125_000,
+  },
+  {
+    id: "alpha-long-eval",
+    name: "Alpha Capital Group 200k Swing Evaluation · Account #04",
+    currency: "USD" as const,
+    status: "active" as const,
+    stage: "Phase 1",
+    typeId: "Evaluation",
+    typeLabel: "Evaluation",
+    initialBalance: 200_000,
+    baseBalance: 200_000,
+  },
+  {
+    id: "minimal-eur",
+    name: "Broker EUR",
+    currency: "EUR" as const,
+    status: "active" as const,
+  },
+  {
+    id: "ftmo-50k",
+    name: "FTMO 50k",
+    currency: "USD" as const,
+    status: "active" as const,
+    stage: "Verification",
+    typeId: "Evaluation",
+    typeLabel: "Evaluation",
+    initialBalance: 50_000,
+    baseBalance: 50_000,
+  },
+  {
+    id: "demo-fx",
+    name: "Forward Test Demo",
+    currency: "USD" as const,
+    status: "active" as const,
+    stage: "",
+    typeId: "Demo",
+    typeLabel: "Demo",
+    initialBalance: 25_000,
+    baseBalance: 25_000,
+  },
+  {
+    id: "personal-usd",
+    name: "Personal Swing",
+    currency: "USD" as const,
+    status: "active" as const,
+    stage: "",
+    typeId: "Personal",
+    typeLabel: "Personal",
+    initialBalance: 15_000,
+    baseBalance: 15_000,
+  },
+  toSelectorAccount(LAB_ARCHIVED_ACCOUNT),
+  {
+    id: "archived-gbp-old",
+    name: "Old GBP Evaluation",
+    currency: "GBP" as const,
+    status: "archived" as const,
+    stage: "Challenge",
+    typeId: "Evaluation",
+    typeLabel: "Evaluation",
+    initialBalance: 50_000,
+    baseBalance: 50_000,
+  },
+];
 
 /** A sample fee for the lab account's Fees and payouts. Labelled Sample on screen. */
 export const LAB_PROP_TRANSACTIONS = [{ id: "sample-fee", kind: "fee" as const, amount: 540, occurredOn: "2026-11-02", note: "Challenge fee (sample)" }];

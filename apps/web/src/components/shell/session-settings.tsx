@@ -17,25 +17,25 @@ export function SessionSettingsProvider({ settings, children }: { settings: Shel
   return <SessionSettingsContext.Provider value={settings}>{children}</SessionSettingsContext.Provider>;
 }
 
-function Indicator({ settings, now }: { settings: IndicatorSettings | null; now?: SessionNow }) {
+function Indicator({ settings, now, alwaysShowLabel }: { settings: IndicatorSettings | null; now?: SessionNow; alwaysShowLabel?: boolean }) {
   if (!settings || settings.sessions.length === 0) return null;
-  return now ? <SessionIndicator now={now} settings={settings} /> : <LiveSessionIndicator settings={settings} />;
+  return now ? <SessionIndicator now={now} settings={settings} alwaysShowLabel={alwaysShowLabel} /> : <LiveSessionIndicator settings={settings} />;
 }
 
-function FromPromise({ promise, now }: { promise: Promise<IndicatorSettings | null>; now?: SessionNow }) {
-  return <Indicator settings={use(promise)} now={now} />;
+function FromPromise({ promise, now, alwaysShowLabel }: { promise: Promise<IndicatorSettings | null>; now?: SessionNow; alwaysShowLabel?: boolean }) {
+  return <Indicator settings={use(promise)} now={now} alwaysShowLabel={alwaysShowLabel} />;
 }
 
 /** The session moon for the top bar, on the lab's fixed clock when `now` is given. */
-export function ShellSessionIndicator({ now }: { now?: SessionNow }) {
+export function ShellSessionIndicator({ now, alwaysShowLabel = false }: { now?: SessionNow; alwaysShowLabel?: boolean }) {
   const value = useContext(SessionSettingsContext);
   if (!value) return null;
   if (typeof (value as PromiseLike<unknown>).then === "function")
     return (
       // Nothing while it loads: an empty slot the moon's width would only pop.
       <Suspense fallback={null}>
-        <FromPromise promise={value as Promise<IndicatorSettings | null>} now={now} />
+        <FromPromise promise={value as Promise<IndicatorSettings | null>} now={now} alwaysShowLabel={alwaysShowLabel} />
       </Suspense>
     );
-  return <Indicator settings={value as IndicatorSettings} now={now} />;
+  return <Indicator settings={value as IndicatorSettings} now={now} alwaysShowLabel={alwaysShowLabel} />;
 }

@@ -12,7 +12,7 @@ import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "@/lab/filter-data";
 import { LAB_LIVE_CATEGORIES, labLiveReports, type LabLiveReportsTab } from "@/lab/reports-figures";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 import { EvidenceLinks } from "@/components/evidence/cost-button";
 import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
 import { LAB_MISTAKE_IDS, labEvidenceView } from "@/lab/evidence-data";
@@ -29,13 +29,14 @@ export type LabLiveTab = LabLiveReportsTab | "empty";
  */
 export async function LabLiveReports({ tab, category, searchParams }: { tab: LabLiveTab; category?: string; searchParams: Promise<ParamsInput> }) {
   const params = await searchParams;
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
+  const selector = <AccountSelector accounts={options} value="all" placement="header" />;
   const navTab = tab === "empty" ? "performance" : tab;
   const live = tab === "empty" ? null : labLiveReports(params, tab, category);
   // Compare and Recaps choose their own trades: no header filters there, as on /reports.
   const own = tab === "compare" || tab === "recaps";
   return (
-    <AppShell active="reports" variant="app" now={LAB_NOW} collapseAtLg>
+    <AppShell active="reports" variant="app" now={LAB_NOW} collapseAtLg headerAccount={selector}>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"
@@ -58,7 +59,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
             </Suspense>
             )
           }
-          account={<AccountSelector accounts={options} value="all" />}
+          account={selector}
           viewMode={<ViewModeSwitch currency="USD" />}
         />
         <ReportsLayout nav={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} exportPdf />}>

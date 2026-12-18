@@ -6,7 +6,7 @@ import { TodayCard } from "@/components/dashboard/today-card";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 
 /**
  * The real signed-in Dashboard set up and before the first trade: the London/NY FX setup and the
@@ -14,12 +14,12 @@ import { FTMO_ACCOUNT } from "@/lab/settings-data";
  * money and R, your risk per trade, the next session and your rules.
  */
 export default function LabAppShellToday() {
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
   const state = SETUP_STATES.setUp;
   return (
     <AppDashboard
       now={LAB_NOW}
-      account={<AccountSelector accounts={options} value="all" />}
+      account={<AccountSelector accounts={options} value="all" placement="header" />}
       viewMode={<ViewModeSwitch currency="USD" />}
       today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} tradesToday={0} />}
       cards={

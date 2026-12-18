@@ -18,7 +18,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { X } from "lucide-react";
 import { LAB_LIVE_INSIGHTS_BY_DAY } from "@/lab/insights-live";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 import { pageSteps } from "@/lib/steps";
 import { periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 
@@ -43,7 +43,8 @@ export function LabLiveTrades({
   const all = mixed ? LAB_LIST_ROWS.map((r) => (r.openedAt.startsWith("2026-11-18") ? { ...r, sizeUnit: "contract", stepName: "tick" } : r)) : LAB_LIST_ROWS;
   const rows = only ? all.filter((r) => only.includes(LAB_LIST_SLUG.get(r.id) ?? "")) : all;
   const accounts = [LAB_LIST_ACCOUNT];
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
+  const selector = <AccountSelector accounts={options} value="all" placement="header" />;
   const steps = pageSteps(
     rows.map((r) => ({
       stepName: (r.stepName ?? null) as Instrument["stepName"] | null,
@@ -53,13 +54,13 @@ export function LabLiveTrades({
   const currencyOf = { [FTMO_ACCOUNT.id]: "USD" };
   const startBalanceOf = { [FTMO_ACCOUNT.id]: LAB_LIST_ACCOUNT.startBalance };
   return (
-    <AppShell active="trades" variant="app" now={LAB_NOW}>
+    <AppShell active="trades" variant="app" now={LAB_NOW} headerAccount={selector}>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Trades"
           soon
           dateRange=""
-          account={<AccountSelector accounts={options} value="all" />}
+          account={selector}
           viewMode={<ViewModeSwitch currency="USD" steps={steps} />}
           actions={<LiveViewTabs view={view} hrefs={HREFS} />}
           chips={

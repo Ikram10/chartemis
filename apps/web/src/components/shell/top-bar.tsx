@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, Menu, User } from "lucide-react";
-import { type Ref } from "react";
+import { type ReactNode, type Ref } from "react";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,8 @@ import { usePremiumDesign } from "./use-premium-design";
 
 /**
  * design-direction §2.1: hamburger, logo, then session moon phase, notifications, theme toggle
- * and avatar. No AI chip in V1. Settings sits in the avatar menu (Ikram, 18 Nov 2026).
+ * and avatar. Under V3B (Premium), eligible routes also mount the account selector (or Backtesting
+ * scope pill) beside the logo, prioritizing account identity on 375px phones with a mark-only logo.
  */
 export function TopBar({
   ref,
@@ -30,6 +31,8 @@ export function TopBar({
   narrow = false,
   drawerOpen = false,
   inert = false,
+  headerAccount,
+  headerScope,
   onToggleSidebar,
 }: {
   ref?: Ref<HTMLButtonElement>;
@@ -40,16 +43,24 @@ export function TopBar({
   narrow?: boolean;
   drawerOpen?: boolean;
   inert?: boolean;
+  /** Relocated live account selector (or Skeleton) on eligible routes under Premium. */
+  headerAccount?: ReactNode;
+  /** Non-interactive scope pill (e.g. Backtesting) under Premium. */
+  headerScope?: ReactNode;
   onToggleSidebar: () => void;
 }) {
   const premium = usePremiumDesign();
+  const hasSlot = premium && Boolean(headerAccount || headerScope);
+
   return (
     <header
+      data-slot="top-bar"
       inert={inert || undefined}
       aria-hidden={inert || undefined}
       className={cn(
         "sticky top-0 z-50 flex h-14 shrink-0 items-center gap-0.5 bg-surface px-1.5 sm:gap-2 sm:px-3 md:static",
         premium && "min-[960px]:h-16 border-b border-hairline",
+        hasSlot && "max-sm:gap-1.5",
       )}
     >
       <Button
@@ -63,17 +74,38 @@ export function TopBar({
       >
         <Menu aria-hidden strokeWidth={1.5} />
       </Button>
-      <Logo size={24} className={cn("max-sm:gap-1.5", premium && "max-sm:[&_.type-wordmark]:text-[19px]")} />
+      <Logo
+        size={24}
+        className={cn(
+          "max-sm:gap-1.5",
+          premium && !hasSlot && "max-sm:[&_.type-wordmark]:text-[19px]",
+          hasSlot && "max-sm:gap-0 max-sm:[&_.type-wordmark]:hidden",
+        )}
+      />
+      {hasSlot ? (
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:ml-1 sm:mr-2 sm:flex-initial">
+          <span aria-hidden className="hidden h-5 w-px shrink-0 bg-hairline sm:block" />
+          <div className="min-w-0 max-sm:flex-1">{headerAccount ?? headerScope}</div>
+        </div>
+      ) : null}
       <div
         className={cn(
-          "ml-auto flex items-center gap-1.5 sm:gap-1 sm:pointer-coarse:gap-4",
+          "ml-auto flex shrink-0 items-center gap-1.5 sm:gap-1 sm:pointer-coarse:gap-4",
           premium && "sm:gap-1.5 sm:pointer-coarse:gap-5",
         )}
       >
-        {/* The user's own sessions (3R-ii-a-3); none saved, no moon. */}
-        <ShellSessionIndicator now={now} />
-        {/* The discipline streak, linking to Progress (UI upgrade PR 2). */}
-        <StreakIndicator />
+        {/* On 375px phones with a header account/scope slot, Session & Streak move into the mobile drawer so account identity is never squeezed. */}
+        {hasSlot ? (
+          <div className="hidden items-center gap-1.5 sm:flex sm:pointer-coarse:gap-5">
+            <ShellSessionIndicator now={now} />
+            <StreakIndicator />
+          </div>
+        ) : (
+          <>
+            <ShellSessionIndicator now={now} />
+            <StreakIndicator />
+          </>
+        )}
         {/* Notifications aren't built: hidden in the live app and under Premium (no empty controls). */}
         {variant === "app" || premium ? null : (
           <Button variant="ghost" size="icon" aria-label="Notifications, none unread" className="max-sm:hidden">

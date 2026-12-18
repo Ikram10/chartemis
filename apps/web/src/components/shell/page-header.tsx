@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { PageTitle } from "./page-title";
+import { useHeaderAccountRelocated } from "./header-account-slot";
 import { usePremiumDesign } from "./use-premium-design";
 import { chipLabel, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,8 @@ export interface PageHeaderProps {
  */
 export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
   const premium = usePremiumDesign();
+  const accountRelocated = useHeaderAccountRelocated();
+  const showAccount = Boolean(account) && !accountRelocated;
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -137,14 +140,16 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
              * One toolbar in groups (Ikram, 8 Dec 2026): what you're looking at (accounts, dates), how it is
              * narrowed (filters, views), how it is shown (units, privacy).
              */}
-            {typeof account === "string" ? (
-              <Button variant="secondary">
-                {account} <ChevronDown aria-hidden strokeWidth={1.5} />
-              </Button>
-            ) : (
-              account
-            )}
-            {account ? <span aria-hidden className="toolbar-divider" /> : null}
+            {showAccount ? (
+              typeof account === "string" ? (
+                <Button variant="secondary">
+                  {account} <ChevronDown aria-hidden strokeWidth={1.5} />
+                </Button>
+              ) : (
+                account
+              )
+            ) : null}
+            {showAccount ? <span aria-hidden className="toolbar-divider" /> : null}
             {/* Before the first trade there is nothing to filter: Filters and Date range aren't shown (3R-iv). */}
             {soon && period ? (
               <>

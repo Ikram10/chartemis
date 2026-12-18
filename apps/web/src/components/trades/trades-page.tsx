@@ -1,8 +1,10 @@
 import { CalendarDays } from "lucide-react";
+import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { labInsightsOfDay } from "@/lab/insights-data";
+import { FTMO_ACCOUNT, LAB_SELECTOR_ACCOUNTS } from "@/lab/settings-data";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
 import { periodStats, tableRows, tradingDays, tradingWeeks } from "@/lab/trades-data";
 import { DayCard } from "./day-card";
@@ -14,7 +16,11 @@ import { WeekCard } from "./week-card";
 export function TradesPage({ view, columnsOpen }: { view: TradesView; columnsOpen?: boolean }) {
   const days = tradingDays();
   return (
-    <AppShell active="trades" now={LAB_NOW}>
+    <AppShell
+      active="trades"
+      now={LAB_NOW}
+      headerAccount={<AccountSelector accounts={LAB_SELECTOR_ACCOUNTS} value={[FTMO_ACCOUNT.id]} placement="header" />}
+    >
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Trades"

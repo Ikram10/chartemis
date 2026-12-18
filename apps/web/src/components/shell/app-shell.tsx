@@ -5,9 +5,13 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Logo } from "@/components/glyphs/logo-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { SelectionValue } from "@/lib/accounts/selection";
+import { HeaderAccountSlotProvider } from "./header-account-slot";
 import type { SessionNow } from "./session-indicator";
+import { ShellSessionIndicator } from "./session-settings";
 import { CommandPalette } from "./command-palette";
 import { Sidebar, type NavId } from "./sidebar";
+import { StreakIndicator } from "./streak-indicator";
 import { TopBar } from "./top-bar";
 import { usePremiumDesign } from "./use-premium-design";
 
@@ -94,6 +98,10 @@ export interface AppShellProps {
   readonly collapseAtLg?: boolean;
   /** Replaces the main sidebar (the Settings menu, design-direction §2.11). */
   readonly nav?: (collapsed: boolean, options?: { readonly inDrawer?: boolean }) => ReactNode;
+  /** Relocated live account selector (or Skeleton) rendered in TopBar under Premium on eligible routes. */
+  readonly headerAccount?: ReactNode;
+  /** Non-interactive scope pill (e.g. Backtesting) rendered in TopBar under Premium. */
+  readonly headerScope?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -101,8 +109,12 @@ export interface AppShellProps {
  * TradeZella's shell (design-direction §2.1) in the Chartemis skin: top bar, sidebar that
  * collapses to an icon rail, and the page on the background gradient.
  */
-export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, children }: AppShellProps) {
+export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, headerAccount, headerScope, children }: AppShellProps) {
   const premium = usePremiumDesign();
+  // Screen-scoped fixture selection preserved across Premium switch toggles within this AppShell mount.
+  const [screenSelection, setScreenSelection] = useState<SelectionValue | null>(null);
+  const hasHeaderSlot = premium && Boolean(headerAccount || headerScope);
+  const accountRelocated = premium && Boolean(headerAccount);
 
   const remembered = useSyncExternalStore(defaultStore.subscribe, defaultStore.read, () => false);
   const premiumRemembered = useSyncExternalStore(premiumStore.subscribe, premiumStore.read, () => false);
@@ -145,16 +157,22 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
   useEffect(() => {
     if (!open) return;
     const button = menuButton.current;
-    (drawerRef.current?.querySelector<HTMLElement>("a[href]") ?? drawerRef.current?.querySelector<HTMLElement>("button"))?.focus();
+    (
+      drawerRef.current?.querySelector<HTMLElement>("nav a[href]") ??
+      drawerRef.current?.querySelector<HTMLElement>("a[href]") ??
+      drawerRef.current?.querySelector<HTMLElement>("button")
+    )?.focus();
     // The page behind doesn't scroll while the drawer is open.
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKey(event: KeyboardEvent) {
-      // If a nested overlay (Profile menu, CommandPalette dialog, alertdialog) is open, let it handle Escape and Tab first.
+      // If a nested visible overlay (Profile menu, CommandPalette dialog, alertdialog) is open, let it handle Escape and Tab first.
+      const isVisibleOpen = (el: Element) =>
+        el.getBoundingClientRect().width > 0 && !el.hasAttribute("data-closed");
       const hasNestedOverlay =
-        document.querySelector('[role="menu"]') !== null ||
+        [...document.querySelectorAll('[role="menu"]')].some(isVisibleOpen) ||
         [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(
-          (el) => el !== drawerRef.current && !drawerRef.current?.contains(el),
+          (el) => el !== drawerRef.current && !drawerRef.current?.contains(el) && isVisibleOpen(el),
         );
       if (event.key === "Escape") {
         if (event.defaultPrevented || hasNestedOverlay) return;
@@ -201,70 +219,92 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
   // In the drawer the menu is always full width, with its labels.
   const shown = narrow ? false : collapsed;
   return (
-    <div className="flex min-h-screen flex-col">
-      <div className="contents print:hidden">
-        <TopBar ref={menuButton} now={now} variant={variant} collapsed={collapsed} narrow={narrow} drawerOpen={open} inert={open} onToggleSidebar={toggle} />
-      </div>
-      <div className="flex flex-1">
-        <div
-          ref={drawerRef}
-          id="app-menu"
-          role={open ? "dialog" : undefined}
-          aria-modal={open ? true : undefined}
-          aria-label={open ? "Menu" : undefined}
-          // A link followed in the drawer closes it (the shell reads no pathname, so pages still prerender).
-          onClick={(event) => {
-            if (open && (event.target as HTMLElement).closest("a[href]")) setDrawer(false);
-          }}
-          className={cn(
-            "flex print:hidden",
-            premium
-              ? cn(
-                  "max-[959.98px]:fixed max-[959.98px]:inset-y-0 max-[959.98px]:left-0 max-[959.98px]:z-50 max-[959.98px]:w-[320px] max-[959.98px]:max-w-[calc(100vw-3rem)] max-[959.98px]:flex-col max-[959.98px]:overflow-y-auto max-[959.98px]:bg-surface max-[959.98px]:shadow-pop",
-                  !open && "max-[959.98px]:hidden",
-                )
-              : cn(
-                  "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:flex-col max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
-                  !open && "max-md:hidden",
-                ),
-          )}
-        >
+    <HeaderAccountSlotProvider relocated={accountRelocated} selection={screenSelection} setSelection={setScreenSelection}>
+      <div className="flex min-h-screen flex-col">
+        <div className="contents print:hidden">
+          <TopBar
+            ref={menuButton}
+            now={now}
+            variant={variant}
+            collapsed={collapsed}
+            narrow={narrow}
+            drawerOpen={open}
+            inert={open}
+            headerAccount={premium ? headerAccount : undefined}
+            headerScope={premium ? headerScope : undefined}
+            onToggleSidebar={toggle}
+          />
+        </div>
+        <div className="flex flex-1">
+          <div
+            ref={drawerRef}
+            id="app-menu"
+            role={open ? "dialog" : undefined}
+            aria-modal={open ? true : undefined}
+            aria-label={open ? "Menu" : undefined}
+            // A link followed in the drawer closes it (the shell reads no pathname, so pages still prerender).
+            onClick={(event) => {
+              if (open && (event.target as HTMLElement).closest("a[href]")) setDrawer(false);
+            }}
+            className={cn(
+              "flex print:hidden",
+              premium
+                ? cn(
+                    "max-[959.98px]:fixed max-[959.98px]:inset-y-0 max-[959.98px]:left-0 max-[959.98px]:z-50 max-[959.98px]:w-[320px] max-[959.98px]:max-w-[calc(100vw-3rem)] max-[959.98px]:flex-col max-[959.98px]:overflow-y-auto max-[959.98px]:bg-surface max-[959.98px]:shadow-pop",
+                    !open && "max-[959.98px]:hidden",
+                  )
+                : cn(
+                    "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:flex-col max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
+                    !open && "max-md:hidden",
+                  ),
+            )}
+          >
+            {open ? (
+              <div
+                className={cn(
+                  "flex h-14 shrink-0 items-center justify-between border-b px-3",
+                  premium ? "border-hairline min-[960px]:hidden" : "border-border md:hidden",
+                )}
+              >
+                <Logo size={24} />
+                <Button variant="ghost" size="icon" aria-label="Close the menu" onClick={() => setDrawer(false)}>
+                  <X aria-hidden strokeWidth={1.5} />
+                </Button>
+              </div>
+            ) : null}
+            {open && hasHeaderSlot ? (
+              <div
+                aria-label="Session and streak"
+                className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 py-2 sm:hidden"
+              >
+                <ShellSessionIndicator now={now} alwaysShowLabel />
+                <StreakIndicator />
+              </div>
+            ) : null}
+            {nav ? (
+              nav(shown, { inDrawer: open })
+            ) : (
+              <Sidebar active={active} collapsed={shown} variant={variant} inDrawer={open} onNavigate={() => setDrawer(false)} />
+            )}
+          </div>
           {open ? (
             <div
-              className={cn(
-                "flex h-14 shrink-0 items-center justify-between border-b px-3",
-                premium ? "border-hairline min-[960px]:hidden" : "border-border md:hidden",
-              )}
-            >
-              <Logo size={24} />
-              <Button variant="ghost" size="icon" aria-label="Close the menu" onClick={() => setDrawer(false)}>
-                <X aria-hidden strokeWidth={1.5} />
-              </Button>
-            </div>
+              aria-hidden
+              className={cn("fixed inset-0 z-40 bg-background/70 print:hidden", premium ? "min-[960px]:hidden" : "md:hidden")}
+              onClick={() => setDrawer(false)}
+            />
           ) : null}
-          {nav ? (
-            nav(shown, { inDrawer: open })
-          ) : (
-            <Sidebar active={active} collapsed={shown} variant={variant} inDrawer={open} onNavigate={() => setDrawer(false)} />
-          )}
+          <main
+            inert={open}
+            className={cn("min-w-0 flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
+          >
+            {children}
+          </main>
+          {/* After hydration only: the dialog's ids must not shift the server-rendered shell. */}
+          {/* The lab twins draw the app's shell, but their palette and shortcuts stay in the lab (read after hydration, so prerendering never needs the path). */}
+          {hydrated ? <CommandPalette variant={window.location.pathname.startsWith("/lab") ? "lab" : variant} /> : null}
         </div>
-        {open ? (
-          <div
-            aria-hidden
-            className={cn("fixed inset-0 z-40 bg-background/70 print:hidden", premium ? "min-[960px]:hidden" : "md:hidden")}
-            onClick={() => setDrawer(false)}
-          />
-        ) : null}
-        <main
-          inert={open}
-          className={cn("min-w-0 flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
-        >
-          {children}
-        </main>
-        {/* After hydration only: the dialog's ids must not shift the server-rendered shell. */}
-        {/* The lab twins draw the app's shell, but their palette and shortcuts stay in the lab (read after hydration, so prerendering never needs the path). */}
-        {hydrated ? <CommandPalette variant={window.location.pathname.startsWith("/lab") ? "lab" : variant} /> : null}
       </div>
-    </div>
+    </HeaderAccountSlotProvider>
   );
 }

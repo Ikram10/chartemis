@@ -319,15 +319,13 @@ for (const theme of ["midnight", "marble"] as const) {
 
       // Header touch targets >= 44x44px with zero overlap and elementFromPoint pass.
       const menuBtn = page.getByRole("button", { name: "Open the menu" });
-      const sessionBtn = page.locator("header button[aria-label^='Session:']").first();
-      const streakLink = page.locator("header a[aria-label*='discipline streak']").first();
+      const accountTrigger = header.locator('[data-slot="account-selector-trigger"]');
       const themeBtn = page.getByRole("button", { name: "Switch theme" });
       const accountBtn = page.getByRole("button", { name: "Account menu" });
 
       const headerControls = [
         ["Menu", menuBtn],
-        ["Session", sessionBtn],
-        ["Streak", streakLink],
+        ["AccountTrigger", accountTrigger],
         ["Theme", themeBtn],
         ["Account", accountBtn],
       ] as const;

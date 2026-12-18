@@ -17,6 +17,8 @@ import { ReportsProvider } from "@/components/reports/reports-context";
 import { ReportsLayout, ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { TagReport } from "@/components/reports/tag-report";
 import { AppShell } from "@/components/shell/app-shell";
+import { AccountSelector } from "@/components/accounts/account-selector";
+import { FTMO_ACCOUNT, LAB_SELECTOR_ACCOUNTS } from "@/lab/settings-data";
 import { PageHeader } from "@/components/shell/page-header";
 import { TAG_CATEGORIES } from "./reports-data";
 import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_PSYCHOLOGY_SAMPLE, LAB_RECAPS, LAB_RISK, LAB_GRADES, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
@@ -54,7 +56,12 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
   const report = tab === "tags" && category ? labTagReport(category) : undefined;
   const recap = recapId ? labRecap(recapId) : null;
   return (
-    <AppShell active="reports" now={LAB_NOW} collapseAtLg>
+    <AppShell
+      active="reports"
+      now={LAB_NOW}
+      collapseAtLg
+      headerAccount={<AccountSelector accounts={LAB_SELECTOR_ACCOUNTS} value={[FTMO_ACCOUNT.id]} placement="header" />}
+    >
       <ReportsProvider value={{ figures: LAB_REPORTS, startBalance: LAB_START_BALANCE, periodLabel: "Nov 2026", tradeHrefBase: "/lab/trade/", dayHrefBase: "/lab/trades/day#day-", dayAnchor: "dayOfMonth", exportSoon: true }}>
         <div className="flex flex-col gap-6">
           <PageHeader

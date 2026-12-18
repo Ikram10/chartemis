@@ -1,0 +1,390 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator } from "@playwright/test";
+import { settled } from "./settled";
+
+const SCREENS_DIR = path.resolve(__dirname, "../../../design/screens");
+
+async function hitRect(locator: Locator) {
+  return locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const after = getComputedStyle(el, "::after");
+    if (after.content === "none" || after.position !== "absolute") {
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    }
+    const bl = parseFloat(cs.borderLeftWidth) || 0;
+    const bt = parseFloat(cs.borderTopWidth) || 0;
+    const br = parseFloat(cs.borderRightWidth) || 0;
+    const bb = parseFloat(cs.borderBottomWidth) || 0;
+    const aLeft = r.left + bl + (parseFloat(after.left) || 0);
+    const aTop = r.top + bt + (parseFloat(after.top) || 0);
+    const aRight = r.right - br - (parseFloat(after.right) || 0);
+    const aBottom = r.bottom - bb - (parseFloat(after.bottom) || 0);
+    const left = Math.min(r.left, aLeft);
+    const top = Math.min(r.top, aTop);
+    const right = Math.max(r.right, aRight);
+    const bottom = Math.max(r.bottom, aBottom);
+    return { left, right, top, bottom, width: right - left, height: bottom - top };
+  });
+}
+
+function rectsOverlap(
+  a: { left: number; right: number; top: number; bottom: number },
+  b: { left: number; right: number; top: number; bottom: number },
+) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+async function assertElementHit(locator: Locator, label: string, checkExpanded = true) {
+  await locator.scrollIntoViewIfNeeded();
+  const failures = await locator.evaluate(
+    (el, expanded) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const rad = Math.min(Math.ceil(parseFloat(cs.borderTopLeftRadius) || 0), r.width / 4, r.height / 4);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const pts: Array<[string, number, number]> = [
+        ["center", (r.left + r.right) / 2, (r.top + r.bottom) / 2],
+        ["left+1", r.left + 1, (r.top + r.bottom) / 2],
+        ["right-1", r.right - 1, (r.top + r.bottom) / 2],
+        ["top+1", (r.left + r.right) / 2, r.top + 1],
+        ["bottom-1", (r.left + r.right) / 2, r.bottom - 1],
+        ["top-left", r.left + Math.max(1, rad), r.top + Math.max(1, rad)],
+        ["bottom-right", r.right - Math.max(1, rad), r.bottom - Math.max(1, rad)],
+      ];
+
+      if (expanded) {
+        const after = getComputedStyle(el, "::after");
+        if (after.content !== "none" && after.position === "absolute") {
+          const bl = parseFloat(cs.borderLeftWidth) || 0;
+          const bt = parseFloat(cs.borderTopWidth) || 0;
+          const br = parseFloat(cs.borderRightWidth) || 0;
+          const bb = parseFloat(cs.borderBottomWidth) || 0;
+          const left = Math.min(r.left, r.left + bl + (parseFloat(after.left) || 0));
+          const top = Math.min(r.top, r.top + bt + (parseFloat(after.top) || 0));
+          const right = Math.max(r.right, r.right - br - (parseFloat(after.right) || 0));
+          const bottom = Math.max(r.bottom, r.bottom - bb - (parseFloat(after.bottom) || 0));
+          const xs = [left + 1, (left + right) / 2, right - 1];
+          const ys = [top + 1, (top + bottom) / 2, bottom - 1];
+          for (const x of xs) {
+            for (const y of ys) {
+              pts.push([`hit(${Math.round(x)},${Math.round(y)})`, x, y]);
+            }
+          }
+        }
+      }
+
+      const bad: string[] = [];
+      for (const [name, x, y] of pts) {
+        if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || (hit !== el && !el.contains(hit))) {
+          const got = hit ? `${hit.tagName.toLowerCase()}[aria-label="${hit.getAttribute("aria-label") ?? ""}"]` : "null";
+          bad.push(`${name}@(${x.toFixed(1)},${y.toFixed(1)}) -> ${got}`);
+        }
+      }
+      return bad;
+    },
+    checkExpanded,
+  );
+  expect(failures, `${label} elementFromPoint failures`).toEqual([]);
+}
+
+for (const theme of ["midnight", "marble"] as const) {
+  test(`${theme} desktop 1440 & 1920: relocated 32px header account selector, simplified toolbar, eligibility & axe`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/lab/app-shell/with-trades?design=premium");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+    await settled(page);
+
+    // Strictly ONE mounted AccountSelector: inside <header>, zero inside PageHeader toolbar.
+    const header = page.locator("header").first();
+    const trigger = header.locator('[data-slot="account-selector-trigger"]');
+    await expect(trigger).toHaveCount(1);
+    await expect(page.locator('[data-slot="account-selector-trigger"]')).toHaveCount(1);
+    await expect(trigger).toHaveCSS("height", "32px");
+    await expect(trigger).toContainText("All accounts");
+
+    // Simplified toolbar has no duplicate account selector and no leading orphan divider.
+    const toolbar = page.locator("#page-view-controls");
+    await expect(toolbar.locator('[data-slot="account-selector-trigger"]')).toHaveCount(0);
+    const firstChildIsDivider = await toolbar.evaluate((el) => el.firstElementChild?.classList.contains("toolbar-divider") ?? false);
+    expect(firstChildIsDivider).toBe(false);
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const headerAxe = await new AxeBuilder({ page }).include('[data-slot="top-bar"]').include("#page-view-controls").analyze();
+    expect(headerAxe.violations).toEqual([]);
+
+    // 1920x1080 check.
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expect(trigger).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Full-page axe check on /lab/dashboard?design=premium.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/lab/dashboard?design=premium");
+    await settled(page);
+    const fullAxe = await new AxeBuilder({ page }).analyze();
+    expect(fullAxe.violations).toEqual([]);
+
+    // Eligible sibling routes mount strictly 1 header selector.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const route of [
+      "/lab/dashboard?design=premium",
+      "/lab/app-shell/trades/day?design=premium",
+      "/lab/app-shell/reports/performance?design=premium",
+      "/lab/app-shell/notebook/trade?design=premium",
+      "/lab/progress?design=premium",
+    ]) {
+      await page.goto(route);
+      await expect(page.locator("header").first().locator('[data-slot="account-selector-trigger"]'), route).toHaveCount(1);
+      await expect(page.locator('[data-slot="account-selector-trigger"]'), route).toHaveCount(1);
+    }
+
+    // Excluded routes mount ZERO global header account selectors.
+    for (const route of [
+      "/lab/app-shell/notebook/templates?design=premium",
+      "/lab/grade?design=premium",
+      "/lab/app-shell/trade/19-nov?design=premium",
+      "/lab/settings/risk?design=premium",
+      "/lab/models/slq/rules?design=premium",
+      "/lab/app-shell/day?design=premium",
+      "/lab/add-trade?design=premium",
+      "/lab/app-shell?design=premium",
+    ]) {
+      await page.goto(route);
+      await expect(page.locator("header").first().locator('[data-slot="account-selector-trigger"]'), route).toHaveCount(0);
+    }
+
+    // Backtesting: shows non-interactive scope pill and ZERO live account selectors in header.
+    await page.goto("/lab/app-shell/backtest?design=premium");
+    await expect(page.locator("header").first().locator('[data-slot="backtest-scope-pill"]')).toContainText("Backtest · In R");
+    await expect(page.locator("header").first().locator('[data-slot="account-selector-trigger"]')).toHaveCount(0);
+
+    // Backtesting Compare preserves its local in-page Compare filter without polluting TopBar.
+    await page.goto("/lab/app-shell/backtest/compare?design=premium");
+    await expect(page.locator("header").first().locator('[data-slot="account-selector-trigger"]')).toHaveCount(0);
+
+    // Loading state renders SelectorSkeleton inside TopBar.
+    await page.goto("/lab/app-shell/loading?design=premium");
+    await expect(page.locator("header").first().locator('[data-slot="skeleton"]')).toHaveCount(1);
+  });
+
+  test(`${theme} interactive mixed-currency, >8 search, metadata deduplication, Privacy masking, Cancel/Escape & no live writes`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    const postRequests: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST") postRequests.push(req.url());
+    });
+
+    await page.goto("/lab/app-shell/selector/many?design=premium");
+    await settled(page);
+
+    const trigger = page.locator("header").first().locator('[data-slot="account-selector-trigger"]');
+    await expect(trigger).toContainText("2 accounts");
+    await expect(trigger).toContainText("Mixed");
+    await expect(page.getByText(/Money view is off/)).toBeVisible();
+
+    // Open dropdown -> searchable (>8 accounts), scaled baseBalance, deduplicated metadata, long name, archived toggle.
+    await trigger.click();
+    const search = page.getByRole("searchbox", { name: "Filter accounts" });
+    await expect(search).toBeVisible();
+
+    // Deduplication: FTMO 100k · Challenge does not repeat "Challenge" or "$100k"; FTMO Funded distinguishes Scaled $125k.
+    const popover = page.locator('[data-slot="popover-content"]');
+    await expect(popover).toContainText("FTMO 100k · Challenge");
+    await expect(popover).toContainText("Scaled $125k");
+    await expect(popover).toContainText("Alpha Capital Group 200k Swing Evaluation · Account #04");
+    await expect(popover).toContainText("Broker EUR");
+
+    // Search filters accounts and reveals matching archived accounts.
+    await search.fill("Old GBP");
+    await expect(popover).toContainText("Old GBP Evaluation");
+    await expect(popover).toContainText("Archived");
+    await search.fill("zzzz-no-match");
+    await expect(popover).toContainText(/No accounts match.*zzzz-no-match/);
+    await search.fill("");
+
+    // Cancel discards unapplied draft edits and restores focus to trigger.
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Cancel" }).click();
+    await expect(popover).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toContainText("2 accounts");
+    await expect(page.getByText(/Money view is off/)).toBeVisible();
+
+    // Escape also discards unapplied draft edits.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toContainText("2 accounts");
+
+    // Apply single USD account -> removes Mixed badge & MixedNotice, enables $ unit!
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(popover).toBeHidden();
+    await expect(trigger).toContainText("FTMO 100k · Challenge");
+    await expect(trigger).not.toContainText("Mixed");
+    await expect(page.getByText(/Money view is off/)).toHaveCount(0);
+
+    // Select scaled account + toggle Privacy ON -> monetary amounts masked in dropdown AND accessible trigger label/title!
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /FTMO 100k · Challenge/ }).click();
+    await popover.getByRole("checkbox", { name: /FTMO Funded/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(trigger).toHaveAttribute("aria-label", /\$100k/);
+    await expect(trigger).toHaveAttribute("aria-label", /Scaled \$125k/);
+
+    await page.getByRole("button", { name: "Privacy: hide money and size" }).click();
+    await expect(trigger).not.toHaveAttribute("aria-label", /\$100k|\$125k/);
+    await expect(trigger).not.toHaveAttribute("title", /\$100k|\$125k/);
+    await trigger.click();
+    await expect(popover).not.toContainText("$100k");
+    await expect(popover).not.toContainText("$125k");
+    await expect(popover).not.toContainText("£10k");
+    await page.keyboard.press("Escape");
+
+    // Preserve applied selection across Premium switch toggles on the same screen.
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.design;
+    });
+    const inlineTrigger = page.locator("#page-view-controls").locator('[data-slot="account-selector-trigger"]');
+    await expect(inlineTrigger).toContainText("FTMO Funded");
+    await page.evaluate(() => {
+      document.documentElement.dataset.design = "premium";
+    });
+    await expect(trigger).toContainText("FTMO Funded");
+
+    // Zero account-selection POSTs and no chartemis.accounts cookie writes.
+    expect(postRequests).toEqual([]);
+    const cookies = await page.context().cookies();
+    expect(cookies.find((c) => c.name === "chartemis.accounts")).toBeUndefined();
+  });
+
+  test(`${theme} responsive matrix (375x812, 375x667, 820x1180, 959/960 coarse, 1024x768, 1279/1280) & mobile 375px drawer capture`, async ({ browser }) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({
+      viewport: { width: 375, height: 812 },
+      hasTouch: true,
+    });
+    await context.addInitScript((value) => localStorage.setItem("theme", value), theme);
+    const page = await context.newPage();
+
+    try {
+      await page.goto("/lab/app-shell/selector/many?design=premium");
+      await settled(page);
+
+      const header = page.locator("header").first();
+      const trigger = header.locator('[data-slot="account-selector-trigger"]');
+      const menuBtn = page.getByRole("button", { name: "Open the menu" });
+      const themeBtn = page.getByRole("button", { name: "Switch theme" });
+      const accountBtn = page.getByRole("button", { name: "Account menu" });
+
+      // 375x812: 56px header, mark-only logo (wordmark hidden), compact Account trigger with >=44px hit & zero overlap.
+      await expect(header).toHaveCSS("height", "56px");
+      await expect(header.locator(".type-wordmark")).toBeHidden();
+      await expect(trigger).toHaveCSS("height", "32px");
+      await expect(trigger).toContainText("2 accounts");
+      await expect(trigger).toContainText("Mixed");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+      const controls375 = [
+        ["Menu", menuBtn],
+        ["AccountTrigger", trigger],
+        ["Theme", themeBtn],
+        ["AccountMenu", accountBtn],
+      ] as const;
+      const rects375 = [];
+      for (const [label, loc] of controls375) {
+        await expect(loc).toBeVisible();
+        const r = await hitRect(loc);
+        expect(r.width, `375 ${label} width`).toBeGreaterThanOrEqual(44);
+        expect(r.height, `375 ${label} height`).toBeGreaterThanOrEqual(44);
+        rects375.push([label, r] as const);
+        await assertElementHit(loc, `375 ${label}`);
+      }
+      for (let i = 0; i < rects375.length - 1; i++) {
+        expect(rectsOverlap(rects375[i]![1], rects375[i + 1]![1]), `375 ${rects375[i]![0]} vs ${rects375[i + 1]![0]}`).toBe(false);
+      }
+
+      // Open account dropdown at 375x812 -> fits viewport, capture screenshot once fade-in settles (Midnight & Marble).
+      await trigger.click();
+      const popover = page.locator('[data-slot="popover-content"]');
+      await expect(popover).toBeVisible();
+      await expect(popover).toHaveCSS("opacity", "1");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      mkdirSync(SCREENS_DIR, { recursive: true });
+      writeFileSync(path.join(SCREENS_DIR, `premium-header-account-375__${theme}.png`), await page.screenshot({ fullPage: false }));
+
+      // Select long account name at 375px -> stays truncated with 0px overflow.
+      await popover.getByRole("checkbox", { name: /FTMO 100k · Challenge/ }).click();
+      await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+      await popover.getByRole("checkbox", { name: /Alpha Capital Group 200k Swing Evaluation/ }).click();
+      await popover.getByRole("button", { name: "Apply" }).click();
+      await expect(trigger).toContainText("Alpha Capital Group");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+      // Session & Streak remain accessible inside the 320px mobile drawer on 375x812 and 375x667.
+      await page.setViewportSize({ width: 375, height: 667 });
+      await menuBtn.click();
+      const drawer = page.getByRole("dialog", { name: "Menu" });
+      await expect(drawer.locator('[aria-label="Session and streak"]')).toBeVisible();
+      await expect(drawer.locator('[aria-label="Session and streak"]')).toContainText("London Lull");
+      await expect(drawer.locator('[aria-label="Session and streak"]')).toContainText("13");
+      await page.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+      // 820x1180 coarse tablet: full logo + Account trigger + Session + Streak + Theme + Account menu, 0px overflow.
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(header).toHaveCSS("height", "56px");
+      await expect(header).toHaveCSS("position", "static");
+      await expect(header.locator(".type-wordmark")).toBeVisible();
+      await assertElementHit(trigger, "820 coarse AccountTrigger");
+      await assertElementHit(themeBtn, "820 coarse Theme");
+      await assertElementHit(accountBtn, "820 coarse AccountMenu");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+      // 959 -> 960 coarse boundary: 64px header + 68px rail + single mounted Account trigger.
+      await page.setViewportSize({ width: 959, height: 900 });
+      await expect(header).toHaveCSS("height", "56px");
+      await page.setViewportSize({ width: 960, height: 900 });
+      await expect(header).toHaveCSS("height", "64px");
+      await expect(page.locator('[data-slot="account-selector-trigger"]')).toHaveCount(1);
+      await assertElementHit(trigger, "960 coarse AccountTrigger");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+      // 1024x768, 1279, 1280 boundaries: single mounted selector persists selection, 0px overflow.
+      for (const size of [
+        { width: 1024, height: 768 },
+        { width: 1279, height: 900 },
+        { width: 1280, height: 900 },
+      ]) {
+        await page.setViewportSize(size);
+        await expect(trigger).toContainText("Alpha Capital Group");
+        await expect(page.locator('[data-slot="account-selector-trigger"]')).toHaveCount(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("switch OFF keeps AccountSelector inside PageHeader and never mounts it in TopBar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/app-shell/with-trades");
+  await expect(page.locator("html")).not.toHaveAttribute("data-design");
+  await expect(page.locator("header").first().locator('[data-slot="account-selector-trigger"]')).toHaveCount(0);
+  await expect(page.locator("#page-view-controls").locator('[data-slot="account-selector-trigger"]')).toHaveCount(1);
+});

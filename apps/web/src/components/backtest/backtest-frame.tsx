@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { AppShell } from "@/components/shell/app-shell";
 import { ArrowLeft, History } from "lucide-react";
 import { PageTitle } from "@/components/shell/page-title";
+import { BacktestScopePill } from "./backtest-scope-pill";
 
 /**
  * The frame of the Backtesting pages (Phase 6B): the app shell, a back link on child pages, the title and "In R" (a
@@ -26,7 +27,12 @@ export function BacktestFrame({ title, active, collapsed, variant = "app", base 
   children: ReactNode;
 }) {
   return (
-    <AppShell active="backtest" variant={variant} collapsed={collapsed}>
+    <AppShell
+      active="backtest"
+      variant={variant}
+      collapsed={collapsed}
+      headerScope={<BacktestScopePill label={active === "session" ? `Backtest · ${title}` : "Backtest · In R"} />}
+    >
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">

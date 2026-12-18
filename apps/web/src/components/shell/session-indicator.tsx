@@ -48,7 +48,15 @@ export function sessionPhase(now: SessionNow, settings: IndicatorSettings, skip:
 }
 
 /** The moon phase in the top bar, with the session name beside it and the next open in a tooltip. */
-export function SessionIndicator({ now, settings }: { now: SessionNow; settings: IndicatorSettings }) {
+export function SessionIndicator({
+  now,
+  settings,
+  alwaysShowLabel = false,
+}: {
+  now: SessionNow;
+  settings: IndicatorSettings;
+  alwaysShowLabel?: boolean;
+}) {
   const { label, next } = sessionPhase(now, settings);
   return (
     <Tooltip>
@@ -56,8 +64,8 @@ export function SessionIndicator({ now, settings }: { now: SessionNow; settings:
         className="type-label relative inline-flex h-8 items-center gap-2 rounded-md px-2 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:after:absolute max-sm:after:-inset-1.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
         aria-label={`Session: ${label}${next ? `. ${next}` : ""}`}
       >
-        <Clock aria-hidden strokeWidth={1.5} className="size-4" />
-        <span className="hidden sm:inline">{label}</span>
+        <Clock aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
+        <span className={alwaysShowLabel ? "inline" : "hidden sm:inline"}>{label}</span>
       </TooltipTrigger>
       <TooltipContent>{next ?? label}</TooltipContent>
     </Tooltip>
