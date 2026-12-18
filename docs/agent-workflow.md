@@ -1,8 +1,6 @@
 # Chartemis agent workflow
 
-[AGENTS.md](../AGENTS.md) governs ownership. [CLAUDE.md](../CLAUDE.md) lists project checks. The [trader review](reviews/2026-12-12-codex-trader-review.md) supplies the acceptance goals.
-
-Agents, models, ports, the local setup, secrets, database and merge rules, the approval phrase and the high-collision files are in [AGENTS.md](../AGENTS.md) §1; they aren't repeated here.
+[AGENTS.md](../AGENTS.md) is the source of truth for agent roles, ownership, review routing and failover. [CLAUDE.md](../CLAUDE.md) lists project checks. The [trader review](reviews/2026-12-12-codex-trader-review.md) supplies the acceptance goals.
 
 ## Start a task
 
@@ -13,17 +11,7 @@ Agents, models, ports, the local setup, secrets, database and merge rules, the a
 
 ## Technical ownership and review
 
-Claude Code is principal architect and default backend owner. An acting owner (Antigravity Opus or Codex) needs Ikram's `APPROVED-BY-IKRAM:` comment first (AGENTS.md §1). Start separate review-only and engineering conversations. Record the acting owner, reason, active branches, reserved migration numbers, outstanding checks and last verified deployment per environment. Check other open work before reserving a number. If the previous owner is offline, use the latest GitHub state and flag uncertainties to Ikram.
-
-Only the active owner writes migrations, live wiring and the handoff. On return, the acting owner stops new backend edits and records outstanding work and the transfer to Claude Code. Claude acknowledges before resuming. Keep branch authorship intact. A quota reset alone does not transfer work.
-
-| Author | Review before Ikram merges |
-|---|---|
-| Codex | Active technical reviewer (a review-only Opus session when Codex is the acting owner) plus Neon for UI |
-| Neon | Codex and active technical reviewer |
-| Claude Code or an acting owner | Independent Codex review (or a review-only Opus session when Codex can't, AGENTS.md §1) plus Neon for UI |
-
-Review the changed paths, relevant routes and acceptance tests at checkpoints. Use the applicable specialist checklists in CLAUDE.md. If a reviewer is unavailable, keep the PR in draft until an independent review is available. Ikram alone merges, including fixes into another branch.
+Follow [AGENTS.md §1](../AGENTS.md#1-who-does-what) for ownership, independent review and failover. Review the changed paths, relevant routes and acceptance tests at checkpoints. Use the applicable specialist checklists in [CLAUDE.md](../CLAUDE.md#working-style).
 
 ## Trader review sequence
 
