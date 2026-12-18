@@ -25,10 +25,9 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveCSS("outline-width", "2px");
     const tokens = PREMIUM_TOKENS[theme];
-    const premium = [tokens.surface, tokens.hairline, theme === "marble" ? tokens.moonlight : tokens.primary]
-      .map((v) => v.toLowerCase());
-    expect(await palette(page)).toEqual(premium);
-    expect(premium).not.toEqual(original);
+    const expected = [tokens.surface, tokens.hairline, tokens.ring].map((v) => v.toLowerCase());
+    expect(original).toEqual(expected);
+    expect(await palette(page)).toEqual(expected);
     await page.getByRole("link", { name: "Dashboard" }).click();
     await expect(page).toHaveURL(/\/lab\/dashboard$/);
     await expect(html).toHaveAttribute("data-design", "premium");

@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 /** Each theme's body text colour (`--ct-foreground`, tokens.json). */
 const FOREGROUND: Record<string, string> = {
-  midnight: "rgb(231, 233, 238)",
-  marble: "rgb(15, 22, 38)",
+  midnight: "rgb(241, 245, 250)",
+  marble: "rgb(20, 32, 51)",
 };
 
 /**

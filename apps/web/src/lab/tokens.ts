@@ -50,11 +50,15 @@ export const TINTED_TOKENS = ["crimson"] as const;
  */
 export const INK_CHIP_TOKENS = ["ochre"] as const;
 
-/** Chip tint, as `--tint-strength` in apps/web/src/app/globals.css. */
+/** Chip tint, as `--tint-strength` in apps/web/src/app/globals.css (14% Midnight, 8% Marble). */
 export const TINT_STRENGTH = 0.14;
+export const THEME_TINT_STRENGTH: Record<ThemeId, number> = {
+  midnight: 0.14,
+  marble: 0.08,
+};
 
-/** Ornament and secondary strokes. Must reach 3:1. */
-export const UI_TOKENS = ["bronze", "brass", "ring"] as const;
+/** Ornament, controls, skeletons and secondary strokes. Must reach 3:1. */
+export const UI_TOKENS = ["bronze", "brass", "ring", "control-border", "skeleton"] as const;
 
 /**
  * Every ground text can sit on, including the worst cases of the page background:

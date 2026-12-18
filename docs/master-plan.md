@@ -42,28 +42,31 @@
 **One phase:** spec in `docs/phases/phase-N.md` (written in plan mode, approved by Ikram) → branch → build with tests → `pnpm screens` + subagent reviews → PR → CI green + Vercel preview → Ikram tests → merge.
 
 ## 3. Design system
-**Midnight Brass** (Ikram, 4 Dec 2026; `docs/research/v1-trader-review.md` §2.4): the values below replace the 13 Nov palette. Token names are kept.
+**Variant C calibrated palette** (Ikram, 18 Dec 2026; supersedes the 4 Dec Midnight Brass values): token names are kept, with `hairline`, `control-border` and `skeleton` added.
 Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. Token values:
 
 | Token | Midnight (dark) | Marble (light) |
 |---|---|---|
-| background (flat) | #0A0E19 | #EDEFF3 (stone, 7 Dec 2026) |
-| surface | #111726 | #FFFFFF |
-| raised | #182032 | #EEF0F3 |
-| border | #232C42 | #E1E4EA |
-| foreground | #E7E9EE | #0F1626 |
-| muted | #8D96AA | #566074 |
-| primary (brass dark, ink light) | #D8B36A | #0F1626 |
-| primary-foreground | #0A0E19 | #FFFFFF |
-| ring (focus) | #D8B36A | #2F58B8 |
+| background (flat) | #0A0F1A | #F2F4F7 |
+| surface | #131B2A | #FFFFFF |
+| raised | #1B2537 | #F8FAFC |
+| hairline (D1 card/overlay edge) | #253044 | #E1E6ED |
+| border | #334158 | #CCD4DF |
+| control-border (≥3:1) | #75849B | #818B9B |
+| skeleton (≥3:1) | #75849B | #818B9B |
+| foreground | #F1F5FA | #142033 |
+| muted | #A4B0C3 | #59677B |
+| primary (brass dark, ink light) | #DDBB76 | #0F1626 |
+| primary-foreground | #0A0F1A | #FFFFFF |
+| ring (focus) | #DDBB76 | #365EB5 |
 | bronze (brass accent) | #B8975A | #8A6A3A |
-| brass (the hunt line and the active nav edge; 7 Dec 2026) | #D8B36A | #9A7328 |
-| laurel (gain) | #4FB98A | #12734F |
-| terracotta (loss) | #EE6A5E | #B53A27 |
-| crimson (rule break) | #F28AB3 | #9E1F54 |
-| ochre (warning: icons, outlines, Mistakes chips; warning text is foreground with an ochre ⚠, Ikram 7 Dec 2026) | #E9A23B | #A85200 |
-| moonlight (info) | #86A6F0 | #2F58B8 |
-| phase-lit / phase-shadow | #E7E9EE / #0A0E19 | #FFFFFF / #0F1626 |
+| brass (the hunt line and the active nav edge) | #DDBB76 | #89631F |
+| laurel (gain) | #47C99A | #087653 |
+| terracotta (loss) | #F17F75 | #B33E37 |
+| crimson (rule break) | #F28AB3 | #A52050 |
+| ochre (warning: icons, outlines, Mistakes chips; warning text is foreground with an ochre ⚠) | #E9A23B | #945700 |
+| moonlight (info, execution stars, discipline) | #97B8FF | #365EB5 |
+| phase-lit / phase-shadow | #F1F5FA / #0A0F1A | #FFFFFF / #142033 |
 
 Fonts: Cinzel (the wordmark only, V1.1 P1-1), Inter (interface, tabular), JetBrains Mono (prices). Colour-blind P&L tokens `laurel-cb` / `terracotta-cb` (V1.1 P1-12). Machine-readable: `docs/design/tokens.json`.
 

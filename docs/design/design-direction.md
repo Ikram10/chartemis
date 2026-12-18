@@ -28,7 +28,7 @@ What changed in v3: section 2 is rewritten from Ikram's own TradeZella screensho
 
 | Problem in v1 | Rule for v2+ |
 | --- | --- |
-| Every card had the same border, radius and weight, so nothing led the eye | One hero per screen. Cards sit on surface elevation, not borders; borders only for tables and inputs |
+| Every card had the same border, radius and weight, so nothing led the eye | One hero per screen. Cards combine elevation with a 1px `--ct-hairline` edge (D1); nested panels use `card-well` with no competing card frame |
 | Navy + gold is the default "premium fintech" palette | Keep the tokens, change the proportions: deep background with a subtle vertical gradient, near-neutral surfaces, gold below ~5% of pixels (primary action, active nav, focus, achievements only) |
 | Inter everywhere, flat type scale | Three-voice type system (section 5.2). Big confident KPI numerals, quiet labels |
 | Default-looking charts | Custom chart style: 2px lines, gold cumulative line with fading area, 4px rounded bar ends, recessive grid, styled tooltips |
@@ -182,13 +182,13 @@ The 12 Oct EUR/USD trade (a 5★ win) exposes defects Chartemis must not inherit
 
 ## 5. Visual system
 
-### 5.1 Colour (Midnight Brass, Ikram 4 Dec 2026; values in `docs/master-plan.md` §3 and `tokens.json`)
-- Background: **flat**, near-neutral (Midnight #0A0E19; Marble #EDEFF3, stone, since 7 Dec 2026). No gradient, no veining (`docs/research/v1-trader-review.md` §2.4).
-- **Design refresh Phase 1 (Ikram, 7 Dec 2026; audit "Chartemis design audit and plan", D1–D5; narrowed the same day):** a **brass** token (Midnight #D8B36A, Marble #9A7328, 3:1 on every ground, never text) marks only the **hunt line** (the cumulative R curve, 2.5px, with the logo's arrowhead at its end) and the active nav item's edge. The shell follows the theme (light in Marble). Heat map, Discipline, score bars and selected controls stay as before (moonlight, ink). The account balance line is ink. Labels are sentence case (no all-caps micro labels).
-- Surfaces separate by elevation (`surface` + 1px top highlight in dark, soft shadow in light). Borders only for tables and inputs.
-- Primary (the one action, active nav): **brass** #D8B36A on Midnight, **ink** #0F1626 on Marble. Focus ring: brass on Midnight, **moonlight** #2F58B8 on Marble, so focus never looks like an ink selection. Brass on Marble is the bronze accent only (achievement, ornament). Never decorative fills, never for profit.
-- Data colours: laurel / terracotta for gain / loss, crimson (rose / wine, off the red–green axis) only for rule breaks, ochre for warnings, moonlight for info and session highlights. Always paired with a sign or label.
-- **Warnings (Ikram, 7 Dec 2026):** warning text is ordinary foreground text with an ochre ⚠ (`text-warn`), never ochre words. Ochre stays only where the colour carries the meaning: icons, outlines, the invalid-field border and amber chips. Amber chips (Mistakes tags, warning flags) are ink text on an ochre tint with an ochre edge (`chip-warn`). Marble ochre is #A85200 (was #834B00, which read brown).
+### 5.1 Colour (Variant C calibrated palette, Ikram 18 Dec 2026; values in `docs/master-plan.md` §3 and `tokens.json`)
+- Background: **flat**, near-neutral (Midnight `#0A0F1A`; Marble `#F2F4F7`). No gradient, no veining (`docs/research/v1-trader-review.md` §2.4).
+- **Design refresh Phase 1 (Ikram, 7 Dec 2026) & Variant C (18 Dec 2026):** a **brass** token (Midnight `#DDBB76`, Marble `#89631F`, 3:1 on every ground, never text) marks only the **hunt line** (the cumulative R curve, 2.5px, with the logo's arrowhead at its end) and the active nav item's edge. The shell follows the theme (light in Marble). Heat map, Discipline, score bars and selected controls stay as before (moonlight, ink). The account balance line is ink. Labels are sentence case (no all-caps micro labels).
+- Surfaces separate by elevation plus a 1px `--ct-hairline` edge on `card-surface` and floating overlays (`D1`, Midnight `#253044`, Marble `#E1E6ED`). Nested panels use `card-well` (raised fill, no competing card border). Control outlines use `--ct-control-border` (≥3:1 on every ground).
+- Primary (the one action, active nav): **brass** `#DDBB76` on Midnight, **ink** `#0F1626` on Marble. Focus ring: brass `#DDBB76` on Midnight, **moonlight** `#365EB5` on Marble, so focus never looks like an ink selection. Brass on Marble is the bronze accent only (achievement, ornament). Never decorative fills, never for profit.
+- Data colours: laurel / terracotta for gain / loss, crimson (rose / wine, off the red–green axis) only for rule breaks, ochre for warnings, moonlight for info, execution stars and session highlights. Always paired with a sign or label.
+- **Warnings (Ikram, 7 Dec 2026):** warning text is ordinary foreground text with an ochre ⚠ (`text-warn`), never ochre words. Ochre stays only where the colour carries the meaning: icons, outlines, the invalid-field border and amber chips. Amber chips (Mistakes tags, warning flags) are ink text on an ochre tint with an ochre edge (`chip-warn`). Marble ochre is `#945700`.
 - Check every chart palette for contrast against its surface and colour-blind separation before shipping.
 
 ### 5.2 Type

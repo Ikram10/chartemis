@@ -39,7 +39,7 @@ function Card({ id, label, description, detail, typical, selected, onSelect, men
   menu?: React.ReactNode;
 }) {
   return (
-    <div className={cn("card-surface relative flex flex-col gap-2 p-4 transition-colors", selected && "ring-2 ring-foreground")}>
+    <div className={cn("card-surface relative flex flex-col gap-2 p-4 transition-colors", selected && "border-transparent ring-2 ring-foreground")}>
       <button
         type="button"
         aria-pressed={selected}
