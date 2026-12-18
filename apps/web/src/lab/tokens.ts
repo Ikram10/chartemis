@@ -3,6 +3,7 @@ import { blend, contrastRatio, parseHex, type Rgb } from "./contrast";
 
 /** Typed view of docs/design/tokens.json for the lab page and the contrast test. */
 
+export const PREMIUM_TOKENS = tokensJson.premium;
 export const THEME_IDS = ["midnight", "marble"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 

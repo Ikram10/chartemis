@@ -65,10 +65,77 @@
   --ct-veining-opacity: 0;
 }
 
+/* Variant C. Only the lab layout opts into this palette. */
+[data-design="premium"][data-theme="midnight"] {
+  --ct-background: #0A0F1A;
+  --ct-surface: #131B2A;
+  --ct-raised: #1B2537;
+  --ct-hairline: #253044;
+  --ct-border: #334158;
+  --ct-control-border: #75849B;
+  --ct-foreground: #F1F5FA;
+  --ct-muted: #A4B0C3;
+  --ct-primary: #DDBB76;
+  --ct-primary-foreground: #0A0F1A;
+  --ct-brass: #DDBB76;
+  --ct-laurel: #47C99A;
+  --ct-terracotta: #F17F75;
+  --ct-crimson: #F28AB3;
+  --ct-ochre: #E9A23B;
+  --ct-moonlight: #97B8FF;
+  --ct-laurel-cb: #6CB4F5;
+  --ct-terracotta-cb: #F59E5B;
+  --ct-bronze: #B8975A;
+  --ct-skeleton: #75849B;
+  --ct-ring: var(--ct-primary);
+  --ct-background-gradient-end: var(--ct-background);
+  --ct-phase-lit: var(--ct-foreground);
+  --ct-phase-shadow: var(--ct-background);
+  --ct-shadow-card: 0 2px 6px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.04);
+  --ct-shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+  --ct-state-hover: color-mix(in srgb, var(--ct-moonlight) 6%, var(--ct-surface));
+  --ct-state-selected: color-mix(in srgb, var(--ct-moonlight) 12%, var(--ct-surface));
+  --ct-nav-active: color-mix(in srgb, var(--ct-primary) 12%, var(--ct-surface));
+}
+
+[data-design="premium"][data-theme="marble"] {
+  --tint-strength: 8%;
+  --ct-background: #F2F4F7;
+  --ct-surface: #FFFFFF;
+  --ct-raised: #F8FAFC;
+  --ct-hairline: #E1E6ED;
+  --ct-border: #CCD4DF;
+  --ct-control-border: #818B9B;
+  --ct-foreground: #142033;
+  --ct-muted: #59677B;
+  --ct-primary: #0F1626;
+  --ct-primary-foreground: #FFFFFF;
+  --ct-brass: #89631F;
+  --ct-laurel: #087653;
+  --ct-terracotta: #B33E37;
+  --ct-crimson: #A52050;
+  --ct-ochre: #945700;
+  --ct-moonlight: #365EB5;
+  --ct-laurel-cb: #1F5FA8;
+  --ct-terracotta-cb: #A84A0E;
+  --ct-bronze: #8A6A3A;
+  --ct-skeleton: #818B9B;
+  --ct-ring: var(--ct-moonlight);
+  --ct-background-gradient-end: var(--ct-background);
+  --ct-phase-lit: var(--ct-surface);
+  --ct-phase-shadow: var(--ct-foreground);
+  --ct-shadow-card: 0 2px 6px rgba(20,32,51,0.06);
+  --ct-shadow-pop: 0 12px 32px rgba(20,32,51,0.16);
+  --ct-state-hover: color-mix(in srgb, var(--ct-moonlight) 5%, var(--ct-surface));
+  --ct-state-selected: color-mix(in srgb, var(--ct-moonlight) 9%, var(--ct-surface));
+  --ct-nav-active: color-mix(in srgb, var(--ct-primary) 9%, var(--ct-surface));
+}
+
 /* Colour-blind P&L (V1.1 P1-12, F12): gains blue and losses orange, off the red–green axis
    (Okabe–Ito hues), chosen in this browser. The values sit in each theme block (-cb); both pass
    4.5:1 on surface, raised and background in each theme. */
-[data-pnl="cb"] {
+[data-pnl="cb"],
+[data-design="premium"][data-pnl="cb"] {
   --ct-laurel: var(--ct-laurel-cb);
   --ct-terracotta: var(--ct-terracotta-cb);
 }
@@ -151,7 +218,13 @@
    * (about 1.3–1.5:1); a control's edge needs 3:1 (WCAG 1.4.11). Built from muted, which
    * reaches 4.7:1 or better on surface and raised in both themes.
    */
-  --control-border: color-mix(in srgb, var(--ct-muted) 88%, transparent);
+  --ct-control-border: color-mix(in srgb, var(--ct-muted) 88%, transparent);
+  --control-border: var(--ct-control-border);
+  --ct-hairline: var(--ct-border);
+  --ct-skeleton: var(--ct-raised);
+  --ct-state-hover: color-mix(in srgb, var(--ct-raised) 30%, transparent);
+  --ct-state-selected: var(--ct-raised);
+  --ct-nav-active: var(--ct-raised);
   /* Secondary buttons: a hairline that their label, not their outline, makes read as a button (Ikram, 9 Dec 2026). */
   --control-border-quiet: color-mix(in srgb, var(--ct-muted) 45%, transparent);
 
@@ -359,6 +432,10 @@
   background-color: var(--ct-surface);
   border-radius: var(--ct-radius-panel);
   box-shadow: var(--ct-shadow-card), inset 0 1px 0 0 var(--elev-highlight);
+
+  [data-design="premium"] & {
+    box-shadow: var(--ct-shadow-card), 0 0 0 1px var(--ct-hairline);
+  }
 }
 
 /*

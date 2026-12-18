@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SessionSettingsProvider } from "@/components/shell/session-settings";
 import { StreakProvider } from "@/components/shell/streak-indicator";
+import { LabDesign } from "@/lab/design-switch";
 import { progressSummary } from "@/lab/progress-data";
 import { isLabEnabled } from "@/lib/auth/access";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
@@ -19,6 +20,7 @@ export default function LabLayout({ children }: LayoutProps<"/lab">) {
   const { streak } = progressSummary();
   return (
     <SessionSettingsProvider settings={{ timeZone, anchorZone, sessions }}>
+      <LabDesign />
       <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>{children}</StreakProvider>
     </SessionSettingsProvider>
   );
