@@ -204,6 +204,14 @@ for (const theme of ["midnight", "marble"] as const) {
     await page.goto("/lab/app-shell/trade/17-nov?design=premium", { waitUntil: "networkidle" });
     await assertElementHit(page.getByRole("link", { name: "Older trade" }), "desktop Older trade");
     await assertElementHit(page.getByRole("link", { name: "Newer trade" }), "desktop Newer trade");
+
+    // Compact chart metric selectors keep 13px desktop text under Option B.
+    await page.goto("/lab/app-shell/reports/performance?design=premium", { waitUntil: "networkidle" });
+    const desktopMetricSelects = page.locator('[data-slot="select-trigger"][data-size="sm"]');
+    await expect(desktopMetricSelects).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
+      await expect(desktopMetricSelects.nth(i)).toHaveCSS("font-size", "13px");
+    }
   });
 
   for (const device of [
@@ -211,6 +219,7 @@ for (const theme of ["midnight", "marble"] as const) {
     { label: "coarse tablet 820px", width: 820, height: 1180, hasTouch: true },
   ] as const) {
     test(`${theme} ${device.label}: 44x44px touch targets, 16px inputs, no hit-area overlap, and 0px overflow`, async ({ browser }) => {
+      test.setTimeout(60_000);
       const context = await browser.newContext({
         viewport: { width: device.width, height: device.height },
         hasTouch: device.hasTouch,
@@ -372,6 +381,33 @@ for (const theme of ["midnight", "marble"] as const) {
           expect(r.height, `${label} hit height`).toBeGreaterThanOrEqual(44);
           expect(r.width, `${label} hit width`).toBeGreaterThanOrEqual(44);
         }
+
+        // Enter prices so conditional "Exit at" quick-pick buttons appear and verify >= 44x44px touch targets.
+        await page.getByLabel("Entry", { exact: true }).fill("1.0850");
+        await page.getByLabel("Stop", { exact: true }).fill("1.0830");
+        await page.getByLabel("Target (optional)", { exact: true }).fill("1.0910");
+        const exitGroup = page.getByRole("group", { name: "Exit at" });
+        await expect(exitGroup).toBeVisible();
+        for (const name of ["Target", "Stop", "Entry"] as const) {
+          const btn = exitGroup.getByRole("button", { name });
+          await expect(btn).toBeVisible();
+          const r = await hitRect(btn);
+          expect(r.height, `Backtest Exit at ${name} hit height`).toBeGreaterThanOrEqual(44);
+          expect(r.width, `Backtest Exit at ${name} hit width`).toBeGreaterThanOrEqual(44);
+        }
+
+        // Compact chart metric selectors on Performance report use 16px text and 44px height on touch devices.
+        await page.goto("/lab/app-shell/reports/performance?design=premium", { waitUntil: "networkidle" });
+        const metricSelects = page.locator('[data-slot="select-trigger"][data-size="sm"]');
+        await expect(metricSelects).toHaveCount(2);
+        for (let i = 0; i < 2; i++) {
+          await expect(metricSelects.nth(i)).toHaveCSS("font-size", "16px");
+          await expect(metricSelects.nth(i)).toHaveCSS("height", "44px");
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          `${device.label} /lab/app-shell/reports/performance`,
+        ).toBeLessThanOrEqual(0);
       } finally {
         await context.close();
       }
