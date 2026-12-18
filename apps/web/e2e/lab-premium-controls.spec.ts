@@ -56,11 +56,17 @@ async function assertElementHit(locator: Locator, label: string, checkExpanded =
       const pts: Array<[string, number, number]> = [
         ["center", (r.left + r.right) / 2, (r.top + r.bottom) / 2],
         ["left+1", r.left + 1, (r.top + r.bottom) / 2],
+        ["left+2", r.left + 2, (r.top + r.bottom) / 2],
+        ["left+3", r.left + 3, (r.top + r.bottom) / 2],
         ["right-1", r.right - 1, (r.top + r.bottom) / 2],
         ["right-2", r.right - 2, (r.top + r.bottom) / 2],
         ["right-3", r.right - 3, (r.top + r.bottom) / 2],
         ["top+1", (r.left + r.right) / 2, r.top + 1],
+        ["top+2", (r.left + r.right) / 2, r.top + 2],
+        ["top+3", (r.left + r.right) / 2, r.top + 3],
         ["bottom-1", (r.left + r.right) / 2, r.bottom - 1],
+        ["bottom-2", (r.left + r.right) / 2, r.bottom - 2],
+        ["bottom-3", (r.left + r.right) / 2, r.bottom - 3],
         ["top-left", r.left + Math.max(1, rad), r.top + Math.max(1, rad)],
         ["top-right", r.right - Math.max(1, rad), r.top + Math.max(1, rad)],
         ["bottom-left", r.left + Math.max(1, rad), r.bottom - Math.max(1, rad)],
@@ -189,6 +195,15 @@ for (const theme of ["midnight", "marble"] as const) {
     await page.goto("/sign-in?design=premium");
     await expect(html).not.toHaveAttribute("data-design");
     expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
+
+    // Desktop real-screen edge hit tests for Account transactions (Edit/Delete) and Trade nav (Older/Newer).
+    await page.goto("/lab/settings/accounts/ftmo-100k?design=premium", { waitUntil: "networkidle" });
+    await assertElementHit(page.locator("button[aria-label^='Edit the ']").first(), "desktop Account Edit");
+    await assertElementHit(page.locator("button[aria-label^='Delete the ']").first(), "desktop Account Delete");
+
+    await page.goto("/lab/app-shell/trade/17-nov?design=premium", { waitUntil: "networkidle" });
+    await assertElementHit(page.getByRole("link", { name: "Older trade" }), "desktop Older trade");
+    await assertElementHit(page.getByRole("link", { name: "Newer trade" }), "desktop Newer trade");
   });
 
   for (const device of [
@@ -261,24 +276,32 @@ for (const theme of ["midnight", "marble"] as const) {
           `${SPECIMEN}?design=premium`,
           "/lab/dashboard?design=premium",
           "/lab/app-shell/trades/week?design=premium",
+          "/lab/app-shell/trade/17-nov?design=premium",
           "/lab/app-shell/notebook/trade?design=premium",
           "/lab/grade?design=premium",
           "/lab/app-shell/backtest?design=premium",
+          "/lab/app-shell/backtest/apr?design=premium",
           "/lab/settings/risk?design=premium",
           "/lab/settings/sessions?design=premium",
           "/lab/settings/instruments?design=premium",
+          "/lab/settings/accounts/ftmo-100k?design=premium",
         ]) {
           await page.goto(route);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${device.label} ${route}`).toBeLessThanOrEqual(0);
         }
 
-        // Real browser elementFromPoint hit tests on grouped header, Instruments, and Notebook controls.
+        // Real browser elementFromPoint hit tests on grouped header, Instruments, Account transactions, Trade nav, Notebook, and Backtest controls.
         await page.goto("/lab/dashboard?design=premium", { waitUntil: "networkidle" });
+        const sessionBtn = page.locator("header button[aria-label^='Session:']").first();
         const themeBtn = page.getByRole("button", { name: "Switch theme" });
         const accountBtn = page.getByRole("button", { name: "Account menu" });
+        await expect(sessionBtn).toBeVisible();
         await expect(themeBtn).toBeVisible();
         await expect(accountBtn).toBeVisible();
+        const sessionRect = await hitRect(sessionBtn);
+        expect(sessionRect.height, "Session button hit height").toBeGreaterThanOrEqual(44);
+        expect(sessionRect.width, "Session button hit width").toBeGreaterThanOrEqual(44);
         expect(rectsOverlap(await hitRect(themeBtn), await hitRect(accountBtn)), "Switch theme vs Account menu overlap").toBe(false);
         await assertElementHit(themeBtn, `${device.label} Switch theme`, true);
         await assertElementHit(accountBtn, `${device.label} Account menu`, true);
@@ -292,14 +315,63 @@ for (const theme of ["midnight", "marble"] as const) {
         await assertElementHit(moveDownBtn, `${device.label} Move EURUSD down`, true);
         await assertElementHit(archiveBtn, `${device.label} Archive EURUSD`, true);
 
+        await page.goto("/lab/settings/accounts/ftmo-100k?design=premium", { waitUntil: "networkidle" });
+        const editTxnBtn = page.locator("button[aria-label^='Edit the ']").first();
+        const deleteTxnBtn = page.locator("button[aria-label^='Delete the ']").first();
+        await expect(editTxnBtn).toBeVisible();
+        await expect(deleteTxnBtn).toBeVisible();
+        const editTxnRect = await hitRect(editTxnBtn);
+        const deleteTxnRect = await hitRect(deleteTxnBtn);
+        expect(editTxnRect.height, "Account Edit hit height").toBeGreaterThanOrEqual(44);
+        expect(editTxnRect.width, "Account Edit hit width").toBeGreaterThanOrEqual(44);
+        expect(deleteTxnRect.height, "Account Delete hit height").toBeGreaterThanOrEqual(44);
+        expect(deleteTxnRect.width, "Account Delete hit width").toBeGreaterThanOrEqual(44);
+        expect(rectsOverlap(editTxnRect, deleteTxnRect), "Account Edit vs Delete overlap").toBe(false);
+        await deleteTxnBtn.scrollIntoViewIfNeeded();
+        await assertElementHit(editTxnBtn, `${device.label} Account Edit`, true);
+        await assertElementHit(deleteTxnBtn, `${device.label} Account Delete`, true);
+
+        await page.goto("/lab/app-shell/trade/17-nov?design=premium", { waitUntil: "networkidle" });
+        const olderTradeBtn = page.getByRole("link", { name: "Older trade" });
+        const newerTradeBtn = page.getByRole("link", { name: "Newer trade" });
+        await expect(olderTradeBtn).toBeVisible();
+        await expect(newerTradeBtn).toBeVisible();
+        const olderRect = await hitRect(olderTradeBtn);
+        const newerRect = await hitRect(newerTradeBtn);
+        expect(olderRect.height, "Older trade hit height").toBeGreaterThanOrEqual(44);
+        expect(olderRect.width, "Older trade hit width").toBeGreaterThanOrEqual(44);
+        expect(newerRect.height, "Newer trade hit height").toBeGreaterThanOrEqual(44);
+        expect(newerRect.width, "Newer trade hit width").toBeGreaterThanOrEqual(44);
+        expect(rectsOverlap(olderRect, newerRect), "Older trade vs Newer trade overlap").toBe(false);
+        await assertElementHit(olderTradeBtn, `${device.label} Older trade`, true);
+        await assertElementHit(newerTradeBtn, `${device.label} Newer trade`, true);
+
         await page.goto("/lab/app-shell/notebook/trade?design=premium", { waitUntil: "networkidle" });
+        const boldBtn = page.locator("[role='toolbar'] button[aria-label='Bold']").first();
         const favBtn = page.getByRole("button", { name: "Favorite" });
         const moreBtn = page.getByRole("button", { name: "More actions" });
+        await expect(boldBtn).toBeVisible();
         await expect(favBtn).toBeVisible();
         await expect(moreBtn).toBeVisible();
+        const boldRect = await hitRect(boldBtn);
+        expect(boldRect.height, "Notebook Bold hit height").toBeGreaterThanOrEqual(44);
+        expect(boldRect.width, "Notebook Bold hit width").toBeGreaterThanOrEqual(44);
         expect(rectsOverlap(await hitRect(favBtn), await hitRect(moreBtn)), "Notebook Favorite vs More actions overlap").toBe(false);
         await assertElementHit(favBtn, `${device.label} Notebook Favorite`, true);
         await assertElementHit(moreBtn, `${device.label} Notebook More actions`, true);
+
+        await page.goto("/lab/app-shell/backtest/apr?design=premium", { waitUntil: "networkidle" });
+        for (const [label, loc] of [
+          ["Backtest +1d", page.getByRole("button", { name: "+1d: next market day" })],
+          ["Backtest Next day", page.getByRole("button", { name: "Next day" })],
+          ["Backtest Long", page.getByRole("radio", { name: "Long" })],
+          ["Backtest Short", page.getByRole("radio", { name: "Short" })],
+        ] as const) {
+          await expect(loc).toBeVisible();
+          const r = await hitRect(loc);
+          expect(r.height, `${label} hit height`).toBeGreaterThanOrEqual(44);
+          expect(r.width, `${label} hit width`).toBeGreaterThanOrEqual(44);
+        }
       } finally {
         await context.close();
       }

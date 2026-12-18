@@ -923,7 +923,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 self-end px-2.5 tabular-nums"
+          className="h-9 self-end px-2.5 tabular-nums in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:pointer-coarse:h-11"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
           aria-label="+1d: next market day"
@@ -947,7 +947,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             }
           }}
           className={cn(
-            "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
             row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
           )}
         >
@@ -984,7 +984,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   }}
                   data-dir={dir}
                   className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
                     on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
                   )}
                 >
