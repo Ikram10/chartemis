@@ -747,7 +747,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         aria-invalid={shown(k) ? true : undefined}
         aria-describedby={describedBy(k)}
         data-row-open={k === "open" ? true : undefined}
-        className={cn("h-9", opts.width, opts.mono && "font-mono")}
+        className={cn(opts.width, opts.mono && "font-mono")}
       />
       {hint(k)}
     </div>
@@ -882,7 +882,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                 ref={(el) => {
                   refs.current.symbol = el;
                 }}
-                className="h-9 w-32"
+                className="w-32"
               >
                 <SelectValue placeholder="Choose" />
               </SelectTrigger>
@@ -914,7 +914,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             onBlur={() => leave("date")}
             aria-invalid={shown("date") ? true : undefined}
             aria-describedby={describedBy("date")}
-            className="h-9 w-40"
+            className="w-40"
           />
           {hint("date")}
         </div>
@@ -922,8 +922,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         <Button
           type="button"
           variant="outline"
-          size="sm"
-          className="h-9 self-end px-2.5 tabular-nums"
+          className="self-end px-2.5 tabular-nums"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
           aria-label="+1d: next market day"
@@ -1060,14 +1059,14 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                       const t = readTime(x.time);
                       if (t) setPartial(n, "time", t);
                     }}
-                    className="h-9 w-24"
+                    className="w-24"
                     aria-invalid={bad ? true : undefined}
                     aria-describedby={bad}
                   />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="type-label text-muted-foreground">% of size</span>
-                  <Input inputMode="decimal" autoComplete="off" data-partial-field={`${n}-pct`} value={x.pct} onChange={(e) => setPartial(n, "pct", e.target.value)} className="h-9 w-20" aria-invalid={bad ? true : undefined} aria-describedby={bad} />
+                  <Input inputMode="decimal" autoComplete="off" data-partial-field={`${n}-pct`} value={x.pct} onChange={(e) => setPartial(n, "pct", e.target.value)} className="w-20" aria-invalid={bad ? true : undefined} aria-describedby={bad} />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="type-label text-muted-foreground">Price</span>
@@ -1081,7 +1080,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                       const v = readPrice(completePrice(x.price, prefix));
                       if (typeof v === "number") setPartial(n, "price", fmt(v));
                     }}
-                    className="h-9 w-28 font-mono"
+                    className="w-28 font-mono"
                     aria-invalid={bad ? true : undefined}
                     aria-describedby={bad}
                   />
@@ -1129,7 +1128,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                       const v = readPrice(completePrice(shownRow.excursion?.[k] ?? "", prefix));
                       if (typeof v === "number") setExcursion(k, fmt(v));
                     }}
-                    className="h-9 w-28 font-mono"
+                    className="w-28 font-mono"
                     aria-invalid={bad ? true : undefined}
                     aria-describedby={bad}
                   />

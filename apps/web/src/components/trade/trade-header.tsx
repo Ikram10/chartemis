@@ -37,7 +37,7 @@ export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
-        <nav aria-label="Trade navigation" className="flex gap-1">
+        <nav aria-label="Trade navigation" className="flex gap-4 sm:gap-1 sm:pointer-coarse:gap-3">
           {prev ? (
             <Link href={href(prev.slug)} className={buttonVariants({ variant: "secondary", size: "icon-sm" })} aria-label={`Previous trade, ${prev.day}`} aria-keyshortcuts="J" data-shortcut="older">
               <ChevronLeft aria-hidden strokeWidth={1.5} />

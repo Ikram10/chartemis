@@ -808,7 +808,7 @@ function useUrlParam() {
 function SideSelect({ label, items, value, width, onChange }: { label: string; items: readonly { value: string; label: string }[]; value: string; width: string; onChange: (v: string) => void }) {
   return (
     <Select items={items} value={value} onValueChange={(v) => v && v !== value && onChange(v)}>
-      <SelectTrigger aria-label={label} className={cn("h-9 max-w-full", width)}>
+      <SelectTrigger aria-label={label} className={cn("max-w-full", width)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -911,7 +911,7 @@ function CompareControls({ view, liveAccounts }: { view: CompareView; liveAccoun
             }}
             aria-invalid={frictionBad || undefined}
             aria-describedby="bt-friction-help"
-            className="h-9 w-24 font-mono"
+            className="w-24 font-mono"
           />
           <span className="type-label text-muted-foreground">R</span>
         </div>

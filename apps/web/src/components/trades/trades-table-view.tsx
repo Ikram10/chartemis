@@ -133,7 +133,7 @@ export function TradesTableView({ rows, columnsOpen = false }: { rows: readonly 
           />
         </div>
 
-        <nav aria-label="Pages" className="flex items-center justify-end gap-2">
+        <nav aria-label="Pages" className="flex items-center justify-end gap-4 sm:gap-2 sm:pointer-coarse:gap-3">
           <p className="type-label text-muted-foreground tabular-nums">
             1–{page.length} of {rows.length}
           </p>

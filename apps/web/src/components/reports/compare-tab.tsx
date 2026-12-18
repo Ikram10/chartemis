@@ -117,7 +117,7 @@ function GroupCard({ title, spec, draft, onChange }: { title: string; spec: read
         </p>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby={`${id}-range`}>
           <Select items={RANGES} value={draft.range} onValueChange={(v) => v && onChange({ ...draft, range: v })}>
-            <SelectTrigger aria-label={`${title} date range`} className="h-9 w-40">
+            <SelectTrigger aria-label={`${title} date range`} className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -130,8 +130,8 @@ function GroupCard({ title, spec, draft, onChange }: { title: string; spec: read
           </Select>
           {draft.range === "custom" ? (
             <>
-              <Input type="date" aria-label={`${title} start date`} value={draft.from} max={draft.to || undefined} onChange={(e) => onChange({ ...draft, from: e.target.value })} className="h-9 w-40" />
-              <Input type="date" aria-label={`${title} end date`} value={draft.to} min={draft.from || undefined} onChange={(e) => onChange({ ...draft, to: e.target.value })} className="h-9 w-40" />
+              <Input type="date" aria-label={`${title} start date`} value={draft.from} max={draft.to || undefined} onChange={(e) => onChange({ ...draft, from: e.target.value })} className="w-40" />
+              <Input type="date" aria-label={`${title} end date`} value={draft.to} min={draft.from || undefined} onChange={(e) => onChange({ ...draft, to: e.target.value })} className="w-40" />
             </>
           ) : null}
         </div>

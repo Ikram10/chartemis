@@ -47,7 +47,7 @@ export function TopBar({
 }) {
   const colourBlind = useColourBlindPnl();
   return (
-    <header inert={inert || undefined} aria-hidden={inert || undefined} className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-1 bg-surface px-2 sm:gap-2 sm:px-3 md:static">
+    <header inert={inert || undefined} aria-hidden={inert || undefined} className="sticky top-0 z-50 flex h-14 shrink-0 items-center gap-0.5 bg-surface px-1.5 sm:gap-2 sm:px-3 md:static">
       <Button
         ref={ref}
         variant="ghost"
@@ -59,8 +59,8 @@ export function TopBar({
       >
         <Menu aria-hidden strokeWidth={1.5} />
       </Button>
-      <Logo size={24} />
-      <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+      <Logo size={24} className="max-sm:gap-1.5" />
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-1 sm:pointer-coarse:gap-2">
         {/* The user's own sessions (3R-ii-a-3); none saved, no moon. */}
         <ShellSessionIndicator now={now} />
         {/* The discipline streak, linking to Progress (UI upgrade PR 2). */}
@@ -73,7 +73,7 @@ export function TopBar({
         )}
         <ThemeToggle />
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Account menu" />}>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Account menu" className="max-sm:ml-1.5" />}>
             <User aria-hidden strokeWidth={1.5} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">

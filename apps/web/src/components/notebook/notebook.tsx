@@ -154,7 +154,7 @@ function FolderTree({ value, onChange, counts, className }: { value: FolderView;
           <label htmlFor={nameId} className="sr-only">
             Folder name
           </label>
-          <Input id={nameId} name="name" autoFocus className="h-8" placeholder="Folder name" onKeyDown={(e) => e.key === "Escape" && setAdding(false)} />
+          <Input id={nameId} name="name" autoFocus placeholder="Folder name" onKeyDown={(e) => e.key === "Escape" && setAdding(false)} />
           <Button type="submit" size="sm" variant="secondary">
             Add
           </Button>
@@ -222,7 +222,7 @@ function NoteList({ folder, selectedId, className }: { folder: FolderView; selec
           Search notes
         </label>
         <Search aria-hidden strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input id={searchId} type="search" placeholder="Search notes" className="h-9 pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input id={searchId} type="search" placeholder="Search notes" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <p role="status" aria-live="polite" className="type-label px-1 text-muted-foreground">
         {notes.length} {notes.length === 1 ? "note" : "notes"}
@@ -321,7 +321,7 @@ function NoteHeader({ title, meta, sample, favorite, onFavorite, onTrash }: { ti
         <p className="type-label text-muted-foreground">{meta}</p>
       </div>
       {onFavorite ? (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-3 sm:gap-1.5 sm:pointer-coarse:gap-2">
           <Button variant="secondary" size="icon" aria-label="Favorite" aria-pressed={favorite} onClick={onFavorite}>
             <Star aria-hidden strokeWidth={1.5} className={cn(favorite && "fill-current")} />
           </Button>
