@@ -59,7 +59,7 @@ export default function ControlsSpecimen() {
           <h2 id="specimen-buttons" className="type-card-title">
             Actions, toggles &amp; switches
           </h2>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-5">
             <Button data-testid="btn-primary">
               <Plus aria-hidden strokeWidth={1.75} /> Save grade
             </Button>
