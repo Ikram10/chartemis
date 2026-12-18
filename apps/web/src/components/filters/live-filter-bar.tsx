@@ -159,8 +159,8 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
           >
             <p className="type-micro text-muted-foreground">Custom range</p>
             <div className="flex items-center gap-2">
-              <Input type="date" aria-label="Start date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="h-8" />
-              <Input type="date" aria-label="End date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="h-8" />
+              <Input type="date" aria-label="Start date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+              <Input type="date" aria-label="End date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
             </div>
             <Button type="submit" disabled={!from && !to}>
               Apply range

@@ -747,7 +747,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
         aria-invalid={shown(k) ? true : undefined}
         aria-describedby={describedBy(k)}
         data-row-open={k === "open" ? true : undefined}
-        className={cn("h-9", opts.width, opts.mono && "font-mono")}
+        className={cn(opts.width, opts.mono && "font-mono")}
       />
       {hint(k)}
     </div>
@@ -882,7 +882,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                 ref={(el) => {
                   refs.current.symbol = el;
                 }}
-                className="h-9 w-32"
+                className="w-32"
               >
                 <SelectValue placeholder="Choose" />
               </SelectTrigger>
@@ -914,7 +914,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             onBlur={() => leave("date")}
             aria-invalid={shown("date") ? true : undefined}
             aria-describedby={describedBy("date")}
-            className="h-9 w-40"
+            className="w-40"
           />
           {hint("date")}
         </div>
@@ -923,7 +923,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 self-end px-2.5 tabular-nums in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:pointer-coarse:h-11"
+          className="self-end px-2.5 tabular-nums"
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(row.date)}
           onClick={() => change("date", nextMarketDay(row.date))}
           aria-label="+1d: next market day"
@@ -947,7 +947,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             }
           }}
           className={cn(
-            "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+            "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11",
             row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
           )}
         >
@@ -984,7 +984,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   }}
                   data-dir={dir}
                   className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+                    "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11",
                     on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
                   )}
                 >
@@ -1019,7 +1019,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   tabIndex={!shownRow[src].trim() ? -1 : undefined}
                   onClick={() => exitAt(src)}
                   className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring in-data-[design=premium]:max-sm:h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+                    "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11",
                     // One fixed order: a button with no price yet keeps its place, unseen, so the others never move under the pointer (ux-reviewer).
                     !shownRow[src].trim() && "invisible",
                     on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
@@ -1060,14 +1060,14 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                       const t = readTime(x.time);
                       if (t) setPartial(n, "time", t);
                     }}
-                    className="h-9 w-24"
+                    className="w-24"
                     aria-invalid={bad ? true : undefined}
                     aria-describedby={bad}
                   />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="type-label text-muted-foreground">% of size</span>
-                  <Input inputMode="decimal" autoComplete="off" data-partial-field={`${n}-pct`} value={x.pct} onChange={(e) => setPartial(n, "pct", e.target.value)} className="h-9 w-20" aria-invalid={bad ? true : undefined} aria-describedby={bad} />
+                  <Input inputMode="decimal" autoComplete="off" data-partial-field={`${n}-pct`} value={x.pct} onChange={(e) => setPartial(n, "pct", e.target.value)} className="w-20" aria-invalid={bad ? true : undefined} aria-describedby={bad} />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="type-label text-muted-foreground">Price</span>
@@ -1081,7 +1081,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                       const v = readPrice(completePrice(x.price, prefix));
                       if (typeof v === "number") setPartial(n, "price", fmt(v));
                     }}
-                    className="h-9 w-28 font-mono"
+                    className="w-28 font-mono"
                     aria-invalid={bad ? true : undefined}
                     aria-describedby={bad}
                   />
@@ -1129,7 +1129,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                       const v = readPrice(completePrice(shownRow.excursion?.[k] ?? "", prefix));
                       if (typeof v === "number") setExcursion(k, fmt(v));
                     }}
-                    className="h-9 w-28 font-mono"
+                    className="w-28 font-mono"
                     aria-invalid={bad ? true : undefined}
                     aria-describedby={bad}
                   />

@@ -110,7 +110,7 @@ export function NoteEditor({
             />
             {meta ? <p className="type-label text-muted-foreground">{meta}</p> : null}
           </div>
-          {headerActions ? <div className="flex items-center gap-1.5 in-data-[design=premium]:max-sm:gap-3 in-data-[design=premium]:sm:pointer-coarse:gap-4">{headerActions}</div> : null}
+          {headerActions ? <div className="flex items-center gap-1.5 max-sm:gap-3 sm:pointer-coarse:gap-4">{headerActions}</div> : null}
         </header>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">

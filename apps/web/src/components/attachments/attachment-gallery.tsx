@@ -339,7 +339,7 @@ export function AttachmentGallery({
                 variant="outline"
                 aria-label={`Delete screenshot ${i + 1}`}
                 onClick={() => setConfirm(item)}
-                className="absolute top-1.5 right-1.5 size-7 bg-surface opacity-70 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                className="absolute top-1.5 right-1.5 size-7 bg-surface opacity-70 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 max-sm:after:-inset-[9px] sm:pointer-coarse:after:-inset-[9px]"
               >
                 <Trash2 aria-hidden strokeWidth={1.5} className="size-3.5" />
               </Button>
@@ -426,7 +426,7 @@ export function AttachmentGallery({
             // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link, never optimised
             <img src={open.url} alt={`Screenshot ${openAt + 1}, added ${dateOf(open.createdAt)}`} onError={onImageError} className="min-h-0 w-full flex-1 object-contain" />
           ) : null}
-          <DialogFooter className="in-data-[design=premium]:max-sm:gap-3 in-data-[design=premium]:sm:pointer-coarse:gap-4">
+          <DialogFooter className="max-sm:gap-3 sm:pointer-coarse:gap-4">
             <Button variant="secondary" size="icon" disabled={openAt <= 0} onClick={() => step(-1)} aria-label="Previous screenshot">
               <ChevronLeft aria-hidden strokeWidth={1.5} />
             </Button>
@@ -448,7 +448,7 @@ export function AttachmentGallery({
             <DialogTitle>Delete this screenshot?</DialogTitle>
             <DialogDescription>It is deleted for good and can&apos;t be brought back.</DialogDescription>
           </DialogHeader>
-          <DialogFooter className="in-data-[design=premium]:max-sm:gap-3 in-data-[design=premium]:sm:pointer-coarse:gap-4">
+          <DialogFooter className="max-sm:gap-3 sm:pointer-coarse:gap-4">
             <Button variant="secondary" onClick={() => setConfirm(null)}>
               Cancel
             </Button>

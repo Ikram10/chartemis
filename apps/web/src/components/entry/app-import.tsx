@@ -231,7 +231,7 @@ export function AppImport({
                         aria-invalid={badStop(t) || undefined}
                         inputMode="decimal"
                         placeholder="Initial stop"
-                        className="h-8 w-32 font-mono tabular-nums"
+                        className="w-32 font-mono tabular-nums"
                         value={stops[t.positionId] ?? ""}
                         onChange={(e) => setStops((s) => ({ ...s, [t.positionId]: e.target.value }))}
                       />
@@ -316,7 +316,7 @@ export function AppImport({
               setAccountId(v as string);
               setSessionId(null);
             }}>
-            <SelectTrigger id={`${id}-account`} className="h-9 w-full">
+            <SelectTrigger id={`${id}-account`} className="w-full">
               <SelectValue placeholder="Choose account" />
             </SelectTrigger>
             <SelectContent>
@@ -335,7 +335,7 @@ export function AppImport({
                 Session · required
               </label>
               <Select items={accountSessions.map((x) => ({ value: x.id, label: x.label }))} value={session?.id ?? null} onValueChange={(v) => v && setSessionId(v as string)}>
-                <SelectTrigger id={`${id}-session`} className="h-9 w-full">
+                <SelectTrigger id={`${id}-session`} className="w-full">
                   <SelectValue placeholder="Choose session" />
                 </SelectTrigger>
                 <SelectContent>

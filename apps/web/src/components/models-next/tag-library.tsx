@@ -181,7 +181,7 @@ function CategoryCard({
               add();
             }
           }}
-          className="h-8 max-w-56"
+          className="max-w-56"
         />
         <Button variant="secondary" size="sm" onClick={add} disabled={!newTag.trim()}>
           Add
@@ -285,7 +285,7 @@ export function TagLibraryEditor() {
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Input type="search" aria-label="Search tags" placeholder="Search tags" value={query} onChange={(e) => setQuery(e.target.value)} className="h-9 max-w-72" />
+        <Input type="search" aria-label="Search tags" placeholder="Search tags" value={query} onChange={(e) => setQuery(e.target.value)} className="max-w-72" />
         <span role="status" className="type-label text-muted-foreground">
           {plural(count, "tag")}
           {q ? ` matching "${query.trim()}"` : ""}

@@ -138,7 +138,7 @@ export function SavedViews({ screen, initial, local = false }: { screen: ViewScr
             {query ? "Save what's shown now as" : "Save this view (no filters) as"}
           </label>
           <div className="flex gap-2">
-            <Input ref={nameRef} id={`${id}-name`} value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={60} placeholder="London losers" className="h-8" />
+            <Input ref={nameRef} id={`${id}-name`} value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={60} placeholder="London losers" />
             <Button type="submit" variant="outline" disabled={busy || !name.trim()}>
               Save
             </Button>

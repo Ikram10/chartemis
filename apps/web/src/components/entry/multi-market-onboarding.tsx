@@ -162,7 +162,7 @@ export function MultiMarketOnboarding() {
               id={`${id}-raw-symbol`}
               value={rawSymbol}
               onChange={(e) => setRawSymbol(e.target.value)}
-              className="h-9 font-mono"
+              className="font-mono"
             />
             <span className="type-micro flex items-center gap-1.5 text-muted-foreground">
               {symbolMatches ? (
@@ -199,7 +199,7 @@ export function MultiMarketOnboarding() {
               inputMode="decimal"
               value={pipSize}
               onChange={(e) => setPipSize(e.target.value)}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -211,7 +211,7 @@ export function MultiMarketOnboarding() {
               inputMode="decimal"
               value={pipValueAmount}
               onChange={(e) => setPipValueAmount(e.target.value)}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -223,7 +223,7 @@ export function MultiMarketOnboarding() {
               value={pipValueCurrency}
               maxLength={3}
               onChange={(e) => setPipValueCurrency(e.target.value.toUpperCase())}
-              className="h-8 font-mono uppercase"
+              className="font-mono uppercase"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -235,7 +235,7 @@ export function MultiMarketOnboarding() {
               inputMode="decimal"
               value={sizeStep}
               onChange={(e) => setSizeStep(e.target.value)}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -247,7 +247,7 @@ export function MultiMarketOnboarding() {
               inputMode="decimal"
               value={minSize}
               onChange={(e) => setMinSize(e.target.value)}
-              className="h-8 font-mono tabular-nums"
+              className="font-mono tabular-nums"
             />
           </div>
         </div>

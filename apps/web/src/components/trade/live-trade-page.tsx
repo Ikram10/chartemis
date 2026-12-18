@@ -615,7 +615,7 @@ function Header({ trade, viewMode, links, insights, manage, removed = false }: {
     <div className="flex flex-col gap-1.5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <nav aria-label="Trade navigation" className="flex gap-1 in-data-[design=premium]:max-sm:gap-4 in-data-[design=premium]:sm:pointer-coarse:gap-5">
+        <nav aria-label="Trade navigation" className="flex gap-1 max-sm:gap-4 sm:pointer-coarse:gap-5">
           {/* A session's trade steps within its session only (V1.2 P0-1), and says so. */}
           {nav(trade.prevId, trade.backtestSessionId ? "Older in this session" : "Older trade", ChevronLeft, "older")}
           {nav(trade.nextId, trade.backtestSessionId ? "Newer in this session" : "Newer trade", ChevronRight, "newer")}

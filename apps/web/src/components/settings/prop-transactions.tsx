@@ -263,7 +263,7 @@ export function PropTransactions({
                 <TableCell className="max-w-56 whitespace-normal text-muted-foreground">{t.note || "—"}</TableCell>
                 {readOnly ? null : (
                   <TableCell>
-                    <span className="flex gap-1 in-data-[design=premium]:max-sm:gap-4 in-data-[design=premium]:max-sm:p-2 in-data-[design=premium]:sm:pointer-coarse:gap-5 in-data-[design=premium]:sm:pointer-coarse:p-2.5">
+                    <span className="flex gap-1 max-sm:gap-4 max-sm:p-2 sm:pointer-coarse:gap-5 sm:pointer-coarse:p-2.5">
                       <EntryDialog
                         title={`Edit ${kindLabel(t.kind).toLowerCase()}`}
                         currency={currency}

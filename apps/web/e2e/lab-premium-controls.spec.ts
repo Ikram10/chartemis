@@ -115,29 +115,16 @@ async function assertElementHit(locator: Locator, label: string, checkExpanded =
 }
 
 for (const theme of ["midnight", "marble"] as const) {
-  test(`${theme} desktop: switch-off keeps baseline; switch-on applies Variant C §B scale and passes axe`, async ({ page }) => {
+  test(`${theme} desktop: promoted live Option B scale matches PR #224 parity and passes axe`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(SPECIMEN);
     const html = page.locator("html");
     await expect(html).toHaveAttribute("data-theme", theme);
     await expect(html).not.toHaveAttribute("data-design");
-
-    // Switch-off baseline (strict lab isolation: no layout or position drift).
-    expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
-    await expect(page.locator("h1.type-page-title")).toHaveCSS("font-size", "24px");
-    await expect(page.getByTestId("btn-primary")).toHaveCSS("height", "28px");
-    await expect(page.getByTestId("input-text")).toHaveCSS("height", "32px");
-    await expect(page.getByTestId("tabs-line")).toHaveCSS("height", "32px");
-    await expect(page.getByTestId("btn-icon-sm")).toHaveCSS("position", "static");
-    await expect(page.getByTestId("btn-icon-xs")).toHaveCSS("position", "static");
-
-    // Enable Premium switch via URL.
-    await page.goto(`${SPECIMEN}?design=premium`);
-    await expect(html).toHaveAttribute("data-design", "premium");
     await settled(page);
 
-    // 12px panel radius & Variant C §B typography.
+    // Promoted live defaults: 12px panel radius & Variant C §B typography (no data-design needed).
     expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("12px");
     await expect(page.locator(".card-surface").first()).toHaveCSS("border-top-left-radius", "12px");
     await expect(page.locator("h1.type-page-title")).toHaveCSS("font-size", "26px");
@@ -191,27 +178,41 @@ for (const theme of ["midnight", "marble"] as const) {
     const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations).toEqual([]);
 
-    // Live route isolation: ?design=premium must never set data-design on /sign-in.
+    // Lab switch remains functional for V3 and never leaks onto live routes.
+    await page.goto(`${SPECIMEN}?design=premium`);
+    await expect(html).toHaveAttribute("data-design", "premium");
     await page.goto("/sign-in?design=premium");
     await expect(html).not.toHaveAttribute("data-design");
-    expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("16px");
+    expect(await html.evaluate((el) => getComputedStyle(el).getPropertyValue("--ct-radius-panel").trim())).toBe("12px");
 
-    // Desktop real-screen edge hit tests for Account transactions (Edit/Delete) and Trade nav (Older/Newer).
-    await page.goto("/lab/settings/accounts/ftmo-100k?design=premium", { waitUntil: "networkidle" });
+    // Desktop real-screen edge hit tests for Account transactions (Edit/Delete), Trade nav (Older/Newer), and Notebook search (32px).
+    await page.goto("/lab/settings/accounts/ftmo-100k", { waitUntil: "networkidle" });
     await assertElementHit(page.locator("button[aria-label^='Edit the ']").first(), "desktop Account Edit");
     await assertElementHit(page.locator("button[aria-label^='Delete the ']").first(), "desktop Account Delete");
 
-    await page.goto("/lab/app-shell/trade/17-nov?design=premium", { waitUntil: "networkidle" });
+    await page.goto("/lab/app-shell/trade/17-nov", { waitUntil: "networkidle" });
     await assertElementHit(page.getByRole("link", { name: "Older trade" }), "desktop Older trade");
     await assertElementHit(page.getByRole("link", { name: "Newer trade" }), "desktop Newer trade");
 
+    await page.goto("/lab/app-shell/notebook/trade", { waitUntil: "networkidle" });
+    await expect(page.getByPlaceholder("Search notes")).toHaveCSS("height", "32px");
+
     // Compact chart metric selectors keep 13px desktop text under Option B.
-    await page.goto("/lab/app-shell/reports/performance?design=premium", { waitUntil: "networkidle" });
+    await page.goto("/lab/app-shell/reports/performance", { waitUntil: "networkidle" });
     const desktopMetricSelects = page.locator('[data-slot="select-trigger"][data-size="sm"]');
     await expect(desktopMetricSelects).toHaveCount(2);
     for (let i = 0; i < 2; i++) {
       await expect(desktopMetricSelects.nth(i)).toHaveCSS("font-size", "13px");
     }
+
+    // Account settings inputs/selects use 32px desktop height; Backtest +1d uses 28px desktop toolbar height.
+    await page.goto("/lab/settings/accounts/ftmo-100k/edit", { waitUntil: "networkidle" });
+    await expect(page.locator("#acc-name")).toHaveCSS("height", "32px");
+    await expect(page.locator("#acc-balance")).toHaveCSS("height", "32px");
+    await expect(page.locator("#acc-type")).toHaveCSS("height", "32px");
+
+    await page.goto("/lab/app-shell/backtest/apr", { waitUntil: "networkidle" });
+    await expect(page.getByRole("button", { name: "+1d: next market day" })).toHaveCSS("height", "28px");
   });
 
   for (const device of [
@@ -228,8 +229,8 @@ for (const theme of ["midnight", "marble"] as const) {
       const page = await context.newPage();
 
       try {
-        await page.goto(`${SPECIMEN}?design=premium`);
-        await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+        await page.goto(SPECIMEN);
+        await expect(page.locator("html")).not.toHaveAttribute("data-design");
 
         // 44px touch inputs with 16px font size (no iOS zoom) and 10px radius.
         await expect(page.getByTestId("input-text")).toHaveCSS("height", "44px");
@@ -280,20 +281,20 @@ for (const theme of ["midnight", "marble"] as const) {
         const toggleRect = await hitRect(page.getByTestId("toggle-default"));
         expect(rectsOverlap(toggleRect, switchDefault), "toggle vs switch-default overlap").toBe(false);
 
-        // 0px horizontal overflow across Dashboard, Trades, Notebook, Grade, Backtesting, and Settings.
+        // 0px horizontal overflow across Dashboard, Trades, Notebook, Grade, Backtesting, and Settings (live defaults).
         for (const route of [
-          `${SPECIMEN}?design=premium`,
-          "/lab/dashboard?design=premium",
-          "/lab/app-shell/trades/week?design=premium",
-          "/lab/app-shell/trade/17-nov?design=premium",
-          "/lab/app-shell/notebook/trade?design=premium",
-          "/lab/grade?design=premium",
-          "/lab/app-shell/backtest?design=premium",
-          "/lab/app-shell/backtest/apr?design=premium",
-          "/lab/settings/risk?design=premium",
-          "/lab/settings/sessions?design=premium",
-          "/lab/settings/instruments?design=premium",
-          "/lab/settings/accounts/ftmo-100k?design=premium",
+          SPECIMEN,
+          "/lab/dashboard",
+          "/lab/app-shell/trades/week",
+          "/lab/app-shell/trade/17-nov",
+          "/lab/app-shell/notebook/trade",
+          "/lab/grade",
+          "/lab/app-shell/backtest",
+          "/lab/app-shell/backtest/apr",
+          "/lab/settings/risk",
+          "/lab/settings/sessions",
+          "/lab/settings/instruments",
+          "/lab/settings/accounts/ftmo-100k",
         ]) {
           await page.goto(route);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -301,7 +302,7 @@ for (const theme of ["midnight", "marble"] as const) {
         }
 
         // Real browser elementFromPoint hit tests on grouped header, Instruments, Account transactions, Trade nav, Notebook, and Backtest controls.
-        await page.goto("/lab/dashboard?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/dashboard", { waitUntil: "networkidle" });
         const sessionBtn = page.locator("header button[aria-label^='Session:']").first();
         const themeBtn = page.getByRole("button", { name: "Switch theme" });
         const accountBtn = page.getByRole("button", { name: "Account menu" });
@@ -315,7 +316,7 @@ for (const theme of ["midnight", "marble"] as const) {
         await assertElementHit(themeBtn, `${device.label} Switch theme`, true);
         await assertElementHit(accountBtn, `${device.label} Account menu`, true);
 
-        await page.goto("/lab/settings/instruments?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/settings/instruments", { waitUntil: "networkidle" });
         const moveDownBtn = page.getByRole("button", { name: "Move EURUSD down" });
         const archiveBtn = page.getByRole("button", { name: "Archive EURUSD" });
         await expect(moveDownBtn).toBeVisible();
@@ -324,7 +325,7 @@ for (const theme of ["midnight", "marble"] as const) {
         await assertElementHit(moveDownBtn, `${device.label} Move EURUSD down`, true);
         await assertElementHit(archiveBtn, `${device.label} Archive EURUSD`, true);
 
-        await page.goto("/lab/settings/accounts/ftmo-100k?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/settings/accounts/ftmo-100k", { waitUntil: "networkidle" });
         const editTxnBtn = page.locator("button[aria-label^='Edit the ']").first();
         const deleteTxnBtn = page.locator("button[aria-label^='Delete the ']").first();
         await expect(editTxnBtn).toBeVisible();
@@ -340,7 +341,7 @@ for (const theme of ["midnight", "marble"] as const) {
         await assertElementHit(editTxnBtn, `${device.label} Account Edit`, true);
         await assertElementHit(deleteTxnBtn, `${device.label} Account Delete`, true);
 
-        await page.goto("/lab/app-shell/trade/17-nov?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/app-shell/trade/17-nov", { waitUntil: "networkidle" });
         const olderTradeBtn = page.getByRole("link", { name: "Older trade" });
         const newerTradeBtn = page.getByRole("link", { name: "Newer trade" });
         await expect(olderTradeBtn).toBeVisible();
@@ -355,7 +356,7 @@ for (const theme of ["midnight", "marble"] as const) {
         await assertElementHit(olderTradeBtn, `${device.label} Older trade`, true);
         await assertElementHit(newerTradeBtn, `${device.label} Newer trade`, true);
 
-        await page.goto("/lab/app-shell/notebook/trade?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/app-shell/notebook/trade", { waitUntil: "networkidle" });
         const boldBtn = page.locator("[role='toolbar'] button[aria-label='Bold']").first();
         const favBtn = page.getByRole("button", { name: "Favorite" });
         const moreBtn = page.getByRole("button", { name: "More actions" });
@@ -369,7 +370,7 @@ for (const theme of ["midnight", "marble"] as const) {
         await assertElementHit(favBtn, `${device.label} Notebook Favorite`, true);
         await assertElementHit(moreBtn, `${device.label} Notebook More actions`, true);
 
-        await page.goto("/lab/app-shell/backtest/apr?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/app-shell/backtest/apr", { waitUntil: "networkidle" });
         for (const [label, loc] of [
           ["Backtest +1d", page.getByRole("button", { name: "+1d: next market day" })],
           ["Backtest Next day", page.getByRole("button", { name: "Next day" })],
@@ -397,7 +398,7 @@ for (const theme of ["midnight", "marble"] as const) {
         }
 
         // Compact chart metric selectors on Performance report use 16px text and 44px height on touch devices.
-        await page.goto("/lab/app-shell/reports/performance?design=premium", { waitUntil: "networkidle" });
+        await page.goto("/lab/app-shell/reports/performance", { waitUntil: "networkidle" });
         const metricSelects = page.locator('[data-slot="select-trigger"][data-size="sm"]');
         await expect(metricSelects).toHaveCount(2);
         for (let i = 0; i < 2; i++) {
@@ -407,6 +408,27 @@ for (const theme of ["midnight", "marble"] as const) {
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
           `${device.label} /lab/app-shell/reports/performance`,
+        ).toBeLessThanOrEqual(0);
+
+        // Account settings edit preserves 44px / 16px touch inputs & selects.
+        await page.goto("/lab/settings/accounts/ftmo-100k/edit", { waitUntil: "networkidle" });
+        await expect(page.locator("#acc-name")).toHaveCSS("height", "44px");
+        await expect(page.locator("#acc-name")).toHaveCSS("font-size", "16px");
+        await expect(page.locator("#acc-type")).toHaveCSS("height", "44px");
+        await expect(page.locator("#acc-type")).toHaveCSS("font-size", "16px");
+
+        // Screenshot Delete keeps compact absolute visual box with 44x44px hit area and no overlap/overflow.
+        await page.goto("/lab/app-shell/trade/16-nov/attachments", { waitUntil: "networkidle" });
+        const delShot1 = page.getByRole("button", { name: "Delete screenshot 1" });
+        await expect(delShot1).toBeVisible();
+        await expect(delShot1).toHaveCSS("position", "absolute");
+        const delShot1Rect = await hitRect(delShot1);
+        expect(delShot1Rect.height, "Delete screenshot 1 hit height").toBeGreaterThanOrEqual(44);
+        expect(delShot1Rect.width, "Delete screenshot 1 hit width").toBeGreaterThanOrEqual(44);
+        await assertElementHit(delShot1, `${device.label} Delete screenshot 1`, true);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          `${device.label} /lab/app-shell/trade/16-nov/attachments`,
         ).toBeLessThanOrEqual(0);
       } finally {
         await context.close();

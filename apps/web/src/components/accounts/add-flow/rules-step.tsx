@@ -61,7 +61,7 @@ function NumberInput({ id, value, onChange, label, width = "w-20", invalid, allo
         onChange(next);
       }}
       aria-invalid={invalid || undefined}
-      className={cn("inline-flex h-9 tabular-nums", width)}
+      className={cn("inline-flex tabular-nums", width)}
     />
   );
 }
@@ -184,7 +184,7 @@ export function RulesStep() {
                 </Line>
                 <Line>
                   <span>The firm&apos;s day starts at</span>
-                  <Input id={fieldId("dailyReset")} aria-label="Day starts at" type="time" value={r.dailyLoss.resetTime} onChange={(e) => setRules({ dailyLoss: { ...r.dailyLoss!, resetTime: e.target.value } })} className="inline-flex h-9 w-28 tabular-nums" />
+                  <Input id={fieldId("dailyReset")} aria-label="Day starts at" type="time" value={r.dailyLoss.resetTime} onChange={(e) => setRules({ dailyLoss: { ...r.dailyLoss!, resetTime: e.target.value } })} className="inline-flex w-28 tabular-nums" />
                   <span className="min-w-44">
                     <Pick id={fieldId("dailyZone")} label="Time zone" value={r.dailyLoss.resetZone} options={zones.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))} onChange={(resetZone) => setRules({ dailyLoss: { ...r.dailyLoss!, resetZone } })} />
                   </span>

@@ -129,20 +129,20 @@ export function BookmarkEditor({
           <label htmlFor={`${id}-date`} className="type-label text-muted-foreground">
             Market date
           </label>
-          <Input id={`${id}-date`} data-field="date" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} aria-invalid={shown("at") ? true : undefined} aria-describedby={described("at")} className="h-9 w-40" />
+          <Input id={`${id}-date`} data-field="date" type="date" value={f.date} onChange={(e) => set("date", e.target.value)} aria-invalid={shown("at") ? true : undefined} aria-describedby={described("at")} className="w-40" />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-time`} className="type-label text-muted-foreground">
             {`Time (${zoneName(f.zone)})`}
           </label>
-          <Input id={`${id}-time`} data-field="time" inputMode="numeric" placeholder="HH:MM" value={f.time} onChange={(e) => set("time", e.target.value)} aria-invalid={shown("at") ? true : undefined} aria-describedby={described("at", "zone")} className="h-9 w-24 tabular-nums" />
+          <Input id={`${id}-time`} data-field="time" inputMode="numeric" placeholder="HH:MM" value={f.time} onChange={(e) => set("time", e.target.value)} aria-invalid={shown("at") ? true : undefined} aria-describedby={described("at", "zone")} className="w-24 tabular-nums" />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-symbol`} className="type-label text-muted-foreground">
             Pair
           </label>
           <Select items={instruments.map((i) => ({ value: i.symbol, label: i.label }))} value={f.symbol || undefined} onValueChange={(x) => set("symbol", typeof x === "string" ? x : "")}>
-            <SelectTrigger id={`${id}-symbol`} data-field="symbol" className="h-9 w-36" aria-invalid={shown("symbol") ? true : undefined} aria-describedby={described("symbol")}>
+            <SelectTrigger id={`${id}-symbol`} data-field="symbol" className="w-36" aria-invalid={shown("symbol") ? true : undefined} aria-describedby={described("symbol")}>
               <SelectValue placeholder="Pick a pair" />
             </SelectTrigger>
             <SelectContent>
@@ -176,7 +176,7 @@ export function BookmarkEditor({
               onChange={(e) => set("timeframe", e.target.value)}
               aria-invalid={shown("timeframe") ? true : undefined}
               aria-describedby={described("timeframe")}
-              className="h-10 w-20 md:h-8"
+              className="w-20"
             />
           </div>
         </div>
@@ -190,7 +190,7 @@ export function BookmarkEditor({
         <label htmlFor={`${id}-url`} className="type-label text-muted-foreground">
           Chart link (optional)
         </label>
-        <Input id={`${id}-url`} data-field="chartUrl" inputMode="url" placeholder="https://" value={f.chartUrl} onChange={(e) => set("chartUrl", e.target.value)} aria-invalid={shown("chartUrl") ? true : undefined} aria-describedby={described("chartUrl")} className="h-9 w-full max-w-xl" />
+        <Input id={`${id}-url`} data-field="chartUrl" inputMode="url" placeholder="https://" value={f.chartUrl} onChange={(e) => set("chartUrl", e.target.value)} aria-invalid={shown("chartUrl") ? true : undefined} aria-describedby={described("chartUrl")} className="w-full max-w-xl" />
         {problem("chartUrl")}
       </div>
 
@@ -198,7 +198,7 @@ export function BookmarkEditor({
         <label htmlFor={`${id}-next`} className="type-label text-muted-foreground">
           Next focus (optional)
         </label>
-        <Input id={`${id}-next`} data-field="next" placeholder="What to look for when you resume" value={f.next} onChange={(e) => set("next", e.target.value)} aria-invalid={shown("next") || shown("size") ? true : undefined} aria-describedby={described("next", "size")} className="h-9 w-full max-w-xl" />
+        <Input id={`${id}-next`} data-field="next" placeholder="What to look for when you resume" value={f.next} onChange={(e) => set("next", e.target.value)} aria-invalid={shown("next") || shown("size") ? true : undefined} aria-describedby={described("next", "size")} className="w-full max-w-xl" />
         {problem("next")}
         {problem("size")}
       </div>
@@ -207,8 +207,8 @@ export function BookmarkEditor({
         <legend className="type-label mb-1 text-muted-foreground">Skipped setups (notes only; never counted as trades)</legend>
         {f.skipped.map((s, n) => (
           <div key={n} className="flex flex-wrap items-center gap-2" data-skipped={n}>
-            <Input aria-label={`Skipped setup ${n + 1}, time`} data-skipped-field={`${n}-time`} inputMode="numeric" placeholder="HH:MM" value={s.time} onChange={(e) => setSkipped(n, "time", e.target.value)} aria-invalid={shown("skippedAt") ? true : undefined} aria-describedby={described("skippedAt")} className="h-9 w-24 tabular-nums" />
-            <Input aria-label={`Skipped setup ${n + 1}, note`} data-skipped-field={`${n}-note`} placeholder="Why you passed on it" value={s.note} onChange={(e) => setSkipped(n, "note", e.target.value)} aria-invalid={shown("skippedNote") ? true : undefined} aria-describedby={described("skippedNote")} className="h-9 min-w-0 flex-1 basis-56" />
+            <Input aria-label={`Skipped setup ${n + 1}, time`} data-skipped-field={`${n}-time`} inputMode="numeric" placeholder="HH:MM" value={s.time} onChange={(e) => setSkipped(n, "time", e.target.value)} aria-invalid={shown("skippedAt") ? true : undefined} aria-describedby={described("skippedAt")} className="w-24 tabular-nums" />
+            <Input aria-label={`Skipped setup ${n + 1}, note`} data-skipped-field={`${n}-note`} placeholder="Why you passed on it" value={s.note} onChange={(e) => setSkipped(n, "note", e.target.value)} aria-invalid={shown("skippedNote") ? true : undefined} aria-describedby={described("skippedNote")} className="min-w-0 flex-1 basis-56" />
             <Button
               type="button"
               variant="ghost"
@@ -270,13 +270,13 @@ export function BookmarkEditor({
               <label htmlFor={`${id}-oe`} className="type-label text-muted-foreground">
                 Entry
               </label>
-              <Input id={`${id}-oe`} data-field="openEntry" inputMode="decimal" value={f.openTrade.entry} onChange={(e) => f.openTrade && set("openTrade", { ...f.openTrade, entry: e.target.value })} aria-invalid={shown("openEntry") ? true : undefined} aria-describedby={described("openEntry")} className="h-9 w-28 font-mono" />
+              <Input id={`${id}-oe`} data-field="openEntry" inputMode="decimal" value={f.openTrade.entry} onChange={(e) => f.openTrade && set("openTrade", { ...f.openTrade, entry: e.target.value })} aria-invalid={shown("openEntry") ? true : undefined} aria-describedby={described("openEntry")} className="w-28 font-mono" />
             </div>
             <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
               <label htmlFor={`${id}-op`} className="type-label text-muted-foreground">
                 Plan
               </label>
-              <Input id={`${id}-op`} data-field="openPlan" placeholder="e.g. exit at 1.0740 or 15:00" value={f.openTrade.plan} onChange={(e) => f.openTrade && set("openTrade", { ...f.openTrade, plan: e.target.value })} aria-invalid={shown("openPlan") ? true : undefined} aria-describedby={described("openPlan")} className="h-9 w-full" />
+              <Input id={`${id}-op`} data-field="openPlan" placeholder="e.g. exit at 1.0740 or 15:00" value={f.openTrade.plan} onChange={(e) => f.openTrade && set("openTrade", { ...f.openTrade, plan: e.target.value })} aria-invalid={shown("openPlan") ? true : undefined} aria-describedby={described("openPlan")} className="w-full" />
             </div>
           </div>
         ) : null}

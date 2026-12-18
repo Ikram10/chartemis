@@ -233,7 +233,6 @@ function FolderTree({
               name="name"
               autoFocus
               maxLength={60}
-              className="h-8"
               placeholder="Folder name"
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${nameId}-error` : undefined}
@@ -325,7 +324,7 @@ function ListHeader({ name, folder, data, actions, count }: { name: string; fold
             <label htmlFor={renameId} className="sr-only">
               Folder name
             </label>
-            <Input id={renameId} name="name" defaultValue={f.name} autoFocus maxLength={60} className="h-8" onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
+            <Input id={renameId} name="name" defaultValue={f.name} autoFocus maxLength={60} onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
             <Button type="submit" size="sm" variant="secondary" disabled={busy}>
               Save
             </Button>
@@ -420,7 +419,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref, className
           Search notes
         </label>
         <Search aria-hidden strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input id={searchId} type="search" placeholder="Search notes" className="h-9 pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input id={searchId} type="search" placeholder="Search notes" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <p role="status" aria-live="polite" className="type-label px-1 text-muted-foreground">
         {shown.length} {shown.length === 1 ? "note" : "notes"}
