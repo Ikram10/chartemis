@@ -14,9 +14,9 @@ const toggleVariants = cva(
       },
       size: {
         default:
-          "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 in-data-[design=premium]:h-9 in-data-[design=premium]:min-w-9 in-data-[design=premium]:px-3 in-data-[design=premium]:text-sm in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:pointer-coarse:min-h-11",
-        sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 in-data-[design=premium]:h-[34px] in-data-[design=premium]:min-w-[34px] in-data-[design=premium]:text-[13px] in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:pointer-coarse:min-h-11",
-        lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 in-data-[design=premium]:h-10 in-data-[design=premium]:min-w-10 in-data-[design=premium]:px-4 in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:pointer-coarse:min-h-11",
+          "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 in-data-[design=premium]:h-[30px] in-data-[design=premium]:min-w-[30px] in-data-[design=premium]:px-2.5 in-data-[design=premium]:text-[13px] in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+        sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 in-data-[design=premium]:h-7 in-data-[design=premium]:min-w-7 in-data-[design=premium]:px-2 in-data-[design=premium]:text-[13px] in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+        lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 in-data-[design=premium]:h-8 in-data-[design=premium]:min-w-8 in-data-[design=premium]:px-3 in-data-[design=premium]:text-[13px] in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
       },
     },
     defaultVariants: {

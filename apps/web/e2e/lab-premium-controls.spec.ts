@@ -39,6 +39,75 @@ function rectsOverlap(
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
+/**
+ * Real browser hit test via document.elementFromPoint().
+ * Checks visible edges (including 1–3px inside right/left/top/bottom) and, when checkExpanded is
+ * true, samples the full expanded ::after hit box to ensure neighbouring controls never intercept taps.
+ */
+async function assertElementHit(locator: Locator, label: string, checkExpanded = false) {
+  await locator.scrollIntoViewIfNeeded();
+  const failures = await locator.evaluate(
+    (el, expanded) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const rad = Math.min(Math.ceil(parseFloat(cs.borderTopLeftRadius) || 0), r.width / 4, r.height / 4);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const pts: Array<[string, number, number]> = [
+        ["center", (r.left + r.right) / 2, (r.top + r.bottom) / 2],
+        ["left+1", r.left + 1, (r.top + r.bottom) / 2],
+        ["right-1", r.right - 1, (r.top + r.bottom) / 2],
+        ["right-2", r.right - 2, (r.top + r.bottom) / 2],
+        ["right-3", r.right - 3, (r.top + r.bottom) / 2],
+        ["top+1", (r.left + r.right) / 2, r.top + 1],
+        ["bottom-1", (r.left + r.right) / 2, r.bottom - 1],
+        ["top-left", r.left + Math.max(1, rad), r.top + Math.max(1, rad)],
+        ["top-right", r.right - Math.max(1, rad), r.top + Math.max(1, rad)],
+        ["bottom-left", r.left + Math.max(1, rad), r.bottom - Math.max(1, rad)],
+        ["bottom-right", r.right - Math.max(1, rad), r.bottom - Math.max(1, rad)],
+      ];
+
+      if (expanded) {
+        const after = getComputedStyle(el, "::after");
+        let left = r.left;
+        let top = r.top;
+        let right = r.right;
+        let bottom = r.bottom;
+        if (after.content !== "none" && after.position === "absolute") {
+          const bl = parseFloat(cs.borderLeftWidth) || 0;
+          const bt = parseFloat(cs.borderTopWidth) || 0;
+          const br = parseFloat(cs.borderRightWidth) || 0;
+          const bb = parseFloat(cs.borderBottomWidth) || 0;
+          left = Math.min(left, r.left + bl + (parseFloat(after.left) || 0));
+          top = Math.min(top, r.top + bt + (parseFloat(after.top) || 0));
+          right = Math.max(right, r.right - br - (parseFloat(after.right) || 0));
+          bottom = Math.max(bottom, r.bottom - bb - (parseFloat(after.bottom) || 0));
+        }
+        const xs = [left + 1, left + (right - left) * 0.25, (left + right) / 2, left + (right - left) * 0.75, right - 1];
+        const ys = [top + 1, top + (bottom - top) * 0.25, (top + bottom) / 2, top + (bottom - top) * 0.75, bottom - 1];
+        for (const x of xs) {
+          for (const y of ys) {
+            pts.push([`hit(${Math.round(x)},${Math.round(y)})`, x, y]);
+          }
+        }
+      }
+
+      const bad: string[] = [];
+      for (const [name, x, y] of pts) {
+        if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || (hit !== el && !el.contains(hit))) {
+          const got = hit ? `${hit.tagName.toLowerCase()}[aria-label="${hit.getAttribute("aria-label") ?? ""}"]` : "null";
+          bad.push(`${name}@(${x.toFixed(1)},${y.toFixed(1)}) -> ${got}`);
+        }
+      }
+      return bad;
+    },
+    checkExpanded,
+  );
+  expect(failures, `${label} elementFromPoint failures`).toEqual([]);
+}
+
 for (const theme of ["midnight", "marble"] as const) {
   test(`${theme} desktop: switch-off keeps baseline; switch-on applies Variant C §B scale and passes axe`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
@@ -73,27 +142,37 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(page.locator(".note-prose")).toHaveCSS("font-size", "16px");
     await expect(page.locator(".note-prose")).toHaveCSS("line-height", "26px");
 
-    // Variant C §B desktop control sizes.
-    await expect(page.getByTestId("btn-primary")).toHaveCSS("height", "40px");
-    await expect(page.getByTestId("btn-secondary")).toHaveCSS("height", "36px");
-    await expect(page.getByTestId("btn-toolbar")).toHaveCSS("height", "34px");
-    await expect(page.getByTestId("btn-grade")).toHaveCSS("height", "32px");
-    await expect(page.getByTestId("input-text")).toHaveCSS("height", "38px");
+    // Option B revised compact desktop control sizes (13px medium button/toolbar text, 14px input text).
+    await expect(page.getByTestId("btn-primary")).toHaveCSS("height", "32px");
+    await expect(page.getByTestId("btn-primary")).toHaveCSS("font-size", "13px");
+    await expect(page.getByTestId("btn-primary")).toHaveCSS("font-weight", "500");
+    await expect(page.getByTestId("btn-secondary")).toHaveCSS("height", "30px");
+    await expect(page.getByTestId("btn-secondary")).toHaveCSS("font-size", "13px");
+    await expect(page.getByTestId("btn-outline")).toHaveCSS("height", "30px");
+    await expect(page.getByTestId("btn-toolbar")).toHaveCSS("height", "28px");
+    await expect(page.getByTestId("btn-toolbar")).toHaveCSS("font-size", "13px");
+    await expect(page.getByTestId("btn-grade")).toHaveCSS("height", "26px");
+    await expect(page.getByTestId("btn-icon")).toHaveCSS("height", "28px");
+    await expect(page.getByTestId("btn-icon")).toHaveCSS("width", "28px");
+    await expect(page.getByTestId("input-text")).toHaveCSS("height", "32px");
+    await expect(page.getByTestId("input-text")).toHaveCSS("font-size", "14px");
     await expect(page.getByTestId("input-numeric")).toHaveCSS("font-variant-numeric", "tabular-nums");
-    await expect(page.getByTestId("select-default")).toHaveCSS("height", "38px");
-    await expect(page.getByTestId("tabs-segmented")).toHaveCSS("height", "36px");
-    await expect(page.getByTestId("toggle-default")).toHaveCSS("height", "36px");
+    await expect(page.getByTestId("select-default")).toHaveCSS("height", "32px");
+    await expect(page.getByTestId("select-default")).toHaveCSS("font-size", "14px");
+    await expect(page.getByTestId("tabs-segmented")).toHaveCSS("height", "30px");
+    await expect(page.getByTestId("toggle-default")).toHaveCSS("height", "30px");
+    await expect(page.getByTestId("toggle-default")).toHaveCSS("font-size", "13px");
     const textareaHeight = await page.getByTestId("textarea-default").evaluate((el) => el.getBoundingClientRect().height);
     expect(textareaHeight).toBeGreaterThanOrEqual(112);
 
-    // Individual content tab triggers reach >= 44px height & width on desktop.
+    // Individual content tab triggers reach 36px desktop height with 13px medium text.
     const lineTabs = page.getByTestId("tabs-line").getByRole("tab");
     const lineTabCount = await lineTabs.count();
     expect(lineTabCount).toBe(3);
     for (let i = 0; i < lineTabCount; i++) {
       const box = await lineTabs.nth(i).evaluate((el) => el.getBoundingClientRect());
-      expect(box.height, `line tab ${i} height`).toBeGreaterThanOrEqual(44);
-      expect(box.width, `line tab ${i} width`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `line tab ${i} height`).toBeGreaterThanOrEqual(36);
+      expect(box.width, `line tab ${i} width`).toBeGreaterThanOrEqual(36);
     }
 
     // Clean 2px focus outline on content tabs (N13) and zero horizontal overflow.
@@ -154,11 +233,13 @@ for (const theme of ["midnight", "marble"] as const) {
         }
 
         // Compact icon buttons & switches (default and sm) reach >= 44x44px via expanded ::after hit areas.
+        const iconDefault = await hitRect(page.getByTestId("btn-icon"));
         const iconSm = await hitRect(page.getByTestId("btn-icon-sm"));
         const iconXs = await hitRect(page.getByTestId("btn-icon-xs"));
         const switchDefault = await hitRect(page.getByTestId("switch-default"));
         const switchSm = await hitRect(page.getByTestId("switch-sm"));
         for (const [name, r] of [
+          ["btn-icon", iconDefault],
           ["btn-icon-sm", iconSm],
           ["btn-icon-xs", iconXs],
           ["switch-default", switchDefault],
@@ -169,25 +250,56 @@ for (const theme of ["midnight", "marble"] as const) {
         }
 
         // Expanded hit areas must not overlap neighbouring controls.
+        expect(rectsOverlap(iconDefault, iconSm), "icon vs icon-sm overlap").toBe(false);
         expect(rectsOverlap(iconSm, iconXs), "icon-sm vs icon-xs overlap").toBe(false);
         expect(rectsOverlap(switchDefault, switchSm), "switch-default vs switch-sm overlap").toBe(false);
         const toggleRect = await hitRect(page.getByTestId("toggle-default"));
         expect(rectsOverlap(toggleRect, switchDefault), "toggle vs switch-default overlap").toBe(false);
 
-        // 0px horizontal overflow across key lab routes.
+        // 0px horizontal overflow across Dashboard, Trades, Notebook, Grade, Backtesting, and Settings.
         for (const route of [
           `${SPECIMEN}?design=premium`,
           "/lab/dashboard?design=premium",
           "/lab/app-shell/trades/week?design=premium",
           "/lab/app-shell/notebook/trade?design=premium",
+          "/lab/grade?design=premium",
+          "/lab/app-shell/backtest?design=premium",
           "/lab/settings/risk?design=premium",
           "/lab/settings/sessions?design=premium",
-          "/lab/grade?design=premium",
+          "/lab/settings/instruments?design=premium",
         ]) {
           await page.goto(route);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${device.label} ${route}`).toBeLessThanOrEqual(0);
         }
+
+        // Real browser elementFromPoint hit tests on grouped header, Instruments, and Notebook controls.
+        await page.goto("/lab/dashboard?design=premium", { waitUntil: "networkidle" });
+        const themeBtn = page.getByRole("button", { name: "Switch theme" });
+        const accountBtn = page.getByRole("button", { name: "Account menu" });
+        await expect(themeBtn).toBeVisible();
+        await expect(accountBtn).toBeVisible();
+        expect(rectsOverlap(await hitRect(themeBtn), await hitRect(accountBtn)), "Switch theme vs Account menu overlap").toBe(false);
+        await assertElementHit(themeBtn, `${device.label} Switch theme`, true);
+        await assertElementHit(accountBtn, `${device.label} Account menu`, true);
+
+        await page.goto("/lab/settings/instruments?design=premium", { waitUntil: "networkidle" });
+        const moveDownBtn = page.getByRole("button", { name: "Move EURUSD down" });
+        const archiveBtn = page.getByRole("button", { name: "Archive EURUSD" });
+        await expect(moveDownBtn).toBeVisible();
+        await expect(archiveBtn).toBeVisible();
+        expect(rectsOverlap(await hitRect(moveDownBtn), await hitRect(archiveBtn)), "Move EURUSD down vs Archive EURUSD overlap").toBe(false);
+        await assertElementHit(moveDownBtn, `${device.label} Move EURUSD down`, true);
+        await assertElementHit(archiveBtn, `${device.label} Archive EURUSD`, true);
+
+        await page.goto("/lab/app-shell/notebook/trade?design=premium", { waitUntil: "networkidle" });
+        const favBtn = page.getByRole("button", { name: "Favorite" });
+        const moreBtn = page.getByRole("button", { name: "More actions" });
+        await expect(favBtn).toBeVisible();
+        await expect(moreBtn).toBeVisible();
+        expect(rectsOverlap(await hitRect(favBtn), await hitRect(moreBtn)), "Notebook Favorite vs More actions overlap").toBe(false);
+        await assertElementHit(favBtn, `${device.label} Notebook Favorite`, true);
+        await assertElementHit(moreBtn, `${device.label} Notebook More actions`, true);
       } finally {
         await context.close();
       }
