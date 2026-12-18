@@ -6,11 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { unitFor, useViewMode } from "@/lib/view-mode";
 import { averagesIn } from "@/lab/dashboard-data";
 import { inMode, periodStats, type TradeRow } from "@/lab/trades-data";
 import { TRADE_COLUMNS, TradeTable, type ColumnId } from "./trade-table";
-import { formatRatio, toneOf } from "./trades-parts";
+import { formatRatio, toneOf, useLabTradesMode } from "./trades-parts";
 
 const PAGE_SIZE = 25;
 const DEFAULT_COLUMNS: readonly ColumnId[] = ["date", "pair", "side", "model", "setup", "window", "net", "r", "stars", "tags", "reviewed"];
@@ -32,8 +31,7 @@ function Summary({ label, children }: { label: string; children: React.ReactNode
  * selection with bulk actions, and pagination.
  */
 export function TradesTableView({ rows, columnsOpen = false }: { rows: readonly TradeRow[]; columnsOpen?: boolean }) {
-  const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
+  const { mode, unit } = useLabTradesMode();
   const [columns, setColumns] = useState<readonly ColumnId[]>(DEFAULT_COLUMNS);
   const [chooserOpen, setChooserOpen] = useState(columnsOpen);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

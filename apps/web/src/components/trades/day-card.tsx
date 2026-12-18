@@ -7,10 +7,9 @@ import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { unitFor, useViewMode } from "@/lib/view-mode";
 import { inMode, type TradingDay } from "@/lab/trades-data";
 import { TradeTable } from "./trade-table";
-import { NetFigure, StatsGrid } from "./trades-parts";
+import { NetFigure, StatsGrid, useLabTradesMode } from "./trades-parts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -22,8 +21,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function DayCard({ day, defaultOpen = false, insights = [] }: { day: TradingDay; defaultOpen?: boolean; insights?: readonly Insight[] }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
+  const { mode, unit } = useLabTradesMode();
   const curve = day.curve.map((p) => ({ time: p.time, label: p.label, value: inMode(p, mode) }));
 
   return (

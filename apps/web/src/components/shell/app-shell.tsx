@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { CurrencyProvider } from "@/components/currency-context";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -307,7 +308,13 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             inert={open}
             className={cn("min-w-0 flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
           >
-            {children}
+            {hasHeaderSlot && resolvedMeta ? (
+              <CurrencyProvider value={resolvedMeta.currency === "USD" || resolvedMeta.currency === "mixed" ? resolvedMeta.currency : null}>
+                {children}
+              </CurrencyProvider>
+            ) : (
+              children
+            )}
           </main>
           {/* After hydration only: the dialog's ids must not shift the server-rendered shell. */}
           {/* The lab twins draw the app's shell, but their palette and shortcuts stay in the lab (read after hydration, so prerendering never needs the path). */}

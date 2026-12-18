@@ -52,7 +52,7 @@ export function useShownAmountMode(rOnly = false, startBalance?: number | null):
   if (onlyR) return { mode: stored === "privacy" ? "privacy" : "r", base: null, step, currency };
   // Under a Reports provider a null base or mixed currencies means no money at all (Q93). Elsewhere
   // (the Models pages) money shows as it is, and only % needs a base.
-  const noMoney = rOnly || currency === "mixed" || (base === null && (startBalance !== undefined || ctx.present));
+  const noMoney = rOnly || currency === "mixed" || currency === null || (base === null && (startBalance !== undefined || ctx.present));
   const noPercent = noMoney || base === null;
   return { mode: (noMoney && stored === "currency") || (noPercent && stored === "percent") ? "r" : stored, base, step, currency };
 }

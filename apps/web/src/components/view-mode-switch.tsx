@@ -25,6 +25,8 @@ export interface ViewModeSwitchProps {
   readonly currency?: Currency | "mixed" | null;
   /** The selected accounts' currencies, to name them when they differ. */
   readonly currencies?: readonly Currency[];
+  /** Optional lab-only reason money view is unavailable for a single-currency selection (e.g. non-USD account on USD fixtures). */
+  readonly moneyDisabledReason?: string | null;
   /** The page's price steps (V1.2 P2-a): one names the pips option ("ticks"); a mix turns it off. Pips when unset. */
   readonly steps?: PageSteps;
 }
@@ -64,12 +66,13 @@ export function PrivacyToggle({ value, onValueChange }: { readonly value?: ViewM
  * Sits beside Filters, Date range and the account selector in the page header. Uncontrolled, it
  * drives the shared view-mode store, so every number on the page follows it.
  */
-export function ViewModeSwitch({ value, onValueChange, currency, currencies = [], steps }: ViewModeSwitchProps) {
+export function ViewModeSwitch({ value, onValueChange, currency, currencies = [], moneyDisabledReason, steps }: ViewModeSwitchProps) {
   const stored = useViewMode((s) => s.mode);
   const setMode = useViewMode((s) => s.setMode);
   const mixed = currency === "mixed";
+  const moneyOff = mixed || Boolean(moneyDisabledReason);
   const pipsOff = steps?.step === null;
-  const mode = value ?? shownMode(stored, mixed, pipsOff);
+  const mode = value ?? shownMode(stored, moneyOff, pipsOff);
   // Money can't be added across currencies: the page shows R instead, and the stored choice is kept
   // for when a single currency is selected again.
   const options = OPTIONS.map((o) =>
@@ -94,6 +97,14 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
             disabled: true,
             reason: `Money view is off: ${mixedReason(currencies)}. R${pipsOff ? "" : " and pips"} still work${pipsOff ? "s" : ""}.`,
           }
+        : moneyDisabledReason
+          ? {
+              ...o,
+              label: currency ? CURRENCY_SYMBOL[currency] : "$",
+              ariaLabel: `Account currency (off: ${moneyDisabledReason})`,
+              disabled: true,
+              reason: `Money view is off: ${moneyDisabledReason}. R${pipsOff ? "" : " and pips"} still work${pipsOff ? "s" : ""}.`,
+            }
         : currency
           ? { ...o, label: CURRENCY_SYMBOL[currency], ariaLabel: `Account currency (${currency})` }
           : o,

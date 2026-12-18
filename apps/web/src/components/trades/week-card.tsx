@@ -6,11 +6,10 @@ import { DailyRBars } from "@/components/charts/series-charts";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { resultOf } from "@/components/result-badge";
 import { cn } from "@/lib/utils";
-import { unitFor, useViewMode } from "@/lib/view-mode";
 import { FIXTURE_TODAY } from "@/lab/system-data";
 import { inMode, type TradingWeek } from "@/lab/trades-data";
 import { TradeTable } from "./trade-table";
-import { NetFigure, StatsGrid, toneOf } from "./trades-parts";
+import { NetFigure, StatsGrid, toneOf, useLabTradesMode } from "./trades-parts";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -28,8 +27,7 @@ const TILE = {
 export function WeekCard({ week, defaultOpen = false }: { week: TradingWeek; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
+  const { mode, unit } = useLabTradesMode();
   const bars = week.days.map((d) => ({ day: d.short, r: d.r ?? 0, trades: d.trades, value: d.net ? inMode(d.net, mode) : 0 }));
   const score = week.discipline.score === null ? null : Math.round(week.discipline.score);
 

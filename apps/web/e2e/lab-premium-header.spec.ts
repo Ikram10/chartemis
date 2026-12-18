@@ -438,8 +438,78 @@ test("P1 regression: intermediate widths (639/640, 667, 700, 720, 767/768, 820px
   }
 });
 
-test("P1 regression: mixed-currency selection disables Account currency & shows notice on Dashboard, Trades and Reports", async ({ page }) => {
+test("P1 regression: money mode, mixed-currency fallback, GBP mismatch & USD recovery stay consistent across figures and mobile View", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  for (const { route, usdSample, rSample } of [
+    { route: "/lab/dashboard?design=premium", usdSample: "+$10,554.45", rSample: "+10.57R" },
+    { route: "/lab/trades/day?design=premium", usdSample: "$", rSample: "R" },
+    { route: "/lab/reports/performance?design=premium", usdSample: "+$10,554.45", rSample: "+10.57R" },
+  ]) {
+    await page.goto(route);
+    await settled(page);
+
+    const main = page.locator("main");
+    const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+    const popover = page.locator('[data-slot="popover-content"]');
+    const usdRadio = page.locator('#page-view-controls [role="radio"][aria-label="Account currency (USD)"]');
+    const rRadio = page.locator('#page-view-controls [role="radio"][aria-label="R multiple"]');
+
+    // 1. Activate Account currency ($) while single-currency USD is selected.
+    await usdRadio.click();
+    await expect(usdRadio, `${route} USD radio checked`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} renders USD figure`).toContainText(usdSample);
+    if (route.includes("/lab/dashboard")) {
+      await expect(main).toContainText("Net P&L");
+    }
+
+    // 2. Apply USD + GBP together (Mixed): money disables, R activates, zero $ amounts remain in <main>.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(trigger, route).toContainText("All accounts");
+    await expect(trigger, route).toContainText("Mixed");
+    await expect(page.getByText(/Money view is off: these accounts use USD and GBP/), route).toBeVisible();
+    await expect(page.locator('#page-view-controls [role="radio"][aria-label*="off:"]').first(), `${route} disabled money radio`).toBeDisabled();
+    await expect(rRadio, `${route} R checked under mixed`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} falls back to R`).toContainText(rSample);
+    if (route.includes("/lab/dashboard")) {
+      await expect(main).toContainText("Net R");
+      await expect(main).not.toContainText("Net P&L");
+    }
+    const mixedMainText = (await main.textContent()) ?? "";
+    expect(mixedMainText, `${route} mixed has no USD $ figures`).not.toMatch(/[$£]\d/);
+
+    // 3. Apply GBP alone: lab fixture data is USD-only, so money stays off in R — neither stale $ nor fake £ amounts appear.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(trigger, route).toContainText("Personal · Sample");
+    await expect(page.getByText(/Money view is off: sample figures are in USD, not GBP/), route).toBeVisible();
+    await expect(page.locator('#page-view-controls [role="radio"][aria-label*="off:"]').first(), `${route} disabled GBP money radio`).toBeDisabled();
+    await expect(rRadio, `${route} R checked under GBP mismatch`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} stays in R under GBP`).toContainText(rSample);
+    const gbpMainText = (await main.textContent()) ?? "";
+    expect(gbpMainText, `${route} GBP has no stale $ or relabeled £ figures`).not.toMatch(/[$£]\d/);
+
+    // 4. Single-currency recovery back to FTMO 100k (USD): stored money mode recovers automatically.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /FTMO 100k/ }).click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(page.getByText(/Money view is off/), route).toHaveCount(0);
+    await expect(usdRadio, `${route} USD radio re-enabled`).toBeEnabled();
+    await expect(usdRadio, `${route} USD radio auto-recovered`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} recovers USD figure`).toContainText(usdSample);
+    if (route.includes("/lab/dashboard")) {
+      await expect(main).toContainText("Net P&L");
+    }
+  }
+
+  // Mobile (375x812): collapsed View button tracks effective mode ($ -> R on mixed -> R on GBP -> $ on USD recovery).
+  await page.setViewportSize({ width: 375, height: 812 });
   for (const route of [
     "/lab/dashboard?design=premium",
     "/lab/trades/day?design=premium",
@@ -448,27 +518,41 @@ test("P1 regression: mixed-currency selection disables Account currency & shows 
     await page.goto(route);
     await settled(page);
 
+    const viewBtn = page.locator('button[aria-controls="page-view-controls"]');
     const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
     const popover = page.locator('[data-slot="popover-content"]');
+
+    // Activate money mode from the folded View drawer, then collapse View.
+    await viewBtn.click();
+    await page.locator('#page-view-controls [role="radio"][aria-label="Account currency (USD)"]').click();
+    await viewBtn.click();
+    await expect(viewBtn, `${route} mobile View shows $`).toContainText("· $");
+
+    // Mixed (USD + GBP) -> collapsed View updates to R.
     await trigger.click();
     await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
     await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(viewBtn, `${route} mobile View falls back to R on mixed`).toContainText("· R");
+    await expect(viewBtn, `${route} mobile View drops $ on mixed`).not.toContainText("· $");
 
-    await expect(trigger, route).toContainText("All accounts");
-    await expect(trigger, route).toContainText("Mixed");
-    await expect(page.getByText(/Money view is off: these accounts use USD and GBP/), route).toBeVisible();
-    const moneyRadio = page.locator('#page-view-controls [role="radio"][aria-label*="off:"]').first();
-    await expect(moneyRadio, `${route} disabled money radio`).toBeDisabled();
-
-    // Picking Personal · Sample alone from "All accounts" switches to single-currency GBP -> re-enables money view (£) and removes notice.
+    // GBP alone -> collapsed View stays R (no $ or £).
     await trigger.click();
     await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
     await popover.getByRole("button", { name: "Apply" }).click();
-    await expect(page.getByText(/Money view is off/), route).toHaveCount(0);
-    await expect(page.locator('#page-view-controls [role="radio"][aria-label="Account currency (GBP)"]'), `${route} enabled GBP money radio`).toBeEnabled();
+    await expect(viewBtn, `${route} mobile View stays R on GBP`).toContainText("· R");
+    await expect(viewBtn).not.toContainText("· $");
+    await expect(viewBtn).not.toContainText("· £");
+
+    // Back to USD -> collapsed View recovers $.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /FTMO 100k/ }).click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(viewBtn, `${route} mobile View recovers $ on USD`).toContainText("· $");
   }
 
   // Progress has only a Privacy toggle (no currency unit switch): Mixed badge appears in header without a spurious money-view notice.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/lab/progress?design=premium");
   await settled(page);
   const progressTrigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');

@@ -11,11 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { unitFor, useViewMode } from "@/lib/view-mode";
 import { amountOf } from "@/lab/fixtures";
 import { labExecutionStarsFor } from "@/lab/execution-stars-fixtures";
 import { inMode, type TradeRow } from "@/lab/trades-data";
 import { rangeLabel, sideLabel } from "@/lib/format";
+import { useLabTradesMode } from "./trades-parts";
 
 export const TRADE_COLUMNS = [
   { id: "date", label: "Date / time" },
@@ -58,8 +58,7 @@ const PHONE: ReadonlySet<ColumnId> = new Set(["date", "time", "pair", "net", "st
  */
 export function TradeTable({ rows, columns, caption, selected, onToggle, onToggleAll, className, compact = false }: TradeTableProps) {
   const ph = (id: ColumnId) => (compact && !PHONE.has(id) ? "max-sm:hidden" : undefined);
-  const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
+  const { mode, unit } = useLabTradesMode();
   // In R mode the net column already is R (with its No stop flag), so the R column is not repeated.
   const show = new Set(mode === "r" ? columns.filter((c) => c !== "r") : columns);
   const allSelected = selected ? rows.length > 0 && rows.every((r) => selected.has(r.slug)) : false;

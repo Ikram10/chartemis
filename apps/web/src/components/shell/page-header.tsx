@@ -2,18 +2,21 @@
 
 import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePageCurrency } from "@/components/currency-context";
 import { FilterPanel, type FilterCategory } from "@/components/filter-panel";
+import { usePageSteps } from "@/components/steps-context";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/info-tip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { mixedReason } from "@/lib/accounts/selection";
 import { PageTitle } from "./page-title";
 import { useHeaderAccountSlot } from "./header-account-slot";
 import { usePremiumDesign } from "./use-premium-design";
 import { chipLabel, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
-import { useViewMode, type ViewMode } from "@/lib/view-mode";
+import { shownMode, useViewMode, type ViewMode } from "@/lib/view-mode";
 
 const MODE_LABEL: Record<ViewMode, string> = { r: "R", currency: "$", percent: "%", pips: "Pips", privacy: "Privacy" };
 
@@ -71,12 +74,23 @@ export interface PageHeaderProps {
 export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
   const premium = usePremiumDesign();
   const headerSlot = useHeaderAccountSlot();
+  const pageCurrency = usePageCurrency();
+  const pageSteps = usePageSteps();
   const accountRelocated = headerSlot.relocated;
   const showAccount = Boolean(account) && !accountRelocated;
+  const resolved = accountRelocated ? headerSlot.resolved : null;
+  const fixtureCurrencyMismatch =
+    viewMode === undefined &&
+    resolved !== null &&
+    resolved.currency !== null &&
+    resolved.currency !== "mixed" &&
+    resolved.currency !== "USD";
+  const moneyDisabledReason = fixtureCurrencyMismatch ? `sample figures are in USD, not ${resolved.currency}` : null;
   const slotMixedNotice =
-    accountRelocated && viewMode === undefined && headerSlot.resolved?.currency === "mixed"
-      ? headerSlot.resolved.currencies
+    accountRelocated && viewMode === undefined && resolved?.currency === "mixed"
+      ? resolved.currencies
       : null;
+  const slotMismatchNotice = fixtureCurrencyMismatch ? resolved.currency : null;
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -86,7 +100,13 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
   // On a phone the controls fold behind one View button, so the page starts near the top (V1.1 P0-8).
   const [viewOpen, setViewOpen] = useState(false);
   const viewButton = useRef<HTMLButtonElement>(null);
-  const mode = useViewMode((s) => s.mode);
+  const rawMode = useViewMode((s) => s.mode);
+  const moneyOff = pageCurrency === "mixed" || pageCurrency === null || Boolean(moneyDisabledReason);
+  const effectiveMode = shownMode(rawMode, moneyOff, pageSteps.step === null);
+  const modeLabel =
+    effectiveMode === "currency" && pageCurrency && pageCurrency !== "mixed"
+      ? CURRENCY_SYMBOL[pageCurrency]
+      : MODE_LABEL[effectiveMode];
   // From `md` the header sticks to the top and compacts once the page scrolls under it (Ikram, 8 Dec 2026).
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -96,7 +116,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const hasSecondary = Boolean(chips || (count && !controls) || actions || slotMixedNotice);
+  const hasSecondary = Boolean(chips || (count && !controls) || actions || slotMixedNotice || slotMismatchNotice);
 
   return (
     <>
@@ -126,7 +146,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
           >
             <SlidersHorizontal aria-hidden strokeWidth={1.5} className="shrink-0" />
             <span className="min-w-0 truncate">
-              View · {[activeRange, MODE_LABEL[mode]].filter(Boolean).join(" · ")}
+              View · {[activeRange, modeLabel].filter(Boolean).join(" · ")}
               {activeCount ? ` · ${activeCount} ${activeCount === 1 ? "filter" : "filters"}` : ""}
             </span>
             <ChevronDown aria-hidden strokeWidth={1.5} className={cn("shrink-0 transition-transform", viewOpen && "rotate-180")} />
@@ -200,6 +220,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
               <ViewModeSwitch
                 currency={accountRelocated ? (headerSlot.resolved?.currency ?? undefined) : undefined}
                 currencies={accountRelocated ? headerSlot.resolved?.currencies : undefined}
+                moneyDisabledReason={moneyDisabledReason}
               />
             ) : (
               viewMode
@@ -228,6 +249,11 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
             <p className="type-label flex items-center gap-1.5 text-muted-foreground">
               Money view is off: {mixedReason(slotMixedNotice)}.
               <InfoTip label="Why is the money view off?" text="Money is shown per account and never added together across currencies. R and pips still work." />
+            </p>
+          ) : slotMismatchNotice ? (
+            <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+              Money view is off: sample figures are in USD, not {slotMismatchNotice}.
+              <InfoTip label="Why is the money view off?" text="This lab preview uses USD sample trades (FTMO 100k), so money amounts aren't relabeled to another currency. R and pips still work." />
             </p>
           ) : null}
           {actions}
