@@ -23,9 +23,11 @@ const PREMIUM_STORAGE_KEY = "chartemis.premium.sidebar.collapsed";
  */
 function createCollapsedStore(storageKey: string) {
   let memory = false;
+  let writeFailed = false;
   const listeners = new Set<() => void>();
 
   function read(): boolean {
+    if (writeFailed) return memory;
     try {
       const stored = window.localStorage.getItem(storageKey);
       return stored === null ? memory : stored === "1";
@@ -38,8 +40,10 @@ function createCollapsedStore(storageKey: string) {
     memory = value;
     try {
       window.localStorage.setItem(storageKey, value ? "1" : "0");
+      writeFailed = false;
     } catch {
-      // Not remembered across visits, but the toggle still works.
+      // Storage writes failed (e.g. read-only / quota): keep in-memory state authoritative for this session.
+      writeFailed = true;
     }
     for (const listener of listeners) listener();
   }
@@ -146,13 +150,17 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKey(event: KeyboardEvent) {
-      // If a nested menu (e.g. Profile dropdown) is open, let it handle Escape and keyboard navigation first.
-      const nestedMenuOpen = document.querySelector('[role="menu"]') !== null;
+      // If a nested overlay (Profile menu, CommandPalette dialog, alertdialog) is open, let it handle Escape and Tab first.
+      const hasNestedOverlay =
+        document.querySelector('[role="menu"]') !== null ||
+        [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(
+          (el) => el !== drawerRef.current && !drawerRef.current?.contains(el),
+        );
       if (event.key === "Escape") {
-        if (event.defaultPrevented || nestedMenuOpen) return;
+        if (event.defaultPrevented || hasNestedOverlay) return;
         return setDrawer(false);
       }
-      if (event.key !== "Tab" || nestedMenuOpen) return;
+      if (event.key !== "Tab" || hasNestedOverlay) return;
       // Tab stays strictly inside the modal drawer (TopBar and main are inert).
       const stops = [...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])];
       if (!stops.length) return;

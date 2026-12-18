@@ -27,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { AccountMenuItems } from "./account-menu";
 import type { ShellVariant } from "./app-shell";
+import { useIsLabRoute } from "./lab-route";
 import {
   formatPendingGradeBadge,
   pendingGradeLabel,
@@ -234,13 +235,14 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const premium = usePremiumDesign();
+  const isLabRoute = useIsLabRoute();
   const pendingGrade = usePendingGradeCount();
   const shown = (items: readonly NavItem[]) => (variant === "app" ? items.filter((i) => APP_HREFS[i.id]) : items);
   const addHref = (variant === "app" ? "/add-trade" : "/lab/add-trade") as Route;
 
   if (premium) {
     const groups = PREMIUM_GROUPS.map(shown).filter((group) => group.length > 0);
-    const settingsHref = (variant === "app" ? "/settings/accounts" : "/lab/settings/accounts") as Route;
+    const settingsHref = (variant === "app" && !isLabRoute ? "/settings/accounts" : "/lab/settings/accounts") as Route;
     const footerRowClasses = cn(
       "flex h-11 items-center gap-3 rounded-md px-3 text-sm leading-5 font-medium text-muted-foreground outline-none transition-colors hover:bg-(--ct-state-hover) hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       collapsed ? "w-11 justify-center px-0" : "w-full",

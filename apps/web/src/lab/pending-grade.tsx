@@ -1,17 +1,17 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { PendingGradeProvider } from "@/components/shell/pending-grade";
 
-function ResolvedPendingGrade({
+function PendingGradeSync({
   defaultCount,
   practiceCount,
-  children,
+  onCount,
 }: {
   defaultCount: number;
   practiceCount: number;
-  children: ReactNode;
+  onCount: (count: number) => void;
 }) {
   const pathname = usePathname();
   const queue = useSearchParams().get("queue");
@@ -21,10 +21,18 @@ function ResolvedPendingGrade({
       : queue === "practice"
         ? practiceCount
         : defaultCount;
-  return <PendingGradeProvider count={count}>{children}</PendingGradeProvider>;
+
+  useEffect(() => {
+    onCount(count);
+  }, [count, onCount]);
+
+  return null;
 }
 
-/** Fixture-derived pending Grade count for the design lab (zero on empty/done, default queue, or practice queue). */
+/**
+ * Fixture-derived pending Grade count for the design lab (zero on empty/done, default queue, or
+ * practice queue). Keeps `{children}` outside `<Suspense>` so SSR never duplicates `<main>`.
+ */
 export function LabPendingGradeProvider({
   defaultCount,
   practiceCount,
@@ -34,11 +42,13 @@ export function LabPendingGradeProvider({
   practiceCount: number;
   children: ReactNode;
 }) {
+  const [count, setCount] = useState(defaultCount);
   return (
-    <Suspense fallback={<PendingGradeProvider count={defaultCount}>{children}</PendingGradeProvider>}>
-      <ResolvedPendingGrade defaultCount={defaultCount} practiceCount={practiceCount}>
-        {children}
-      </ResolvedPendingGrade>
-    </Suspense>
+    <PendingGradeProvider count={count}>
+      <Suspense fallback={null}>
+        <PendingGradeSync defaultCount={defaultCount} practiceCount={practiceCount} onCount={setCount} />
+      </Suspense>
+      {children}
+    </PendingGradeProvider>
   );
 }

@@ -457,3 +457,124 @@ test("blocked localStorage and reduced motion work cleanly under Premium", async
   await page.getByRole("button", { name: "Expand the sidebar" }).click();
   await expect(nav).toHaveCSS("width", "248px");
 });
+
+test("P1 regression: /lab/app-shell/* account menus stay fixture-safe (header & footer)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/app-shell/reports/performance?design=premium");
+  await settled(page);
+
+  const postRequests: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") postRequests.push(req.url());
+  });
+
+  // Footer Settings link stays inside /lab.
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/lab/settings/accounts");
+
+  // Footer Profile menu: Settings points to /lab/settings/accounts and Sign out triggers no auth POST or redirect.
+  await nav.getByRole("button", { name: "Profile" }).click();
+  const footerMenu = page.getByRole("menu", { name: "Profile" });
+  await expect(footerMenu.getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/lab/settings/accounts");
+  await footerMenu.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(footerMenu).toBeHidden();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/reports\/performance\?design=premium$/);
+
+  // Header Account menu: Settings points to /lab/settings/accounts and Sign out triggers no auth POST or redirect.
+  await page.getByRole("button", { name: "Account menu" }).click();
+  const headerMenu = page.getByRole("menu", { name: "Account menu" });
+  await expect(headerMenu.getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/lab/settings/accounts");
+  await headerMenu.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(headerMenu).toBeHidden();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/reports\/performance\?design=premium$/);
+  expect(postRequests).toEqual([]);
+});
+
+test("P1 regression: JS-disabled /lab/grade/19-nov renders exactly one <main> and preserves SSR concealment", async ({ browser, baseURL }) => {
+  const noJsCtx = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  await noJsCtx.addCookies([
+    { name: "chartemis_grade_hide_results", value: "1", url: baseURL ?? "http://127.0.0.1:3100" },
+  ]);
+  const noJsPage = await noJsCtx.newPage();
+  try {
+    await noJsPage.goto("/lab/grade/19-nov");
+    await expect(noJsPage.locator("main")).toHaveCount(1);
+    const text = await noJsPage.locator("main").innerText();
+    expect(text).toContain("Hidden");
+    expect(text).not.toContain("+1.95R");
+    expect(text).not.toContain("+$1,950.00");
+    expect(text).not.toContain("09:57");
+  } finally {
+    await noJsCtx.close();
+  }
+});
+
+for (const mode of [
+  { label: "Premium ON", url: "/lab/dashboard?design=premium" },
+  { label: "switch OFF", url: "/lab/dashboard" },
+] as const) {
+  test(`P2 regression (${mode.label}): drawer + Ctrl+K CommandPalette closes topmost overlay first on Escape`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(mode.url);
+    await settled(page);
+
+    const openBtn = page.getByRole("button", { name: "Open the menu" });
+    await openBtn.click();
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Add trade" })).toBeFocused();
+
+    // Open CommandPalette over the open drawer via Ctrl+K.
+    await page.keyboard.press("Control+k");
+    const paletteInput = page.getByPlaceholder(/Jump to a screen|Search/i);
+    await expect(paletteInput).toBeVisible();
+    await expect(paletteInput).toBeFocused();
+
+    // First Escape closes only CommandPalette; drawer remains open and focus returns inside the drawer.
+    await page.keyboard.press("Escape");
+    await expect(paletteInput).toBeHidden();
+    await expect(drawer).toBeVisible();
+    const focusInsideDrawer = await drawer.evaluate((el) => el.contains(document.activeElement));
+    expect(focusInsideDrawer).toBe(true);
+
+    // Tab and Shift+Tab continue to trap cleanly inside the drawer.
+    await page.keyboard.press("Tab");
+    expect(await drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Shift+Tab");
+    expect(await drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+    // Second Escape closes the drawer and restores focus to the menu button.
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(openBtn).toBeFocused();
+  });
+}
+
+test("P2 regression: storage write failure (getItem returns '0', setItem throws) still collapses sidebar in-session", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("chartemis.premium.sidebar.collapsed", "0");
+    const proto = Object.getPrototypeOf(window.localStorage);
+    const origSetItem = proto.setItem;
+    Object.defineProperty(proto, "setItem", {
+      configurable: true,
+      value(key: string, val: string) {
+        if (key === "chartemis.premium.sidebar.collapsed") {
+          throw new DOMException("Quota exceeded", "QuotaExceededError");
+        }
+        return origSetItem.call(this, key, val);
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/lab/dashboard?design=premium");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav).toHaveCSS("width", "248px");
+
+  // Even though getItem still returns "0", toggling collapses via in-memory precedence.
+  await page.getByRole("button", { name: "Collapse the sidebar" }).click();
+  await expect(nav).toHaveCSS("width", "68px");
+  expect(await page.evaluate(() => localStorage.getItem("chartemis.premium.sidebar.collapsed"))).toBe("0");
+
+  await page.getByRole("button", { name: "Expand the sidebar" }).click();
+  await expect(nav).toHaveCSS("width", "248px");
+});

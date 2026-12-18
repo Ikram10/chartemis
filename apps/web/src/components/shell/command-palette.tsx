@@ -33,6 +33,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const chord = useRef<number | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const focusHeadingAfterNav = useRef(false);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   const go = (c: Command) => {
     setOpen(false);
@@ -57,7 +58,10 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((v) => !v);
+        setOpen((v) => {
+          if (!v) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          return !v;
+        });
         return;
       }
       const ownKeys = !!document.querySelector(`[${LOCAL_KEYS_ATTR}]`);
@@ -77,6 +81,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
       if (e.shiftKey && e.key !== "?") return;
       if (e.key === "?") {
         e.preventDefault();
+        previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setQuery("");
         setOpen(true);
         return;
@@ -134,6 +139,11 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
         if (!v) {
           setQuery("");
           setActive(0);
+          requestAnimationFrame(() => {
+            const el = previousFocus.current;
+            previousFocus.current = null;
+            if (el?.isConnected && !focusHeadingAfterNav.current) el.focus({ preventScroll: true });
+          });
         }
       }}
     >

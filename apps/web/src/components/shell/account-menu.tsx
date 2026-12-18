@@ -11,6 +11,7 @@ import {
 import { signOut } from "@/lib/auth/actions";
 import { setColourBlindPnl, useColourBlindPnl } from "@/lib/pnl-palette";
 import type { ShellVariant } from "./app-shell";
+import { useIsLabRoute } from "./lab-route";
 
 /** Shared account menu entries used by both TopBar and the Premium sidebar footer. */
 export function AccountMenuItems({
@@ -21,10 +22,13 @@ export function AccountMenuItems({
   readonly onNavigate?: () => void;
 }) {
   const colourBlind = useColourBlindPnl();
+  const isLabRoute = useIsLabRoute();
+  // Never allow `/lab/*` routes (including `/lab/app-shell/*` with variant="app") to trigger real auth or live settings.
+  const isLiveApp = variant === "app" && !isLabRoute;
   return (
     <>
       <DropdownMenuItem
-        render={<Link href={variant === "app" ? "/settings/accounts" : "/lab/settings/accounts"} onClick={onNavigate} />}
+        render={<Link href={isLiveApp ? "/settings/accounts" : "/lab/settings/accounts"} onClick={onNavigate} />}
       >
         <Settings aria-hidden strokeWidth={1.5} /> Settings
       </DropdownMenuItem>
@@ -32,7 +36,7 @@ export function AccountMenuItems({
         Colour-blind gains and losses
       </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={variant === "app" ? () => startTransition(() => signOut()) : undefined}>
+      <DropdownMenuItem onClick={isLiveApp ? () => startTransition(() => signOut()) : undefined}>
         <LogOut aria-hidden strokeWidth={1.5} /> Sign out
       </DropdownMenuItem>
     </>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { LabRouteProvider } from "@/components/shell/lab-route";
 import { SessionSettingsProvider } from "@/components/shell/session-settings";
 import { StreakProvider } from "@/components/shell/streak-indicator";
 import { LabDesign } from "@/lab/design-switch";
@@ -21,11 +22,13 @@ export default function LabLayout({ children }: LayoutProps<"/lab">) {
   const { timeZone, anchorZone, sessions } = LAB_SETTINGS;
   const { streak } = progressSummary();
   return (
-    <SessionSettingsProvider settings={{ timeZone, anchorZone, sessions }}>
-      <LabDesign />
-      <LabPendingGradeProvider defaultCount={DEFAULT_QUEUE.length} practiceCount={PRACTICE_QUEUE.length}>
-        <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>{children}</StreakProvider>
-      </LabPendingGradeProvider>
-    </SessionSettingsProvider>
+    <LabRouteProvider>
+      <SessionSettingsProvider settings={{ timeZone, anchorZone, sessions }}>
+        <LabDesign />
+        <LabPendingGradeProvider defaultCount={DEFAULT_QUEUE.length} practiceCount={PRACTICE_QUEUE.length}>
+          <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>{children}</StreakProvider>
+        </LabPendingGradeProvider>
+      </SessionSettingsProvider>
+    </LabRouteProvider>
   );
 }
