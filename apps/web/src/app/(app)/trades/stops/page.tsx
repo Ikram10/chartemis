@@ -1,0 +1,30 @@
+import { ShieldQuestion } from "lucide-react";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AccountControl } from "@/components/accounts/header-controls";
+import { AppShell } from "@/components/shell/app-shell";
+import { PageHeader } from "@/components/shell/page-header";
+import { CheckStops } from "@/components/trades/check-stops";
+import { confirmStop, correctStop } from "@/lib/trades/stop-actions";
+import { loadMovedStops } from "@/lib/trades/moved-stops";
+
+export const metadata: Metadata = { title: "Check stops" };
+
+/** Stops that look moved (premium plan D4): a review list, never an automatic change. */
+export default function CheckStopsPage() {
+  return (
+    <AppShell active="trades" variant="app">
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Check stops" icon={<ShieldQuestion />} soon dateRange="" account={<AccountControl pathname="/trades/stops" />} />
+        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+          <List />
+        </Suspense>
+      </div>
+    </AppShell>
+  );
+}
+
+async function List() {
+  const { rows, checked, unconfirmed, unconfirmedChecked } = await loadMovedStops();
+  return <CheckStops rows={rows} checked={checked} unconfirmed={unconfirmed} unconfirmedChecked={unconfirmedChecked} actions={{ confirm: confirmStop, correct: correctStop }} />;
+}

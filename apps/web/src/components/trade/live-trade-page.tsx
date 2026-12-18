@@ -23,7 +23,8 @@ import type { LiveTrade, NoRunning } from "@/lib/trades/trade-page";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useLots, useViewMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { ExcursionField, type Excursion } from "./excursion-field";
-import { StopSourceLine, type StopActions } from "./stop-source";
+import { stopPreviewOf } from "@/lib/trades/moved-stop-rows";
+import { SetInitialStop, StopSourceLine, type StopActions, type StopPreviewInput } from "./stop-source";
 import { formatPips, formatPrice } from "./price-format";
 import { sizeLabels } from "./size-labels";
 import { Mono, Row } from "./stat-rows";
@@ -242,6 +243,8 @@ export function LiveTradeBody({
     return { ok: true as const };
   };
 
+  // The corrected stop's new R before saving (premium plan D4), worked out as the save will.
+  const stopPreview: StopPreviewInput | undefined = stopPreviewOf(trade);
   const stopFlag = trade.rStatus === "no-stop" || trade.rStatus === "invalid-stop" ? <NoStopFlag reason={noStopReason(trade.rStatus, trade.stop, trade.entry)} /> : null;
 
   return (
@@ -380,12 +383,31 @@ export function LiveTradeBody({
                         source={trade.stopSource}
                         actions={trade.accountActive && !removed && trade.source !== "manual" ? stopActions : undefined}
                         graded={Boolean(trade.grade)}
+                        preview={stopPreview}
                         onSaved={(next) => {
                           if (next !== undefined) setSavedRev(next);
                           router.refresh();
                         }}
                         onReload={() => router.refresh()}
                       />
+                    ) : null}
+                    {/* An imported trade with no usable stop can be given the stop it opened with (G2). */}
+                    {trade.rStatus === "no-stop" || trade.rStatus === "invalid-stop" ? (
+                      !missed && trade.source !== "manual" && trade.accountActive && !removed && stopActions ? (
+                        <SetInitialStop
+                          key={`set:${trade.id}:${trade.rev}`}
+                          id={trade.id}
+                          rev={rev}
+                          actions={stopActions}
+                          graded={Boolean(trade.grade)}
+                          preview={stopPreview}
+                          onSaved={(next) => {
+                            if (next !== undefined) setSavedRev(next);
+                            router.refresh();
+                          }}
+                          onReload={() => router.refresh()}
+                        />
+                      ) : null
                     ) : null}
                   </Row>
                   <Row label="Profit target">{trade.target === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.target)}</Mono>}</Row>

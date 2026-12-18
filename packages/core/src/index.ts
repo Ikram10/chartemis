@@ -12,6 +12,7 @@ export * from "./trade/save";
 export * from "./trade/size";
 export * from "./trade/costs";
 export * from "./trade/words";
+export * from "./trade/moved-stop";
 export * from "./import/ctrader";
 export { checkContractMovement, type ContractExample } from "./import/contract";
 export * from "./import/payload";

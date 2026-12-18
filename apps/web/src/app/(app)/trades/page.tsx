@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { LiveTradesPanel, NoTrades } from "@/components/trades/live-trade-table";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { MAX_TRADES_READ } from "@/lib/trades/data";
+import { countUnconfirmedStops } from "@/lib/trades/moved-stops";
 import { CappedScope, FiltersUnavailable, tradesForView, TradesFrame } from "./periods-page";
 
 /** Trades (Phase 4B, P1-5): the Table view on real trades with pagination, sorting, search & unit modes. */
@@ -30,7 +33,28 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
       currencyOf={currencyOf}
       startBalanceOf={startBalanceOf}
       countLabel={capped && !scope ? `Showing your newest ${MAX_TRADES_READ.toLocaleString("en-GB")}` : undefined}
-      notice={<CappedScope capped={capped} scope={scope} />}
+      notice={
+        <>
+          <CappedScope capped={capped} scope={scope} />
+          <Suspense fallback={null}>
+            <StopsNotice accountIds={accounts.map((a) => a.id)} />
+          </Suspense>
+        </>
+      }
     />
+  );
+}
+
+/** Imported stops not yet confirmed (premium plan D4): one quiet line leading to Check stops. */
+async function StopsNotice({ accountIds }: { accountIds: readonly string[] }) {
+  const n = await countUnconfirmedStops(accountIds);
+  if (!n) return null;
+  return (
+    <p className="type-label text-muted-foreground" role="status">
+      {n} imported {n === 1 ? "stop is" : "stops are"} unconfirmed ·{" "}
+      <Link href={"/trades/stops" as Route} className="text-foreground underline underline-offset-2 hover:no-underline">
+        Check stops
+      </Link>
+    </p>
   );
 }

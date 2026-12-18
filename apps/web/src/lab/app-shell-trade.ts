@@ -93,6 +93,8 @@ function liveOf(t: TradePageData, i: number): LiveTrade {
     pipValuePerLot: t.pipValuePerLot,
     fx: null,
     priceDigits: 5,
+    pipSize: 0.0001,
+    entryPipValuePerLot: t.pipValuePerLot,
     sizeSpec: {},
     instrumentKnown: true,
     noRunning: null,
