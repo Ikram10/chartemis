@@ -1386,4 +1386,37 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Variant C · Reports performance",
     description: "Review the premium palette on fixture data.",
   },
+  {
+    path: "/lab/system/controls?design=premium" as Route,
+    title: "Variant C · Typography & controls",
+    description: "PR 4 specimen for Variant C §B typography, 12px panel radius and control sizing.",
+  },
+  {
+    path: "/lab/system/controls?design=premium&w=375" as Route,
+    title: "Variant C · Controls at 375px",
+    description: "PR 4 mobile touch target and 16px input check.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/sessions?design=premium" as Route,
+    title: "Variant C · Settings sessions",
+    description: "Review PR 4 control density on Sessions & windows.",
+  },
+  {
+    path: "/lab/grade?design=premium" as Route,
+    title: "Variant C · Grade",
+    description: "Review PR 4 control density and typography on Grade.",
+  },
+  {
+    path: "/lab/dashboard?design=premium&w=375" as Route,
+    title: "Variant C · Dashboard at 375px",
+    description: "PR 4 mobile check for Dashboard.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/risk?design=premium&w=375" as Route,
+    title: "Variant C · Settings risk at 375px",
+    description: "PR 4 mobile check for Settings risk.",
+    width: 375,
+  },
 ];

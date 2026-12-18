@@ -21,20 +21,27 @@ const buttonCva = cva(
       },
       size: {
         // 28px with 13px text from md, so a button never outweighs the 13px text around it (Ikram, 9 Dec 2026).
-        // Phones keep 32px for touch.
+        // Phones keep 32px for touch. Under [data-design="premium"] (Variant C §B): 36px secondary / 40px primary, 44px mobile/coarse.
         default:
-          "h-8 gap-1.5 px-2.5 text-[13px] md:h-7 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-xs md:h-6 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 text-[13px] md:h-8 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8 md:size-7 [&_svg:not([class*='size-'])]:size-3.5",
+          "h-8 gap-1.5 px-2.5 text-[13px] md:h-7 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5 in-data-[design=premium]:h-9 in-data-[design=premium]:md:h-9 in-data-[design=premium]:px-3 in-data-[design=premium]:text-sm in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3 in-data-[design=premium]:h-8 in-data-[design=premium]:md:h-8 in-data-[design=premium]:px-2.5 in-data-[design=premium]:text-[13px] in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-xs md:h-6 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 in-data-[design=premium]:h-[34px] in-data-[design=premium]:md:h-[34px] in-data-[design=premium]:px-2.5 in-data-[design=premium]:text-[13px] in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+        lg: "h-9 gap-1.5 px-2.5 text-[13px] md:h-8 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 in-data-[design=premium]:h-10 in-data-[design=premium]:md:h-10 in-data-[design=premium]:px-4 in-data-[design=premium]:text-sm in-data-[design=premium]:max-sm:min-h-11 in-data-[design=premium]:max-sm:min-w-11 in-data-[design=premium]:pointer-coarse:min-h-11 in-data-[design=premium]:pointer-coarse:min-w-11",
+        icon: "size-8 md:size-7 [&_svg:not([class*='size-'])]:size-3.5 in-data-[design=premium]:relative in-data-[design=premium]:sm:size-9 in-data-[design=premium]:md:size-9 in-data-[design=premium]:max-sm:after:absolute in-data-[design=premium]:max-sm:after:-inset-[7px] in-data-[design=premium]:sm:pointer-coarse:after:absolute in-data-[design=premium]:sm:pointer-coarse:after:-inset-[5px]",
         "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
+          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3 in-data-[design=premium]:relative in-data-[design=premium]:sm:size-8 in-data-[design=premium]:md:size-8 in-data-[design=premium]:max-sm:after:absolute in-data-[design=premium]:max-sm:after:-inset-[11px] in-data-[design=premium]:sm:pointer-coarse:after:absolute in-data-[design=premium]:sm:pointer-coarse:after:-inset-[7px]",
         "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-md md:size-6 [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-lg": "size-9 md:size-8",
+          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-md md:size-6 [&_svg:not([class*='size-'])]:size-3.5 in-data-[design=premium]:relative in-data-[design=premium]:sm:size-[34px] in-data-[design=premium]:md:size-[34px] in-data-[design=premium]:max-sm:after:absolute in-data-[design=premium]:max-sm:after:-inset-[9px] in-data-[design=premium]:sm:pointer-coarse:after:absolute in-data-[design=premium]:sm:pointer-coarse:after:-inset-[6px]",
+        "icon-lg": "size-9 md:size-8 in-data-[design=premium]:relative in-data-[design=premium]:sm:size-10 in-data-[design=premium]:md:size-10 in-data-[design=premium]:max-sm:after:absolute in-data-[design=premium]:max-sm:after:-inset-[5px] in-data-[design=premium]:sm:pointer-coarse:after:absolute in-data-[design=premium]:sm:pointer-coarse:after:-inset-[3px]",
       },
     },
+    compoundVariants: [
+      {
+        variant: "default",
+        size: "default",
+        className: "in-data-[design=premium]:h-10 in-data-[design=premium]:md:h-10 in-data-[design=premium]:px-4 in-data-[design=premium]:text-sm",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
