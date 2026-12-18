@@ -4,10 +4,12 @@ import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { FilterPanel, type FilterCategory } from "@/components/filter-panel";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/info-tip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { mixedReason } from "@/lib/accounts/selection";
 import { PageTitle } from "./page-title";
-import { useHeaderAccountRelocated } from "./header-account-slot";
+import { useHeaderAccountSlot } from "./header-account-slot";
 import { usePremiumDesign } from "./use-premium-design";
 import { chipLabel, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
@@ -68,8 +70,13 @@ export interface PageHeaderProps {
  */
 export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
   const premium = usePremiumDesign();
-  const accountRelocated = useHeaderAccountRelocated();
+  const headerSlot = useHeaderAccountSlot();
+  const accountRelocated = headerSlot.relocated;
   const showAccount = Boolean(account) && !accountRelocated;
+  const slotMixedNotice =
+    accountRelocated && viewMode === undefined && headerSlot.resolved?.currency === "mixed"
+      ? headerSlot.resolved.currencies
+      : null;
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -89,7 +96,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const hasSecondary = Boolean(chips || (count && !controls) || actions);
+  const hasSecondary = Boolean(chips || (count && !controls) || actions || slotMixedNotice);
 
   return (
     <>
@@ -189,7 +196,14 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
                 <span aria-hidden className="toolbar-divider" />
               </>
             )}
-            {viewMode === undefined ? <ViewModeSwitch /> : viewMode}
+            {viewMode === undefined ? (
+              <ViewModeSwitch
+                currency={accountRelocated ? (headerSlot.resolved?.currency ?? undefined) : undefined}
+                currencies={accountRelocated ? headerSlot.resolved?.currencies : undefined}
+              />
+            ) : (
+              viewMode
+            )}
           </div>
         </div>
       </div>
@@ -209,6 +223,12 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
                 </li>
               ))}
             </ul>
+          ) : null}
+          {slotMixedNotice ? (
+            <p className="type-label flex items-center gap-1.5 text-muted-foreground">
+              Money view is off: {mixedReason(slotMixedNotice)}.
+              <InfoTip label="Why is the money view off?" text="Money is shown per account and never added together across currencies. R and pips still work." />
+            </p>
           ) : null}
           {actions}
         </div>

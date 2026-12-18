@@ -9,7 +9,7 @@ import { StreakProvider } from "@/components/shell/streak-indicator";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 
 /**
  * The real signed-in Dashboard once the first account exists and before any trade: Getting started
@@ -17,7 +17,7 @@ import { FTMO_ACCOUNT } from "@/lab/settings-data";
  * trade yet, so no R).
  */
 export default function LabAppShellWithAccount() {
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
   const state = SETUP_STATES.firstAccount;
   // No sessions saved yet, so no session moon, as in the real app (C6).
   return (
@@ -25,7 +25,7 @@ export default function LabAppShellWithAccount() {
       <StreakProvider streak={null}>
       <AppDashboard
         now={LAB_NOW}
-        account={<AccountSelector accounts={options} value="all" />}
+        account={<AccountSelector accounts={options} value="all" placement="header" />}
         viewMode={<ViewModeSwitch currency="USD" />}
         gettingStarted={<LabGettingStarted steps={state.steps} />}
         kpis={null}

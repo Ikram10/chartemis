@@ -388,3 +388,177 @@ test("switch OFF keeps AccountSelector inside PageHeader and never mounts it in 
   await expect(page.locator("header").first().locator('[data-slot="account-selector-trigger"]')).toHaveCount(0);
   await expect(page.locator("#page-view-controls").locator('[data-slot="account-selector-trigger"]')).toHaveCount(1);
 });
+
+test("P1 regression: intermediate widths (639/640, 667, 700, 720, 767/768, 820px coarse) have zero header overlap and clickable Accounts", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const context = await browser.newContext({ viewport: { width: 640, height: 900 }, hasTouch: true });
+  const page = await context.newPage();
+  try {
+    await page.goto("/lab/app-shell/selector/many?design=premium");
+    await settled(page);
+
+    const header = page.locator('[data-slot="top-bar"]');
+    const trigger = header.locator('[data-slot="account-selector-trigger"]');
+    const popover = page.locator('[data-slot="popover-content"]');
+
+    // Select both long name + GBP so trigger shows mixed selection and then also test long single name.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /FTMO 100k · Challenge/ }).click();
+    await popover.getByRole("checkbox", { name: /Alpha Capital Group 200k Swing Evaluation/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(trigger).toContainText("2 accounts");
+    await expect(trigger).toContainText("Mixed");
+
+    for (const width of [639, 640, 667, 700, 720, 767, 768, 820]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+        `overflow at ${width}px`,
+      ).toBe(true);
+
+      const triggerRect = await hitRect(trigger);
+      expect(triggerRect.height, `${width}px trigger height`).toBeGreaterThanOrEqual(44);
+      expect(triggerRect.width, `${width}px trigger width`).toBeGreaterThanOrEqual(44);
+      await assertElementHit(trigger, `${width}px coarse AccountTrigger`);
+
+      if (width >= 768) {
+        const sessionBtn = header.locator("button[aria-label^='Session:']").first();
+        await expect(sessionBtn).toBeVisible();
+        expect(rectsOverlap(triggerRect, await hitRect(sessionBtn)), `${width}px trigger vs Session overlap`).toBe(false);
+      }
+
+      // Real click must open the account popover (never intercepted by Session).
+      await trigger.click();
+      await expect(popover, `${width}px popover open`).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(popover).toBeHidden();
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test("P1 regression: mixed-currency selection disables Account currency & shows notice on Dashboard, Trades and Reports", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const route of [
+    "/lab/dashboard?design=premium",
+    "/lab/trades/day?design=premium",
+    "/lab/reports/performance?design=premium",
+  ]) {
+    await page.goto(route);
+    await settled(page);
+
+    const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+    const popover = page.locator('[data-slot="popover-content"]');
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(trigger, route).toContainText("All accounts");
+    await expect(trigger, route).toContainText("Mixed");
+    await expect(page.getByText(/Money view is off: these accounts use USD and GBP/), route).toBeVisible();
+    const moneyRadio = page.locator('#page-view-controls [role="radio"][aria-label*="off:"]').first();
+    await expect(moneyRadio, `${route} disabled money radio`).toBeDisabled();
+
+    // Picking Personal · Sample alone from "All accounts" switches to single-currency GBP -> re-enables money view (£) and removes notice.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(page.getByText(/Money view is off/), route).toHaveCount(0);
+    await expect(page.locator('#page-view-controls [role="radio"][aria-label="Account currency (GBP)"]'), `${route} enabled GBP money radio`).toBeEnabled();
+  }
+
+  // Progress has only a Privacy toggle (no currency unit switch): Mixed badge appears in header without a spurious money-view notice.
+  await page.goto("/lab/progress?design=premium");
+  await settled(page);
+  const progressTrigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+  await progressTrigger.click();
+  const progressPopover = page.locator('[data-slot="popover-content"]');
+  await progressPopover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+  await progressPopover.getByRole("button", { name: "Apply" }).click();
+  await expect(progressTrigger).toContainText("Mixed");
+  await expect(page.getByText(/Money view is off/)).toHaveCount(0);
+});
+
+test("P2 regression: drawer Shift+Tab & Tab cycle cleanly at 375, 640, 820 and 959px without stalling on hidden elements", async ({ page }) => {
+  for (const width of [375, 640, 820, 959]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/lab/dashboard?design=premium");
+    await settled(page);
+
+    const openBtn = page.getByRole("button", { name: "Open the menu" });
+    await openBtn.click();
+    const drawer = page.getByRole("dialog", { name: "Menu" });
+    const addTrade = drawer.getByRole("link", { name: "Add trade" });
+    await expect(addTrade).toBeFocused();
+
+    // Reverse Tab from Add trade must move to a visible focusable control (never stall on hidden Session/Streak).
+    await page.keyboard.press("Shift+Tab");
+    const afterShiftTab = await drawer.evaluate((el) => {
+      const a = document.activeElement as HTMLElement | null;
+      return Boolean(a && el.contains(a) && a.getClientRects().length > 0 && a.textContent?.trim() !== "Add trade");
+    });
+    expect(afterShiftTab, `${width}px Shift+Tab moved to visible control`).toBe(true);
+
+    // Forward Tab returns cleanly to Add trade.
+    await page.keyboard.press("Tab");
+    await expect(addTrade, `${width}px Tab returned to Add trade`).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(openBtn).toBeFocused();
+  }
+});
+
+test("P2 regression: Show/Hide archived has 44px touch target & scrolls cleanly at 375x667 coarse", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true });
+  const page = await context.newPage();
+  try {
+    await page.goto("/lab/app-shell/selector/many?design=premium");
+    await settled(page);
+
+    const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+    await trigger.click();
+    const popover = page.locator('[data-slot="popover-content"]');
+    const showArchived = popover.getByRole("button", { name: /Show archived/ });
+    await showArchived.scrollIntoViewIfNeeded();
+    const showRect = await hitRect(showArchived);
+    expect(showRect.height, "375x667 Show archived height").toBeGreaterThanOrEqual(44);
+    await showArchived.click();
+
+    const hideArchived = popover.getByRole("button", { name: "Hide archived" });
+    await expect(hideArchived).toBeVisible();
+    await expect(popover).toContainText("Old GBP Evaluation");
+    const hideRect = await hitRect(hideArchived);
+    expect(hideRect.height, "375x667 Hide archived height").toBeGreaterThanOrEqual(44);
+    await hideArchived.click();
+    await expect(popover.getByRole("button", { name: /Show archived/ })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("P2 regression: complete route eligibility (with-account, today/news, empty titled, lab/backtest/*)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const route of [
+    "/lab/app-shell/with-account?design=premium",
+    "/lab/app-shell/today/news?design=premium",
+    "/lab/empty/dashboard?design=premium",
+  ]) {
+    await page.goto(route);
+    const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+    await expect(trigger, route).toHaveCount(1);
+    await expect(trigger, route).toHaveCSS("height", "32px");
+    await expect(page.locator('[data-slot="account-selector-trigger"]'), route).toHaveCount(1);
+  }
+
+  for (const route of [
+    "/lab/backtest/session?design=premium",
+    "/lab/backtest/session/partials?design=premium",
+    "/lab/backtest/compare?design=premium",
+  ]) {
+    await page.goto(route);
+    await expect(page.locator('[data-slot="top-bar"]').locator('[data-slot="backtest-scope-pill"]'), route).toHaveCount(1);
+    await expect(page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]'), route).toHaveCount(0);
+  }
+});

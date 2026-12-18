@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { useScreenAccountSelection } from "@/components/shell/header-account-slot";
 import { usePremiumDesign } from "@/components/shell/use-premium-design";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import type { ActionResult } from "@/lib/accounts/actions";
 import { callAction } from "@/lib/accounts/call-action";
-import type { AccountForm } from "@/lib/accounts/model";
+import type { AccountForm, Currency } from "@/lib/accounts/model";
 import { resolveSelection, selectionLabel, type SelectionValue } from "@/lib/accounts/selection";
 import { cn } from "@/lib/utils";
 import { useViewMode } from "@/lib/view-mode";
@@ -65,6 +65,19 @@ export function AccountSelector({
   const [pending, start] = useTransition();
 
   const resolved = resolveSelection(accounts as AccountForm[], effectiveApplied);
+  const resolvedCurrencies = [...new Set(resolved.accounts.map((a) => a.currency))] as Currency[];
+  const resolvedCurrenciesKey = resolvedCurrencies.join(",");
+  const { setResolved } = screenSlot;
+
+  useEffect(() => {
+    if (!enriched || onApply) return;
+    setResolved({
+      currency: resolved.currency,
+      currencies: resolvedCurrenciesKey ? (resolvedCurrenciesKey.split(",") as Currency[]) : [],
+    });
+    return () => setResolved(null);
+  }, [enriched, onApply, resolved.currency, resolvedCurrenciesKey, setResolved]);
+
   const label = selectionLabel(resolved);
   const singleSelected = !resolved.all && resolved.accounts.length === 1 ? (resolved.accounts[0] as SelectorAccount) : null;
   const singleMeta = singleSelected ? accountDisplayMeta(singleSelected, privacy) : null;
@@ -77,8 +90,7 @@ export function AccountSelector({
   const matchesQuery = (a: SelectorAccount) =>
     a.name.toLowerCase().includes(needle) ||
     a.currency.toLowerCase().includes(needle) ||
-    (a.stage?.toLowerCase().includes(needle) ?? false) ||
-    (a.typeLabel?.toLowerCase().includes(needle) ?? false);
+    (enriched && ((a.stage?.toLowerCase().includes(needle) ?? false) || (a.typeLabel?.toLowerCase().includes(needle) ?? false)));
   const shownActive = needle ? active.filter(matchesQuery) : active;
   const shownArchived = needle ? archived.filter(matchesQuery) : archived;
   const all = draft.length === 0;
@@ -189,7 +201,7 @@ export function AccountSelector({
             title={enriched ? triggerAriaLabel : undefined}
             className={
               enriched
-                ? "relative h-8 max-w-full justify-between gap-1.5 px-2.5 text-[13px] font-medium max-sm:w-full max-sm:min-h-0 max-sm:min-w-0 pointer-coarse:min-h-0 pointer-coarse:min-w-0 sm:max-w-[200px] lg:max-w-[260px] max-sm:after:absolute max-sm:after:-inset-y-[7px] max-sm:after:-inset-x-px pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:-inset-x-px"
+                ? "relative h-8 max-w-full justify-between gap-1.5 px-2.5 text-[13px] font-medium max-md:w-full max-md:min-h-0 max-md:min-w-0 pointer-coarse:min-h-0 pointer-coarse:min-w-0 md:max-w-[180px] lg:max-w-[260px] max-md:after:absolute max-md:after:-inset-y-[7px] max-md:after:-inset-x-px pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:-inset-x-px"
                 : "max-w-60 justify-between gap-2"
             }
           />
@@ -206,24 +218,28 @@ export function AccountSelector({
             Archived
           </span>
         ) : null}
-        <ChevronDown aria-hidden strokeWidth={1.5} className="shrink-0" />
+        <ChevronDown aria-hidden strokeWidth={1.5} className={enriched ? "shrink-0" : undefined} />
       </PopoverTrigger>
       <PopoverContent
         align={enriched ? "start" : "end"}
-        collisionPadding={16}
-        className={cn("w-80 max-w-[calc(100vw-2rem)] p-2", enriched && "border border-hairline shadow-pop")}
+        collisionPadding={enriched ? 16 : undefined}
+        className={enriched ? "w-80 max-w-[calc(100vw-2rem)] border border-hairline p-2 shadow-pop" : "w-80 p-2"}
       >
         <div role="group" aria-labelledby={`${listId}-title`} className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-1">
-            <PopoverTitle id={`${listId}-title`} className="type-label font-normal text-muted-foreground">
-              Show figures for
-            </PopoverTitle>
-            {enriched ? (
+          {enriched ? (
+            <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-1">
+              <PopoverTitle id={`${listId}-title`} className="type-label font-normal text-muted-foreground">
+                Show figures for
+              </PopoverTitle>
               <span className="type-micro text-muted-foreground tabular-nums">
                 {all ? "All active" : `${draft.length} selected`}
               </span>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            <PopoverTitle id={`${listId}-title`} className="type-label px-2 pt-1 pb-1 font-normal text-muted-foreground">
+              Show figures for
+            </PopoverTitle>
+          )}
           {accounts.length > 8 ? (
             <div className="px-1 pb-1">
               <Input
@@ -243,17 +259,17 @@ export function AccountSelector({
                 aria-pressed={all}
                 onClick={() => setDraft([])}
                 className={cn(
-                  "type-body flex shrink-0 items-center gap-2.5 rounded-md px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "type-body flex shrink-0 items-center gap-2.5 px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   enriched
-                    ? "min-h-10 font-medium hover:bg-(--ct-state-hover) pointer-coarse:min-h-11"
-                    : "h-9 hover:bg-raised",
+                    ? "min-h-10 rounded-md font-medium hover:bg-(--ct-state-hover) pointer-coarse:min-h-11"
+                    : "h-9 rounded-sm hover:bg-raised",
                 )}
               >
                 <span className="flex size-4 items-center justify-center">{all ? <Check aria-hidden strokeWidth={2} className="size-4" /> : null}</span>
                 All active accounts
               </button>
             ) : null}
-            <ul className="flex flex-col gap-0.5">{shownActive.map(row)}</ul>
+            <ul className={enriched ? "flex flex-col gap-0.5" : "flex flex-col"}>{shownActive.map(row)}</ul>
             {archived.length ? (
               <>
                 <button
@@ -261,12 +277,16 @@ export function AccountSelector({
                   aria-expanded={showArchived || Boolean(needle)}
                   aria-controls={`${listId}-archived`}
                   onClick={() => setShowArchived((s) => !s)}
-                  className="type-label mt-1 self-start rounded-sm px-2 py-1 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  className={
+                    enriched
+                      ? "type-label mt-1 inline-flex min-h-9 self-start items-center rounded-sm px-2 py-1.5 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11"
+                      : "type-label mt-1 self-start rounded-sm px-2 py-1 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  }
                 >
                   {showArchived ? "Hide archived" : `Show archived (${archived.length})`}
                 </button>
                 {showArchived || needle ? (
-                  <ul id={`${listId}-archived`} className="flex flex-col gap-0.5">
+                  <ul id={`${listId}-archived`} className={enriched ? "flex flex-col gap-0.5" : "flex flex-col"}>
                     {shownArchived.map(row)}
                   </ul>
                 ) : null}
@@ -282,7 +302,7 @@ export function AccountSelector({
             {message}
           </p>
         ) : null}
-        <div className={cn("mt-2 flex items-center justify-end gap-2 border-t px-1 pt-2", enriched ? "border-hairline" : "border-border")}>
+        <div className={enriched ? "mt-2 flex items-center justify-end gap-2 border-t border-hairline px-1 pt-2" : "mt-2 flex justify-end border-t border-border px-1 pt-2"}>
           {enriched ? (
             <Button variant="secondary" disabled={pending} onClick={discardAndClose}>
               Cancel

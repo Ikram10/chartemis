@@ -79,13 +79,13 @@ export function TopBar({
         className={cn(
           "max-sm:gap-1.5",
           premium && !hasSlot && "max-sm:[&_.type-wordmark]:text-[19px]",
-          hasSlot && "max-sm:gap-0 max-sm:[&_.type-wordmark]:hidden",
+          hasSlot && "max-md:gap-0 max-md:[&_.type-wordmark]:hidden",
         )}
       />
       {hasSlot ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:ml-1 sm:mr-2 sm:flex-initial">
-          <span aria-hidden className="hidden h-5 w-px shrink-0 bg-hairline sm:block" />
-          <div className="min-w-0 max-sm:flex-1">{headerAccount ?? headerScope}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 md:ml-1 md:mr-2 md:flex-initial">
+          <span aria-hidden className="hidden h-5 w-px shrink-0 bg-hairline md:block" />
+          <div className="min-w-0 max-md:flex-1">{headerAccount ?? headerScope}</div>
         </div>
       ) : null}
       <div
@@ -94,9 +94,9 @@ export function TopBar({
           premium && "sm:gap-1.5 sm:pointer-coarse:gap-5",
         )}
       >
-        {/* On 375px phones with a header account/scope slot, Session & Streak move into the mobile drawer so account identity is never squeezed. */}
+        {/* Below 768px with a header account/scope slot, Session & Streak live in the mobile drawer so account identity never overlaps or squeezes. */}
         {hasSlot ? (
-          <div className="hidden items-center gap-1.5 sm:flex sm:pointer-coarse:gap-5">
+          <div className="hidden items-center gap-1.5 md:flex md:pointer-coarse:gap-5">
             <ShellSessionIndicator now={now} />
             <StreakIndicator />
           </div>

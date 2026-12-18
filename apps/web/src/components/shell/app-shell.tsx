@@ -6,7 +6,7 @@ import { Logo } from "@/components/glyphs/logo-mark";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SelectionValue } from "@/lib/accounts/selection";
-import { HeaderAccountSlotProvider } from "./header-account-slot";
+import { HeaderAccountSlotProvider, type ResolvedAccountMeta } from "./header-account-slot";
 import type { SessionNow } from "./session-indicator";
 import { ShellSessionIndicator } from "./session-settings";
 import { CommandPalette } from "./command-palette";
@@ -113,8 +113,9 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
   const premium = usePremiumDesign();
   // Screen-scoped fixture selection preserved across Premium switch toggles within this AppShell mount.
   const [screenSelection, setScreenSelection] = useState<SelectionValue | null>(null);
+  const [resolvedMeta, setResolvedMeta] = useState<ResolvedAccountMeta | null>(null);
   const hasHeaderSlot = premium && Boolean(headerAccount || headerScope);
-  const accountRelocated = premium && Boolean(headerAccount);
+  const accountRelocated = hasHeaderSlot;
 
   const remembered = useSyncExternalStore(defaultStore.subscribe, defaultStore.read, () => false);
   const premiumRemembered = useSyncExternalStore(premiumStore.subscribe, premiumStore.read, () => false);
@@ -179,8 +180,10 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
         return setDrawer(false);
       }
       if (event.key !== "Tab" || hasNestedOverlay) return;
-      // Tab stays strictly inside the modal drawer (TopBar and main are inert).
-      const stops = [...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])];
+      // Tab stays strictly inside visible focusable controls of the modal drawer (TopBar and main are inert).
+      const stops = [...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])].filter(
+        (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden",
+      );
       if (!stops.length) return;
       const at = stops.indexOf(document.activeElement as HTMLElement);
       const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1;
@@ -219,7 +222,13 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
   // In the drawer the menu is always full width, with its labels.
   const shown = narrow ? false : collapsed;
   return (
-    <HeaderAccountSlotProvider relocated={accountRelocated} selection={screenSelection} setSelection={setScreenSelection}>
+    <HeaderAccountSlotProvider
+      relocated={accountRelocated}
+      selection={screenSelection}
+      setSelection={setScreenSelection}
+      resolved={resolvedMeta}
+      setResolved={setResolvedMeta}
+    >
       <div className="flex min-h-screen flex-col">
         <div className="contents print:hidden">
           <TopBar
@@ -275,7 +284,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             {open && hasHeaderSlot ? (
               <div
                 aria-label="Session and streak"
-                className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 py-2 sm:hidden"
+                className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline px-3 py-2 md:hidden"
               >
                 <ShellSessionIndicator now={now} alwaysShowLabel />
                 <StreakIndicator />
