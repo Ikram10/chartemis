@@ -1419,4 +1419,27 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "PR 4 mobile check for Settings risk.",
     width: 375,
   },
+  {
+    path: "/lab/collapsed?design=premium" as Route,
+    title: "V3A · Collapsed 68px rail",
+    description: "Premium app shell collapsed rail (68px) with 64px header, 32px Add trade and pending Grade badge.",
+  },
+  {
+    path: "/lab/dashboard?design=premium&w=960" as Route,
+    title: "V3A · Compact desktop auto-rail at 960px",
+    description: "Premium app shell defaulting to 68px rail at 960px with 64px header.",
+    width: 960,
+  },
+  {
+    path: "/lab/dashboard?design=premium&w=1920" as Route,
+    title: "V3A · Large desktop at 1920px",
+    description: "Premium app shell expanded 248px sidebar and 64px header at 1920px.",
+    width: 1920,
+  },
+  {
+    path: "/lab/dashboard?design=premium&w=820" as Route,
+    title: "V3A · Tablet drawer threshold at 820px",
+    description: "Premium app shell drawer mode with static 56px header below 960px.",
+    width: 820,
+  },
 ];

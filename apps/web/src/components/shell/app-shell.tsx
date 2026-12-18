@@ -9,47 +9,60 @@ import type { SessionNow } from "./session-indicator";
 import { CommandPalette } from "./command-palette";
 import { Sidebar, type NavId } from "./sidebar";
 import { TopBar } from "./top-bar";
+import { usePremiumDesign } from "./use-premium-design";
 
 /** Which links the shell uses: the design lab, or the real signed-in app. */
 export type ShellVariant = "lab" | "app";
 
 const STORAGE_KEY = "chartemis.sidebar.collapsed";
+const PREMIUM_STORAGE_KEY = "chartemis.premium.sidebar.collapsed";
 
 /**
- * The remembered rail state. localStorage when it is available, memory otherwise (storage can
- * be blocked); per user once settings exist.
+ * Isolated remembered rail stores: one for live/default, one for the Premium lab shell.
+ * localStorage when available, in-memory fallback when storage is blocked.
  */
-let memory = false;
-const listeners = new Set<() => void>();
+function createCollapsedStore(storageKey: string) {
+  let memory = false;
+  const listeners = new Set<() => void>();
 
-function readCollapsed(): boolean {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === null ? memory : stored === "1";
-  } catch {
-    return memory;
+  function read(): boolean {
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      return stored === null ? memory : stored === "1";
+    } catch {
+      return memory;
+    }
   }
-}
 
-function writeCollapsed(value: boolean) {
-  memory = value;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, value ? "1" : "0");
-  } catch {
-    // Not remembered across visits, but the toggle still works.
+  function write(value: boolean) {
+    memory = value;
+    try {
+      window.localStorage.setItem(storageKey, value ? "1" : "0");
+    } catch {
+      // Not remembered across visits, but the toggle still works.
+    }
+    for (const listener of listeners) listener();
   }
-  for (const listener of listeners) listener();
+
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  return { read, write, subscribe };
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const defaultStore = createCollapsedStore(STORAGE_KEY);
+const premiumStore = createCollapsedStore(PREMIUM_STORAGE_KEY);
 
 /** Below Tailwind's `md` (768px) the sidebar is a drawer (V1.1 P0-8, the mobile floor). */
 const NARROW = "(max-width: 767.98px)";
 /** Tablet / small laptop band (1024–1279px) where Reports auto-collapses the main rail (P1-6 / D5). */
 const COMPACT_DESKTOP = "(min-width: 1024px) and (max-width: 1279.98px)";
+
+/** Premium V3A breakpoints: drawer below 960px, default collapsed rail at 960–1279.98px. */
+const PREMIUM_NARROW = "(max-width: 959.98px)";
+const PREMIUM_RAIL_DEFAULT = "(min-width: 960px) and (max-width: 1279.98px)";
 
 const noop = () => () => {};
 
@@ -62,6 +75,8 @@ function subscribeMedia(queryText: string) {
 }
 const subscribeNarrow = subscribeMedia(NARROW);
 const subscribeCompactDesktop = subscribeMedia(COMPACT_DESKTOP);
+const subscribePremiumNarrow = subscribeMedia(PREMIUM_NARROW);
+const subscribePremiumRailDefault = subscribeMedia(PREMIUM_RAIL_DEFAULT);
 
 export interface AppShellProps {
   /** The current nav item; null on screens outside the nav (Start My Day). */
@@ -74,7 +89,7 @@ export interface AppShellProps {
   /** Auto-collapse the main rail at 1024–1279px (e.g. Reports with a sub-nav, P1-6 / D5) until toggled. */
   readonly collapseAtLg?: boolean;
   /** Replaces the main sidebar (the Settings menu, design-direction §2.11). */
-  readonly nav?: (collapsed: boolean) => ReactNode;
+  readonly nav?: (collapsed: boolean, options?: { readonly inDrawer?: boolean }) => ReactNode;
   readonly children: ReactNode;
 }
 
@@ -83,20 +98,39 @@ export interface AppShellProps {
  * collapses to an icon rail, and the page on the background gradient.
  */
 export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, children }: AppShellProps) {
-  const remembered = useSyncExternalStore(subscribe, readCollapsed, () => false);
+  const premium = usePremiumDesign();
+
+  const remembered = useSyncExternalStore(defaultStore.subscribe, defaultStore.read, () => false);
+  const premiumRemembered = useSyncExternalStore(premiumStore.subscribe, premiumStore.read, () => false);
+
   const compactDesktop = useSyncExternalStore(
     subscribeCompactDesktop,
     () => window.matchMedia(COMPACT_DESKTOP).matches,
     () => false,
   );
+  const premiumRailDefault = useSyncExternalStore(
+    subscribePremiumRailDefault,
+    () => window.matchMedia(PREMIUM_RAIL_DEFAULT).matches,
+    () => false,
+  );
+
   // The forced state holds until the first toggle; from then on the remembered state rules.
   const [override, setOverride] = useState(forced);
   const [userToggled, setUserToggled] = useState(false);
+  // In-session override for the 960–1279px rail-default band; never overwrites remembered >=1280px preference.
+  const [bandOverride, setBandOverride] = useState<boolean | null>(null);
+  if (bandOverride !== null && (!premium || !premiumRailDefault)) setBandOverride(null);
+
   const autoCollapsed = collapseAtLg && compactDesktop && !userToggled;
-  const collapsed = override ?? (autoCollapsed ? true : remembered);
+  const collapsed = premium
+    ? (override ?? (premiumRailDefault ? (bandOverride ?? true) : premiumRemembered))
+    : (override ?? (autoCollapsed ? true : remembered));
 
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+  const legacyNarrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+  const premiumNarrow = useSyncExternalStore(subscribePremiumNarrow, () => window.matchMedia(PREMIUM_NARROW).matches, () => false);
+  const narrow = premium ? premiumNarrow : legacyNarrow;
+
   const [drawer, setDrawer] = useState(false);
   // Widening the window closes it, so it never reopens by itself on the way back.
   if (drawer && !narrow) setDrawer(false);
@@ -112,8 +146,13 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") return setDrawer(false);
-      if (event.key !== "Tab") return;
+      // If a nested menu (e.g. Profile dropdown) is open, let it handle Escape and keyboard navigation first.
+      const nestedMenuOpen = document.querySelector('[role="menu"]') !== null;
+      if (event.key === "Escape") {
+        if (event.defaultPrevented || nestedMenuOpen) return;
+        return setDrawer(false);
+      }
+      if (event.key !== "Tab" || nestedMenuOpen) return;
       // Tab stays strictly inside the modal drawer (TopBar and main are inert).
       const stops = [...(drawerRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex='0']") ?? [])];
       if (!stops.length) return;
@@ -122,9 +161,10 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
       event.preventDefault();
       stops[next]?.focus();
     }
-    document.addEventListener("keydown", onKey);
+    // Capture phase ensures nestedMenuOpen is inspected before Base UI closes the menu synchronously on Escape.
+    document.addEventListener("keydown", onKey, true);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.body.style.overflow = overflow;
       // However it closed (Esc, the backdrop, a link), focus goes back to the menu button.
       if (button?.isConnected) button.focus({ preventScroll: true });
@@ -136,7 +176,16 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
       setDrawer((value) => !value);
       return;
     }
-    writeCollapsed(!collapsed);
+    if (premium) {
+      if (premiumRailDefault) {
+        setBandOverride(!collapsed);
+      } else {
+        premiumStore.write(!collapsed);
+      }
+      setOverride(undefined);
+      return;
+    }
+    defaultStore.write(!collapsed);
     setOverride(undefined);
     setUserToggled(true);
   }
@@ -160,22 +209,48 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             if (open && (event.target as HTMLElement).closest("a[href]")) setDrawer(false);
           }}
           className={cn(
-            "flex print:hidden max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:flex-col max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
-            !open && "max-md:hidden",
+            "flex print:hidden",
+            premium
+              ? cn(
+                  "max-[959.98px]:fixed max-[959.98px]:inset-y-0 max-[959.98px]:left-0 max-[959.98px]:z-50 max-[959.98px]:w-[320px] max-[959.98px]:max-w-[calc(100vw-3rem)] max-[959.98px]:flex-col max-[959.98px]:overflow-y-auto max-[959.98px]:bg-surface max-[959.98px]:shadow-pop",
+                  !open && "max-[959.98px]:hidden",
+                )
+              : cn(
+                  "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:flex-col max-md:overflow-y-auto max-md:bg-surface max-md:shadow-lg",
+                  !open && "max-md:hidden",
+                ),
           )}
         >
           {open ? (
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-3 md:hidden">
+            <div
+              className={cn(
+                "flex h-14 shrink-0 items-center justify-between border-b px-3",
+                premium ? "border-hairline min-[960px]:hidden" : "border-border md:hidden",
+              )}
+            >
               <Logo size={24} />
               <Button variant="ghost" size="icon" aria-label="Close the menu" onClick={() => setDrawer(false)}>
                 <X aria-hidden strokeWidth={1.5} />
               </Button>
             </div>
           ) : null}
-          {nav ? nav(shown) : <Sidebar active={active} collapsed={shown} variant={variant} />}
+          {nav ? (
+            nav(shown, { inDrawer: open })
+          ) : (
+            <Sidebar active={active} collapsed={shown} variant={variant} inDrawer={open} onNavigate={() => setDrawer(false)} />
+          )}
         </div>
-        {open ? <div aria-hidden className="fixed inset-0 z-40 bg-background/70 md:hidden print:hidden" onClick={() => setDrawer(false)} /> : null}
-        <main inert={open} className="min-w-0 flex-1 px-4 py-4 md:px-6 md:py-6">
+        {open ? (
+          <div
+            aria-hidden
+            className={cn("fixed inset-0 z-40 bg-background/70 print:hidden", premium ? "min-[960px]:hidden" : "md:hidden")}
+            onClick={() => setDrawer(false)}
+          />
+        ) : null}
+        <main
+          inert={open}
+          className={cn("min-w-0 flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
+        >
           {children}
         </main>
         {/* After hydration only: the dialog's ids must not shift the server-rendered shell. */}

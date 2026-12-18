@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { PageTitle } from "./page-title";
+import { usePremiumDesign } from "./use-premium-design";
 import { chipLabel, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 import { useViewMode, type ViewMode } from "@/lib/view-mode";
@@ -65,6 +66,7 @@ export interface PageHeaderProps {
  * as removable chips under the header.
  */
 export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
+  const premium = usePremiumDesign();
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -91,7 +93,8 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
       <div
         data-stuck={stuck || undefined}
         className={cn(
-          "flex flex-col gap-4 md:sticky md:top-0 md:z-30 md:-mx-6 md:-mt-6 md:bg-background md:px-6 md:pt-5 md:pb-3 print:static",
+          "flex flex-col gap-4 md:sticky md:top-0 md:z-30 md:bg-background md:pt-5 md:pb-3 print:static",
+          premium ? "md:-mx-4 md:-mt-4 md:px-4 min-[960px]:-mx-6 min-[960px]:-mt-6 min-[960px]:px-6" : "md:-mx-6 md:-mt-6 md:px-6",
           // Only the look changes when stuck, never the height, so the page under it never jumps.
           "transition-shadow duration-(--duration-ui) md:data-stuck:shadow-[0_1px_0_0_var(--ct-border)]",
         )}

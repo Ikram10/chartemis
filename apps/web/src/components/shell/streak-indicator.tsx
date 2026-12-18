@@ -10,6 +10,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import { createContext, Suspense, use, useContext, type ReactNode } from "react";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
+import { cn } from "@/lib/utils";
+import { usePremiumDesign } from "./use-premium-design";
 
 export interface ShellStreak {
   readonly current: number;
@@ -27,6 +29,7 @@ export function StreakProvider({ streak, children }: { streak: StreakValue; chil
 }
 
 function Streak({ streak }: { streak: ShellStreak | null }) {
+  const premium = usePremiumDesign();
   if (!streak || streak.current < 1) return null;
   const days = streak.current === 1 ? "day" : "days";
   return (
@@ -34,7 +37,11 @@ function Streak({ streak }: { streak: ShellStreak | null }) {
       href={streak.href as Route}
       aria-label={`${streak.current} ${days} discipline streak, best ${streak.best}${streak.mark ? `, ${streak.mark}-day mark` : ""}. Open Progress`}
       title={`Discipline streak · best ${streak.best}`}
-      className="type-label inline-flex h-8 items-center gap-0.5 rounded-md px-1 sm:gap-1 sm:px-2 font-medium tabular-nums text-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn(
+        "type-label inline-flex h-8 items-center gap-0.5 rounded-md px-1 sm:gap-1 sm:px-2 font-medium tabular-nums text-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring",
+        premium &&
+          "relative max-sm:min-w-11 max-sm:justify-center pointer-coarse:min-w-11 pointer-coarse:justify-center max-sm:after:absolute max-sm:after:-inset-y-1.5 max-sm:after:inset-x-0 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0",
+      )}
     >
       {streak.mark ? (
         <span aria-hidden className="inline-flex text-bronze max-sm:hidden">
