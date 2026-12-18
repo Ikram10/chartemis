@@ -946,7 +946,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
             }
           }}
           className={cn(
-            "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11",
             row.nextDay ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
           )}
         >
@@ -983,7 +983,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   }}
                   data-dir={dir}
                   className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11",
                     on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",
                   )}
                 >
@@ -1018,7 +1018,7 @@ export function EntryRow({ startDate, start, sizing: session, balanceAt, riskCap
                   tabIndex={!shownRow[src].trim() ? -1 : undefined}
                   onClick={() => exitAt(src)}
                   className={cn(
-                    "type-label inline-flex h-9 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "type-label inline-flex h-8 items-center rounded-md px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:min-w-11",
                     // One fixed order: a button with no price yet keeps its place, unseen, so the others never move under the pointer (ux-reviewer).
                     !shownRow[src].trim() && "invisible",
                     on ? "bg-raised font-medium text-foreground ring-1 ring-input" : "text-muted-foreground ring-1 ring-input hover:text-foreground",

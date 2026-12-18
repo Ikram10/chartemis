@@ -471,7 +471,7 @@ export function InstrumentsSettingsPage({
                         />
                       </span>
                     </span>
-                    <span role="cell" className="col-span-2 flex items-center justify-end gap-4 sm:col-span-3 sm:gap-1 sm:pointer-coarse:gap-3 xl:col-span-1">
+                    <span role="cell" className="col-span-2 flex items-center justify-end gap-1 sm:col-span-3 xl:col-span-1 max-sm:gap-4 sm:pointer-coarse:gap-5">
                       <Button variant="ghost" size="icon-sm" aria-label={`Move ${r.symbol} up`} disabled={i === 0} onClick={() => move(r.id, -1)}>
                         <ArrowUp aria-hidden strokeWidth={1.5} />
                       </Button>

@@ -60,7 +60,7 @@ export function TopBar({
         <Menu aria-hidden strokeWidth={1.5} />
       </Button>
       <Logo size={24} className="max-sm:gap-1.5" />
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-1 sm:pointer-coarse:gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-1 sm:pointer-coarse:gap-4">
         {/* The user's own sessions (3R-ii-a-3); none saved, no moon. */}
         <ShellSessionIndicator now={now} />
         {/* The discipline streak, linking to Progress (UI upgrade PR 2). */}

@@ -321,7 +321,7 @@ function NoteHeader({ title, meta, sample, favorite, onFavorite, onTrash }: { ti
         <p className="type-label text-muted-foreground">{meta}</p>
       </div>
       {onFavorite ? (
-        <div className="flex items-center gap-3 sm:gap-1.5 sm:pointer-coarse:gap-2">
+        <div className="flex items-center gap-1.5 max-sm:gap-3 sm:pointer-coarse:gap-4">
           <Button variant="secondary" size="icon" aria-label="Favorite" aria-pressed={favorite} onClick={onFavorite}>
             <Star aria-hidden strokeWidth={1.5} className={cn(favorite && "fill-current")} />
           </Button>

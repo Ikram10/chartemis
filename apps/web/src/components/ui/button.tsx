@@ -20,25 +20,25 @@ const buttonCva = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        // Variant C §B control scale: 36px secondary / 40px primary, 34px toolbar, 32px compact; 44×44px mobile/coarse.
+        // Option B compact desktop control scale: 30px secondary / 32px primary, 28px toolbar/icon, 26px xs, 44x44px mobile/coarse.
         default:
-          "h-9 gap-1.5 px-3 text-sm has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-        xs: "h-8 gap-1 rounded-[min(var(--radius-md),10px)] px-2.5 text-[13px] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-        sm: "h-[34px] gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[13px] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-        lg: "h-10 gap-1.5 px-4 text-sm has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-        icon: "relative size-8 sm:size-9 [&_svg:not([class*='size-'])]:size-3.5 max-sm:after:absolute max-sm:after:-inset-[7px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[5px]",
+          "h-[30px] gap-1.5 px-2.5 text-[13px] has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3.5 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        xs: "h-[26px] gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-[13px] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2 text-[13px] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        lg: "h-8 gap-1.5 px-3 text-[13px] has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+        icon: "relative size-8 sm:size-7 [&_svg:not([class*='size-'])]:size-3.5 max-sm:after:absolute max-sm:after:-inset-[7px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[9px]",
         "icon-xs":
-          "relative size-6 sm:size-8 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3 max-sm:after:absolute max-sm:after:-inset-[11px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[7px]",
+          "relative size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3 max-sm:after:absolute max-sm:after:-inset-[11px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[11px]",
         "icon-sm":
-          "relative size-7 sm:size-[34px] rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3.5 max-sm:after:absolute max-sm:after:-inset-[9px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[6px]",
-        "icon-lg": "relative size-9 sm:size-10 max-sm:after:absolute max-sm:after:-inset-[5px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[3px]",
+          "relative size-7 sm:size-[26px] rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3.5 max-sm:after:absolute max-sm:after:-inset-[9px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[10px]",
+        "icon-lg": "relative size-9 sm:size-8 max-sm:after:absolute max-sm:after:-inset-[5px] sm:pointer-coarse:after:absolute sm:pointer-coarse:after:-inset-[7px]",
       },
     },
     compoundVariants: [
       {
         variant: "default",
         size: "default",
-        className: "h-10 px-4 text-sm",
+        className: "h-8 px-3 text-[13px]",
       },
     ],
     defaultVariants: {

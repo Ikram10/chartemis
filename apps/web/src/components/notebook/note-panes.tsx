@@ -63,7 +63,7 @@ function Header({ title, meta, children }: { title: ReactNode; meta: string; chi
         </h2>
         <p className="type-label text-muted-foreground">{meta}</p>
       </div>
-      {children ? <div className="flex items-center gap-3 sm:gap-1.5 sm:pointer-coarse:gap-2">{children}</div> : null}
+      {children ? <div className="flex items-center gap-1.5 max-sm:gap-3 sm:pointer-coarse:gap-4">{children}</div> : null}
     </header>
   );
 }
