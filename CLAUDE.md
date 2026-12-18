@@ -3,7 +3,7 @@
 Chartemis is a trading journal and analytics app for rule-based intraday traders, starting with prop-firm FX, indices and commodities traders. It began as Ikram's journal (EUR/USD and USD/CAD, FTMO on cTrader, UK time), and his setup is now the first set of templates. On 25 Nov 2026 it became a commercial product, with the app as the source of truth (`docs/research/ux-review.md`). Brand line: "Quantify the hunt."
 
 ## Read first, every session
-- @AGENTS.md — how Claude Code, Antigravity (Neon, or Opus as acting reviewer/engineer) and Codex work together, with each agent's branch prefix and dev port. Claude Code is principal architect and default backend owner. Any acting role (Antigravity Opus or Codex) requires Ikram's GitHub comment starting `APPROVED-BY-IKRAM:` before review or backend edits; agents never write that phrase. Follow [the workflow](docs/agent-workflow.md). Codex independently reviews backend-owner PRs; when it can't, a review-only Antigravity Opus session does (AGENTS.md §1). Only Ikram merges and approves and runs each database deployment.
+- @AGENTS.md — source of truth for agent roles, ownership, review routing and cold-standby activation.
 - @docs/00-handoff.md — where the project stands and what to do next
 - @docs/master-plan.md — decisions, stack, data model, phases (wins over anything older)
 - @docs/design/design-direction.md — UI rules (TradeZella layout, Chartemis skin, mythos moments)
@@ -58,7 +58,6 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 
 ## Working style
 - Plan mode first for anything bigger than one file; show the plan before editing.
-- Claude Code branches start `claude/` (see `AGENTS.md`); one owner per branch; small commits; open a PR with the checklist. Older branches used `phase-N-…`.
 - **Reviewers run at checkpoints, not after every edit:** the lab Checkpoint A, and the live PR (when a batch is ready for Ikram). Run only the ones that match the touched files (usage is limited):
   - UI, layout or CSS: `pnpm screens`, then `ui-reviewer`. Add `ux-reviewer` (after it) only when a flow, form, state or keyboard behaviour changed, not for CSS-only tweaks.
   - `packages/core/**`, templates, stats or grading builders in `apps/web/src/lib/**`, or a migration that mirrors core logic: full `pnpm test`, then `rules-auditor`.
