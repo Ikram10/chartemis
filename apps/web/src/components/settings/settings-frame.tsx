@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, type ShellVariant } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
+import { usePremiumDesign } from "@/components/shell/use-premium-design";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PrivacyToggle } from "@/components/view-mode-switch";
 import { cn } from "@/lib/utils";
@@ -61,17 +62,43 @@ const GROUPS: readonly (readonly Item[])[] = [
   [{ id: "connections", label: "Connections", icon: Plug }],
 ];
 
-function MenuItem({ item, href, active, collapsed }: { item: Item; href: Route | undefined; active: boolean; collapsed: boolean }) {
+function MenuItem({
+  item,
+  href,
+  active,
+  collapsed,
+  premium,
+}: {
+  item: Item;
+  href: Route | undefined;
+  active: boolean;
+  collapsed: boolean;
+  premium: boolean;
+}) {
   const Icon = item.icon;
-  const classes = cn(
-    "type-body flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-    collapsed && "w-9 justify-center px-0",
-    active ? "bg-raised font-medium text-primary shadow-[inset_2px_0_0_0_var(--ct-brass)]" : href ? "text-muted-foreground hover:bg-raised hover:text-foreground" : "cursor-default text-muted-foreground",
-  );
+  const classes = premium
+    ? cn(
+        "flex h-11 items-center gap-3 rounded-md px-3 text-sm leading-5 font-medium outline-none transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        collapsed && "w-11 justify-center px-0",
+        active
+          ? "bg-(--ct-nav-active) text-foreground shadow-[inset_3px_0_0_0_var(--ct-brass)]"
+          : href
+            ? "text-muted-foreground hover:bg-(--ct-state-hover) hover:text-foreground"
+            : "cursor-default text-muted-foreground",
+      )
+    : cn(
+        "type-body flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        collapsed && "w-9 justify-center px-0",
+        active
+          ? "bg-raised font-medium text-primary shadow-[inset_2px_0_0_0_var(--ct-brass)]"
+          : href
+            ? "text-muted-foreground hover:bg-raised hover:text-foreground"
+            : "cursor-default text-muted-foreground",
+      );
   const body = (
     <>
       <Icon aria-hidden strokeWidth={1.5} className={cn("size-[18px] shrink-0", !href && collapsed && "opacity-60")} />
-      <span className={cn(collapsed && "sr-only")}>{item.label}</span>
+      <span className={cn("truncate", collapsed && "sr-only")}>{item.label}</span>
       {!href && !collapsed ? <span className="type-micro ml-auto text-muted-foreground">Soon</span> : null}
     </>
   );
@@ -93,34 +120,72 @@ function MenuItem({ item, href, active, collapsed }: { item: Item; href: Route |
   );
 }
 
-function SettingsMenu({ active, collapsed, variant }: { active: SettingsId; collapsed: boolean; variant: ShellVariant }) {
+function SettingsMenu({
+  active,
+  collapsed,
+  variant,
+  inDrawer = false,
+}: {
+  active: SettingsId;
+  collapsed: boolean;
+  variant: ShellVariant;
+  inDrawer?: boolean;
+}) {
+  const premium = usePremiumDesign();
+  const backLink = (
+    <Link
+      href={variant === "app" ? "/" : "/lab/dashboard"}
+      className={
+        premium
+          ? cn(
+              "mb-2 flex h-11 items-center gap-3 rounded-md px-3 text-sm leading-5 font-medium text-muted-foreground outline-none hover:bg-(--ct-state-hover) hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              collapsed && "w-11 justify-center px-0",
+            )
+          : cn(
+              "type-body mb-2 flex h-9 items-center gap-2 rounded-md px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              collapsed && "w-9 justify-center px-0",
+            )
+      }
+    >
+      <ArrowLeft aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
+      <span className={cn(collapsed && "sr-only")}>Back to app</span>
+    </Link>
+  );
   return (
-    <nav aria-label="Settings" className={cn("flex shrink-0 flex-col gap-1 bg-surface px-3 py-4", collapsed ? "w-[60px] items-center px-2" : "w-60")}>
-      <Link
-        href={variant === "app" ? "/" : "/lab/dashboard"}
-        className={cn(
-          "type-body mb-2 flex h-9 items-center gap-2 rounded-md px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          collapsed && "w-9 justify-center px-0",
-        )}
-      >
-        <ArrowLeft aria-hidden strokeWidth={1.5} className="size-[18px]" />
-        <span className={cn(collapsed && "sr-only")}>Back to app</span>
-      </Link>
+    <nav
+      aria-label="Settings"
+      className={
+        premium
+          ? cn(
+              "flex flex-1 shrink-0 flex-col gap-1 bg-surface px-3 py-4 transition-[width] duration-200 ease-out motion-reduce:transition-none",
+              inDrawer ? "w-full" : cn("border-r border-hairline", collapsed ? "w-[68px] items-center" : "w-[248px]"),
+            )
+          : cn("flex shrink-0 flex-col gap-1 bg-surface px-3 py-4", collapsed ? "w-[60px] items-center px-2" : "w-60")
+      }
+    >
+      {premium && collapsed ? (
+        <Tooltip>
+          <TooltipTrigger render={backLink} />
+          <TooltipContent side="right">Back to app</TooltipContent>
+        </Tooltip>
+      ) : (
+        backLink
+      )}
       {/* The app lists only the pages that exist (3R-iv, ux-review U1); the lab shows every one. */}
       {GROUPS.map((group) => (variant === "app" ? group.filter((item) => item.appHref) : group))
         .filter((group) => group.length > 0)
         .map((group, i) => (
-        <div key={group[0]!.id} className="flex w-full flex-col gap-1">
-          {i > 0 ? <hr className="my-2 border-border" /> : null}
-          <ul className="flex flex-col gap-1">
-            {group.map((item) => (
-              <li key={item.id}>
-                <MenuItem item={item} href={variant === "app" ? item.appHref : item.labHref} active={item.id === active} collapsed={collapsed} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+          <div key={group[0]!.id} className={cn("flex w-full flex-col gap-1", premium && collapsed && "items-center")}>
+            {i > 0 ? <hr className={cn("my-2 w-full self-stretch", premium ? "border-hairline" : "border-border")} /> : null}
+            <ul className={cn("flex w-full flex-col gap-1", premium && collapsed && "items-center")}>
+              {group.map((item) => (
+                <li key={item.id} className={premium && !collapsed ? "w-full" : undefined}>
+                  <MenuItem item={item} href={variant === "app" ? item.appHref : item.labHref} active={item.id === active} collapsed={collapsed} premium={premium} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
     </nav>
   );
 }
@@ -151,7 +216,12 @@ export function SettingsFrame({
   children: ReactNode;
 }) {
   return (
-    <AppShell active={null} now={now} variant={variant} nav={(collapsed) => <SettingsMenu active={active} collapsed={collapsed} variant={variant} />}>
+    <AppShell
+      active={null}
+      now={now}
+      variant={variant}
+      nav={(collapsed, options) => <SettingsMenu active={active} collapsed={collapsed} variant={variant} inDrawer={options?.inDrawer} />}
+    >
       <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-5xl" : "max-w-[44rem]")}>
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">

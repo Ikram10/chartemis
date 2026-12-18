@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { LabRouteProvider } from "@/components/shell/lab-route";
 import { SessionSettingsProvider } from "@/components/shell/session-settings";
 import { StreakProvider } from "@/components/shell/streak-indicator";
 import { LabDesign } from "@/lab/design-switch";
+import { DEFAULT_QUEUE, PRACTICE_QUEUE } from "@/lab/grading-lab";
+import { LabPendingGradeProvider } from "@/lab/pending-grade";
 import { progressSummary } from "@/lab/progress-data";
 import { isLabEnabled } from "@/lib/auth/access";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
@@ -19,9 +22,13 @@ export default function LabLayout({ children }: LayoutProps<"/lab">) {
   const { timeZone, anchorZone, sessions } = LAB_SETTINGS;
   const { streak } = progressSummary();
   return (
-    <SessionSettingsProvider settings={{ timeZone, anchorZone, sessions }}>
-      <LabDesign />
-      <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>{children}</StreakProvider>
-    </SessionSettingsProvider>
+    <LabRouteProvider>
+      <SessionSettingsProvider settings={{ timeZone, anchorZone, sessions }}>
+        <LabDesign />
+        <LabPendingGradeProvider defaultCount={DEFAULT_QUEUE.length} practiceCount={PRACTICE_QUEUE.length}>
+          <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>{children}</StreakProvider>
+        </LabPendingGradeProvider>
+      </SessionSettingsProvider>
+    </LabRouteProvider>
   );
 }
