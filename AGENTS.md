@@ -15,13 +15,13 @@ Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktree
 |---|---|---|---|---|
 | OpenAI Codex | Primary builder, backend owner, R-math owner and non-UI reviewer | GPT-6.3 Astra by default. GPT-6.2 Sol for small, low-impact edits, docs, copy and `pnpm screens`. | `codex/` | 3002 |
 | Google Antigravity | Primary UI and visual builder, browser QA and primary independent reviewer | Gemini 4 Neon | `gemini/` | 3000 |
-| Claude Code | Cold-standby failover only | Claude | `claude/` | 3003 |
+| Claude Code | Cold-standby failover only | Sonnet 5.5 | `claude/` | 3003 |
 
 **Codex sessions** start with Persistent mode off by default.
 
 **One backend owner at a time.** Codex normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. Only the active backend owner edits these areas.
 
-**Cold-standby activation.** Keep Claude Code out of normal rotation while either primary pool has quota. Activate it only when both primary pools are blocked by weekly exhaustion or 5-hour cooldowns. Before any takeover edit, record Ikram's explicit instruction naming Claude Code, its role and its scope on the issue or PR. Record the active branch, reserved migration numbers, outstanding checks and last verified deployments. Keep branch authorship intact.
+**Cold-standby activation.** Keep Claude Code out of normal rotation while either primary pool has quota. Activate it with Sonnet 5.5 by default only when both primary pools are blocked by weekly exhaustion or 5-hour cooldowns. Before any takeover edit, record Ikram's explicit instruction naming Claude Code, its role and its scope on the issue or PR. Record the active branch, reserved migration numbers, outstanding checks and last verified deployments. Keep branch authorship intact.
 
 **Handback.** As soon as either primary pool resets, Claude Code stops taking new work and hands review back to the available primary agent within that agent's review scope. Record the handback and outstanding work on the issue or PR. Record the backend ownership transfer before Codex resumes backend edits.
 
@@ -44,7 +44,7 @@ Only Ikram merges GitHub PRs and approves and runs each database deployment. Age
 
 ## 3. Branches and PRs
 
-- **Prefixes:** `claude/…`, `gemini/…`, `opus/…`, `codex/…`. **One owner per branch.** Never commit to another agent's branch.
+- **Prefixes:** Use the branch prefix in the table in §1. **One owner per branch.** Never commit to another agent's branch.
 - **A fix to someone else's branch** goes in as a small PR *into that branch*, with a one-line reason. Ikram merges it.
 - **Before every task:** fetch and branch from a fresh `origin/main` in an isolated worktree, then check the open PRs for work touching the same files. If two PRs would edit the same file, say so in your PR and ask Ikram which goes first.
 - **Stacked PRs** are fine. Retarget each to `main` before it merges.
@@ -66,7 +66,7 @@ Run what the change touches (commands in `CLAUDE.md`):
 - UI: `pnpm build`, the affected `pnpm e2e` specs, `pnpm screens` (both themes; add new lab routes to `apps/web/src/lab/routes.ts`).
 - Migrations: the matching `supabase/tests/*_rls.sql` (backend owner locally, Ikram on staging and production).
 - On Windows, `controls.test.ts` (calls `grep`) and `backtest-sql.test.ts` (LF line endings) fail locally and pass on Linux CI. Not a reason to change them.
-- `.claude/agents/*.md` are Claude's reviewer checklists. Gemini, Codex and the acting technical reviewer can use them for their areas.
+- `.claude/agents/*.md` are Claude's reviewer checklists. Agents can use the checklists that match their assigned work.
 
 ## 6. Standing decisions (don't undo without asking Ikram)
 
