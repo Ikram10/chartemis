@@ -119,11 +119,17 @@ for (const theme of ["midnight", "marble"] as const) {
     const addTrade = nav.getByRole("link", { name: "Add trade" });
     await expect(addTrade).toHaveCSS("height", "32px");
 
-    // 44px nav rows, 18px icons, 14px/20px weight-500 labels, 3px brass active edge.
+    // 44px nav rows, 18px icons, 13px/18px labels (active 500, inactive 400), 3px brass active edge.
     const dashLink = nav.getByRole("link", { name: "Dashboard" });
+    const tradesLink = nav.getByRole("link", { name: "Trades" });
     await expect(dashLink).toHaveCSS("height", "44px");
-    await expect(dashLink).toHaveCSS("font-size", "14px");
+    await expect(dashLink).toHaveCSS("font-size", "13px");
+    await expect(dashLink).toHaveCSS("line-height", "18px");
     await expect(dashLink).toHaveCSS("font-weight", "500");
+    await expect(tradesLink).toHaveCSS("height", "44px");
+    await expect(tradesLink).toHaveCSS("font-size", "13px");
+    await expect(tradesLink).toHaveCSS("line-height", "18px");
+    await expect(tradesLink).toHaveCSS("font-weight", "400");
     await expect(dashLink.locator("svg").first()).toHaveCSS("width", "18px");
     await expect(dashLink.locator("svg").first()).toHaveCSS("height", "18px");
     const activeShadow = await dashLink.evaluate((el) => getComputedStyle(el).boxShadow);
@@ -139,10 +145,17 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(gradeLink).toBeVisible();
     await expect(gradeLink.locator('[data-slot="grade-pending-badge"]')).toContainText("2");
 
-    // Anchored Settings & Profile footer; Profile opens shared fixture-safe menu.
-    await expect(nav.getByRole("link", { name: "Settings" })).toHaveCSS("height", "44px");
+    // Anchored Settings & Profile footer (44px rows, 13px/18px weight 400); Profile opens shared fixture-safe menu.
+    const settingsLink = nav.getByRole("link", { name: "Settings" });
+    await expect(settingsLink).toHaveCSS("height", "44px");
+    await expect(settingsLink).toHaveCSS("font-size", "13px");
+    await expect(settingsLink).toHaveCSS("line-height", "18px");
+    await expect(settingsLink).toHaveCSS("font-weight", "400");
     const profileBtn = nav.getByRole("button", { name: "Profile" });
     await expect(profileBtn).toHaveCSS("height", "44px");
+    await expect(profileBtn).toHaveCSS("font-size", "13px");
+    await expect(profileBtn).toHaveCSS("line-height", "18px");
+    await expect(profileBtn).toHaveCSS("font-weight", "400");
     await profileBtn.click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
@@ -354,7 +367,18 @@ for (const theme of ["midnight", "marble"] as const) {
       // Add trade stays visually 32px with >= 44x44px hit box; no overlap with Dashboard below.
       const drawerAddTrade = drawer.getByRole("link", { name: "Add trade" });
       const drawerDash = drawer.getByRole("link", { name: "Dashboard" });
+      const drawerTrades = drawer.getByRole("link", { name: "Trades" });
+      const drawerSettings = drawer.getByRole("link", { name: "Settings" });
       await expect(drawerAddTrade).toHaveCSS("height", "32px");
+      await expect(drawerDash).toHaveCSS("font-size", "13px");
+      await expect(drawerDash).toHaveCSS("line-height", "18px");
+      await expect(drawerDash).toHaveCSS("font-weight", "500");
+      await expect(drawerTrades).toHaveCSS("font-size", "13px");
+      await expect(drawerTrades).toHaveCSS("line-height", "18px");
+      await expect(drawerTrades).toHaveCSS("font-weight", "400");
+      await expect(drawerSettings).toHaveCSS("font-size", "13px");
+      await expect(drawerSettings).toHaveCSS("line-height", "18px");
+      await expect(drawerSettings).toHaveCSS("font-weight", "400");
       const addRect = await hitRect(drawerAddTrade);
       const dashRect = await hitRect(drawerDash);
       expect(addRect.height, "375 drawer Add trade hit height").toBeGreaterThanOrEqual(44);
@@ -366,6 +390,9 @@ for (const theme of ["midnight", "marble"] as const) {
 
       // Nested Profile dropdown inside drawer: 1st Escape closes menu -> focus Profile; 2nd Escape closes drawer -> focus hamburger.
       const profileBtn = drawer.getByRole("button", { name: "Profile" });
+      await expect(profileBtn).toHaveCSS("font-size", "13px");
+      await expect(profileBtn).toHaveCSS("line-height", "18px");
+      await expect(profileBtn).toHaveCSS("font-weight", "400");
       await profileBtn.scrollIntoViewIfNeeded();
       await profileBtn.click();
       await expect(page.getByRole("menu")).toBeVisible();
