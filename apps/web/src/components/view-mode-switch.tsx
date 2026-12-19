@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, useContext, useEffect } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -27,7 +28,7 @@ export interface ViewModeSwitchProps {
   readonly currencies?: readonly Currency[];
   /** Optional lab-only reason money view is unavailable for a single-currency selection (e.g. non-USD account on USD fixtures). */
   readonly moneyDisabledReason?: string | null;
-  /** Optional lab-only flag: also fall back `%` to `R` when money view is off on a relocated Premium lab header selector. */
+  /** Fall back to R when selected accounts have no common starting balance. */
   readonly percentOff?: boolean;
   /** The page's price steps (V1.2 P2-a): one names the pips option ("ticks"); a mix turns it off. Pips when unset. */
   readonly steps?: PageSteps;
@@ -71,11 +72,11 @@ export function PrivacyToggle({ value, onValueChange }: { readonly value?: ViewM
 export function ViewModeSwitch({ value, onValueChange, currency, currencies = [], moneyDisabledReason, percentOff = false, steps }: ViewModeSwitchProps) {
   const stored = useViewMode((s) => s.mode);
   const setMode = useViewMode((s) => s.setMode);
+  const report = useContext(ViewLabelContext);
   const mixed = currency === "mixed";
   const moneyOff = mixed || Boolean(moneyDisabledReason);
   const pipsOff = steps?.step === null;
-  const baseMode = shownMode(stored, moneyOff, pipsOff);
-  const mode = value ?? (percentOff && baseMode === "percent" ? "r" : baseMode);
+  const mode = value ?? shownMode(stored, moneyOff, pipsOff, percentOff);
   const percentReason = mixed ? mixedReason(currencies) : (moneyDisabledReason ?? "money view is off");
   // Money can't be added across currencies: the page shows R instead, and the stored choice is kept
   // for when a single currency is selected again.
@@ -123,6 +124,14 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
           : o,
   );
 
+  // Report the actual selected option, including real currency and instrument step labels.
+  const label = mode === "privacy" ? "Privacy" : options.find((option) => option.value === mode)?.label;
+  useEffect(() => {
+    if (!report || typeof label !== "string") return;
+    report(label);
+    return () => report(null);
+  }, [label, report]);
+
   // Privacy isn't a unit: it hides money and size, and figures show in R meanwhile (Q49). It is its own
   // toggle beside the units (Ikram, 8 Dec 2026); choosing a unit turns it off.
   const privacy = mode === "privacy";
@@ -142,3 +151,5 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
     </span>
   );
 }
+
+export const ViewLabelContext = createContext<((label: string | null) => void) | null>(null);

@@ -1,11 +1,25 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 const PendingGradeContext = createContext<number | null>(null);
 
 export function PendingGradeProvider({ count, children }: { count: number | null; children: ReactNode }) {
   return <PendingGradeContext.Provider value={count}>{children}</PendingGradeContext.Provider>;
+}
+
+/** Keep the shell interactive while the optional count streams in. */
+export function LiveGradeProvider({ pending, children }: { pending: Promise<number | null>; children: ReactNode }) {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let current = true;
+    void pending.then(
+      (value) => { if (current) setCount(value); },
+      () => { if (current) setCount(null); },
+    );
+    return () => { current = false; };
+  }, [pending]);
+  return <PendingGradeProvider count={count}>{children}</PendingGradeProvider>;
 }
 
 export function usePendingGradeCount(): number | null {

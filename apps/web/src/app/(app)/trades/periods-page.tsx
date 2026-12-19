@@ -46,7 +46,16 @@ interface FrameProps {
 
 export function TradesFrame(props: FrameProps) {
   return (
-    <AppShell active="trades" variant="app">
+    <Suspense fallback={<AppShell active="trades" variant="app"><div aria-hidden className="card-surface h-64" /></AppShell>}>
+      <ScopedTradesFrame {...props} />
+    </Suspense>
+  );
+}
+
+async function ScopedTradesFrame(props: FrameProps) {
+  const journal = journalTag(await props.searchParams);
+  return (
+    <AppShell active="trades" variant="app" headerAccount={journal ? undefined : <AccountControl pathname={props.pathname} />}>
       <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
         <FrameContent {...props} />
       </Suspense>
@@ -69,8 +78,8 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
         dateRange=""
         controls={journal && spec ? <LiveFilterBar spec={spec} today={dateKeyIn(new Date(), journal.timeZone)} /> : <FilterControls pathname={pathname} />}
         chips={spec ? <LiveFilterChips spec={spec} /> : <FilterChips pathname={pathname} />}
-        account={journal ? <span className="type-label text-muted-foreground">Active live accounts</span> : <AccountControl pathname={pathname} />}
-        viewMode={journal && steps ? <ViewModeSwitch currency={currency} currencies={currenciesOf(journal.accounts)} steps={steps} /> : <UnitControl pathname={pathname} withSteps />}
+        account={journal ? <span className="type-label text-muted-foreground">Active live accounts</span> : undefined}
+        viewMode={journal && steps ? <ViewModeSwitch percentOff={currency === "mixed"} currency={currency} currencies={currenciesOf(journal.accounts)} steps={steps} /> : <UnitControl pathname={pathname} withSteps />}
         actions={
           <div className="flex flex-wrap gap-2">
             <LiveViewTabs view={view} hrefs={TRADES_VIEWS} />

@@ -27,7 +27,7 @@ import {
   type TradeSortColumn,
 } from "@/lib/trades/table-view";
 import { cn } from "@/lib/utils";
-import { formatMoney, grossStepsLabel, MASK, stepsUnit, unitFor, useViewMode } from "@/lib/view-mode";
+import { formatMoney, grossStepsLabel, MASK, stepsUnit, unitFor, useShownMode } from "@/lib/view-mode";
 import { ExportCsvButton } from "./export-csv";
 import { RatingCell } from "./rating-cell";
 import { TradesTableBar } from "./trades-table-bar";
@@ -109,7 +109,7 @@ export function LiveTradeTable({
   gradeBasePath?: string;
 }) {
   const router = useRouter();
-  const mode = useViewMode((s) => s.mode);
+  const mode = useShownMode(false);
   const pageSteps = usePageSteps();
   // In a day or week card on a phone: time, pair (its link names the side), rating and Net R, with no sideways scroll (V1.1 P0-8).
   const ph = bare ? "max-sm:hidden" : undefined;
@@ -262,7 +262,7 @@ export function LiveTradesPanel({
   tradeBasePath?: string;
   gradeBasePath?: string;
 }) {
-  const mode = useViewMode((s) => s.mode);
+  const mode = useShownMode(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<TradeSort>(DEFAULT_SORT);
   const [page, setPage] = useState(1);

@@ -42,6 +42,8 @@
 **One phase:** spec in `docs/phases/phase-N.md` (written in plan mode, approved by Ikram) → branch → build with tests → `pnpm screens` + subagent reviews → PR → CI green + Vercel preview → Ikram tests → merge.
 
 ## 3. Design system
+
+**V3 signed-in shell.** Follow [design direction §2.1](design/design-direction.md#21-app-shell-seen) for the 248px sidebar, 68px rail, drawer below 960px and top-bar account selector. Keep compact Option B controls and 13px navigation. Preserve each page’s existing account scope. Mixed accounts fall back to R for aggregate money and percentage views, with the stored choice restored on a compatible selection. Single-currency accounts use their own currency. The lab-only USD fixture limitation never applies to live data.
 **Variant C calibrated palette** (Ikram, 18 Dec 2026; supersedes the 4 Dec Midnight Brass values): token names are kept, with `hairline`, `control-border` and `skeleton` added.
 Usage rules are in `docs/design/design-direction.md` (v3), which wins for UI. Token values:
 

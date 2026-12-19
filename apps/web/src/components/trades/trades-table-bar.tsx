@@ -6,7 +6,7 @@ import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
-import { formatMoney, grossStepsLabel, stepsUnit, unitFor, useViewMode } from "@/lib/view-mode";
+import { formatMoney, grossStepsLabel, stepsUnit, unitFor, useShownMode } from "@/lib/view-mode";
 
 /** The figures the bar shows, from the rows the table lists (live trades only; missed and sample trades never count). */
 export function tableBarFigures(rows: readonly TradeListRow[]) {
@@ -48,7 +48,7 @@ export function TradesTableBar({
   /** Each account's starting balance: in % mode shows net % when accounts share one currency. */
   startBalanceOf?: Readonly<Record<string, number>>;
 }) {
-  const mode = useViewMode((s) => s.mode);
+  const mode = useShownMode(false);
   const pageSteps = usePageSteps();
   const f = tableBarFigures(rows);
   const live = rows.filter((t) => t.tradeType === "live");

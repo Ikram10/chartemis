@@ -160,7 +160,10 @@ for (const theme of ["midnight", "marble"]) {
       await spotlight.getByRole("link", { name: "View all 2 trades with Sample mistake" }).click();
       await expect(page).toHaveURL(`/trades?range=custom&from=2026-11-16&to=2026-11-20&tag=${weekly.tag}&graded=yes&disc=exclude&scope=journal`);
       await expect(page.getByRole("status").filter({ hasText: "Active live accounts" })).toBeVisible();
-      await expect(page.getByText("Showing 1–2 of 2 trades")).toBeVisible();
+      await expect(page.getByRole("main").getByText("Showing 1–2 of 2 trades")).toBeVisible();
+      if (width === 375) await page.getByRole("button", { name: /^View ·/ }).click();
+      await expect(page.getByText("Active live accounts", { exact: true })).toBeVisible();
+      await expect(page.locator("header [data-slot=account-selector-trigger]:visible")).toHaveCount(0);
       for (const id of [trade, weekly.mistake]) await expect(page.locator(`table a[href="/trades/${id}"]`).first()).toBeVisible();
       await expect(page.locator(`a[href="/trades/${replayTrade}"]`)).toHaveCount(0);
       expect((await context.cookies()).find((c) => c.name === "chartemis.accounts")?.value).toBe(weekly.account);
@@ -257,7 +260,8 @@ test("four-week journal links count weekday closes and leave normal Trades on th
   for (const id of [weekly.prior, weekly.mistake]) await expect(page.locator(`table a[href="/trades/${id}"]`).first()).toBeVisible();
   await expect(page.locator(`a[href="/trades/${weekly.weekend}"]`)).toHaveCount(0);
   await page.goto("/trades");
-  await expect(page.getByText("Showing 1–1 of 1 trade")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Showing 1–1 of 1 trade")).toBeVisible();
+  await expect(page.locator("header [data-slot=account-selector-trigger]:visible")).toContainText("Live");
   await expect(page.locator(`table a[href="/trades/${trade}"]`).first()).toBeVisible();
 });
 
@@ -345,7 +349,10 @@ for (const scoped of [false, true]) {
       expect(db.calls.saves).toBe(0);
       await met("Sample winner").click();
     }
+    const badge = page.locator('[data-slot="grade-pending-badge"]');
+    await expect(badge).toContainText("1");
     await bar.getByRole("button", { name: "Save & next" }).click();
+    await expect(badge).toHaveCount(0);
     await expect.poll(() => db.calls.saves).toBe(1);
     if (!scoped) expect(db.calls.lists).toBe(0);
   });
@@ -394,4 +401,113 @@ test("Enter masks the live session through server revalidation and drawer loadin
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("link", { name: "Grade #1" }).click();
   await expect(drawer.getByRole("region", { name: "The trade" })).toContainText("+1.95R");
+});
+
+test("live shell follows applied accounts, units and pending grades", async ({ page, context }) => {
+  db.shellAccounts();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/trades/day");
+  const trigger = page.locator('header [data-slot="account-selector-trigger"]');
+  const pop = page.locator('[data-slot="popover-content"]');
+  const badge = page.locator('[data-slot="grade-pending-badge"]');
+  const pct = page.getByRole("radio", { name: /Percent of starting balance/ });
+  const money = page.getByRole("radio", { name: /Account currency/ });
+  const select = async (name: string) => {
+    await trigger.click();
+    await expect(pop).not.toContainText("Replay");
+    await pop.getByRole("checkbox", { name: new RegExp(name) }).click();
+    await pop.getByRole("button", { name: "Apply" }).click();
+    await expect(pop).toBeHidden();
+  };
+  await expect(badge).toContainText("1");
+  await expect(pct).toBeDisabled();
+  await expect(money).toBeDisabled();
+  await trigger.click();
+  await pop.getByRole("checkbox", { name: /Sterling/ }).click();
+  await pop.getByRole("button", { name: "Cancel" }).click();
+  expect((await context.cookies()).some((c) => c.name === "chartemis.accounts")).toBe(false);
+  await select("Live");
+  await pct.click();
+  await expect(page.getByRole("main")).toContainText("1.95%");
+  await expect(pct).toHaveAttribute("aria-checked", "true");
+  await select("Sterling");
+  await expect(page.getByRole("main")).toContainText("1.95R");
+  await expect(page.getByRole("main")).not.toContainText("1.95%");
+  await expect(pct).toBeDisabled();
+  await expect(page.getByRole("radio", { name: "R multiple" })).toHaveAttribute("aria-checked", "true");
+  await select("Live");
+  await expect(pct).toHaveAttribute("aria-checked", "true");
+  await expect(badge).toHaveCount(0);
+  await money.click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const view = page.getByRole("button", { name: /^View ·/ });
+  await expect(view).toContainText("£");
+  await page.reload();
+  await expect(trigger).toContainText("Sterling");
+  // The account cookie survives reload. The in-memory unit store starts in R.
+  await expect(view).toContainText("· R");
+  await view.click();
+  await money.click();
+  await view.click();
+  await expect(view).toContainText("£");
+  await select("Euro");
+  await expect(view).toContainText("· R");
+  await select("Sterling");
+  await expect(view).toContainText("€");
+  await expect(page.locator("main")).not.toContainText("sample figures are in USD");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+
+test("live shell releases an empty account slot", async ({ page }) => {
+  db.onboarding();
+  db.noAccounts();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await expect(page.locator("header .type-wordmark:visible")).toHaveCount(1);
+  await expect(page.locator("[data-slot=account-selector-trigger]")).toHaveCount(0);
+  await expect(page.locator("[data-slot=grade-pending-badge]")).toHaveCount(0);
+});
+
+test("signed-in navigation retains compact labels, responsive rows and header scope", async ({ page }, info) => {
+  await page.goto("/trades/day");
+  const header = page.locator('[data-slot="top-bar"]:visible');
+  const trigger = header.locator('[data-slot="account-selector-trigger"]');
+  const nav = page.getByRole("navigation", { name: "Main", exact: true });
+  await expect(trigger).toBeVisible();
+  for (const width of [375, 640, 768, 820, 959, 960, 1024, 1279, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: width === 375 ? 667 : 900 });
+    await expect(header).toHaveCSS("height", width < 960 ? "56px" : "64px");
+    await expect(trigger).toHaveCSS("height", "32px");
+    if (width < 768) {
+      expect(await trigger.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return [-21.5, 21.5].every((dy) => button.contains(document.elementFromPoint(x + width / 2, y + height / 2 + dy)));
+      })).toBe(true);
+    }
+    await trigger.click({ trial: true });
+    if ([375, 820, 960, 1440].includes(width)) {
+      for (const theme of ["midnight", "marble"]) {
+        await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+        await page.screenshot({ path: info.outputPath(`shell-${width}-${theme}.png`), animations: "disabled" });
+      }
+    }
+    if (width < 960) await page.getByRole("button", { name: /Open the menu/ }).click();
+    await expect(nav).toHaveCSS("width", width < 960 ? "320px" : width < 1280 ? "68px" : "248px");
+    const active = nav.locator('[aria-current="page"]');
+    await expect(active).toHaveCSS("font-size", "13px");
+    await expect(active).toHaveCSS("font-weight", "500");
+    await expect(active).toHaveCSS("height", "44px");
+    await expect(nav.getByRole("link", { name: "Today" })).toHaveCSS("font-weight", "400");
+    if (width < 960) await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  for (const route of ["/", "/reports/performance", "/notebook", "/trades/stops"]) {
+    await page.goto(route);
+    await expect(trigger, route).toBeVisible();
+    await expect(page.getByRole("main").locator("[data-slot=account-selector-trigger]"), route).toHaveCount(0);
+  }
+  await page.goto("/backtest");
+  await expect(header.locator("[data-slot=backtest-scope-pill]")).toBeVisible();
+  await expect(trigger).toHaveCount(0);
 });

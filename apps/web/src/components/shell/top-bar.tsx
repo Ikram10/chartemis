@@ -31,6 +31,7 @@ export function TopBar({
   narrow = false,
   drawerOpen = false,
   inert = false,
+  hasSlot,
   headerAccount,
   headerScope,
   onToggleSidebar,
@@ -43,14 +44,14 @@ export function TopBar({
   narrow?: boolean;
   drawerOpen?: boolean;
   inert?: boolean;
-  /** Relocated live account selector (or Skeleton) on eligible routes under Premium. */
+  /** Keep the streamed selector mounted even when an empty selection releases its space. */
+  hasSlot: boolean;
   headerAccount?: ReactNode;
   /** Non-interactive scope pill (e.g. Backtesting) under Premium. */
   headerScope?: ReactNode;
   onToggleSidebar: () => void;
 }) {
   const premium = usePremiumDesign();
-  const hasSlot = premium && Boolean(headerAccount || headerScope);
 
   return (
     <header
@@ -82,8 +83,8 @@ export function TopBar({
           hasSlot && "max-md:gap-0 max-md:[&_.type-wordmark]:hidden",
         )}
       />
-      {hasSlot ? (
-        <div className="flex min-w-0 flex-1 items-center gap-2 md:ml-1 md:mr-2 md:flex-initial">
+      {headerAccount || headerScope ? (
+        <div hidden={!hasSlot} className="flex min-w-0 flex-1 items-center gap-2 md:ml-1 md:mr-2 md:flex-initial">
           <span aria-hidden className="hidden h-5 w-px shrink-0 bg-hairline md:block" />
           <div className="min-w-0 max-md:flex-1">{headerAccount ?? headerScope}</div>
         </div>

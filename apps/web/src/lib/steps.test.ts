@@ -37,6 +37,9 @@ describe("the view mode with the page's steps", () => {
     expect(shownMode("pips", false, false)).toBe("pips");
     expect(shownMode("currency", true, true)).toBe("r");
     expect(shownMode("percent", false, true)).toBe("percent");
+    expect(shownMode("percent", true, false, true)).toBe("r");
+    expect(shownMode("privacy", true, true, true)).toBe("privacy");
+    expect(shownMode("pips", true, false, true)).toBe("pips");
   });
 
   it("the pips unit takes the page's step words", () => {

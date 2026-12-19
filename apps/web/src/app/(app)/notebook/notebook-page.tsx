@@ -24,14 +24,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The Notebook's frame (4E-i): header with the account, view mode and Templates; the body streams in. */
 export function NotebookShell({ pathname, children }: { pathname: string; children: ReactNode }) {
   return (
-    <AppShell active="notebook" variant="app">
+    <AppShell active="notebook" variant="app" headerAccount={<AccountControl pathname={pathname} />}>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Notebook"
           icon={<NotebookPen />}
           soon
           dateRange=""
-          account={<AccountControl pathname={pathname} />}
+          account={null}
           viewMode={<UnitControl pathname={pathname} />}
         />
         <Suspense fallback={<NotebookSkeleton />}>{children}</Suspense>

@@ -8,12 +8,12 @@ import { usePageSteps } from "@/components/steps-context";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/info-tip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ViewModeSwitch } from "@/components/view-mode-switch";
+import { ViewLabelContext, ViewModeSwitch } from "@/components/view-mode-switch";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { mixedReason } from "@/lib/accounts/selection";
 import { PageTitle } from "./page-title";
 import { useHeaderAccountSlot } from "./header-account-slot";
-import { usePremiumDesign } from "./use-premium-design";
+import { useLiveShell, usePremiumDesign } from "./use-premium-design";
 import { chipLabel, useFilters } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 import { shownMode, useViewMode, type ViewMode } from "@/lib/view-mode";
@@ -73,12 +73,14 @@ export interface PageHeaderProps {
  */
 export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
   const premium = usePremiumDesign();
+  const live = useLiveShell();
+  const [liveLabel, setLiveLabel] = useState<string | null>(null);
   const headerSlot = useHeaderAccountSlot();
   const pageCurrency = usePageCurrency();
   const pageSteps = usePageSteps();
   const accountRelocated = headerSlot.relocated;
   const showAccount = Boolean(account) && !accountRelocated;
-  const resolved = accountRelocated ? headerSlot.resolved : null;
+  const resolved = !live && accountRelocated ? headerSlot.resolved : null;
   const fixtureCurrencyMismatch =
     viewMode === undefined &&
     resolved !== null &&
@@ -103,8 +105,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
   const viewButton = useRef<HTMLButtonElement>(null);
   const rawMode = useViewMode((s) => s.mode);
   const moneyOff = pageCurrency === "mixed" || pageCurrency === null || Boolean(moneyDisabledReason);
-  const baseEffectiveMode = shownMode(rawMode, moneyOff, pageSteps.step === null);
-  const effectiveMode = labMoneyOff && baseEffectiveMode === "percent" ? "r" : baseEffectiveMode;
+  const effectiveMode = shownMode(rawMode, moneyOff, pageSteps.step === null, labMoneyOff);
   const modeLabel =
     effectiveMode === "currency" && pageCurrency && pageCurrency !== "mixed"
       ? CURRENCY_SYMBOL[pageCurrency]
@@ -148,7 +149,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
           >
             <SlidersHorizontal aria-hidden strokeWidth={1.5} className="shrink-0" />
             <span className="min-w-0 truncate">
-              View · {[activeRange, modeLabel].filter(Boolean).join(" · ")}
+              View · {[activeRange, liveLabel ?? modeLabel].filter(Boolean).join(" · ")}
               {activeCount ? ` · ${activeCount} ${activeCount === 1 ? "filter" : "filters"}` : ""}
             </span>
             <ChevronDown aria-hidden strokeWidth={1.5} className={cn("shrink-0 transition-transform", viewOpen && "rotate-180")} />
@@ -226,7 +227,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
                 percentOff={labMoneyOff}
               />
             ) : (
-              viewMode
+              <ViewLabelContext.Provider value={live ? setLiveLabel : null}>{viewMode}</ViewLabelContext.Provider>
             )}
           </div>
         </div>
