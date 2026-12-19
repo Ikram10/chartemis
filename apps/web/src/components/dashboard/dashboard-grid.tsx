@@ -23,6 +23,7 @@ import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RULE_COST_DEFINITION, RuleCostList, type RuleCostProps } from "./rule-cost-card";
 import { pairLabel } from "@/lib/format";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const MINUS = "−";
@@ -123,6 +124,7 @@ export interface DashboardGridProps {
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
 export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, progressAside, calendar, tradeHrefBase, openPositions = false, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
+  const labPremium = useLabPremiumPreview();
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
@@ -169,252 +171,400 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   const disciplineGreyed = d.score !== null && isSmallSample(d.graded);
   const recentShownMode = shown === "pips" ? grossStepsLabel(step) : "Net";
 
+  const cumulativeCard = (
+    <DashboardCard
+      id="cumulative"
+      className={labPremium ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-1" : "xl:col-span-2"}
+      title={`Cumulative ${unit.netName}`}
+      definition="Running total of each trade's result, trade by trade, over the period shown."
+    >
+      <CumulativeRChart
+        data={cumulative}
+        unit={unit}
+        premium={labPremium}
+        className={labPremium ? "min-h-[300px] flex-1" : "min-h-[320px] flex-1"}
+      />
+    </DashboardCard>
+  );
+
+  const scoresCard = (
+    <DashboardCard
+      id="scores"
+      className={
+        labPremium
+          ? cn(
+              progress ? "@[760px]:col-span-1" : "@[760px]:col-span-2",
+              "@[760px]:col-start-1 @[760px]:row-start-2 @[1080px]:col-span-1 @[1080px]:col-start-3 @[1080px]:row-start-1",
+            )
+          : undefined
+      }
+      title="Scores"
+      definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
+    >
+      <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
+        <TabsList className={labPremium ? "w-full justify-between" : undefined}>
+          <TabsTrigger
+            value="discipline"
+            className={labPremium ? "flex-auto px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+          >
+            Discipline
+          </TabsTrigger>
+          <TabsTrigger
+            value="rules-vs-results"
+            className={labPremium ? "flex-auto whitespace-nowrap px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+          >
+            Rules vs results
+          </TabsTrigger>
+          <TabsTrigger
+            value="health"
+            className={labPremium ? "flex-auto px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+          >
+            Health
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="discipline" className="flex flex-col items-center gap-4">
+          {d.axes ? (
+            <SectionBars title="Discipline score by section" axes={d.axes} greyed={disciplineGreyed} />
+          ) : (
+            <p className="type-label self-start text-muted-foreground">
+              {d.graded
+                ? "Your graded trades use different sections, so there's one score and no breakdown."
+                : d.discretionary
+                  ? "No rule-following graded trades in this period; discretionary trades are shown apart."
+                  : "No graded trades in this period."}
+            </p>
+          )}
+          <div className={cn("flex w-full items-end justify-between", labPremium ? "gap-4" : "gap-6")}>
+            <div className="flex flex-col gap-1">
+              <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
+              <p className={cn("type-kpi tabular-nums", (d.score === null || disciplineGreyed) && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
+              <p className="type-label flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+                <span className="whitespace-nowrap">{d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}</span>
+                {disciplineGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} graded trades: too few to read as a pattern.`} /> : null}
+              </p>
+            </div>
+            <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" greyed={disciplineGreyed} />
+          </div>
+        </TabsContent>
+        <TabsContent value="rules-vs-results" className="flex flex-col gap-4">
+          {f.process && (Object.values(f.process.cells).some((c) => c.trades > 0) || f.process.discretionary > 0) ? (
+            <ProcessMix cells={f.process.cells} discretionary={f.process.discretionary} />
+          ) : (
+            <p className="type-label text-muted-foreground">No graded trades with R in this period.</p>
+          )}
+        </TabsContent>
+        <TabsContent value="health" className="flex flex-col items-center gap-4">
+          <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_tspan]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
+            <ScoreRadar
+              title="Health score by axis"
+              size={180}
+              axes={h.axes.map((a) => ({ label: RADAR_LABEL[a.key], name: a.score === null ? `${a.label}: no data` : a.label, value: a.score === null ? null : Math.round(a.score) }))}
+            />
+          </div>
+          <dl className="type-label grid w-full grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1">
+            <dt className="sr-only">Axis</dt>
+            {h.axes.map((a) => (
+              <div key={a.key} className="contents">
+                <dt className="text-muted-foreground">
+                  {a.label} <span className="type-micro">({a.weight}%)</span>
+                </dt>
+                <dd className="text-right tabular-nums">{healthValue(a)}</dd>
+                <dd className={cn("text-right tabular-nums", (a.score === null || healthGreyed) && "text-muted-foreground")}>{a.score === null ? "left out" : Math.round(a.score)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className={cn("flex w-full items-end justify-between", labPremium ? "gap-4" : "gap-6")}>
+            <div className="flex flex-col gap-1">
+              <p className="type-label whitespace-nowrap text-muted-foreground">Health score</p>
+              <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
+              <p className="type-label flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
+                <span className="whitespace-nowrap">{h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}</span>
+                {healthGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} trades with R: too few to read as a pattern.`} /> : null}
+              </p>
+            </div>
+            <ScoreBar value={h.score === null ? null : Math.round(h.score)} label="Health score" greyed={healthGreyed} />
+          </div>
+        </TabsContent>
+      </Tabs>
+      {/* Audit P2-8: with fewer than three costly rules, they sit here instead of a half-empty card. */}
+      {ruleCost && ruleCost.rules.length ? (
+        <section aria-labelledby="rule-cost-fold" className="flex w-full flex-col gap-1.5 border-t border-border pt-3">
+          <p id="rule-cost-fold" className="type-label flex items-center gap-1.5 text-muted-foreground">
+            Rules costing you most · {ruleCost.period}
+            <InfoTip label="About rule cost" text={RULE_COST_DEFINITION} />
+          </p>
+          <RuleCostList {...ruleCost} rules={ruleCost.rules.slice(0, 3)} compact />
+        </section>
+      ) : null}
+    </DashboardCard>
+  );
+
+  const calendarCard = (
+    <DashboardCard
+      id="calendar"
+      className={
+        labPremium
+          ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-4 @[1080px]:col-span-2 @[1080px]:col-start-1 @[1080px]:row-start-3 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1"
+          : undefined
+      }
+      title="Calendar"
+      definition="Each day's net result and trade count; the right column totals each week. A note icon marks a journaled day."
+      aside={
+        <p className="type-label text-muted-foreground">
+          Month{" "}
+          <span className={cn("font-semibold tabular-nums", monthNet === null ? "" : monthNet > 0 ? TONE.win : monthNet < 0 ? TONE.loss : "")}>{monthNet === null ? "—" : unit.full(monthNet)}</span>
+          {" · "}
+          <span className="tabular-nums">{calendar.month.tradingDays} days</span>
+          {calendar.month.dayWinPct !== null ? (
+            <>
+              {" · "}
+              <span className="tabular-nums">{Math.round(calendar.month.dayWinPct)}% day win</span>
+            </>
+          ) : null}
+        </p>
+      }
+    >
+      <MonthCalendar
+        compact={!labPremium}
+        responsive={labPremium}
+        className="flex-1"
+        year={calendar.month.year}
+        month={calendar.month.month}
+        days={calendarDays}
+        today={calendar.today}
+        unit={unit}
+        nav={calendar.nav}
+        isCurrentMonth={calendar.today !== undefined}
+      />
+    </DashboardCard>
+  );
+
+  const dailyCard = (
+    <DashboardCard
+      id="daily"
+      className={
+        labPremium
+          ? cn(
+              "@[760px]:col-span-1 @[760px]:col-start-1 @[760px]:row-start-3 @[1080px]:col-start-1 @[1080px]:row-start-2",
+              progress ? "@[1080px]:col-span-1" : "@[1080px]:col-span-2",
+            )
+          : progress
+            ? undefined
+            : "xl:col-span-2"
+      }
+      title={`Daily ${unit.netName}`}
+      definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}
+    >
+      <DailyRBars data={daily} unit={unit} premium={labPremium} className={labPremium ? "min-h-[240px] flex-1" : "min-h-[260px] flex-1"} />
+    </DashboardCard>
+  );
+
+  const progressCard = progress ? (
+    <DashboardCard
+      id="progress"
+      className={
+        labPremium
+          ? "@[760px]:col-span-1 @[760px]:col-start-2 @[760px]:row-start-2 @[1080px]:col-span-1 @[1080px]:col-start-2 @[1080px]:row-start-2"
+          : undefined
+      }
+      title="Progress tracker"
+      definition="Each weekday's Progress Tracker score: rules met ÷ rules decided."
+      aside={progressAside}
+    >
+      {progress}
+    </DashboardCard>
+  ) : null;
+
+  const recentTable = (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className={labPremium ? "px-1.5 first:pl-0" : undefined}>Close</TableHead>
+          <TableHead className={labPremium ? "px-1.5" : undefined}>Symbol</TableHead>
+          <TableHead className={labPremium ? "px-1.5" : undefined}>Grade</TableHead>
+          <TableHead className={cn("text-right", labPremium && "px-1.5 last:pr-0")}>{recentShownMode}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {f.recent.map((t, i) => {
+          const v = value(t);
+          return (
+            // Six rows: the card sits beside Drawdown and Balance.
+            <TableRow key={t.id} className={i >= 6 ? "hidden" : undefined}>
+              <TableCell className={cn("tabular-nums", labPremium && "px-1.5 text-xs first:pl-0")}>{t.closed}</TableCell>
+              <TableCell className={labPremium ? "whitespace-nowrap px-1.5 text-xs" : undefined}>
+                {tradeHrefBase ? (
+                  <Link
+                    href={`${tradeHrefBase}${t.id}` as Route}
+                    className={cn(
+                      "underline decoration-border underline-offset-4 hover:decoration-current",
+                      labPremium && "inline-flex items-center max-sm:min-h-11 pointer-coarse:min-h-11",
+                    )}
+                  >
+                    {pairLabel(t.symbol)}
+                  </Link>
+                ) : (
+                  pairLabel(t.symbol)
+                )}
+              </TableCell>
+              <TableCell className={labPremium ? "whitespace-nowrap px-1.5" : undefined}>
+                {t.graded ? (
+                  <GradeMark letter={t.letter} score={t.score} discretionary={t.discretionary} size="sm" align />
+                ) : (
+                  <span className="type-label text-muted-foreground">
+                    —<span className="sr-only"> Not graded</span>
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className={cn("text-right font-medium tabular-nums", labPremium && "whitespace-nowrap px-1.5 text-xs last:pr-0", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
+                {v === null ? "—" : unit.full(v)}
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+
+  const recentCard = (
+    <DashboardCard
+      id="recent"
+      className={
+        labPremium
+          ? "@[760px]:col-span-1 @[760px]:col-start-2 @[760px]:row-start-3 @[1080px]:col-span-1 @[1080px]:col-start-3 @[1080px]:row-start-2"
+          : undefined
+      }
+      title={openPositions ? "Trades" : "Recent trades"}
+      definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}
+    >
+      {openPositions ? (
+        <Tabs defaultValue="recent" className="flex flex-col gap-3">
+          <TabsList>
+            <TabsTrigger value="recent">Recent trades</TabsTrigger>
+            <TabsTrigger value="open">Open positions</TabsTrigger>
+          </TabsList>
+          <TabsContent value="recent">{recentTable}</TabsContent>
+          <TabsContent value="open">
+            <EmptyState title="No open positions" description="Positions appear here while a trade is live." />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        recentTable
+      )}
+    </DashboardCard>
+  );
+
+  const drawdownCard = (
+    <DashboardCard
+      id="drawdown"
+      className={
+        labPremium
+          ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-5 @[1080px]:col-span-1 @[1080px]:col-start-3 @[1080px]:row-start-3 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-2"
+          : "3xl:col-span-2"
+      }
+      title="Drawdown, realised"
+      definition="The chart: how far your result sits below its highest point at each trade's close, after costs. Max: the deepest realised fall measured fill by fill (half the commission at entry, each exit as it closes), as (peak − current) ÷ peak balance. Payouts lower the peak too, so they never read as a fall."
+      aside={
+        <div className="flex flex-wrap items-center gap-2">
+          {drawdown.length ? (
+            (() => {
+              const latest = drawdown[drawdown.length - 1]!.drawdown;
+              const atPeak = Math.abs(latest) < 1e-6;
+              return (
+                <span
+                  className={cn(
+                    "type-micro inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums",
+                    atPeak ? "border-border bg-raised text-foreground" : "border-terracotta/40 bg-terracotta/10 text-terracotta",
+                  )}
+                >
+                  {atPeak ? "At peak" : `In drawdown · ${unit.full(latest)}`}
+                </span>
+              );
+            })()
+          ) : null}
+          {f.maxDrawdown ? (
+            <p className="type-label text-muted-foreground">
+              Max <span className="tabular-nums text-foreground">{fixed(f.maxDrawdown.pct, 2, "%")}</span> · {f.maxDrawdown.from} → {f.maxDrawdown.trough}
+            </p>
+          ) : null}
+        </div>
+      }
+    >
+      <DrawdownChart data={drawdown} unit={unit} premium={labPremium} />
+    </DashboardCard>
+  );
+
+  const balanceCard = (
+    <DashboardCard
+      id="balance"
+      className={
+        labPremium
+          ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-6 @[1080px]:col-span-3 @[1080px]:col-start-1 @[1080px]:row-start-4 @[1600px]:col-span-4 @[1600px]:col-start-1 @[1600px]:row-start-3"
+          : "3xl:col-span-2"
+      }
+      title="Account balance"
+      definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed)."
+    >
+      {balance ? (
+        <>
+          <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
+            <li className="flex items-center gap-1.5">
+              <span className="h-0.5 w-4 rounded-full bg-foreground" /> Balance
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span className="w-4 border-t border-dashed border-muted-foreground" /> Opening balance
+            </li>
+          </ul>
+          <BalanceChart
+            data={balance.points}
+            start={balance.start}
+            unit={balanceUnit}
+            premium={labPremium}
+            className={labPremium ? "min-h-[240px] flex-1" : "min-h-[230px] flex-1"}
+          />
+        </>
+      ) : (
+        <p className="type-body text-muted-foreground">
+          {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
+        </p>
+      )}
+    </DashboardCard>
+  );
+
   return (
-    // Four columns from 3xl (2200px) (ultrawide, desktop first): Recent trades spans two rows and the calendar
-    // two columns by three rows, so every row fills (ui-reviewer, 29 Nov).
-    <div data-dashboard-grid className="flex flex-col gap-3">
+    <div data-dashboard-grid className={cn("flex flex-col gap-3", labPremium && "@container")}>
       {notes.map((n) => (
         <p key={n} className="type-label text-muted-foreground" role="status">
           {n}
         </p>
       ))}
-    {/* UI upgrade PR 2 (Ikram, 10 Dec 2026): seven cards. The cumulative curve leads, wide, with Scores beside it
-        (and the calendar too from 2200px); then the calendar and daily R; recent trades, drawdown and balance below. The Progress card left (its streak
-        goes to the top bar), the scatter plots moved to Reports → Day & time, rule cost folds into Scores. */}
-    <div className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
-      <DashboardCard id="cumulative" className="xl:col-span-2" title={`Cumulative ${unit.netName}`} definition="Running total of each trade's result, trade by trade, over the period shown.">
-        <CumulativeRChart data={cumulative} unit={unit} className="min-h-[320px] flex-1" />
-      </DashboardCard>
-      <DashboardCard
-        id="scores"
-        title="Scores"
-        definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
-      >
-        <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
-          <TabsList>
-            <TabsTrigger value="discipline">Discipline</TabsTrigger>
-            <TabsTrigger value="rules-vs-results">Rules vs results</TabsTrigger>
-            <TabsTrigger value="health">Health</TabsTrigger>
-          </TabsList>
-          <TabsContent value="discipline" className="flex flex-col items-center gap-4">
-            {d.axes ? (
-              <SectionBars title="Discipline score by section" axes={d.axes} greyed={disciplineGreyed} />
-            ) : (
-              <p className="type-label self-start text-muted-foreground">
-                {d.graded
-                  ? "Your graded trades use different sections, so there's one score and no breakdown."
-                  : d.discretionary
-                    ? "No rule-following graded trades in this period; discretionary trades are shown apart."
-                    : "No graded trades in this period."}
-              </p>
-            )}
-            <div className="flex w-full items-end justify-between gap-6">
-              <div className="flex flex-col gap-1">
-                <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
-                <p className={cn("type-kpi tabular-nums", (d.score === null || disciplineGreyed) && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
-                <p className="type-label flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
-                  <span className="whitespace-nowrap">{d.graded === 1 ? "1 graded trade" : `${d.graded} graded trades`}</span>
-                  {disciplineGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} graded trades: too few to read as a pattern.`} /> : null}
-                </p>
-              </div>
-              <ScoreBar value={d.score === null ? null : Math.round(d.score)} label="Discipline score" greyed={disciplineGreyed} />
-            </div>
-          </TabsContent>
-          <TabsContent value="rules-vs-results" className="flex flex-col gap-4">
-            {f.process && (Object.values(f.process.cells).some((c) => c.trades > 0) || f.process.discretionary > 0) ? (
-              <ProcessMix cells={f.process.cells} discretionary={f.process.discretionary} />
-            ) : (
-              <p className="type-label text-muted-foreground">No graded trades with R in this period.</p>
-            )}
-          </TabsContent>
-          <TabsContent value="health" className="flex flex-col items-center gap-4">
-            <div className={cn("flex w-full flex-col items-center gap-4", healthGreyed && "[&_svg_text]:fill-muted-foreground [&_svg_tspan]:fill-muted-foreground [&_svg_polygon]:opacity-60 [&_svg_circle]:opacity-60")}>
-              <ScoreRadar
-                title="Health score by axis"
-                size={180}
-                axes={h.axes.map((a) => ({ label: RADAR_LABEL[a.key], name: a.score === null ? `${a.label}: no data` : a.label, value: a.score === null ? null : Math.round(a.score) }))}
-                
-              />
-            </div>
-            <dl className="type-label grid w-full grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1">
-              <dt className="sr-only">Axis</dt>
-              {h.axes.map((a) => (
-                <div key={a.key} className="contents">
-                  <dt className="text-muted-foreground">
-                    {a.label} <span className="type-micro">({a.weight}%)</span>
-                  </dt>
-                  <dd className="text-right tabular-nums">{healthValue(a)}</dd>
-                  <dd className={cn("text-right tabular-nums", (a.score === null || healthGreyed) && "text-muted-foreground")}>{a.score === null ? "left out" : Math.round(a.score)}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="flex w-full items-end justify-between gap-6">
-              <div className="flex flex-col gap-1">
-                <p className="type-label whitespace-nowrap text-muted-foreground">Health score</p>
-                <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
-                <p className="type-label flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
-                  <span className="whitespace-nowrap">{h.withR === 1 ? "1 trade with R" : `${h.withR} trades with R`}</span>
-                  {healthGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} trades with R: too few to read as a pattern.`} /> : null}
-                </p>
-              </div>
-              <ScoreBar value={h.score === null ? null : Math.round(h.score)} label="Health score" greyed={healthGreyed} />
-            </div>
-          </TabsContent>
-        </Tabs>
-        {/* Audit P2-8: with fewer than three costly rules, they sit here instead of a half-empty card. */}
-        {ruleCost && ruleCost.rules.length ? (
-          <section aria-labelledby="rule-cost-fold" className="flex w-full flex-col gap-1.5 border-t border-border pt-3">
-            <p id="rule-cost-fold" className="type-label flex items-center gap-1.5 text-muted-foreground">
-              Rules costing you most · {ruleCost.period}
-              <InfoTip label="About rule cost" text={RULE_COST_DEFINITION} />
-            </p>
-            <RuleCostList {...ruleCost} rules={ruleCost.rules.slice(0, 3)} compact />
-          </section>
-        ) : null}
-      </DashboardCard>
-      {/* V1.1 P1-2: the calendar moves up, beside the cumulative curve: it is what traders look at most. One column, compact cells. */}
-      <DashboardCard
-        id="calendar"
-        title="Calendar"
-        definition="Each day's net result and trade count; the right column totals each week. A note icon marks a journaled day."
-        aside={
-          <p className="type-label text-muted-foreground">
-            Month{" "}
-            <span className={cn("font-semibold tabular-nums", monthNet === null ? "" : monthNet > 0 ? TONE.win : monthNet < 0 ? TONE.loss : "")}>{monthNet === null ? "—" : unit.full(monthNet)}</span>
-            {" · "}
-            <span className="tabular-nums">{calendar.month.tradingDays} days</span>
-            {calendar.month.dayWinPct !== null ? (
-              <>
-                {" · "}
-                <span className="tabular-nums">{Math.round(calendar.month.dayWinPct)}% day win</span>
-              </>
-            ) : null}
-          </p>
-        }
-      >
-        <MonthCalendar compact className="flex-1" year={calendar.month.year} month={calendar.month.month} days={calendarDays} today={calendar.today} unit={unit} nav={calendar.nav} isCurrentMonth={calendar.today !== undefined} />
-      </DashboardCard>
-      <DashboardCard id="daily" className={progress ? undefined : "xl:col-span-2"} title={`Daily ${unit.netName}`} definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}>
-        <DailyRBars data={daily} unit={unit} className="min-h-[260px] flex-1" />
-      </DashboardCard>
-      {progress ? (
-        <DashboardCard id="progress" title="Progress tracker" definition="Each weekday's Progress Tracker score: rules met ÷ rules decided." aside={progressAside}>
-          {progress}
-        </DashboardCard>
-      ) : null}
-      {(() => {
-        const recentTable = (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Close</TableHead>
-                <TableHead>Symbol</TableHead>
-                <TableHead>Grade</TableHead>
-                <TableHead className="text-right">{recentShownMode}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {f.recent.map((t, i) => {
-                const v = value(t);
-                return (
-                  // Six rows: the card sits beside Drawdown and Balance.
-                  <TableRow key={t.id} className={i >= 6 ? "hidden" : undefined}>
-                    <TableCell className="tabular-nums">{t.closed}</TableCell>
-                    <TableCell>{tradeHrefBase ? <Link href={`${tradeHrefBase}${t.id}` as Route} className="underline decoration-border underline-offset-4 hover:decoration-current">{pairLabel(t.symbol)}</Link> : pairLabel(t.symbol)}</TableCell>
-                    <TableCell>
-                      {t.graded ? (
-                        <GradeMark letter={t.letter} score={t.score} discretionary={t.discretionary} size="sm" align />
-                      ) : (
-                        <span className="type-label text-muted-foreground">
-                          —<span className="sr-only"> Not graded</span>
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className={cn("text-right font-medium tabular-nums", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
-                      {v === null ? "—" : unit.full(v)}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        );
-        return (
-          <DashboardCard
-            id="recent"
-            title={openPositions ? "Trades" : "Recent trades"}
-            definition={openPositions ? "The latest closed trades, and any position still open." : "Your latest closed trades in the period shown."}
-          >
-            {openPositions ? (
-              <Tabs defaultValue="recent" className="flex flex-col gap-3">
-                <TabsList>
-                  <TabsTrigger value="recent">Recent trades</TabsTrigger>
-                  <TabsTrigger value="open">Open positions</TabsTrigger>
-                </TabsList>
-                <TabsContent value="recent">{recentTable}</TabsContent>
-                <TabsContent value="open">
-                  <EmptyState title="No open positions" description="Positions appear here while a trade is live." />
-                </TabsContent>
-              </Tabs>
-            ) : (
-              recentTable
-            )}
-          </DashboardCard>
-        );
-      })()}
-      <DashboardCard
-        id="drawdown"
-        className="3xl:col-span-2"
-        title="Drawdown, realised"
-        definition="The chart: how far your result sits below its highest point at each trade's close, after costs. Max: the deepest realised fall measured fill by fill (half the commission at entry, each exit as it closes), as (peak − current) ÷ peak balance. Payouts lower the peak too, so they never read as a fall."
-        aside={
-          <div className="flex flex-wrap items-center gap-2">
-            {drawdown.length ? (
-              (() => {
-                const latest = drawdown[drawdown.length - 1]!.drawdown;
-                const atPeak = Math.abs(latest) < 1e-6;
-                return (
-                  <span
-                    className={cn(
-                      "type-micro inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums",
-                      atPeak ? "border-border bg-raised text-foreground" : "border-terracotta/40 bg-terracotta/10 text-terracotta",
-                    )}
-                  >
-                    {atPeak ? "At peak" : `In drawdown · ${unit.full(latest)}`}
-                  </span>
-                );
-              })()
-            ) : null}
-            {f.maxDrawdown ? (
-              <p className="type-label text-muted-foreground">
-                Max <span className="tabular-nums text-foreground">{fixed(f.maxDrawdown.pct, 2, "%")}</span> · {f.maxDrawdown.from} → {f.maxDrawdown.trough}
-              </p>
-            ) : null}
-          </div>
-        }
-      >
-        <DrawdownChart data={drawdown} unit={unit} />
-      </DashboardCard>
-      <DashboardCard id="balance" className="3xl:col-span-2" title="Account balance" definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).">
-        {balance ? (
-          <>
-            <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
-              <li className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded-full bg-foreground" /> Balance
-              </li>
-              <li className="flex items-center gap-1.5">
-                <span className="w-4 border-t border-dashed border-muted-foreground" /> Opening balance
-              </li>
-            </ul>
-            <BalanceChart data={balance.points} start={balance.start} unit={balanceUnit} className="min-h-[230px] flex-1" />
-          </>
-        ) : (
-          <p className="type-body text-muted-foreground">
-            {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
-          </p>
-        )}
-      </DashboardCard>
-    </div>
+      {labPremium ? (
+        <div
+          data-grid-layout="v4b"
+          className="grid grid-cols-1 gap-3 @[760px]:grid-cols-2 @[760px]:gap-5 @[1080px]:grid-cols-3 @[1600px]:grid-cols-4"
+          data-testid="dashboard-grid"
+        >
+          {cumulativeCard}
+          {scoresCard}
+          {dailyCard}
+          {progressCard}
+          {recentCard}
+          {calendarCard}
+          {drawdownCard}
+          {balanceCard}
+        </div>
+      ) : (
+        <div className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">
+          {cumulativeCard}
+          {scoresCard}
+          {calendarCard}
+          {dailyCard}
+          {progressCard}
+          {recentCard}
+          {drawdownCard}
+          {balanceCard}
+        </div>
+      )}
     </div>
   );
 }
