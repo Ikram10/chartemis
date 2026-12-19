@@ -2,11 +2,11 @@
 
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { usePageSize } from "@/components/steps-context";
-import { useLots, useViewMode } from "@/lib/view-mode";
+import { useLots } from "@/lib/view-mode";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MetricChart } from "./metric-chart";
 import { dayHref, useReports } from "./reports-context";
-import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, signedPct, useNetLabel } from "./stat-parts";
+import { AmountText, duration, Figure, pct, PlainText, ratio, SignedRText, signedPct, useNetLabel, useShownAmountMode } from "./stat-parts";
 
 /** Performance (design-direction §2.8, `bfdcd393`): two metric charts, then Summary / Days / Trades. */
 export function PerformanceTab() {
@@ -15,7 +15,7 @@ export function PerformanceTab() {
   const netLabel = useNetLabel();
   const size = usePageSize();
   const lots = useLots(size.format);
-  const mode = useViewMode((s) => s.mode);
+  const { mode } = useShownAmountMode();
   return (
     <div className="flex flex-col gap-6">
       {/* The net result leads in its own card, as the Dashboard's hero (Ikram, 10 Dec 2026). */}

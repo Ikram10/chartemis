@@ -13,7 +13,7 @@ import { labLiveTrade } from "@/lab/app-shell-trade";
 import { PageHeader } from "@/components/shell/page-header";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { LAB_DAY_18, LAB_DAY_19, LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NOTEBOOK, LAB_TRADE_16, LAB_TRADE_19, type LabNotebookView } from "@/lab/app-shell-notebook";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 
 
 // The lab pretends to save: each call succeeds with the next rev, and nothing is kept.
@@ -32,13 +32,14 @@ const day = LAB_NB_FOLDERS[1]!;
 const ofDay = (d: string) => LAB_NOTEBOOK.trades.filter((t) => t.closedAt?.startsWith(d));
 
 export function LabNotebook({ view }: { view: LabNotebookView }) {
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
+  const selector = <AccountSelector accounts={options} value="all" placement="header" />;
   const header = (title: string) => (
     <PageHeader
       title={title}
       soon
       dateRange=""
-      account={title === "Templates" ? null : <AccountSelector accounts={options} value="all" />}
+      account={title === "Templates" ? null : selector}
       viewMode={title === "Templates" ? null : <ViewModeSwitch currency="USD" />}
     />
   );
@@ -86,7 +87,7 @@ export function LabNotebook({ view }: { view: LabNotebookView }) {
   const f = frame[view];
   return (
     <AttachmentBackendProvider backend={LAB_FILES}>
-      <AppShell active="notebook" variant="app" now={LAB_NOW}>
+      <AppShell active="notebook" variant="app" now={LAB_NOW} headerAccount={selector}>
         <div className="flex flex-col gap-6">
           {header("Notebook")}
           <NotebookFrame data={LAB_NOTEBOOK} view={f.view} actions={FOLDER_ACTIONS} templatesHref="/lab/app-shell/notebook/templates">

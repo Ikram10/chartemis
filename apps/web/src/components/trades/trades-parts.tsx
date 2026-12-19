@@ -3,12 +3,13 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { usePageCurrency } from "@/components/currency-context";
 import { resultOf } from "@/components/result-badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { roundTo } from "@/lib/format";
-import { formatUsd, MASK, unitFor, useLots, useViewMode, MONEY_HIDDEN } from "@/lib/view-mode";
+import { formatUsd, MASK, unitFor, useLots, useViewMode, MONEY_HIDDEN, type ViewMode } from "@/lib/view-mode";
 import { inMode, type PeriodStats, type TradingDay } from "@/lab/trades-data";
 
 export type TradesView = "day" | "week" | "table";
@@ -47,10 +48,18 @@ const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracott
 /** Two decimals by the one display rounding rule (half away from zero). */
 export const formatRatio = (v: number) => roundTo(v, 2).toFixed(2);
 
+/** Effective view mode for lab Trades screens: falls back to R when money view is off (mixed or non-USD fixture account). */
+export function useLabTradesMode() {
+  const currency = usePageCurrency();
+  const moneyOff = currency === "mixed" || currency === null;
+  const raw = useViewMode((s) => s.mode);
+  const mode: ViewMode = (raw === "currency" || raw === "percent") && moneyOff ? "r" : raw;
+  return { mode, moneyOff, currency, unit: unitFor(mode, { currency }) };
+}
+
 /** The period's net in the view mode, coloured by net R (a sign is always shown). */
 export function NetFigure({ stats, className }: { stats: Pick<PeriodStats, "net">; className?: string }) {
-  const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
+  const { mode, unit } = useLabTradesMode();
   return (
     <span className={cn("tabular-nums", unit.masked ? undefined : toneOf(stats.net.r), className)}>{unit.full(inMode(stats.net, mode))}</span>
   );
@@ -76,23 +85,29 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * stays in R. Periods this small always sit under ~10 trades, so rates carry their count.
  */
 export function StatsGrid({ stats }: { stats: PeriodStats }) {
-  const mode = useViewMode((s) => s.mode);
+  const { mode, moneyOff, currency } = useLabTradesMode();
   const lots = useLots();
   // Gross is before costs, so it is never shown as R (R is net, CLAUDE.md #2): $ in R mode.
   // Gross is before costs, so never R; in privacy it is money, so hidden.
   const grossMode = mode === "r" || mode === "privacy" ? "currency" : mode;
   const gross = inMode(stats.gross, grossMode);
-  const grossUnit = mode === "privacy" ? MONEY_HIDDEN : unitFor(grossMode);
+  const grossUnit = mode === "privacy" ? MONEY_HIDDEN : unitFor(grossMode, { currency });
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
       <Stat label="Total trades">{stats.trades}</Stat>
       <Stat label={mode === "pips" ? "Gross pips" : "Gross P&L"}>
-        <span className={grossUnit.masked ? undefined : signTone(gross)}>{grossUnit.full(gross)}</span>
+        {moneyOff && grossMode !== "pips" ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <span className={grossUnit.masked ? undefined : signTone(gross)}>{grossUnit.full(gross)}</span>
+        )}
       </Stat>
       <Stat label="Winners / losers" note={stats.breakevens ? `${stats.breakevens} BE` : undefined}>
         {stats.wins} / {stats.losses}
       </Stat>
-      <Stat label={mode === "currency" || mode === "privacy" ? "Commissions" : "Commissions ($)"}>{mode === "privacy" ? MASK : formatUsd(stats.commission, { signed: false })}</Stat>
+      <Stat label={mode === "currency" || mode === "privacy" || moneyOff ? "Commissions" : "Commissions ($)"}>
+        {mode === "privacy" ? MASK : moneyOff ? <span className="text-muted-foreground">—</span> : formatUsd(stats.commission, { signed: false })}
+      </Stat>
       <Stat label="Win rate" note={`of ${stats.trades}`}>
         {Math.round(stats.winRatePct)}%
       </Stat>
@@ -119,10 +134,10 @@ const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeve
 const RESULT_WORD = { win: "win", loss: "loss", breakeven: "breakeven" } as const;
 
 function CalendarTip({ day }: { day: TradingDay }) {
-  const mode = useViewMode((s) => s.mode);
+  const { mode, unit } = useLabTradesMode();
   return (
     <span className="tabular-nums">
-      {unitFor(mode).full(inMode(day.stats.net, mode))} · {plural(day.stats.trades, "trade")}
+      {unit.full(inMode(day.stats.net, mode))} · {plural(day.stats.trades, "trade")}
     </span>
   );
 }
@@ -208,8 +223,7 @@ export function MiniCalendar({ days }: { days: readonly TradingDay[] }) {
  * column above the calendar, so the TradeZella card list keeps its layout.
  */
 export function MonthHero({ stats }: { stats: PeriodStats }) {
-  const mode = useViewMode((s) => s.mode);
-  const unit = unitFor(mode);
+  const { mode, unit } = useLabTradesMode();
   return (
     <section aria-labelledby="month-net" className="card-surface flex flex-col gap-1 p-5">
       <h2 id="month-net" className="type-label text-muted-foreground">

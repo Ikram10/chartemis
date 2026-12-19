@@ -212,7 +212,7 @@ function DecisionStrip() {
 export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const { mode, currency } = useShownAmountMode();
   const { figures: f, startBalance } = useReports();
-  const oneCurrency = startBalance !== null && currency !== "mixed";
+  const oneCurrency = startBalance !== null && currency !== "mixed" && currency !== null;
   const symbol = currency && currency !== "mixed" ? CURRENCY_SYMBOL[currency] : "$";
   // Privacy hides % of balance as well as money (Q49).
   const hidePct = mode === "privacy";

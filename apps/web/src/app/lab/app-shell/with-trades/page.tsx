@@ -12,7 +12,7 @@ import { mixedStepsReason, PIP_STEPS, type PageSteps } from "@/lib/steps";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_KPIS, LAB_TRADED_ACCOUNT } from "@/lab/app-shell-trades";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 import { LAB_LIST_ROWS } from "@/lab/app-shell-trades-list";
 import { Suspense, type ReactNode } from "react";
 import { FilterScope, Greyed, NoMatches } from "@/components/filters/filter-scope";
@@ -126,13 +126,13 @@ async function LabSteps({ searchParams, children, notice = false }: { searchPara
 }
 
 export default function LabAppShellWithTrades({ searchParams }: PageProps<"/lab/app-shell/with-trades">) {
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
   const state = SETUP_STATES.setUp;
   const a = LAB_TRADED_ACCOUNT;
   return (
     <AppDashboard
       now={LAB_NOW}
-      account={<AccountSelector accounts={options} value="all" />}
+      account={<AccountSelector accounts={options} value="all" placement="header" />}
       viewMode={
         <Suspense fallback={<ViewModeSwitch currency="USD" />}>
           <LabUnitSwitch searchParams={searchParams} />

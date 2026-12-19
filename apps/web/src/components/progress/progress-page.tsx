@@ -1,9 +1,11 @@
 import { ChartLine } from "lucide-react";
+import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { PrivacyToggle } from "@/components/view-mode-switch";
 import { labProgressView, PROGRESS_RULES } from "@/lab/progress-data";
+import { FTMO_ACCOUNT, LAB_SELECTOR_ACCOUNTS } from "@/lab/settings-data";
 import { FILTER_CATEGORIES } from "@/lab/system-data";
 import { ProgressRulesEditor } from "./progress-rules-editor";
 import { ProgressTracker } from "./progress-tracker";
@@ -11,7 +13,11 @@ import { ProgressTracker } from "./progress-tracker";
 /** Progress Tracker lab screens (design-direction §2.10). */
 export function ProgressPage({ edit = false }: { edit?: boolean }) {
   return (
-    <AppShell active="progress" now={LAB_NOW}>
+    <AppShell
+      active="progress"
+      now={LAB_NOW}
+      headerAccount={<AccountSelector accounts={LAB_SELECTOR_ACCOUNTS} value={[FTMO_ACCOUNT.id]} placement="header" />}
+    >
       <div className="flex flex-col gap-6">
         <PageHeader title="Progress Tracker" icon={<ChartLine />} context={progressContext()} filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account="FTMO 100k · Challenge" viewMode={<PrivacyToggle />} />
         {edit ? <ProgressRulesEditor rules={PROGRESS_RULES} backHref="/lab/progress" /> : <ProgressTracker view={labProgressView()} />}

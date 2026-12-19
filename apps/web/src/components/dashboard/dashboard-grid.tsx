@@ -128,7 +128,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
   const { step } = usePageSteps();
   const currency = usePageCurrency();
-  const noCurrency = startBalance === null || currency === "mixed";
+  const noCurrency = startBalance === null || currency === "mixed" || currency === null;
   const shown: ViewMode = ((mode === "currency" || mode === "percent") && noCurrency) || (mode === "pips" && step === null) ? "r" : mode;
   const unit = useMemo(() => unitIn(shown, step, { currency }), [shown, step, currency]);
   const balanceUnit = useMemo(() => (mode === "privacy" ? MONEY_HIDDEN : unitFor(mode === "percent" ? "percent" : "currency", { signed: false, currency })), [mode, currency]);
@@ -145,12 +145,13 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     return { day: d.label, r: d.r ?? 0, trades: d.trades, value: v ?? 0, ...(v === null ? { missing: "No trades with R" } : {}), ...(d.result ? { result: d.result } : {}) };
   });
 
-  const balance = f.balance
-    ? {
-        start: mode === "percent" ? 100 : f.balance.start,
-        points: f.balance.points.map((p) => ({ day: p.label, balance: mode === "percent" ? (p.balance / f.balance!.start) * 100 : p.balance })),
-      }
-    : null;
+  const balance =
+    f.balance && !noCurrency
+      ? {
+          start: mode === "percent" ? 100 : f.balance.start,
+          points: f.balance.points.map((p) => ({ day: p.label, balance: mode === "percent" ? (p.balance / f.balance!.start) * 100 : p.balance })),
+        }
+      : null;
 
 
   const calendarDays: Record<number, CalendarDay> = {};

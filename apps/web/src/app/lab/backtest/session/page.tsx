@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BacktestNav, RunningStrip, SampleBadge, SessionPanes, SessionTrades } from "@/components/backtest/backtest-lab";
+import { BacktestScopePill } from "@/components/backtest/backtest-scope-pill";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { SampleRow } from "./sample-row";
 import { AppShell } from "@/components/shell/app-shell";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "SLQ London · Mar 2026 · Backtestin
 export default function LabBacktestSessionPage() {
   const s = WORKBENCH_SESSION;
   return (
-    <AppShell active="backtest" now={LAB_NOW} collapsed>
+    <AppShell active="backtest" now={LAB_NOW} collapsed headerScope={<BacktestScopePill label={`Backtest · ${s.name}`} />}>
       <div className="flex max-w-[100rem] flex-col gap-6">
         <PageHeader
           title={s.name}

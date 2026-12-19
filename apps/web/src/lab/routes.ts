@@ -1442,4 +1442,29 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Premium app shell drawer mode with static 56px header below 960px.",
     width: 820,
   },
+  {
+    path: "/lab/app-shell/with-trades?design=premium" as Route,
+    title: "V3B · App-shell Dashboard header & simplified toolbar",
+    description: "Relocated 32px account selector in TopBar with simplified live-style filter toolbar.",
+  },
+  {
+    path: "/lab/app-shell/selector?design=premium" as Route,
+    title: "V3B · Open account dropdown (mixed currency)",
+    description: "Enriched header account dropdown with stage/size metadata, mixed currency and Cancel/Apply.",
+  },
+  {
+    path: "/lab/app-shell/all-archived?design=premium" as Route,
+    title: "V3B · Header account selector (all archived)",
+    description: "Header account selector when all fixture accounts are archived.",
+  },
+  {
+    path: "/lab/app-shell/loading?design=premium" as Route,
+    title: "V3B · Header account loading skeleton",
+    description: "Header SelectorSkeleton placeholder while account data loads.",
+  },
+  {
+    path: "/lab/app-shell/backtest?design=premium" as Route,
+    title: "V3B · Backtesting scope pill",
+    description: "Backtesting header shows non-interactive scope pill with zero live account controls.",
+  },
 ];

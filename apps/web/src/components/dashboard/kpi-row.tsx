@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { usePageCurrency } from "@/components/currency-context";
 import { ProfitBeam, TwoBar, WinSplit } from "@/components/charts/kpi-visuals";
 import { resultOf } from "@/components/result-badge";
 import { StatWidget } from "@/components/stat-widget";
@@ -23,18 +24,21 @@ const NET_LABEL: Record<ViewMode, string> = {
  * Chartemis grades in R (design-direction §4).
  */
 export function KpiRow() {
-  const mode = useViewMode((s) => s.mode);
-  const unit = useMemo(() => unitFor(mode), [mode]);
+  const currency = usePageCurrency();
+  const moneyOff = currency === "mixed" || currency === null;
+  const raw = useViewMode((s) => s.mode);
+  const mode: ViewMode = (raw === "currency" || raw === "percent") && moneyOff ? "r" : raw;
+  const unit = useMemo(() => unitFor(mode, { currency }), [mode, currency]);
   // Ratios stay in R in every mode, so their ring and bar are sized in R too.
   const ratioUnit = useMemo(() => unitFor("r"), []);
-  const usdUnit = useMemo(() => unitFor("currency"), []);
+  const usdUnit = useMemo(() => unitFor("currency", { currency }), [currency]);
   const pctUnit = useMemo(() => unitFor("percent"), []);
   const grossR = grossIn("r");
   const avgR = averagesIn("r");
   const avg = averagesIn(mode);
   const expectancyR = netIn("r") / FIXTURE_SUMMARY.trades;
   const netSecondary =
-    mode === "privacy"
+    mode === "privacy" || moneyOff
       ? undefined
       : mode === "r"
         ? `${usdUnit.full(netIn("currency"))} · ${pctUnit.full(netIn("percent"))}`

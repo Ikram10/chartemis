@@ -156,7 +156,7 @@ export function AppDashboard({
   context?: ReactNode;
 }) {
   return (
-    <AppShell active="dashboard" variant="app" now={now}>
+    <AppShell active="dashboard" variant="app" now={now} headerAccount={account}>
       <div className="flex flex-col gap-6">
         <PageHeader title="Dashboard" icon={<LayoutDashboard />} context={context} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
         {gettingStarted}

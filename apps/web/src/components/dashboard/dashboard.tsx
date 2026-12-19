@@ -4,6 +4,7 @@
 import { Check, Circle } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { usePageCurrency } from "@/components/currency-context";
 import { buttonVariants } from "@/components/ui/button";
 import { LAB_DASHBOARD, LAB_JOURNALED } from "@/lab/dashboard-figures";
 import { calendarMonth } from "@/lib/dashboard/figures";
@@ -60,6 +61,7 @@ export function RitualBanner() {
 }
 
 export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "rules-vs-results" | "health" } = {}) {
+  const currency = usePageCurrency();
   return (
     <>
       <section aria-labelledby="kpis">
@@ -74,6 +76,11 @@ export function DashboardWidgets({ scoresTab }: { scoresTab?: "discipline" | "ru
         scoresTab={scoresTab}
         startBalance={STARTING_BALANCE}
         openPositions
+        balanceNote={
+          currency === null
+            ? "Sample figures are in USD, so there's no balance to draw for this currency. Pick the USD account to see money figures."
+            : undefined
+        }
         calendar={{ month: calendarMonth(LAB_DASHBOARD.daily, 2026, 11, LAB_JOURNALED), today: FIXTURE_TODAY }}
         progress={<LabProgress />}
         progressAside={<ProgressAside href="/lab/progress" />}

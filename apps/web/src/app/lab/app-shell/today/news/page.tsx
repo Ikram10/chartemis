@@ -6,19 +6,19 @@ import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { LAB_NEWS_LINES, LAB_NEWS_NOW } from "@/lab/calendar-data";
-import { FTMO_ACCOUNT } from "@/lab/settings-data";
+import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
 
 /**
  * 4D-ii: the Dashboard's Today card on Wed 9 Dec 2026 (sample schedules fetched 28 Nov), with
  * "News today": the BoC decision as a warning, the FOMC statement and press conference blocking a session.
  */
 export default function LabAppShellTodayNews() {
-  const options = [FTMO_ACCOUNT].map(({ id, name, currency, status }) => ({ id, name, currency, status }));
+  const options = [FTMO_ACCOUNT].map(toSelectorAccount);
   const state = SETUP_STATES.setUp;
   return (
     <AppDashboard
       now={LAB_NEWS_NOW}
-      account={<AccountSelector accounts={options} value="all" />}
+      account={<AccountSelector accounts={options} value="all" placement="header" />}
       viewMode={<ViewModeSwitch currency="USD" />}
       today={<TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NEWS_NOW} links={LAB_TODAY_LINKS} tradesToday={0} news={{ lines: LAB_NEWS_LINES, href: "/lab/app-shell/day" }} />}
       cards={

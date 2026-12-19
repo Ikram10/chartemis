@@ -6,6 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HeatMap, type HeatMapCell } from "@/components/heat-map";
+import { AccountSelector } from "@/components/accounts/account-selector";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import type { NavId } from "@/components/shell/sidebar";
@@ -53,9 +54,19 @@ function ImportActions({ secondary = true }: { secondary?: boolean }) {
   );
 }
 
+const EMPTY_ELIGIBLE = new Set<NavId>(["dashboard", "trades", "reports", "progress"]);
+
 function Shell({ active, title, collapsed, children }: { active: NavId | null; title: string; collapsed?: boolean; children: ReactNode }) {
+  const headerAccount =
+    title && active && EMPTY_ELIGIBLE.has(active) ? (
+      <AccountSelector
+        accounts={[{ id: "new-account", name: NEW_ACCOUNT.name, currency: "USD", status: "active" }]}
+        value="all"
+        placement="header"
+      />
+    ) : undefined;
   return (
-    <AppShell active={active} now={EMPTY_NOW} collapsed={collapsed}>
+    <AppShell active={active} now={EMPTY_NOW} collapsed={collapsed} headerAccount={headerAccount}>
       <div className="flex flex-col gap-6">
         {title ? <PageHeader title={title} filterCategories={FILTER_CATEGORIES} dateRange="Nov 2026" account={NEW_ACCOUNT.name} /> : null}
         {children}
