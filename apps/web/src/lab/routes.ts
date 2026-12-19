@@ -1448,9 +1448,27 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Lab-only V4A Dashboard summary: compact Today strip, 144px desktop KPI row with retained ProfitBeam, and V3 header/Option B controls.",
   },
   {
+    path: "/lab/app-shell/with-trades?design=premium&w=5120" as Route,
+    title: "V4B · Dashboard analytical grid at 5120px (2880px cap)",
+    description: "V4B 5K ultrawide check: four-track analytical grid centred at 2880px max width with 32px outer gutters.",
+    width: 5120,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=3840" as Route,
+    title: "V4B · Dashboard analytical grid at 3840px (2880px cap)",
+    description: "V4B 4K ultrawide check: four-track analytical grid centred at 2880px max width with 32px outer gutters.",
+    width: 3840,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=3440" as Route,
+    title: "V4B · Dashboard analytical grid at 3440px (2880px cap)",
+    description: "V4B 21:9 ultrawide check: four-track analytical grid centred at 2880px max width with 32px outer gutters.",
+    width: 3440,
+  },
+  {
     path: "/lab/app-shell/with-trades?design=premium&w=2560" as Route,
-    title: "V4B · Dashboard analytical grid at 2560px (2000px cap)",
-    description: "V4B ultrawide desktop check: four-track analytical grid centred at 2000px max width.",
+    title: "V4B · Dashboard analytical grid at 2560px (32px gutters)",
+    description: "V4B 2560px desktop check: four-track fluid analytical grid (2248px usable content) with 32px outer gutters.",
     width: 2560,
   },
   {

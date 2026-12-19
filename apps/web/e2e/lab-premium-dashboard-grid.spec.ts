@@ -166,24 +166,38 @@ async function cardBox(page: Page, headingId: string) {
   });
 }
 
-/** Resize the viewport so `<main>` inner content width hits an exact target width in px. */
-async function resizeToMainContentWidth(page: Page, targetMainInnerWidth: number, height = 900) {
-  await page.setViewportSize({ width: targetMainInnerWidth + 320, height });
+/** Resize the viewport so the usable Dashboard content area (after shell + ultrawide gutters) hits an exact target width in px. */
+async function resizeToMainContentWidth(page: Page, targetContentWidth: number, height = 900) {
+  await page.setViewportSize({ width: targetContentWidth + 320, height });
   await page.waitForTimeout(80);
-  for (let i = 0; i < 5; i++) {
-    const actual = await page.locator("main").first().evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return Math.round(el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  for (let i = 0; i < 6; i++) {
+    const actual = await page.locator("main").first().evaluate((mainEl) => {
+      const mcs = getComputedStyle(mainEl);
+      const gutterEl = mainEl.querySelector('[data-dashboard-gutter="v4b"]');
+      const gcs = gutterEl ? getComputedStyle(gutterEl) : null;
+      return Math.round(
+        mainEl.getBoundingClientRect().width -
+          parseFloat(mcs.paddingLeft) -
+          parseFloat(mcs.paddingRight) -
+          (gcs ? parseFloat(gcs.paddingLeft) + parseFloat(gcs.paddingRight) : 0),
+      );
     });
-    const diff = targetMainInnerWidth - actual;
+    const diff = targetContentWidth - actual;
     if (diff === 0) return actual;
     const current = page.viewportSize()!.width;
     await page.setViewportSize({ width: Math.max(320, current + diff), height });
     await page.waitForTimeout(70);
   }
-  return page.locator("main").first().evaluate((el) => {
-    const cs = getComputedStyle(el);
-    return Math.round(el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+  return page.locator("main").first().evaluate((mainEl) => {
+    const mcs = getComputedStyle(mainEl);
+    const gutterEl = mainEl.querySelector('[data-dashboard-gutter="v4b"]');
+    const gcs = gutterEl ? getComputedStyle(gutterEl) : null;
+    return Math.round(
+      mainEl.getBoundingClientRect().width -
+        parseFloat(mcs.paddingLeft) -
+        parseFloat(mcs.paddingRight) -
+        (gcs ? parseFloat(gcs.paddingLeft) + parseFloat(gcs.paddingRight) : 0),
+    );
   });
 }
 
@@ -254,7 +268,7 @@ for (const theme of ["midnight", "marble"] as const) {
   });
 }
 
-test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999/2000/2001) & sidebar collapse without reload", async ({ page }) => {
+test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fluid, 2559/2560 gutters, 2879–2881 cap) & sidebar collapse without reload", async ({ page }) => {
   await setTheme(page, "midnight");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/lab/app-shell/with-trades?design=premium");
@@ -381,7 +395,7 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999/2000/2001
   expect(intrinsicCalHeight, `Calendar (${intrinsicCalHeight}px) must not inflate Row 1 (${wCum.height}px)`).toBeLessThanOrEqual(wCum.height);
   expect(wCum.height, `Row 1 height ${wCum.height}px should not be excessively tall`).toBeLessThanOrEqual(560);
 
-  // Exact 1999 / 2000 / 2001px usable-width cap check.
+  // Exact 1999 / 2000 / 2001px usable-width checks: content expands fluidly beyond 2000px (old cap removed).
   await resizeToMainContentWidth(page, 1999);
   expect((await gridMetrics(page)).width).toBe(1999);
 
@@ -389,10 +403,81 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999/2000/2001
   expect((await gridMetrics(page)).width).toBe(2000);
 
   await resizeToMainContentWidth(page, 2001);
-  expect((await gridMetrics(page)).width).toBe(2000);
-  // Also verify header, KPI summary and grid share the exact same 2000px cap.
-  const shellWidth = await page.locator('[data-dashboard-shell="v4b"]').evaluate((el) => Math.round(el.getBoundingClientRect().width));
-  expect(shellWidth).toBe(2000);
+  expect((await gridMetrics(page)).width).toBe(2001);
+
+  // Exact 2559px vs 2560px viewport outer gutter transition: 24px standard -> 32px ultrawide (no double padding).
+  await page.setViewportSize({ width: 2559, height: 1440 });
+  await page.waitForTimeout(80);
+  const gutter2559 = await page.evaluate(() => {
+    const main = document.querySelector("main")!.getBoundingClientRect();
+    const shell = document.querySelector('[data-dashboard-shell="v4b"]')!.getBoundingClientRect();
+    return {
+      left: Math.round(shell.left - main.left),
+      right: Math.round(main.right - shell.right),
+      width: Math.round(shell.width),
+    };
+  });
+  expect(gutter2559.left).toBe(24);
+  expect(gutter2559.right).toBe(24);
+
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.waitForTimeout(80);
+  const gutter2560 = await page.evaluate(() => {
+    const main = document.querySelector("main")!.getBoundingClientRect();
+    const shell = document.querySelector('[data-dashboard-shell="v4b"]')!.getBoundingClientRect();
+    return {
+      left: Math.round(shell.left - main.left),
+      right: Math.round(main.right - shell.right),
+      width: Math.round(shell.width),
+    };
+  });
+  expect(gutter2560.left).toBe(32);
+  expect(gutter2560.right).toBe(32);
+  expect(gutter2560.width).toBe(2248);
+
+  // Exact 2879 / 2880 / 2881px usable content width cap check.
+  await resizeToMainContentWidth(page, 2879, 1440);
+  expect((await gridMetrics(page)).width).toBe(2879);
+
+  await resizeToMainContentWidth(page, 2880, 1440);
+  expect((await gridMetrics(page)).width).toBe(2880);
+
+  await resizeToMainContentWidth(page, 2881, 1440);
+  expect((await gridMetrics(page)).width).toBe(2880);
+
+  // At 3600px ultrawide viewport: capped at 2880px, horizontally centred inside <main>, and all Dashboard bands share aligned outer edges.
+  await page.setViewportSize({ width: 3600, height: 1500 });
+  await page.waitForTimeout(100);
+  const ultrawide = await page.evaluate(() => {
+    const main = document.querySelector("main")!.getBoundingClientRect();
+    const shell = document.querySelector('[data-dashboard-shell="v4b"]')!.getBoundingClientRect();
+    const today = document.querySelector('[data-today-strip="v4a"]')!.getBoundingClientRect();
+    const kpi = document.querySelector('[data-kpi-grid="v4a"]')!.getBoundingClientRect();
+    const grid = document.querySelector('[data-grid-layout="v4b"]')!.getBoundingClientRect();
+    const headerRow = document.querySelector('[data-dashboard-shell="v4b"] > :first-child > :first-child')!.getBoundingClientRect();
+    return {
+      shellWidth: Math.round(shell.width),
+      leftMargin: Math.round(shell.left - main.left),
+      rightMargin: Math.round(main.right - shell.right),
+      alignedLeft:
+        Math.abs(headerRow.left - shell.left) <= 1 &&
+        Math.abs(today.left - shell.left) <= 1 &&
+        Math.abs(kpi.left - shell.left) <= 1 &&
+        Math.abs(grid.left - shell.left) <= 1,
+      alignedRight:
+        Math.abs(headerRow.right - shell.right) <= 1 &&
+        Math.abs(today.right - shell.right) <= 1 &&
+        Math.abs(kpi.right - shell.right) <= 1 &&
+        Math.abs(grid.right - shell.right) <= 1,
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+  expect(ultrawide.shellWidth).toBe(2880);
+  expect(Math.abs(ultrawide.leftMargin - ultrawide.rightMargin)).toBeLessThanOrEqual(1);
+  expect(ultrawide.alignedLeft).toBe(true);
+  expect(ultrawide.alignedRight).toBe(true);
+  expect(ultrawide.overflow).toBe(false);
+  expect((await gridMetrics(page)).colCount).toBe(4);
 });
 
 test("Scores tabs, Calendar navigation/inspection, Recent trade links, Privacy & keyboard navigation", async ({ page }) => {
@@ -493,7 +578,7 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   // 3. Negative fixture: renders negative curve and drawdown cleanly.
   await page.goto("/lab/app-shell/with-trades/grid-states?design=premium&case=negative");
   await settled(page);
-  await expect(page.locator('[data-grid-state-case="negative"] section[aria-labelledby="drawdown"]')).toContainText("In drawdown");
+  await expect(page.locator('[data-grid-state-case="negative"] [data-grid-layout="v4b"] section[aria-labelledby="drawdown"]')).toContainText("In drawdown");
 
   // 4. Optional Progress absent: redistributes space cleanly with ZERO empty cells at 1080px, 1600px, and 760px.
   await page.goto("/lab/app-shell/with-trades/grid-states?design=premium&case=no-progress");
