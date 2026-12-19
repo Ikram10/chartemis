@@ -364,22 +364,31 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   expect(wRecent.top).toBe(wDd.top);
   expect(wBal.width).toBe(m.width);
 
-  // Calendar at 1600px usable width (~385px card): zero overflow and preserves exact fixture values.
+  // Calendar at 1600px usable width (~385px card, ~343px container): restored pre-V4B compact design, zero overflow, exact fixture values.
   const calCard = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
   expect(await calCard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await expect(calCard.locator('[data-calendar-table="v4b"] svg[aria-label="Journaled"]').first()).toBeVisible();
+  await expect(calCard.locator('[data-calendar-table="v4b"][data-calendar-compact="true"]')).toBeVisible();
 
-  // Verify specific visible fixture signed results, trade counts, and weekly totals at 1600px compact desktop.
-  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="2"]')).toContainText("+0.9R");
-  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="2"]')).toContainText("1t");
+  // Verify specific visible fixture signed results (1-decimal compact daily R), full-precision weekly totals, and accessible trade counts & journaled state.
+  const day2 = calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="2"]');
+  await expect(day2).toContainText("+0.9R");
+  await expect(day2).toContainText("1 trade");
+  await expect(day2).toHaveAttribute("title", /1 trade/);
   await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="3"]')).toContainText("−1.1R");
   await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="12"]')).toContainText("+4.2R");
   await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="19"]')).toContainText("+2.0R");
-  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("+3.8R");
-  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("4t");
-  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("+3.0R");
-  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("+3.8R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [title*="Journaled"]').first()).toBeVisible();
+  await expect(calCard.locator('[data-calendar-table="v4b"]')).toContainText("Journaled");
+  const week2 = calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]');
+  await expect(week2).toContainText("+3.76R");
+  await expect(week2).toContainText("4 trades");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("+3.03R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("+3.78R");
   await assertCalendarCellsClean(calCard, "1600px primary Calendar");
+
+  // Compact row height preserved (~48px h-12, not expanded 66px rows).
+  const day2Height1600 = await day2.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  expect(day2Height1600, `1600px compact day cell height ${day2Height1600}px`).toBeLessThanOrEqual(52);
 
   // Measure intrinsic Calendar content height (independent of CSS Grid row stretch) and verify Row 1 stays balanced.
   const intrinsicCalHeight = await calCard.evaluate((card) => {
@@ -391,7 +400,7 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
     const cs = getComputedStyle(card);
     return Math.round(header.height + (last.bottom - first.top) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 16);
   });
-  expect(intrinsicCalHeight, `intrinsic Calendar height ${intrinsicCalHeight}px`).toBeLessThanOrEqual(500);
+  expect(intrinsicCalHeight, `intrinsic Calendar height ${intrinsicCalHeight}px`).toBeLessThanOrEqual(460);
   expect(intrinsicCalHeight, `Calendar (${intrinsicCalHeight}px) must not inflate Row 1 (${wCum.height}px)`).toBeLessThanOrEqual(wCum.height);
   expect(wCum.height, `Row 1 height ${wCum.height}px should not be excessively tall`).toBeLessThanOrEqual(560);
 
@@ -478,6 +487,28 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   expect(ultrawide.alignedRight).toBe(true);
   expect(ultrawide.overflow).toBe(false);
   expect((await gridMetrics(page)).colCount).toBe(4);
+
+  // Above 480px Calendar container width (3600px ultrawide ~663px container): restored pre-V4B compact design must NOT expand to 66px rows or visible "Week N" / "1 trade" labels.
+  const ultrawideCalCheck = await calCard.evaluate((card) => {
+    const wrap = card.querySelector('[data-calendar-responsive="v4b"]')!;
+    const dayCell = card.querySelector('[data-calendar-table="v4b"] [data-calendar-day="2"]')!;
+    const visibleText = [...card.querySelectorAll('[data-calendar-table="v4b"] tbody span')].filter((s) => {
+      if (s.classList.contains("sr-only")) return false;
+      const cs = getComputedStyle(s);
+      return cs.display !== "none" && cs.visibility !== "hidden" && s.getBoundingClientRect().width > 0;
+    }).map((s) => (s.textContent ?? "").trim());
+    return {
+      containerWidth: Math.round(wrap.getBoundingClientRect().width),
+      dayHeight: Math.round(dayCell.getBoundingClientRect().height),
+      hasVisibleWeekLabel: visibleText.some((t) => /^Week\s+\d+$/.test(t)),
+      hasVisibleTradeCount: visibleText.some((t) => /\btrades?\b/i.test(t)),
+    };
+  });
+  expect(ultrawideCalCheck.containerWidth).toBeGreaterThan(480);
+  expect(ultrawideCalCheck.dayHeight, `ultrawide Calendar day height ${ultrawideCalCheck.dayHeight}px must stay compact`).toBeLessThanOrEqual(52);
+  expect(ultrawideCalCheck.hasVisibleWeekLabel).toBe(false);
+  expect(ultrawideCalCheck.hasVisibleTradeCount).toBe(false);
+  await assertCalendarCellsClean(calCard, "3600px ultrawide compact Calendar");
 });
 
 test("Scores tabs, Calendar navigation/inspection, Recent trade links, Privacy & keyboard navigation", async ({ page }) => {
@@ -548,22 +579,34 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   const wideRecent = page.locator('[data-grid-state-case="wide-160r"] [data-grid-layout="v4b"] section[aria-labelledby="recent"]');
   await expect(wideRecent).toContainText("Discretionary");
   expect(await wideRecent.locator("table").evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
-  // Verify compact Calendar with longer 160R values (+87.0R, +44.8R, −8.5R, No R, weekly totals & trade counts) has zero cell overflow/overlap at 1600px usable width.
+  // Verify compact Calendar with longer 160R values (+87.0R, +44.8R, −8.5R, No R, full weekly totals & accessible trade counts) has zero cell overflow/overlap at 1600px usable width.
   await resizeToMainContentWidth(page, 1600);
   const wideCal = page.locator('[data-grid-state-case="wide-160r"] [data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="16"]')).toContainText("+87.0R");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="16"]')).toContainText("2t");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="11"]')).toContainText("+44.8R");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="11"]')).toContainText("3t");
+  const wideDay16 = wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="16"]');
+  await expect(wideDay16).toContainText("+87.0R");
+  await expect(wideDay16).toContainText("2 trades");
+  await expect(wideDay16).toHaveAttribute("title", /2 trades/);
+  const wideDay11 = wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="11"]');
+  await expect(wideDay11).toContainText("+44.8R");
+  await expect(wideDay11).toContainText("3 trades");
   await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="13"]')).toContainText("−8.5R");
   await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="9"]')).toContainText("No R");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("+36.7R");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("6t");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("+36.3R");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("5t");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("+87.0R");
-  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("2t");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("+36.70R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("6 trades");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("+36.30R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("5 trades");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("+87.00R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("2 trades");
   await assertCalendarCellsClean(wideCal, "1600px wide-160r Calendar");
+
+  // Also check longer currency ($) values on the restored compact Calendar at 1600px usable width.
+  const viewMode = page.getByRole("radiogroup", { name: "View mode" });
+  await viewMode.getByRole("radio", { name: "Account currency" }).click();
+  await page.waitForTimeout(100);
+  await expect(wideCal.locator('[data-calendar-table="v4b"]')).toContainText("$");
+  await assertCalendarCellsClean(wideCal, "1600px wide-160r Calendar ($ currency)");
+  await viewMode.getByRole("radio").first().click();
+  await page.waitForTimeout(80);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

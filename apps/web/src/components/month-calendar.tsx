@@ -45,7 +45,6 @@ export interface MonthCalendarProps {
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-const WEEKDAYS_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
 const WEEKDAYS_NARROW = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
 /**
@@ -105,56 +104,52 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
 
   if (responsive) {
     return (
-      <div data-calendar-responsive="v4b" className={cn("@container flex min-w-0 flex-col gap-2.5", className)}>
+      <div data-calendar-responsive="v4b" className={cn("@container flex min-w-0 flex-col gap-3", className)}>
         {nav ? (
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex items-center gap-1">
-              <Link
-                href={nav.prev}
-                scroll={false}
-                aria-label="Previous month"
-                className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
-              >
-                <ChevronLeft aria-hidden strokeWidth={1.5} />
-              </Link>
-              <p className="type-card-title min-w-28 text-center text-sm @[420px]:min-w-36 @[420px]:text-base" aria-live="polite">
-                {title}
-              </p>
-              <Link
-                href={nav.next}
-                scroll={false}
-                aria-label="Next month"
-                className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
-              >
-                <ChevronRight aria-hidden strokeWidth={1.5} />
-              </Link>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={nav.prev}
+              scroll={false}
+              aria-label="Previous month"
+              className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+            >
+              <ChevronLeft aria-hidden strokeWidth={1.5} />
+            </Link>
+            <p className="type-card-title min-w-36 text-center" aria-live="polite">
+              {title}
+            </p>
+            <Link
+              href={nav.next}
+              scroll={false}
+              aria-label="Next month"
+              className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+            >
+              <ChevronRight aria-hidden strokeWidth={1.5} />
+            </Link>
             {isCurrentMonth ? (
-              <span aria-current="true" className="type-label text-muted-foreground">
+              <span aria-current="true" className="type-label ml-2 text-muted-foreground">
                 This month
               </span>
             ) : (
               <Link
                 href={nav.current}
                 scroll={false}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:min-h-11 pointer-coarse:min-h-11")}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-2 max-sm:min-h-11 pointer-coarse:min-h-11")}
               >
                 This month
               </Link>
             )}
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon-sm" aria-label="Previous month" disabled>
-                <ChevronLeft aria-hidden strokeWidth={1.5} />
-              </Button>
-              <p className="type-card-title min-w-28 text-center text-sm @[420px]:min-w-36 @[420px]:text-base">{title}</p>
-              <Button variant="ghost" size="icon-sm" aria-label="Next month" disabled>
-                <ChevronRight aria-hidden strokeWidth={1.5} />
-              </Button>
-            </div>
-            <Button variant="outline" size="sm" disabled>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="icon-sm" aria-label="Previous month" disabled>
+              <ChevronLeft aria-hidden strokeWidth={1.5} />
+            </Button>
+            <p className="type-card-title min-w-36 text-center">{title}</p>
+            <Button variant="ghost" size="icon-sm" aria-label="Next month" disabled>
+              <ChevronRight aria-hidden strokeWidth={1.5} />
+            </Button>
+            <Button variant="outline" size="sm" className="ml-2" disabled>
               This month
             </Button>
           </div>
@@ -270,41 +265,30 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           })}
         </div>
 
-        {/* Standard & compact desktop 8-column table (Mon–Sun + Week): >= 340px on fine desktop, >= 380px on mobile/coarse pointers. */}
+        {/* Restored pre-V4B compact 8-column desktop table (ced79b18): consistent compact density across all desktop widths. */}
         <table
           data-calendar-table="v4b"
-          className="hidden w-full table-fixed border-separate border-spacing-[1px] @[340px]:sm:pointer-fine:table @[380px]:table @[480px]:border-spacing-1"
+          data-calendar-compact="true"
+          className="hidden w-full table-fixed border-separate border-spacing-[1px] @[340px]:sm:pointer-fine:table @[380px]:table @[400px]:border-spacing-1"
         >
           <caption className="sr-only">
             {title}: {unit.netName} per day and per week
           </caption>
           <colgroup>
             {WEEKDAYS.map((d) => (
-              <col key={d} className="w-[12.2%]" />
+              <col key={d} className="w-[12%]" />
             ))}
-            <col className="w-[14.6%]" />
+            <col className="w-[16%]" />
           </colgroup>
           <thead>
             <tr>
-              {WEEKDAYS.map((d, i) => (
+              {WEEKDAYS.map((d) => (
                 <th key={d} scope="col" className="type-micro pb-1 text-left text-muted-foreground">
-                  <span aria-hidden="true" className="@[480px]:hidden">
-                    {WEEKDAYS_SHORT[i]}
-                  </span>
-                  <span aria-hidden="true" className="hidden @[480px]:inline">
-                    {d}
-                  </span>
-                  <span className="sr-only">{d}</span>
+                  {d}
                 </th>
               ))}
               <th scope="col" className="type-micro pb-1 text-right text-muted-foreground">
-                <span aria-hidden="true" className="@[480px]:hidden">
-                  Wk
-                </span>
-                <span aria-hidden="true" className="hidden @[480px]:inline">
-                  Week
-                </span>
-                <span className="sr-only">Week</span>
+                Week
               </th>
             </tr>
           </thead>
@@ -314,8 +298,11 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
               const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
               const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
               const future = today !== undefined && traded.length === 0 && week.every((d) => d === null || d > today);
-              const rowHeight = future ? "h-8 py-1" : "h-[54px] @[480px]:h-[66px]";
+              const rowHeight = future ? "h-8 py-1" : "h-12";
               const weekTone = WEEK_TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"];
+              const weekFull = unit.full(totalShown);
+              const weekCompact = `${shownSign(totalShown, 1) > 0 ? "+" : ""}${unit.tick(totalShown, 0.1)}`;
+              const weekNeedsCompact = weekFull.length > 8;
               return (
                 <tr key={index}>
                   {week.map((day, column) => {
@@ -333,10 +320,10 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         title={daySummary ?? undefined}
                         aria-current={isToday ? "date" : undefined}
                         className={cn(
-                          "relative rounded-md px-0.5 py-1 align-top @[480px]:px-1.5 @[480px]:py-1.5",
+                          "relative rounded-md px-0.5 py-1 align-top @[400px]:p-1.5",
                           rowHeight,
                           CELL[result ?? "empty"],
-                          picked === day && "outline-2 outline-foreground @[480px]:pointer-fine:outline-none",
+                          picked === day && "outline-2 outline-foreground pointer-fine:outline-none",
                         )}
                         style={tinted ? { backgroundColor: `color-mix(in srgb, ${TINT_COLOUR[result as "win" | "loss"]} ${(calendarTint(r!, maxAbs) * 100).toFixed(1)}%, transparent)` } : undefined}
                       >
@@ -347,98 +334,78 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                             aria-label={daySummary}
                             aria-pressed={picked === day}
                             onClick={() => setPicked((p) => (p === day ? null : day))}
-                            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring @[480px]:pointer-fine:hidden"
+                            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:hidden"
                           />
                         ) : null}
-                        <div className="flex items-center justify-between gap-0.5">
+                        <div className="flex items-start justify-between">
                           <span
                             className={cn(
-                              "inline-flex size-4 items-center justify-center rounded-full text-[11px] leading-none font-medium tabular-nums @[480px]:size-5 @[480px]:text-[12px]",
+                              "type-label inline-flex size-5 items-center justify-center rounded-full",
                               isToday ? "bg-foreground font-semibold text-background" : tinted ? "text-foreground" : "text-muted-foreground",
                             )}
                           >
                             {day}
                             {isToday ? <span className="sr-only"> (today)</span> : null}
                           </span>
-                          {data?.journaled ? (
-                            <NotebookPen
-                              aria-label="Journaled"
-                              strokeWidth={1.5}
-                              className="size-2.5 shrink-0 text-muted-foreground @[480px]:size-3.5"
-                            />
-                          ) : null}
+                          {data?.journaled ? <span className="sr-only">Journaled</span> : null}
                         </div>
-                        {/* Compact desktop (340–479px) and wide calendar (>= 480px): signed result + trade count. */}
                         {r !== undefined && result ? (
-                          <div className="mt-0.5 flex flex-col @[480px]:mt-1">
-                            <span className={cn("text-[9.5px] leading-3.5 font-semibold tracking-tight tabular-nums @[400px]:text-[11px] @[400px]:tracking-normal @[480px]:hidden", TEXT[result])}>
+                          <div className="mt-0.5 flex flex-col">
+                            <span
+                              className={cn(
+                                "text-[9.5px] leading-4 font-semibold tracking-tight tabular-nums @[400px]:text-[11px] @[400px]:tracking-normal",
+                                TEXT[result],
+                              )}
+                            >
                               <span aria-hidden="true">
                                 {shownSign(data?.value ?? r, 1) > 0 ? "+" : ""}
                                 {unit.tick(data?.value ?? r, 0.1)}
                               </span>
                               <span className="sr-only">{unit.full(data?.value ?? r)}</span>
                             </span>
-                            <span className={cn("hidden text-xs leading-4 font-semibold tabular-nums @[480px]:inline", TEXT[result])}>
-                              {unit.full(data?.value ?? r)}
-                            </span>
-                            <span className={cn("text-[10px] leading-3 tabular-nums @[480px]:hidden", tinted ? "text-foreground/80" : "text-muted-foreground")}>
-                              <span aria-hidden="true">{data?.trades ?? 0}t</span>
-                              <span className="sr-only">{plural(data?.trades ?? 0, "trade")}</span>
-                            </span>
-                            <span className={cn("hidden text-[11px] leading-4 tabular-nums @[480px]:inline", tinted ? "text-foreground/80" : "text-muted-foreground")}>
-                              {plural(data?.trades ?? 0, "trade")}
-                            </span>
+                            <span className="sr-only">{plural(data?.trades ?? 0, "trade")}</span>
                           </div>
                         ) : data?.trades ? (
-                          <div className="mt-0.5 flex flex-col @[480px]:mt-1">
-                            <span className="text-[9.5px] leading-3.5 font-semibold tracking-tight tabular-nums text-muted-foreground @[400px]:text-[11px] @[400px]:tracking-normal @[480px]:hidden">
+                          <div className="mt-0.5 flex flex-col">
+                            <span className="text-[9.5px] leading-4 font-semibold tracking-tight tabular-nums text-muted-foreground @[400px]:text-[11px] @[400px]:tracking-normal">
                               {data.value !== undefined ? unit.tick(data.value, 0.1) : "No R"}
                             </span>
-                            <span className="hidden text-xs leading-4 font-semibold tabular-nums text-muted-foreground @[480px]:inline">
-                              {data.value !== undefined ? unit.full(data.value) : "No R"}
-                            </span>
-                            <span className="text-[10px] leading-3 tabular-nums text-muted-foreground @[480px]:hidden">
-                              <span aria-hidden="true">{data.trades}t</span>
-                              <span className="sr-only">{plural(data.trades, "trade")}</span>
-                            </span>
-                            <span className="hidden text-[11px] leading-4 tabular-nums text-muted-foreground @[480px]:inline">
-                              {plural(data.trades, "trade")}
-                            </span>
+                            <span className="sr-only">{plural(data.trades, "trade")}</span>
                           </div>
                         ) : null}
                       </td>
                     );
                   })}
-                  <td data-calendar-week={index + 1} className={cn("px-0.5 py-1 text-right align-top @[480px]:px-1.5 @[480px]:py-1.5", rowHeight)}>
-                    <p className="type-micro hidden text-muted-foreground @[480px]:block">Week {index + 1}</p>
+                  <td
+                    data-calendar-week={index + 1}
+                    title={count > 0 ? `Week ${index + 1}: ${weekFull} (${plural(count, "trade")})` : undefined}
+                    className={cn("px-0.5 py-1 text-right align-top @[400px]:p-1", rowHeight)}
+                  >
+                    <p className="sr-only">Week {index + 1}</p>
                     {future ? null : count > 0 ? (
-                      <>
-                        <p className={cn("text-[9.5px] leading-3.5 font-semibold tracking-tight tabular-nums @[400px]:text-[11px] @[400px]:tracking-normal @[480px]:hidden", weekTone)}>
-                          <span aria-hidden="true">
-                            {shownSign(totalShown, 1) > 0 ? "+" : ""}
-                            {unit.tick(totalShown, 0.1)}
-                          </span>
-                          <span className="sr-only">{unit.full(totalShown)}</span>
-                        </p>
-                        <p className={cn("mt-0.5 hidden text-xs leading-4 font-semibold tabular-nums @[480px]:block", weekTone)}>
-                          {unit.full(totalShown)}
-                        </p>
-                      </>
+                      <p
+                        className={cn(
+                          "whitespace-nowrap text-[10.5px] font-semibold tracking-tight tabular-nums @[400px]:text-[11px] @[400px]:tracking-normal @[520px]:text-xs",
+                          weekTone,
+                        )}
+                      >
+                        {weekNeedsCompact ? (
+                          <>
+                            <span aria-hidden="true" className="@[480px]:hidden">
+                              {weekCompact}
+                            </span>
+                            <span className="hidden @[480px]:inline">{weekFull}</span>
+                            <span className="sr-only @[480px]:hidden">{weekFull}</span>
+                          </>
+                        ) : (
+                          weekFull
+                        )}
+                      </p>
                     ) : null}
                     {today !== undefined && week.every((d) => d === null || d > today) ? null : (
-                      <>
-                        <p className="text-[10px] leading-3 tabular-nums text-muted-foreground @[480px]:hidden">
-                          {count === 0 ? "—" : (
-                            <>
-                              <span aria-hidden="true">{count}t</span>
-                              <span className="sr-only">{plural(count, "trade")}</span>
-                            </>
-                          )}
-                        </p>
-                        <p className="hidden text-[11px] leading-4 tabular-nums text-muted-foreground @[480px]:block">
-                          {count === 0 ? "—" : plural(count, "trade")}
-                        </p>
-                      </>
+                      <p className={cn("type-label text-muted-foreground tabular-nums", count === 0 ? "mt-1" : "sr-only")}>
+                        {count === 0 ? "—" : plural(count, "trade")}
+                      </p>
                     )}
                   </td>
                 </tr>
@@ -446,8 +413,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             })}
           </tbody>
         </table>
-        <p aria-live="polite" className="type-label min-h-5 text-muted-foreground tabular-nums @[480px]:pointer-fine:hidden">
-          {pickedText ?? "Select a day to see its full result."}
+        <p aria-live="polite" className="type-label min-h-5 text-muted-foreground tabular-nums sm:pointer-fine:hidden">
+          {pickedText ?? "Tap a day to see its result."}
         </p>
       </div>
     );
