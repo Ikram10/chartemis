@@ -512,13 +512,16 @@ test("signed-in navigation retains compact labels, responsive rows and header sc
   await expect(trigger).toHaveCount(0);
 });
 
-test("signed-in Dashboard never activates lab-only V4A preview even when data-design=premium is forced", async ({ page }) => {
+test("signed-in Dashboard never activates lab-only V4A/V4B preview even when data-design=premium is forced", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("theme", "midnight"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
   await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
+  await expect(page.locator('[data-dashboard-shell="v4b"]')).toHaveCount(0);
+  await expect(page.locator('[data-grid-layout="v4b"]')).toHaveCount(0);
+  await expect(page.locator('[data-chart-style="v4b"]')).toHaveCount(0);
 
   await page.evaluate(() => {
     document.documentElement.dataset.design = "premium";
@@ -526,4 +529,7 @@ test("signed-in Dashboard never activates lab-only V4A preview even when data-de
   await page.waitForTimeout(100);
   await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
   await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
+  await expect(page.locator('[data-dashboard-shell="v4b"]')).toHaveCount(0);
+  await expect(page.locator('[data-grid-layout="v4b"]')).toHaveCount(0);
+  await expect(page.locator('[data-chart-style="v4b"]')).toHaveCount(0);
 });

@@ -26,6 +26,7 @@ import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
+const premiumTick = { fill: colors.axis, fontSize: 12 };
 const R_UNIT = unitFor("r");
 
 /** Even gridlines in the unit shown: 1R / 2R steps for R, 1-2-5 steps for $, % and pips. */
@@ -100,12 +101,15 @@ export function DailyRBars({
   unit = R_UNIT,
   className,
   allTicks = false,
+  premium = false,
 }: {
   data: readonly DailyPoint[];
   unit?: Unit;
   className?: string;
   /** Label every day (a week's five days) instead of thinning the labels to fit. */
   allTicks?: boolean;
+  /** Opt-in V4B premium Dashboard styling: 12px ticks, generous vertical clearance for extreme labels. */
+  premium?: boolean;
 }) {
   // A day without trades keeps its slot on the axis but draws no bar.
   const points = data.map((p) => ({ ...p, plotted: p.trades === 0 || p.missing ? null : (p.value ?? p.r) }));
@@ -117,31 +121,33 @@ export function DailyRBars({
     axisFor(unit, points.flatMap((p) => (p.plotted === null ? [] : [p.plotted]))),
     worst === null ? null : points[worst]!.plotted,
   );
+  const activeTick = premium ? premiumTick : tick;
   return (
     <div
+      data-chart-style={premium ? "v4b" : undefined}
       className={className ?? "h-[220px]"}
       role="img"
       aria-label={`Daily ${unit.netName} for ${data.filter((p) => p.trades > 0).length} trading days`}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={points} margin={{ ...chartTheme.margin, top: 18 }} barCategoryGap="12%">
+        <BarChart data={points} margin={{ ...chartTheme.margin, top: premium ? 20 : 18, bottom: premium ? 4 : 0 }} barCategoryGap="12%">
           <CartesianGrid vertical={false} stroke={colors.grid} />
           <XAxis
             dataKey="day"
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={tick}
+            tick={activeTick}
             interval={allTicks ? 0 : "preserveEnd"}
-            minTickGap={allTicks ? 0 : 24}
+            minTickGap={allTicks ? 0 : premium ? 28 : 24}
           />
           <YAxis
             interval={0}
-            width={52}
+            width={premium ? 54 : 52}
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={tick}
+            tick={activeTick}
             tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
@@ -267,37 +273,50 @@ function DrawdownTip({ active, payload, unit = R_UNIT }: TipProps<DrawdownPoint>
 }
 
 /** How far the cumulative result sits below its running peak. Terracotta: it only ever shows loss. */
-export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readonly DrawdownPoint[]; unit?: Unit; className?: string }) {
+export function DrawdownChart({
+  data,
+  unit = R_UNIT,
+  className,
+  premium = false,
+}: {
+  data: readonly DrawdownPoint[];
+  unit?: Unit;
+  className?: string;
+  /** Opt-in V4B premium Dashboard styling: clearer curve and zero baseline at narrow card widths. */
+  premium?: boolean;
+}) {
   const gradientId = useId();
   const deepest = Math.min(0, ...data.map((p) => p.drawdown));
   const yAxis = axisFor(unit, [deepest]);
+  const activeTick = premium ? premiumTick : tick;
   return (
-    <div className="flex flex-col gap-3">
+    <div data-chart-style={premium ? "v4b" : undefined} className={premium ? "flex flex-1 flex-col gap-2.5" : "flex flex-col gap-3"}>
       <p className="type-label text-muted-foreground">
         Deepest at a close <span className="font-semibold text-foreground tabular-nums">{deepest < 0 ? unit.full(deepest) : "none"}</span>
       </p>
-      <div className={className ?? "h-[220px]"} role="img" aria-label={`Drawdown from the peak; deepest ${unit.full(deepest)}`}>
+      <div className={className ?? (premium ? "min-h-[200px] flex-1" : "h-[220px]")} role="img" aria-label={`Drawdown from the peak; deepest ${unit.full(deepest)}`}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={[...data]} margin={chartTheme.margin}>
+          <AreaChart data={[...data]} margin={premium ? { top: 8, right: 8, bottom: 2, left: 0 } : chartTheme.margin}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity * 0.45} />
+                <stop offset="0%" stopColor={colors.loss} stopOpacity={premium ? 0.14 : chartTheme.area.topOpacity * 0.45} />
                 <stop offset="100%" stopColor={colors.loss} stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
-            <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
+            <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={activeTick} minTickGap={premium ? 32 : 24} />
             <YAxis
               interval={0}
-              width={52}
+              width={premium ? 48 : 52}
               tickLine={false}
               axisLine={false}
               tickMargin={axis.tickMargin}
-              tick={tick}
+              tick={activeTick}
               tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
               domain={yAxis.domain}
               ticks={yAxis.ticks}
             />
+            {premium ? <ReferenceLine y={0} stroke={colors.axis} strokeOpacity={0.45} strokeWidth={1} /> : null}
             {deepest < 0 ? <ReferenceLine y={deepest} stroke={colors.cursor} strokeDasharray="3 4" /> : null}
             <Tooltip content={<DrawdownTip unit={unit} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
             <Area
@@ -307,8 +326,8 @@ export function DrawdownChart({ data, unit = R_UNIT, className }: { data: readon
               // Quieter than the hunt line (UI upgrade PR 4; smoothed in P2-5): a thinner, softer curve
               // filling down from 0 so drawdown reads as context beside the cumulative curve.
               stroke={colors.loss}
-              strokeOpacity={0.8}
-              strokeWidth={1.5}
+              strokeOpacity={premium ? 0.9 : 0.8}
+              strokeWidth={premium ? 1.75 : 1.5}
               fill={`url(#${gradientId})`}
               dot={false}
               activeDot={{ r: 4, fill: colors.loss, stroke: colors.surface, strokeWidth: 2 }}
@@ -348,27 +367,36 @@ export function BalanceChart({
   start,
   unit,
   className,
+  premium = false,
 }: {
   data: readonly BalancePoint[];
   /** Starting balance in the same unit, drawn as a dashed reference. */
   start: number;
   unit: Unit;
   className?: string;
+  /** Opt-in V4B premium Dashboard styling: 12px ticks and wider YAxis room for long currency labels. */
+  premium?: boolean;
 }) {
   const yAxis = niceAxis([start, ...data.map((p) => p.balance)], { includeZero: false });
+  const activeTick = premium ? premiumTick : tick;
   return (
-    <div className={className ?? "h-[220px]"} role="img" aria-label={`Account balance, ending at ${unit.full(data.at(-1)?.balance ?? start)}`}>
+    <div
+      data-chart-style={premium ? "v4b" : undefined}
+      className={className ?? "h-[220px]"}
+      role="img"
+      aria-label={`Account balance, ending at ${unit.full(data.at(-1)?.balance ?? start)}`}
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={[...data]} margin={chartTheme.margin}>
+        <LineChart data={[...data]} margin={premium ? { top: 8, right: 12, bottom: 2, left: 0 } : chartTheme.margin}>
           <CartesianGrid vertical={false} stroke={colors.grid} />
-          <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={24} />
+          <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={activeTick} minTickGap={premium ? 28 : 24} />
           <YAxis
             interval={0}
-            width={56}
+            width={premium ? 60 : 56}
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={tick}
+            tick={activeTick}
             tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
