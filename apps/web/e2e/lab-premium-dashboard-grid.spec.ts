@@ -463,11 +463,21 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   const wideRecent = page.locator('[data-grid-state-case="wide-160r"] [data-grid-layout="v4b"] section[aria-labelledby="recent"]');
   await expect(wideRecent).toContainText("Discretionary");
   expect(await wideRecent.locator("table").evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
-  // Verify compact Calendar with longer 160R values (+87.0R, +44.8R, No R, 6t) has zero cell overflow/overlap at 1600px usable width.
+  // Verify compact Calendar with longer 160R values (+87.0R, +44.8R, −8.5R, No R, weekly totals & trade counts) has zero cell overflow/overlap at 1600px usable width.
   await resizeToMainContentWidth(page, 1600);
   const wideCal = page.locator('[data-grid-state-case="wide-160r"] [data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
   await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="16"]')).toContainText("+87.0R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="16"]')).toContainText("2t");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="11"]')).toContainText("+44.8R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="11"]')).toContainText("3t");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="13"]')).toContainText("−8.5R");
   await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="9"]')).toContainText("No R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("+36.7R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("6t");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("+36.3R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("5t");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("+87.0R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("2t");
   await assertCalendarCellsClean(wideCal, "1600px wide-160r Calendar");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(120);
@@ -551,12 +561,49 @@ test("375px phone, 820px coarse tablet touch targets, 200% zoom & reduced motion
   const tradeLinkBox = await page.locator('section[aria-labelledby="recent"] tbody a[href]').first().boundingBox();
   expect(tradeLinkBox!.height).toBeGreaterThanOrEqual(44);
 
-  // Interactive Calendar day touch targets (>= 44×44px, non-overlapping) and weekly totals beneath each week on 375px phone.
+  // Interactive Calendar day touch targets (>= 44×44px, non-overlapping) and weekly totals across phone widths (375, 390, 400, 414, 430px) + exact 379/380px container transition + axe.
   const cal = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
-  await assertCalendarDayTouchTargets(cal, "375px phone Calendar");
-  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("Week 2");
-  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("+3.76R");
-  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("4 trades");
+  for (const width of [375, 390, 400, 414, 430] as const) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.waitForTimeout(80);
+    await expect(cal.locator('[data-calendar-narrow="v4b"]')).toBeVisible();
+    await expect(cal.locator('[data-calendar-table="v4b"]')).toBeHidden();
+    await assertCalendarDayTouchTargets(cal, `${width}px phone Calendar`);
+    await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("Week 2");
+    await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("+3.76R");
+    await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("4 trades");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    if (width === 375 || width === 400) {
+      const mobileAxe = await new AxeBuilder({ page }).include('[data-grid-layout="v4b"]').analyze();
+      expect(mobileAxe.violations, `${width}px mobile axe violations`).toEqual([]);
+    }
+  }
+
+  // Exact Calendar container transition boundary on coarse pointer: 379px (narrow 7-col) vs 380px (8-col table, both >= 44×44px).
+  const resizeCalendarContainer = async (targetWidth: number) => {
+    await page.setViewportSize({ width: targetWidth + 54, height: 812 });
+    await page.waitForTimeout(60);
+    for (let i = 0; i < 4; i++) {
+      const actual = await cal.locator('[data-calendar-responsive="v4b"]').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+      const diff = targetWidth - actual;
+      if (diff === 0) return actual;
+      await page.setViewportSize({ width: page.viewportSize()!.width + diff, height: 812 });
+      await page.waitForTimeout(60);
+    }
+    return cal.locator('[data-calendar-responsive="v4b"]').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  };
+
+  expect(await resizeCalendarContainer(379)).toBe(379);
+  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toBeVisible();
+  await assertCalendarDayTouchTargets(cal, "379px Calendar container (narrow)");
+
+  expect(await resizeCalendarContainer(380)).toBe(380);
+  await expect(cal.locator('[data-calendar-table="v4b"]')).toBeVisible();
+  await assertCalendarDayTouchTargets(cal, "380px Calendar container (table)");
+
+  // Interactive day tap works on 375px phone.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForTimeout(80);
   await cal.locator('[data-calendar-day-btn]:visible').first().click();
   await expect(cal.locator('[aria-live="polite"]').last()).toContainText("trade");
 
@@ -564,6 +611,7 @@ test("375px phone, 820px coarse tablet touch targets, 200% zoom & reduced motion
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForTimeout(100);
   expect((await gridMetrics(page)).colCount).toBe(2);
+  await expect(cal.locator('[data-calendar-table="v4b"]')).toBeVisible();
   await assertCalendarDayTouchTargets(cal, "820px coarse tablet Calendar");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 

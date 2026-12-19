@@ -159,13 +159,17 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             </Button>
           </div>
         )}
-        {/* Narrow (< 340px container, e.g. 375px phone): 7-column day grid with >= 44x44px non-overlapping targets and weekly totals beneath each week. */}
-        <div data-calendar-narrow="v4b" className="flex flex-col gap-1.5 @[340px]:hidden">
-          <div className="grid grid-cols-7 gap-[1px]" role="row">
+        {/* Narrow layout: active below 340px always, and below 380px on phones (< sm) or coarse pointers so every day target stays >= 44×44px. */}
+        <div
+          data-calendar-narrow="v4b"
+          role="region"
+          aria-label={`${title}: ${unit.netName} per day and per week`}
+          className="flex flex-col gap-1.5 @[340px]:sm:pointer-fine:hidden @[380px]:hidden"
+        >
+          <div aria-hidden="true" className="grid grid-cols-7 gap-[1px]">
             {WEEKDAYS.map((d, i) => (
-              <div key={d} role="columnheader" className="type-micro pb-0.5 text-center text-muted-foreground">
-                <span aria-hidden>{WEEKDAYS_NARROW[i]}</span>
-                <span className="sr-only">{d}</span>
+              <div key={d} className="type-micro pb-0.5 text-center text-muted-foreground">
+                {WEEKDAYS_NARROW[i]}
               </div>
             ))}
           </div>
@@ -176,10 +180,10 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             const future = today !== undefined && traded.length === 0 && week.every((d) => d === null || d > today);
             const weekTone = WEEK_TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"];
             return (
-              <div key={index} className="flex flex-col gap-1">
+              <div key={index} role="group" aria-label={`Week ${index + 1}`} className="flex flex-col gap-1">
                 <div className="grid grid-cols-7 gap-[1px]">
                   {week.map((day, column) => {
-                    if (day === null) return <div key={`blank-${column}`} aria-hidden className={future ? "h-8" : "h-12"} />;
+                    if (day === null) return <div key={`blank-${column}`} aria-hidden="true" className={future ? "h-8" : "h-12"} />;
                     const data = days[day];
                     const r = data?.r;
                     const result = r === undefined ? null : data?.result !== undefined ? data.result : resultOf(r);
@@ -225,12 +229,12 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         </div>
                         {r !== undefined && result ? (
                           <div className="flex items-baseline justify-between gap-0.5">
-                            <span aria-hidden className={cn("text-xs leading-none font-semibold", TEXT[result])}>
+                            <span aria-hidden="true" className={cn("text-xs leading-none font-semibold", TEXT[result])}>
                               {SIGN[result]}
                             </span>
                             {data?.trades ? (
                               <span className={cn("text-[10px] leading-none tabular-nums", tinted ? "text-foreground/80" : "text-muted-foreground")}>
-                                <span aria-hidden>{data.trades}t</span>
+                                <span aria-hidden="true">{data.trades}t</span>
                                 <span className="sr-only">{plural(data.trades, "trade")}</span>
                               </span>
                             ) : null}
@@ -239,7 +243,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           <div className="flex items-baseline justify-between gap-0.5">
                             <span className="text-[10px] leading-none font-medium text-muted-foreground">No R</span>
                             <span className="text-[10px] leading-none tabular-nums text-muted-foreground">
-                              <span aria-hidden>{data.trades}t</span>
+                              <span aria-hidden="true">{data.trades}t</span>
                               <span className="sr-only">{plural(data.trades, "trade")}</span>
                             </span>
                           </div>
@@ -266,8 +270,11 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           })}
         </div>
 
-        {/* Standard & compact desktop (>= 340px container): 8-column table (Mon–Sun + Week). */}
-        <table data-calendar-table="v4b" className="hidden w-full table-fixed border-separate border-spacing-[2px] @[340px]:table @[480px]:border-spacing-1">
+        {/* Standard & compact desktop 8-column table (Mon–Sun + Week): >= 340px on fine desktop, >= 380px on mobile/coarse pointers. */}
+        <table
+          data-calendar-table="v4b"
+          className="hidden w-full table-fixed border-separate border-spacing-[1px] @[340px]:sm:pointer-fine:table @[380px]:table @[480px]:border-spacing-1"
+        >
           <caption className="sr-only">
             {title}: {unit.netName} per day and per week
           </caption>
@@ -281,20 +288,20 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             <tr>
               {WEEKDAYS.map((d, i) => (
                 <th key={d} scope="col" className="type-micro pb-1 text-left text-muted-foreground">
-                  <span aria-hidden className="@[480px]:hidden">
+                  <span aria-hidden="true" className="@[480px]:hidden">
                     {WEEKDAYS_SHORT[i]}
                   </span>
-                  <span aria-hidden className="hidden @[480px]:inline">
+                  <span aria-hidden="true" className="hidden @[480px]:inline">
                     {d}
                   </span>
                   <span className="sr-only">{d}</span>
                 </th>
               ))}
               <th scope="col" className="type-micro pb-1 text-right text-muted-foreground">
-                <span aria-hidden className="@[480px]:hidden">
+                <span aria-hidden="true" className="@[480px]:hidden">
                   Wk
                 </span>
-                <span aria-hidden className="hidden @[480px]:inline">
+                <span aria-hidden="true" className="hidden @[480px]:inline">
                   Week
                 </span>
                 <span className="sr-only">Week</span>
@@ -312,7 +319,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
               return (
                 <tr key={index}>
                   {week.map((day, column) => {
-                    if (day === null) return <td key={`blank-${column}`} aria-hidden />;
+                    if (day === null) return <td key={`blank-${column}`} aria-hidden="true" />;
                     const data = days[day];
                     const r = data?.r;
                     const result = r === undefined ? null : data?.result !== undefined ? data.result : resultOf(r);
@@ -326,7 +333,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         title={daySummary ?? undefined}
                         aria-current={isToday ? "date" : undefined}
                         className={cn(
-                          "relative rounded-md px-1 py-1 align-top @[480px]:px-1.5 @[480px]:py-1.5",
+                          "relative rounded-md px-0.5 py-1 align-top @[480px]:px-1.5 @[480px]:py-1.5",
                           rowHeight,
                           CELL[result ?? "empty"],
                           picked === day && "outline-2 outline-foreground @[480px]:pointer-fine:outline-none",
@@ -364,8 +371,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         {/* Compact desktop (340–479px) and wide calendar (>= 480px): signed result + trade count. */}
                         {r !== undefined && result ? (
                           <div className="mt-0.5 flex flex-col @[480px]:mt-1">
-                            <span className={cn("text-[10px] leading-3.5 font-semibold tabular-nums @[400px]:text-[11px] @[480px]:hidden", TEXT[result])}>
-                              <span aria-hidden>
+                            <span className={cn("text-[9.5px] leading-3.5 font-semibold tracking-tight tabular-nums @[400px]:text-[11px] @[400px]:tracking-normal @[480px]:hidden", TEXT[result])}>
+                              <span aria-hidden="true">
                                 {shownSign(data?.value ?? r, 1) > 0 ? "+" : ""}
                                 {unit.tick(data?.value ?? r, 0.1)}
                               </span>
@@ -375,7 +382,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                               {unit.full(data?.value ?? r)}
                             </span>
                             <span className={cn("text-[10px] leading-3 tabular-nums @[480px]:hidden", tinted ? "text-foreground/80" : "text-muted-foreground")}>
-                              <span aria-hidden>{data?.trades ?? 0}t</span>
+                              <span aria-hidden="true">{data?.trades ?? 0}t</span>
                               <span className="sr-only">{plural(data?.trades ?? 0, "trade")}</span>
                             </span>
                             <span className={cn("hidden text-[11px] leading-4 tabular-nums @[480px]:inline", tinted ? "text-foreground/80" : "text-muted-foreground")}>
@@ -384,14 +391,14 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           </div>
                         ) : data?.trades ? (
                           <div className="mt-0.5 flex flex-col @[480px]:mt-1">
-                            <span className="text-[10px] leading-3.5 font-semibold tabular-nums text-muted-foreground @[400px]:text-[11px] @[480px]:hidden">
+                            <span className="text-[9.5px] leading-3.5 font-semibold tracking-tight tabular-nums text-muted-foreground @[400px]:text-[11px] @[400px]:tracking-normal @[480px]:hidden">
                               {data.value !== undefined ? unit.tick(data.value, 0.1) : "No R"}
                             </span>
                             <span className="hidden text-xs leading-4 font-semibold tabular-nums text-muted-foreground @[480px]:inline">
                               {data.value !== undefined ? unit.full(data.value) : "No R"}
                             </span>
                             <span className="text-[10px] leading-3 tabular-nums text-muted-foreground @[480px]:hidden">
-                              <span aria-hidden>{data.trades}t</span>
+                              <span aria-hidden="true">{data.trades}t</span>
                               <span className="sr-only">{plural(data.trades, "trade")}</span>
                             </span>
                             <span className="hidden text-[11px] leading-4 tabular-nums text-muted-foreground @[480px]:inline">
@@ -406,8 +413,8 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     <p className="type-micro hidden text-muted-foreground @[480px]:block">Week {index + 1}</p>
                     {future ? null : count > 0 ? (
                       <>
-                        <p className={cn("text-[10px] leading-3.5 font-semibold tabular-nums @[400px]:text-[11px] @[480px]:hidden", weekTone)}>
-                          <span aria-hidden>
+                        <p className={cn("text-[9.5px] leading-3.5 font-semibold tracking-tight tabular-nums @[400px]:text-[11px] @[400px]:tracking-normal @[480px]:hidden", weekTone)}>
+                          <span aria-hidden="true">
                             {shownSign(totalShown, 1) > 0 ? "+" : ""}
                             {unit.tick(totalShown, 0.1)}
                           </span>
@@ -423,7 +430,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                         <p className="text-[10px] leading-3 tabular-nums text-muted-foreground @[480px]:hidden">
                           {count === 0 ? "—" : (
                             <>
-                              <span aria-hidden>{count}t</span>
+                              <span aria-hidden="true">{count}t</span>
                               <span className="sr-only">{plural(count, "trade")}</span>
                             </>
                           )}
