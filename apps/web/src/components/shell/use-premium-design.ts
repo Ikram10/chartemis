@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore } from "react";
+import { useIsLabRoute } from "./lab-route";
 
 function subscribe(listener: () => void) {
   const observer = new MutationObserver(listener);
@@ -21,4 +22,19 @@ export function usePremiumDesign(): boolean {
   const live = useLiveShell();
   const preview = useSyncExternalStore(subscribe, readPremium, () => false);
   return live || preview;
+}
+
+export function isLabPremiumPreview(isLab: boolean, live: boolean, preview: boolean): boolean {
+  return isLab && !live && preview;
+}
+
+/**
+ * Strictly lab-only gate for staged visual previews that must never activate on signed-in pages.
+ * Requires the `/lab/*` route provider, a non-live shell, and the reactive `data-design="premium"` switch.
+ */
+export function useLabPremiumPreview(): boolean {
+  const isLab = useIsLabRoute();
+  const live = useLiveShell();
+  const preview = useSyncExternalStore(subscribe, readPremium, () => false);
+  return isLabPremiumPreview(isLab, live, preview);
 }

@@ -1444,8 +1444,41 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/app-shell/with-trades?design=premium" as Route,
-    title: "V3B · App-shell Dashboard header & simplified toolbar",
-    description: "Relocated 32px account selector in TopBar with simplified live-style filter toolbar.",
+    title: "V4A · Dashboard Today strip & 5-card KPI summary",
+    description: "Lab-only V4A Dashboard summary: compact Today strip, 144px desktop KPI row with retained ProfitBeam, and V3 header/Option B controls.",
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=1920" as Route,
+    title: "V4A · Dashboard summary at 1920px",
+    description: "V4A Dashboard summary on large desktop with 5 equal KPI cards and single-row Today strip.",
+    width: 1920,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=1024" as Route,
+    title: "V4A · Dashboard summary at 1024px",
+    description: "V4A Dashboard summary on compact desktop rail: 2-column KPI grid with Net R spanning both.",
+    width: 1024,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=375" as Route,
+    title: "V4A · Dashboard summary at 375px",
+    description: "V4A Dashboard summary on 375px phone: stacked Today strip and 1-column KPI cards with zero overflow.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/with-trades/states?design=premium" as Route,
+    title: "V4A · Dashboard summary edge states",
+    description: "V4A edge states: clean 64px/closed/review/unavailable Today strips and empty/low-sample/negative/no-loss/missing-R/outlier/mixed-currency KPIs.",
+  },
+  {
+    path: "/lab/app-shell/today/states?design=premium" as Route,
+    title: "V4A · Today strip warning states",
+    description: "V4A compact Today strip expanding naturally for hit limits, multi-account room and stop-trading warnings.",
+  },
+  {
+    path: "/lab/app-shell/today/open-pnl?design=premium" as Route,
+    title: "V4A · Today strip open P&L freshness",
+    description: "V4A compact Today strip preserving up-to ceiling, as-of timestamp and stale open P&L warning.",
   },
   {
     path: "/lab/app-shell/selector?design=premium" as Route,

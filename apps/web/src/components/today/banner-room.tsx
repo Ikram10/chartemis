@@ -35,7 +35,21 @@ export function openAsOf(room: KnownBuffer, minute: number | null, timeZone?: st
  * kept in view once the card moves below the charts. R leads in R mode and in privacy (money hidden, Q49);
  * money is rounded down, so what is left is never overstated. Names the account when there are several.
  */
-export function BannerRoom({ room, account, timeZone, nowMs }: { room: KnownBuffer; account: string | null; timeZone?: string; /** The lab's fixed clock. */ nowMs?: number }) {
+export function BannerRoom({
+  room,
+  account,
+  timeZone,
+  nowMs,
+  compact = false,
+}: {
+  room: KnownBuffer;
+  account: string | null;
+  timeZone?: string;
+  /** The lab's fixed clock. */
+  nowMs?: number;
+  /** V4A lab preview compact Today strip phrasing. */
+  compact?: boolean;
+}) {
   const mode = useViewMode((s) => s.mode);
   // The client's minute, after hydration only, so the server and first paint agree.
   const liveMinute = useSyncExternalStore(subscribe, minuteNow, () => null);
@@ -65,7 +79,7 @@ export function BannerRoom({ room, account, timeZone, nowMs }: { room: KnownBuff
   const leadR = (mode === "r" || hidden) && r !== null;
   return (
     <p className="type-label flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
-      <span>Can still lose today{on}</span>
+      <span>{compact ? `Risk remaining${on}` : `Can still lose today${on}`}</span>
       {upTo ? <span>up to</span> : null}
       <span className="type-body font-semibold tabular-nums text-foreground">{leadR ? r : money}</span>
       {r !== null ? <span className="tabular-nums">· {leadR ? money : r}</span> : null}
