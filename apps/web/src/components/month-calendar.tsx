@@ -269,7 +269,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
         <table
           data-calendar-table="v4b"
           data-calendar-compact="true"
-          className="hidden w-full table-fixed border-separate border-spacing-[1px] @[340px]:sm:pointer-fine:table @[380px]:table @[400px]:border-spacing-1"
+          className="hidden w-full table-fixed border-separate border-spacing-[1px] @[340px]:sm:pointer-fine:table @[380px]:table @[404px]:border-spacing-1"
         >
           <caption className="sr-only">
             {title}: {unit.netName} per day and per week
@@ -323,7 +323,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                           "relative rounded-md px-0.5 py-1 align-top @[400px]:p-1.5",
                           rowHeight,
                           CELL[result ?? "empty"],
-                          picked === day && "outline-2 outline-foreground pointer-fine:outline-none",
+                          picked === day && "outline-2 outline-foreground",
                         )}
                         style={tinted ? { backgroundColor: `color-mix(in srgb, ${TINT_COLOUR[result as "win" | "loss"]} ${(calendarTint(r!, maxAbs) * 100).toFixed(1)}%, transparent)` } : undefined}
                       >
@@ -334,7 +334,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                             aria-label={daySummary}
                             aria-pressed={picked === day}
                             onClick={() => setPicked((p) => (p === day ? null : day))}
-                            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:hidden"
+                            className="absolute inset-0 cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         ) : null}
                         <div className="flex items-start justify-between">
@@ -413,7 +413,14 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             })}
           </tbody>
         </table>
-        <p aria-live="polite" className="type-label min-h-5 text-muted-foreground tabular-nums sm:pointer-fine:hidden">
+        <p
+          aria-live="polite"
+          data-calendar-readout="v4b"
+          className={cn(
+            "type-label text-muted-foreground tabular-nums",
+            pickedText ? "min-h-5" : "min-h-5 sm:pointer-fine:sr-only",
+          )}
+        >
           {pickedText ?? "Tap a day to see its result."}
         </p>
       </div>

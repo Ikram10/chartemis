@@ -148,8 +148,8 @@ async function gridMetrics(page: Page, selector = '[data-grid-layout="v4b"]') {
 }
 
 /** Measure visual bounding box + track-relative placement for a named DashboardCard inside the active V4B grid. */
-async function cardBox(page: Page, headingId: string) {
-  return page.locator(`[data-grid-layout="v4b"] section[aria-labelledby="${headingId}"]`).first().evaluate((el) => {
+async function cardBox(page: Page, headingId: string, rootSelector = '[data-grid-layout="v4b"]') {
+  return page.locator(`${rootSelector} section[aria-labelledby="${headingId}"]`).first().evaluate((el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     return {
@@ -560,6 +560,51 @@ test("Scores tabs, Calendar navigation/inspection, Recent trade links, Privacy &
 
   await resizeToMainContentWidth(page, 1600);
   await assertSequentialTabOrder(page, "1600px 4-column (Calendar in Row 1)");
+
+  // Explicit desktop (1920×1080) keyboard day inspection: Tab to a traded day, verify visible focus + full-precision aria-label, activate with Enter & toggle off with Space.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.waitForTimeout(100);
+  const desktopDayBtns = cal.locator('[data-calendar-table="v4b"] [data-calendar-day-btn]:visible');
+  expect(await desktopDayBtns.count(), "1920px desktop Calendar must expose interactive traded day buttons").toBeGreaterThanOrEqual(12);
+
+  // At rest, readout has no permanent desktop clutter (sr-only).
+  const readout = cal.locator('[data-calendar-readout="v4b"]');
+  expect(await readout.evaluate((el) => el.classList.contains("sm:pointer-fine:sr-only"))).toBe(true);
+
+  // Tab from the last Calendar navigation link into the first traded day button.
+  const lastNavLink = cal.locator("a[href]").last();
+  await lastNavLink.focus();
+  await page.keyboard.press("Tab");
+  const firstDayBtn = desktopDayBtns.first();
+  await expect(firstDayBtn).toBeFocused();
+  const focusCheck = await firstDayBtn.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      ariaLabel: el.getAttribute("aria-label") ?? "",
+      ariaPressed: el.getAttribute("aria-pressed"),
+      hasVisibleFocus:
+        (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) ||
+        (cs.boxShadow !== "none" && cs.boxShadow.length > 0),
+    };
+  });
+  expect(focusCheck.hasVisibleFocus, "desktop Calendar day button must show visible keyboard focus").toBe(true);
+  expect(focusCheck.ariaLabel).toMatch(/\+0\.93R/);
+  expect(focusCheck.ariaLabel).toMatch(/1 trade/);
+  expect(focusCheck.ariaLabel).toMatch(/Journaled/);
+  expect(focusCheck.ariaPressed).toBe("false");
+
+  // Activate with Enter: selects day and shows full-precision live announcement.
+  await page.keyboard.press("Enter");
+  await expect(firstDayBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(readout).toBeVisible();
+  await expect(readout).toContainText("+0.93R");
+  await expect(readout).toContainText("1 trade");
+  expect(await readout.evaluate((el) => el.classList.contains("sm:pointer-fine:sr-only"))).toBe(false);
+
+  // Toggle off with Space: deselects day and removes visual clutter at rest.
+  await page.keyboard.press("Space");
+  await expect(firstDayBtn).toHaveAttribute("aria-pressed", "false");
+  expect(await readout.evaluate((el) => el.classList.contains("sm:pointer-fine:sr-only"))).toBe(true);
 });
 
 test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress redistribution & mixed currencies", async ({ page }) => {
@@ -626,28 +671,29 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   // 4. Optional Progress absent: redistributes space cleanly with ZERO empty cells at 1080px, 1600px, and 760px.
   await page.goto("/lab/app-shell/with-trades/grid-states?design=premium&case=no-progress");
   await settled(page);
+  const noProgRoot = '[data-grid-state-case="no-progress"] [data-grid-layout="v4b"]';
   await expect(page.locator('[data-grid-state-case="no-progress"] section[aria-labelledby="progress"]')).toHaveCount(0);
   // At 1440px (3-track): Daily spans 2 tracks beside Recent (1 track) -> combined width + gap = grid width!
-  const m1440 = await gridMetrics(page, '[data-grid-state-case="no-progress"] [data-grid-layout="v4b"]');
-  const d1440 = await cardBox(page, "daily");
-  const r1440 = await cardBox(page, "recent");
+  const m1440 = await gridMetrics(page, noProgRoot);
+  const d1440 = await cardBox(page, "daily", noProgRoot);
+  const r1440 = await cardBox(page, "recent", noProgRoot);
   expect(d1440.top).toBe(r1440.top);
   expect(Math.abs(d1440.width + r1440.width + m1440.columnGap - m1440.width)).toBeLessThanOrEqual(2);
 
   // At 1600px (4-track): Daily spans 2 tracks + Recent (1) + Drawdown (1) = full row!
   await resizeToMainContentWidth(page, 1600);
-  const m1600 = await gridMetrics(page, '[data-grid-state-case="no-progress"] [data-grid-layout="v4b"]');
-  const d1600 = await cardBox(page, "daily");
-  const r1600 = await cardBox(page, "recent");
-  const dd1600 = await cardBox(page, "drawdown");
+  const m1600 = await gridMetrics(page, noProgRoot);
+  const d1600 = await cardBox(page, "daily", noProgRoot);
+  const r1600 = await cardBox(page, "recent", noProgRoot);
+  const dd1600 = await cardBox(page, "drawdown", noProgRoot);
   expect(d1600.top).toBe(r1600.top);
   expect(r1600.top).toBe(dd1600.top);
   expect(Math.abs(d1600.width + r1600.width + dd1600.width + m1600.columnGap * 2 - m1600.width)).toBeLessThanOrEqual(3);
 
   // At 760px (2-track tablet): Scores spans full width (2 tracks) in Row 2!
   await resizeToMainContentWidth(page, 760);
-  const m760 = await gridMetrics(page, '[data-grid-state-case="no-progress"] [data-grid-layout="v4b"]');
-  const s760 = await cardBox(page, "scores");
+  const m760 = await gridMetrics(page, noProgRoot);
+  const s760 = await cardBox(page, "scores", noProgRoot);
   expect(s760.width).toBe(m760.width);
 
   // 5. Mixed currency: balance unavailable note shown, no overflow.
@@ -728,6 +774,13 @@ test("375px phone, 820px coarse tablet touch targets, 200% zoom & reduced motion
   expect(await resizeCalendarContainer(380)).toBe(380);
   await expect(cal.locator('[data-calendar-table="v4b"]')).toBeVisible();
   await assertCalendarDayTouchTargets(cal, "380px Calendar container (table)");
+
+  // Exact Calendar container widths 399px through 405px inclusive (verifies border-spacing-1 transition at 404px never drops below 44×44px).
+  for (const containerWidth of [399, 400, 401, 402, 403, 404, 405] as const) {
+    expect(await resizeCalendarContainer(containerWidth)).toBe(containerWidth);
+    await expect(cal.locator('[data-calendar-table="v4b"]')).toBeVisible();
+    await assertCalendarDayTouchTargets(cal, `${containerWidth}px Calendar container (table)`);
+  }
 
   // Interactive day tap works on 375px phone.
   await page.setViewportSize({ width: 375, height: 812 });
