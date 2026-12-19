@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/shell/app-shell";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { PageHeader } from "@/components/shell/page-header";
 import { InfoTip } from "@/components/info-tip";
@@ -155,32 +156,49 @@ export function AppDashboard({
   /** The title's context line (Ikram, 9 Dec 2026), streamed. */
   context?: ReactNode;
 }) {
+  const labPremium = useLabPremiumPreview();
   return (
     <AppShell active="dashboard" variant="app" now={now} headerAccount={account}>
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Dashboard" icon={<LayoutDashboard />} context={context} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
-        {gettingStarted}
-        {today}
-        {kpis === undefined ? <EmptyKpis /> : kpis}
-        {/* Once trades exist the charts follow the KPI row (Ikram, 29 Nov 2026: row 2 above the fold);
-            the Today card and the challenge cards come after them. Before any trade there are no
-            charts, so the challenge cards sit under the KPI row as before. */}
-        {/* On a phone the Today card comes straight after the KPI row, before the charts (V1.1 P0-8). */}
-        {/* Audit P2-8 (Ikram, 10 Dec 2026): once trades exist the page has two labelled bands, the
-            period's edge first (rows 2–3 stay above the fold, 29 Nov) and today's room and limits
-            after. Before any trade there are no charts, so neither heading shows. */}
-        <div className="group/bands contents">
-          <Band id="band-edge" title="Your edge" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-2 [&:not(:has(>:not(h2)))]:hidden">
-            {widgets}
-          </Band>
-          <Band id="band-account" title="Your account today" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-1 md:group-has-[[data-dashboard-grid]]/bands:mt-6 [&:not(:has(>div:not(:empty)))]:hidden">
-            <div className="flex flex-col gap-6 empty:hidden">{todayBelow}</div>
-            <div className="flex flex-col gap-6 empty:hidden">{cards}</div>
-          </Band>
+      <div
+        data-dashboard-gutter={labPremium ? "v4b" : undefined}
+        className={cn(labPremium && "min-[2560px]:px-2")}
+      >
+        <div
+          data-dashboard-shell={labPremium ? "v4b" : undefined}
+          className={cn("flex flex-col", labPremium ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+        >
+          <PageHeader title="Dashboard" icon={<LayoutDashboard />} context={context} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
+          {gettingStarted}
+          {today}
+          {kpis === undefined ? <EmptyKpis /> : kpis}
+          {/* Once trades exist the charts follow the KPI row (Ikram, 29 Nov 2026: row 2 above the fold);
+              the Today card and the challenge cards come after them. Before any trade there are no
+              charts, so the challenge cards sit under the KPI row as before. */}
+          {/* On a phone the Today card comes straight after the KPI row, before the charts (V1.1 P0-8). */}
+          {/* Audit P2-8 (Ikram, 10 Dec 2026): once trades exist the page has two labelled bands, the
+              period's edge first (rows 2–3 stay above the fold, 29 Nov) and today's room and limits
+              after. Before any trade there are no charts, so neither heading shows. */}
+          <div className="group/bands contents">
+            <Band id="band-edge" title="Your edge" headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex" className="max-md:order-2 [&:not(:has(>:not(h2)))]:hidden">
+              {widgets}
+            </Band>
+            <Band
+              id="band-account"
+              title="Your account today"
+              headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex"
+              className={cn(
+                "max-md:order-1 [&:not(:has(>div:not(:empty)))]:hidden",
+                labPremium ? "md:group-has-[[data-dashboard-grid]]/bands:mt-5" : "md:group-has-[[data-dashboard-grid]]/bands:mt-6",
+              )}
+            >
+              <div className={cn("flex flex-col empty:hidden", labPremium ? "gap-3 sm:gap-5" : "gap-6")}>{todayBelow}</div>
+              <div className={cn("flex flex-col empty:hidden", labPremium ? "gap-3 sm:gap-5" : "gap-6")}>{cards}</div>
+            </Band>
+          </div>
+          <section aria-label="Next step" className="card-surface empty:hidden max-md:order-2">
+            {nextStep}
+          </section>
         </div>
-        <section aria-label="Next step" className="card-surface empty:hidden max-md:order-2">
-          {nextStep}
-        </section>
       </div>
     </AppShell>
   );
@@ -210,6 +228,16 @@ export function MixedNotice({ currencies }: { currencies: readonly Currency[] })
 
 /** The challenge cards' grid. */
 export function ChallengeGrid({ children }: { children: ReactNode }) {
+  const labPremium = useLabPremiumPreview();
   // As many cards across as fit; with fewer cards than tracks they stretch to fill the row (auto-fit).
-  return <div className="grid grid-cols-1 gap-6 md:grid-cols-[repeat(auto-fit,minmax(26rem,1fr))]">{children}</div>;
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(26rem,1fr))]",
+        labPremium ? "gap-3 sm:gap-5" : "gap-6",
+      )}
+    >
+      {children}
+    </div>
+  );
 }

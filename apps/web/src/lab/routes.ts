@@ -1448,6 +1448,30 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Lab-only V4A Dashboard summary: compact Today strip, 144px desktop KPI row with retained ProfitBeam, and V3 header/Option B controls.",
   },
   {
+    path: "/lab/app-shell/with-trades?design=premium&w=5120" as Route,
+    title: "V4B · Dashboard analytical grid at 5120px (2880px cap)",
+    description: "V4B 5K ultrawide check: four-track analytical grid centred at 2880px max width with 32px outer gutters.",
+    width: 5120,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=3840" as Route,
+    title: "V4B · Dashboard analytical grid at 3840px (2880px cap)",
+    description: "V4B 4K ultrawide check: four-track analytical grid centred at 2880px max width with 32px outer gutters.",
+    width: 3840,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=3440" as Route,
+    title: "V4B · Dashboard analytical grid at 3440px (2880px cap)",
+    description: "V4B 21:9 ultrawide check: four-track analytical grid centred at 2880px max width with 32px outer gutters.",
+    width: 3440,
+  },
+  {
+    path: "/lab/app-shell/with-trades?design=premium&w=2560" as Route,
+    title: "V4B · Dashboard analytical grid at 2560px (32px gutters)",
+    description: "V4B 2560px desktop check: four-track fluid analytical grid (2248px usable content) with 32px outer gutters.",
+    width: 2560,
+  },
+  {
     path: "/lab/app-shell/with-trades?design=premium&w=1920" as Route,
     title: "V4A · Dashboard summary at 1920px",
     description: "V4A Dashboard summary on large desktop with 5 equal KPI cards and single-row Today strip.",
@@ -1460,10 +1484,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     width: 1024,
   },
   {
+    path: "/lab/app-shell/with-trades?design=premium&w=820" as Route,
+    title: "V4B · Dashboard analytical grid at 820px (tablet)",
+    description: "V4B tablet two-track analytical grid with full-width Cumulative R, Calendar, Drawdown and Balance.",
+    width: 820,
+  },
+  {
     path: "/lab/app-shell/with-trades?design=premium&w=375" as Route,
     title: "V4A · Dashboard summary at 375px",
     description: "V4A Dashboard summary on 375px phone: stacked Today strip and 1-column KPI cards with zero overflow.",
     width: 375,
+  },
+  {
+    path: "/lab/app-shell/with-trades/grid-states?design=premium" as Route,
+    title: "V4B · Dashboard grid & 160R axis edge states",
+    description: "V4B analytical grid on wide-range 0–160R fixture with missing-R day, no-stop trade and low-sample scores.",
   },
   {
     path: "/lab/app-shell/with-trades/states?design=premium" as Route,

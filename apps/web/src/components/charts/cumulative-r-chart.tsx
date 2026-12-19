@@ -45,19 +45,36 @@ function CumulativeTooltip({ active, payload, unit = R_UNIT }: TooltipProps) {
  * Cumulative net result over time: the brass hunt line with a fading area and the arrowhead at its end.
  * It draws in once, left to right, and the arrowhead settles (`hunt-draw`, design refresh Phase 4).
  */
-export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: readonly CumulativePoint[]; unit?: Unit; className?: string }) {
+export function CumulativeRChart({
+  data,
+  unit = R_UNIT,
+  className,
+  premium = false,
+}: {
+  data: readonly CumulativePoint[];
+  unit?: Unit;
+  className?: string;
+  /** Opt-in V4B premium Dashboard styling: 2px brass curve, 8% fading tint, explicit zero baseline, 12px ticks. */
+  premium?: boolean;
+}) {
   const gradientId = useId();
   const { colors, axis } = chartTheme;
   const values = data.map((p) => p.cumulative);
   const yAxis = unit.mode === "r" || unit.mode === "privacy" ? rAxis(values) : niceAxis(values);
+  const fontSize = premium ? 12 : axis.fontSize;
 
   return (
-    <div className={cn("hunt-draw", className ?? "h-[260px]")} role="img" aria-label={`Cumulative ${unit.netName}, ending at ${unit.full(data.at(-1)?.cumulative ?? 0)}`}>
+    <div
+      data-chart-style={premium ? "v4b" : undefined}
+      className={cn("hunt-draw", className ?? "h-[260px]")}
+      role="img"
+      aria-label={`Cumulative ${unit.netName}, ending at ${unit.full(data.at(-1)?.cumulative ?? 0)}`}
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={[...data]} margin={chartTheme.margin}>
+        <AreaChart data={[...data]} margin={premium ? { top: 10, right: 12, bottom: 2, left: 0 } : chartTheme.margin}>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={colors.cumulative} stopOpacity={chartTheme.area.topOpacity} />
+              <stop offset="0%" stopColor={colors.cumulative} stopOpacity={premium ? 0.08 : chartTheme.area.topOpacity} />
               <stop offset="100%" stopColor={colors.cumulative} stopOpacity={chartTheme.area.bottomOpacity} />
             </linearGradient>
           </defs>
@@ -67,27 +84,33 @@ export function CumulativeRChart({ data, unit = R_UNIT, className }: { data: rea
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={{ fill: colors.axis, fontSize: axis.fontSize }}
-            minTickGap={24}
+            tick={{ fill: colors.axis, fontSize }}
+            minTickGap={premium ? 28 : 24}
           />
           <YAxis
             interval={0}
-            width={52}
+            width={premium ? 56 : 52}
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={{ fill: colors.axis, fontSize: axis.fontSize }}
+            tick={{ fill: colors.axis, fontSize }}
             tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
-          <ReferenceLine y={0} stroke={colors.cursor} strokeDasharray="2 4" />
+          <ReferenceLine
+            y={0}
+            stroke={premium ? colors.axis : colors.cursor}
+            strokeOpacity={premium ? 0.55 : undefined}
+            strokeWidth={premium ? 1 : undefined}
+            strokeDasharray={premium ? undefined : "2 4"}
+          />
           <Tooltip content={<CumulativeTooltip unit={unit} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
           <Area
             type="linear"
             dataKey="cumulative"
             stroke={colors.cumulative}
-            strokeWidth={chartTheme.huntLine.strokeWidth}
+            strokeWidth={premium ? 2 : chartTheme.huntLine.strokeWidth}
             fill={`url(#${gradientId})`}
             className="hunt-line"
             dot={huntLineEnd(colors.cumulative, colors.surface)}
