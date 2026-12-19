@@ -32,6 +32,10 @@ export interface StatWidgetProps {
   readonly result?: "win" | "loss" | "breakeven";
   /** The screen's one hero numeral (40px `kpi-hero`). */
   readonly hero?: boolean;
+  /** V4A lab preview compact card layout (144px desktop target with natural expansion, no clipping). */
+  readonly compact?: boolean;
+  /** Where the visual sits in V4A compact mode: beside with stacked fallback (ProfitBeam), or below (WinSplit, TwoBar). */
+  readonly visualLayout?: "below" | "beside";
   readonly className?: string;
 }
 
@@ -51,6 +55,8 @@ export function StatWidget({
   signed = false,
   result,
   hero = false,
+  compact = false,
+  visualLayout = "below",
   className,
 }: StatWidgetProps) {
   const formatValue = typeof format === "function" ? format : FORMATTERS[format];
@@ -62,6 +68,55 @@ export function StatWidget({
       : value > 0
         ? "text-laurel"
         : "text-terracotta";
+
+  if (compact) {
+    const beside = Boolean(visual) && visualLayout === "beside";
+    return (
+      <section
+        aria-label={label}
+        data-kpi-card="v4a"
+        className={cn("card-surface @container px-[18px] py-3", className)}
+      >
+        <div
+          data-kpi-layout={beside ? "beside" : "below"}
+          className={cn(
+            "grid grid-cols-1 content-start gap-y-1",
+            beside && "@[210px]:grid-cols-[minmax(0,1fr)_84px] @[210px]:gap-x-2",
+          )}
+        >
+          <header className="col-span-full flex items-center gap-1.5">
+            <h3 className="type-label text-muted-foreground">{label}</h3>
+            <InfoTip label={`What is ${label}?`} text={definition} inPage={false} />
+          </header>
+          <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5">
+            <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "break-words", tone)}>{formatValue(value)}</p>
+            {secondary ? <p className="type-label break-words font-medium tabular-nums text-muted-foreground">{secondary}</p> : null}
+          </div>
+          {visual ? (
+            <div
+              data-kpi-visual
+              className={cn(
+                "flex items-center empty:hidden",
+                beside
+                  ? "col-start-1 row-start-3 h-12 w-24 justify-start @[210px]:col-start-2 @[210px]:row-start-2 @[210px]:h-[50px] @[210px]:w-[84px] @[210px]:justify-end @[210px]:self-center"
+                  : "col-start-1 row-start-3 h-9 w-full justify-start",
+              )}
+            >
+              {visual}
+            </div>
+          ) : null}
+          <p
+            className={cn(
+              "type-label col-span-full min-h-[18px] break-words text-muted-foreground",
+              beside ? "row-start-4 @[210px]:row-start-3" : visual ? "row-start-4" : "row-start-3",
+            )}
+          >
+            {detail}
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     // The card is a container: when it is too narrow for the figure and the picture side by side

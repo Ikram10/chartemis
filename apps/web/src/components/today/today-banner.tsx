@@ -1,7 +1,10 @@
+"use client";
+
 import { AlertTriangle, ArrowRight, CalendarClock, Check, Circle, Eye } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { RuleMarks } from "@/components/review/rule-marks";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { NewsLine } from "@/lib/calendar/events";
@@ -74,6 +77,7 @@ export function TodayBanner({
   /** Next upcoming news release today under your news rules (P1-2), linking to Today's calendar. */
   nextNews?: BannerNextNews | null;
 }) {
+  const labPremium = useLabPremiumPreview();
   const steps = [
     { label: "Prepare", done: prepared },
     { label: ungraded > 0 ? `Grade · ${ungraded} to grade` : "Grade", done: graded },
@@ -83,6 +87,128 @@ export function TodayBanner({
   // P1-2: once prepared with 0 ungraded trades (including 0-trade days), advance the active indicator
   // directly to Close so the stepper matches the "Close the day" CTA.
   const current = !prepared ? 0 : ungraded > 0 ? 1 : !closed ? 2 : -1;
+
+  if (labPremium) {
+    const hasSecondary = Boolean(stop.length || session?.blocked || review || lastImport);
+    return (
+      <div className="@container">
+        <section
+          aria-label={label}
+          data-today-strip="v4a"
+          className="card-surface flex flex-col gap-2 px-4 py-3 @[560px]:px-[18px] @[560px]:py-2.5 @[980px]:min-h-[64px] @[980px]:justify-center"
+        >
+          <div
+            data-today-primary-row
+            className="grid grid-cols-1 gap-2.5 @[560px]:grid-cols-[minmax(0,1fr)_auto] @[560px]:items-center @[560px]:gap-x-4 @[560px]:gap-y-2 @[980px]:flex @[980px]:flex-wrap @[980px]:items-center @[980px]:justify-between @[980px]:gap-x-5 @[980px]:gap-y-2"
+          >
+            <div className="flex items-center gap-3">
+              <Link
+                href={href as Route}
+                className="type-body inline-flex items-center rounded-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+              >
+                Today
+              </Link>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 @[560px]:col-span-full @[560px]:row-start-2">
+              {closed ? (
+                <p className="type-label text-muted-foreground">Day closed</p>
+              ) : room ? (
+                <div role="group" aria-label="Room left today" className="flex flex-wrap items-baseline gap-x-2">
+                  <BannerRoom compact room={room.buffer} account={room.account} timeZone={room.timeZone} nowMs={room.nowMs} />
+                </div>
+              ) : (
+                <p className="type-label text-muted-foreground">
+                  Risk remaining{" "}
+                  {limitsHref ? (
+                    <Link
+                      href={limitsHref as Route}
+                      className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Unavailable · view limits
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-foreground">Unavailable</span>
+                  )}
+                </p>
+              )}
+              {!closed && nextNews ? (
+                <Link
+                  href={nextNews.href as Route}
+                  className="type-label inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CalendarClock aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="text-muted-foreground">Next event</span>
+                  <span className="font-medium text-foreground">
+                    {nextNews.times} {nextNews.name}
+                  </span>
+                  {nextNews.text ? (
+                    <span className={nextNews.tone === "rule" ? "text-warn" : nextNews.tone === "warning" ? "text-moonlight" : "text-muted-foreground"}>
+                      · {nextNews.text}
+                    </span>
+                  ) : null}
+                </Link>
+              ) : !closed && session?.next ? (
+                <p className="type-label tabular-nums text-muted-foreground">
+                  Next session <span className="font-medium text-foreground">{session.next}</span>
+                </p>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center @[560px]:col-start-2 @[560px]:row-start-1 @[980px]:ml-auto">
+              {done === 3 ? (
+                <Link
+                  href={href as Route}
+                  className="type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+                >
+                  View today <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
+                </Link>
+              ) : !prepared ? (
+                <Link href={href as Route} className={buttonVariants()}>
+                  Start today
+                </Link>
+              ) : ungraded > 0 ? (
+                <Link href={gradeHref as Route} className={buttonVariants()}>
+                  Grade {ungraded} today
+                </Link>
+              ) : (
+                <Link href={closeHref as Route} className={buttonVariants()}>
+                  Close the day
+                </Link>
+              )}
+            </div>
+          </div>
+          {hasSecondary ? (
+            <div data-today-secondary-row className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-hairline pt-2">
+              {session?.blocked ? <p className="type-label text-warn">{session.blocked}</p> : null}
+              {stop.length ? (
+                <p role="status" className="type-label flex items-start gap-1.5 text-warn">
+                  <AlertTriangle aria-hidden strokeWidth={2} className="mt-0.5 size-3.5 shrink-0" />
+                  <span>
+                    <span className="font-medium">Consider stopping for today.</span> {stop.join(" ")}
+                  </span>
+                </p>
+              ) : null}
+              {review ? (
+                <Link
+                  href={review.href as Route}
+                  className="type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Review this week <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
+                </Link>
+              ) : null}
+              {lastImport ? (
+                <Link
+                  href={lastImport.href as Route}
+                  className="type-label ml-auto rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {lastImport.text} · Import
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      </div>
+    );
+  }
   return (
     <section aria-label={label} className="card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
       <div className="flex items-center gap-3">
