@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { StepName } from "@chartemis/core";
+import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { roundTo } from "./format";
@@ -205,10 +206,14 @@ export function useLots(format?: (lots: number) => string) {
  * The mode figures follow: with accounts in different currencies the money view shows R, as the
  * switch does (Q93); with trades in different price steps the pips view does too (V1.2 P2-a).
  */
-export const shownMode = (mode: ViewMode, mixed: boolean, pipsOff = false): ViewMode => ((mixed && mode === "currency") || (pipsOff && mode === "pips") ? "r" : mode);
+export function shownMode(mode: ViewMode, mixed: boolean, pipsOff = false, percentOff = false): ViewMode {
+  if ((mixed && mode === "currency") || (percentOff && mode === "percent") || (pipsOff && mode === "pips")) return "r";
+  return mode;
+}
 
 /** The stored view mode, as the page shows it (`shownMode`), with the page's steps. */
 export function useShownMode(mixed: boolean): ViewMode {
   const steps = usePageSteps();
-  return shownMode(useViewMode((s) => s.mode), mixed, steps.step === null);
+  const noBalance = usePageCurrency() === "mixed" || mixed;
+  return shownMode(useViewMode((s) => s.mode), noBalance, steps.step === null, noBalance);
 }

@@ -13,9 +13,9 @@ export const metadata: Metadata = { title: "Check stops" };
 /** Stops that look moved (premium plan D4): a review list, never an automatic change. */
 export default function CheckStopsPage() {
   return (
-    <AppShell active="trades" variant="app">
+    <AppShell active="trades" variant="app" headerAccount={<AccountControl pathname="/trades/stops" />}>
       <div className="flex flex-col gap-6">
-        <PageHeader title="Check stops" icon={<ShieldQuestion />} soon dateRange="" account={<AccountControl pathname="/trades/stops" />} />
+        <PageHeader title="Check stops" icon={<ShieldQuestion />} soon dateRange="" account={null} />
         <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
           <List />
         </Suspense>

@@ -50,9 +50,9 @@ export function AccountSelector({
   const [open, setOpen] = useState(defaultOpen);
   const [applied, setApplied] = useState<SelectionValue>(value);
   // Preserve applied fixture selection across Premium switch toggles within the same AppShell screen.
-  const effectiveApplied: SelectionValue = onSelect
+  const effectiveApplied: SelectionValue = onApply || onSelect
     ? value
-    : !onApply && screenSlot.selection !== null
+    : screenSlot.selection !== null
       ? screenSlot.selection
       : applied;
 
@@ -120,9 +120,7 @@ export function AccountSelector({
     start(async () => {
       const result = await callAction(() => onApply(next));
       if (result.ok) {
-        setApplied(next);
-        screenSlot.setSelection(next);
-        onSelect?.(next);
+        // The refreshed server selection is authoritative, including stale or archived IDs.
         setOpen(false);
       } else setMessage(result.message);
     });
@@ -201,7 +199,7 @@ export function AccountSelector({
             title={enriched ? triggerAriaLabel : undefined}
             className={
               enriched
-                ? "relative h-8 max-w-full justify-between gap-1.5 px-2.5 text-[13px] font-medium max-md:w-full max-md:min-h-0 max-md:min-w-0 pointer-coarse:min-h-0 pointer-coarse:min-w-0 md:max-w-[180px] lg:max-w-[260px] max-md:after:absolute max-md:after:-inset-y-[7px] max-md:after:-inset-x-px pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:-inset-x-px"
+                ? "relative h-8 max-w-full justify-between gap-1.5 px-2.5 text-[13px] font-medium max-md:w-full max-sm:min-h-0 max-sm:min-w-0 pointer-coarse:min-h-0 pointer-coarse:min-w-0 md:max-w-[180px] lg:max-w-[260px] max-md:after:absolute max-md:after:-inset-y-[7px] max-md:after:-inset-x-px pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:-inset-x-px"
                 : "max-w-60 justify-between gap-2"
             }
           />

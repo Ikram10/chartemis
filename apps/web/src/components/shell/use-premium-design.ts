@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 
 function subscribe(listener: () => void) {
   const observer = new MutationObserver(listener);
@@ -12,7 +12,13 @@ function readPremium(): boolean {
   return document.documentElement.dataset.design === "premium";
 }
 
-/** True only while the lab-only Premium switch (`data-design="premium"`) is active on `<html>`. */
+// Some lab routes also render variant="app". Only the signed-in layout opts into live data.
+const LiveShell = createContext(false);
+export const LiveShellProvider = LiveShell.Provider;
+export const useLiveShell = () => useContext(LiveShell);
+
 export function usePremiumDesign(): boolean {
-  return useSyncExternalStore(subscribe, readPremium, () => false);
+  const live = useLiveShell();
+  const preview = useSyncExternalStore(subscribe, readPremium, () => false);
+  return live || preview;
 }

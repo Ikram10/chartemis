@@ -17,7 +17,7 @@ const asCategory = (c: string): AccountCategory => ((ACCOUNT_CATEGORIES as reado
 const typeOption = (t: { id: string; name: string; is_backtest: boolean; category: string }): AccountTypeOption => ({ id: t.id, name: t.name, isBacktest: t.is_backtest, category: asCategory(t.category) });
 
 /** The user's account types as they are, never seeded (for `loadSelection`). RLS scopes the read. */
-const readAccountTypes = cache(async (): Promise<AccountTypeOption[]> => {
+export const readAccountTypes = cache(async (): Promise<AccountTypeOption[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase.from("account_types").select("id, name, is_backtest, sort, category").order("sort").order("name");
   if (error) throw new Error("Could not load account types");

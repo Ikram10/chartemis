@@ -1,3 +1,6 @@
+import { LiveShellProvider } from "@/components/shell/use-premium-design";
+import { LiveGradeProvider } from "@/components/shell/pending-grade";
+import { loadPendingGradeCount } from "@/lib/grading/shell-count";
 import { SessionSettingsProvider } from "@/components/shell/session-settings";
 import { StreakProvider } from "@/components/shell/streak-indicator";
 import { loadShellStreak } from "@/lib/journal/data";
@@ -9,8 +12,12 @@ import { loadIndicatorSettings } from "@/lib/settings/data";
  */
 export default function SignedInLayout({ children }: LayoutProps<"/">) {
   return (
-    <SessionSettingsProvider settings={loadIndicatorSettings()}>
-      <StreakProvider streak={loadShellStreak()}>{children}</StreakProvider>
-    </SessionSettingsProvider>
+    <LiveShellProvider value>
+      <LiveGradeProvider pending={loadPendingGradeCount()}>
+        <SessionSettingsProvider settings={loadIndicatorSettings()}>
+          <StreakProvider streak={loadShellStreak()}>{children}</StreakProvider>
+        </SessionSettingsProvider>
+      </LiveGradeProvider>
+    </LiveShellProvider>
   );
 }

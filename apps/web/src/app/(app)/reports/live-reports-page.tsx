@@ -71,7 +71,7 @@ async function categoriesFor(pathname: string) {
 export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab; category?: string; searchParams: Promise<ParamsInput> }) {
   const pathname = reportsPath(tab, category);
   return (
-    <AppShell active="reports" variant="app" collapseAtLg>
+    <AppShell active="reports" variant="app" collapseAtLg headerAccount={<AccountControl pathname={pathname} />}>
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Reports"
@@ -88,7 +88,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
           controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} noRange={tab === "calendar"} />}
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
-          account={<AccountControl pathname={pathname} />}
+          account={null}
           viewMode={<UnitControl pathname={pathname} withSteps />}
         />
         <ReportsLayout

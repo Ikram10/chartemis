@@ -518,7 +518,7 @@ test("P1 regression: money mode, mixed-currency fallback, GBP mismatch & USD rec
     await page.goto(route);
     await settled(page);
 
-    const viewBtn = page.locator('button[aria-controls="page-view-controls"]');
+    const viewBtn = page.locator('button[aria-controls="page-view-controls"]:visible');
     const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
     const popover = page.locator('[data-slot="popover-content"]');
 
@@ -626,7 +626,7 @@ test("P1 regression: percent mode (% -> R -> R -> %) stays aligned across select
     await page.goto(route);
     await settled(page);
 
-    const viewBtn = page.locator('button[aria-controls="page-view-controls"]');
+    const viewBtn = page.locator('button[aria-controls="page-view-controls"]:visible');
     const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
     const popover = page.locator('[data-slot="popover-content"]');
 

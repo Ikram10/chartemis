@@ -14,7 +14,7 @@ import { CommandPalette } from "./command-palette";
 import { Sidebar, type NavId } from "./sidebar";
 import { StreakIndicator } from "./streak-indicator";
 import { TopBar } from "./top-bar";
-import { usePremiumDesign } from "./use-premium-design";
+import { useLiveShell, usePremiumDesign } from "./use-premium-design";
 
 /** Which links the shell uses: the design lab, or the real signed-in app. */
 export type ShellVariant = "lab" | "app";
@@ -112,11 +112,13 @@ export interface AppShellProps {
  */
 export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, headerAccount, headerScope, children }: AppShellProps) {
   const premium = usePremiumDesign();
+  const live = useLiveShell();
   // Screen-scoped fixture selection preserved across Premium switch toggles within this AppShell mount.
   const [screenSelection, setScreenSelection] = useState<SelectionValue | null>(null);
   const [resolvedMeta, setResolvedMeta] = useState<ResolvedAccountMeta | null>(null);
-  const hasHeaderSlot = premium && Boolean(headerAccount || headerScope);
-  const accountRelocated = hasHeaderSlot;
+  const [empty, setEmpty] = useState(false);
+  const hasHeaderSlot = premium && Boolean((headerAccount && !empty) || headerScope);
+  const accountRelocated = premium && Boolean(headerAccount || headerScope);
 
   const remembered = useSyncExternalStore(defaultStore.subscribe, defaultStore.read, () => false);
   const premiumRemembered = useSyncExternalStore(premiumStore.subscribe, premiumStore.read, () => false);
@@ -141,7 +143,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
 
   const autoCollapsed = collapseAtLg && compactDesktop && !userToggled;
   const collapsed = premium
-    ? (override ?? (premiumRailDefault ? (bandOverride ?? true) : premiumRemembered))
+    ? (override ?? (premiumRailDefault ? (bandOverride ?? true) : live ? remembered : premiumRemembered))
     : (override ?? (autoCollapsed ? true : remembered));
 
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
@@ -210,7 +212,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
       if (premiumRailDefault) {
         setBandOverride(!collapsed);
       } else {
-        premiumStore.write(!collapsed);
+        (live ? defaultStore : premiumStore).write(!collapsed);
       }
       setOverride(undefined);
       return;
@@ -225,6 +227,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
   return (
     <HeaderAccountSlotProvider
       relocated={accountRelocated}
+      setEmpty={setEmpty}
       selection={screenSelection}
       setSelection={setScreenSelection}
       resolved={resolvedMeta}
@@ -240,6 +243,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             narrow={narrow}
             drawerOpen={open}
             inert={open}
+            hasSlot={hasHeaderSlot}
             headerAccount={premium ? headerAccount : undefined}
             headerScope={premium ? headerScope : undefined}
             onToggleSidebar={toggle}
@@ -308,7 +312,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             inert={open}
             className={cn("min-w-0 flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
           >
-            {hasHeaderSlot && resolvedMeta ? (
+            {!live && hasHeaderSlot && resolvedMeta ? (
               <CurrencyProvider value={resolvedMeta.currency === "USD" || resolvedMeta.currency === "mixed" ? resolvedMeta.currency : null}>
                 {children}
               </CurrencyProvider>

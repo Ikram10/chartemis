@@ -22,6 +22,9 @@ export function sessionCookie(url: string) {
 
 const base = { archived_at: null, rev: 1 };
 const rows: Record<string, object[]> = {
+  note_folders: ["trade", "day", "recap", "free", "backtest"].map((kind, sort) => ({
+    id: uuid(70 + sort), name: kind, kind, sort, default_template_id: null, rev: 1,
+  })),
   allowlist: [{ email: user.email }],
   account_types: ["custom", "backtest"].map((category) => ({ id: category, name: category, category, is_backtest: category === "backtest" })),
   accounts: [account, replay].map((id) => ({
@@ -60,6 +63,7 @@ const attachment = (id: string) => ({
 export async function gradingServer() {
   const calls = { lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[] };
   const fixture = { ...rows };
+  const savedReviews = new Set<string>();
   const drafts = new Map<string, { trade_id: string; body: GradeDraft; rev: number }>();
   let revision = 0;
   let failDraftRead = false;
@@ -106,6 +110,7 @@ export async function gradingServer() {
         case "save_trade": trades.push(tradeRow(args.p_trade.id)); return json(1);
         case "save_review":
           calls.saves++;
+          savedReviews.add(args.p.tradeId);
           snapshot = args.p.snapshot;
           drafts.delete(args.p.tradeId);
           return json(2);
@@ -140,7 +145,15 @@ export async function gradingServer() {
     }));
     // Getting started requests exact counts without downloading the rows.
     if (req.method === "HEAD") res.setHeader("Content-Range", `*/${selected.length}`);
+    if (name === "trade_reviews" && req.method === "HEAD" && searchParams.has("trades.account_id")) {
+      const ids = new Set([...savedReviews, ...selected.map((row) => Reflect.get(row, "trade_id"))]);
+      const count = trades.filter((t) => ids.has(t.id) && searchParams.get("trades.account_id")!.includes(t.account_id)).length;
+      res.setHeader("Content-Range", `*/${count}`);
+    }
     const select = searchParams.get("select");
+    if (name === "accounts" && select?.includes("account_types(")) {
+      return json(selected.map((row) => ({ ...row, account_types: fixture.account_types?.find((t) => Reflect.get(t, "id") === Reflect.get(row, "account_type_id")) })));
+    }
     if (name === "trades" && select?.includes("attachments(count)")) {
       calls.evidence.push(searchParams);
       return json(selected.map((row) => {
@@ -159,6 +172,13 @@ export async function gradingServer() {
     drafts,
     get snapshot() { return snapshot; },
     failDraftRead() { failDraftRead = true; },
+    noAccounts() {
+      fixture.accounts = [];
+    },
+    shellAccounts() {
+      fixture.accounts = [...rows.accounts!, { ...rows.accounts![0], id: weekly.second, name: "Sterling", currency: "GBP" },
+        { ...rows.accounts![0], id: uuid(39), name: "Euro", currency: "EUR" }];
+    },
     interruptibleTrade() {
       Object.assign(trades[0]!, { stop: null, risk: null, r: null, r_status: "no-stop" });
       rules.push({ ...rules[0], id: uuid(12), text: "Second check" });
