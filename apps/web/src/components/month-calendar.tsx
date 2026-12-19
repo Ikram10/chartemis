@@ -159,7 +159,115 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             </Button>
           </div>
         )}
-        <table className="w-full table-fixed border-separate border-spacing-[2px] @[480px]:border-spacing-1">
+        {/* Narrow (< 340px container, e.g. 375px phone): 7-column day grid with >= 44x44px non-overlapping targets and weekly totals beneath each week. */}
+        <div data-calendar-narrow="v4b" className="flex flex-col gap-1.5 @[340px]:hidden">
+          <div className="grid grid-cols-7 gap-[1px]" role="row">
+            {WEEKDAYS.map((d, i) => (
+              <div key={d} role="columnheader" className="type-micro pb-0.5 text-center text-muted-foreground">
+                <span aria-hidden>{WEEKDAYS_NARROW[i]}</span>
+                <span className="sr-only">{d}</span>
+              </div>
+            ))}
+          </div>
+          {weeks.map((week, index) => {
+            const traded = week.filter((d): d is number => d !== null && (days[d]?.r !== undefined || days[d]?.value !== undefined));
+            const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
+            const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
+            const future = today !== undefined && traded.length === 0 && week.every((d) => d === null || d > today);
+            const weekTone = WEEK_TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"];
+            return (
+              <div key={index} className="flex flex-col gap-1">
+                <div className="grid grid-cols-7 gap-[1px]">
+                  {week.map((day, column) => {
+                    if (day === null) return <div key={`blank-${column}`} aria-hidden className={future ? "h-8" : "h-12"} />;
+                    const data = days[day];
+                    const r = data?.r;
+                    const result = r === undefined ? null : data?.result !== undefined ? data.result : resultOf(r);
+                    const isToday = day === today;
+                    const tinted = r !== undefined && (result === "win" || result === "loss");
+                    const daySummary = summary(day);
+                    return (
+                      <div
+                        key={day}
+                        data-calendar-day={day}
+                        aria-current={isToday ? "date" : undefined}
+                        className={cn(
+                          "relative flex flex-col justify-between rounded-md px-1 py-1",
+                          future ? "h-8" : "min-h-12",
+                          CELL[result ?? "empty"],
+                          picked === day && "outline-2 outline-foreground",
+                        )}
+                        style={tinted ? { backgroundColor: `color-mix(in srgb, ${TINT_COLOUR[result as "win" | "loss"]} ${(calendarTint(r!, maxAbs) * 100).toFixed(1)}%, transparent)` } : undefined}
+                      >
+                        {daySummary ? (
+                          <button
+                            type="button"
+                            data-calendar-day-btn={day}
+                            aria-label={daySummary}
+                            aria-pressed={picked === day}
+                            onClick={() => setPicked((p) => (p === day ? null : day))}
+                            className="absolute inset-0 min-h-11 min-w-11 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          />
+                        ) : null}
+                        <div className="flex items-center justify-between gap-0.5">
+                          <span
+                            className={cn(
+                              "inline-flex size-4 items-center justify-center rounded-full text-[11px] leading-none font-medium tabular-nums",
+                              isToday ? "bg-foreground font-semibold text-background" : tinted ? "text-foreground" : "text-muted-foreground",
+                            )}
+                          >
+                            {day}
+                            {isToday ? <span className="sr-only"> (today)</span> : null}
+                          </span>
+                          {data?.journaled ? (
+                            <NotebookPen aria-label="Journaled" strokeWidth={1.5} className="size-2.5 shrink-0 text-muted-foreground" />
+                          ) : null}
+                        </div>
+                        {r !== undefined && result ? (
+                          <div className="flex items-baseline justify-between gap-0.5">
+                            <span aria-hidden className={cn("text-xs leading-none font-semibold", TEXT[result])}>
+                              {SIGN[result]}
+                            </span>
+                            {data?.trades ? (
+                              <span className={cn("text-[10px] leading-none tabular-nums", tinted ? "text-foreground/80" : "text-muted-foreground")}>
+                                <span aria-hidden>{data.trades}t</span>
+                                <span className="sr-only">{plural(data.trades, "trade")}</span>
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : data?.trades ? (
+                          <div className="flex items-baseline justify-between gap-0.5">
+                            <span className="text-[10px] leading-none font-medium text-muted-foreground">No R</span>
+                            <span className="text-[10px] leading-none tabular-nums text-muted-foreground">
+                              <span aria-hidden>{data.trades}t</span>
+                              <span className="sr-only">{plural(data.trades, "trade")}</span>
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+                {future ? null : (
+                  <div className="flex items-center justify-between border-b border-hairline/60 px-1 pb-1 text-[11px] leading-4 tabular-nums">
+                    <span className="text-muted-foreground">Week {index + 1}</span>
+                    {count > 0 ? (
+                      <span className="flex items-center gap-1.5">
+                        <span className={cn("font-semibold", weekTone)}>{unit.full(totalShown)}</span>
+                        <span className="text-muted-foreground">{plural(count, "trade")}</span>
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Standard & compact desktop (>= 340px container): 8-column table (Mon–Sun + Week). */}
+        <table data-calendar-table="v4b" className="hidden w-full table-fixed border-separate border-spacing-[2px] @[340px]:table @[480px]:border-spacing-1">
           <caption className="sr-only">
             {title}: {unit.netName} per day and per week
           </caption>
@@ -173,10 +281,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             <tr>
               {WEEKDAYS.map((d, i) => (
                 <th key={d} scope="col" className="type-micro pb-1 text-left text-muted-foreground">
-                  <span aria-hidden className="@[340px]:hidden">
-                    {WEEKDAYS_NARROW[i]}
-                  </span>
-                  <span aria-hidden className="hidden @[340px]:inline @[480px]:hidden">
+                  <span aria-hidden className="@[480px]:hidden">
                     {WEEKDAYS_SHORT[i]}
                   </span>
                   <span aria-hidden className="hidden @[480px]:inline">
@@ -202,7 +307,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
               const totalShown = traded.reduce((sum, d) => sum + (days[d]!.value ?? days[d]!.r ?? 0), 0);
               const count = traded.reduce((sum, d) => sum + (days[d]!.trades ?? 0), 0);
               const future = today !== undefined && traded.length === 0 && week.every((d) => d === null || d > today);
-              const rowHeight = future ? "h-8 py-1" : "h-12 @[340px]:h-[54px] @[480px]:h-[66px]";
+              const rowHeight = future ? "h-8 py-1" : "h-[54px] @[480px]:h-[66px]";
               const weekTone = WEEK_TEXT[shownSign(totalShown) > 0 ? "win" : shownSign(totalShown) < 0 ? "loss" : "breakeven"];
               return (
                 <tr key={index}>
@@ -217,23 +322,25 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                     return (
                       <td
                         key={day}
+                        data-calendar-day={day}
                         title={daySummary ?? undefined}
                         aria-current={isToday ? "date" : undefined}
                         className={cn(
                           "relative rounded-md px-1 py-1 align-top @[480px]:px-1.5 @[480px]:py-1.5",
                           rowHeight,
                           CELL[result ?? "empty"],
-                          picked === day && "@[480px]:outline-none outline-2 outline-foreground",
+                          picked === day && "outline-2 outline-foreground @[480px]:pointer-fine:outline-none",
                         )}
                         style={tinted ? { backgroundColor: `color-mix(in srgb, ${TINT_COLOUR[result as "win" | "loss"]} ${(calendarTint(r!, maxAbs) * 100).toFixed(1)}%, transparent)` } : undefined}
                       >
                         {daySummary ? (
                           <button
                             type="button"
+                            data-calendar-day-btn={day}
                             aria-label={daySummary}
                             aria-pressed={picked === day}
                             onClick={() => setPicked((p) => (p === day ? null : day))}
-                            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring @[480px]:hidden"
+                            className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring @[480px]:pointer-fine:hidden"
                           />
                         ) : null}
                         <div className="flex items-center justify-between gap-0.5">
@@ -254,15 +361,9 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                             />
                           ) : null}
                         </div>
-                        {/* Narrow phone (< 340px container): sign cue; full value in sr-only & tap bar below. */}
-                        {r !== undefined && result ? (
-                          <span aria-hidden className={cn("mt-0.5 block pl-0.5 text-sm leading-4 font-semibold @[340px]:hidden", TEXT[result])}>
-                            {SIGN[result]}
-                          </span>
-                        ) : null}
                         {/* Compact desktop (340–479px) and wide calendar (>= 480px): signed result + trade count. */}
                         {r !== undefined && result ? (
-                          <div className="mt-0.5 hidden flex-col @[340px]:flex @[480px]:mt-1">
+                          <div className="mt-0.5 flex flex-col @[480px]:mt-1">
                             <span className={cn("text-[10px] leading-3.5 font-semibold tabular-nums @[400px]:text-[11px] @[480px]:hidden", TEXT[result])}>
                               <span aria-hidden>
                                 {shownSign(data?.value ?? r, 1) > 0 ? "+" : ""}
@@ -282,7 +383,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                             </span>
                           </div>
                         ) : data?.trades ? (
-                          <div className="mt-0.5 hidden flex-col @[340px]:flex @[480px]:mt-1">
+                          <div className="mt-0.5 flex flex-col @[480px]:mt-1">
                             <span className="text-[10px] leading-3.5 font-semibold tabular-nums text-muted-foreground @[400px]:text-[11px] @[480px]:hidden">
                               {data.value !== undefined ? unit.tick(data.value, 0.1) : "No R"}
                             </span>
@@ -301,7 +402,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
                       </td>
                     );
                   })}
-                  <td className={cn("px-0.5 py-1 text-right align-top @[480px]:px-1.5 @[480px]:py-1.5", rowHeight)}>
+                  <td data-calendar-week={index + 1} className={cn("px-0.5 py-1 text-right align-top @[480px]:px-1.5 @[480px]:py-1.5", rowHeight)}>
                     <p className="type-micro hidden text-muted-foreground @[480px]:block">Week {index + 1}</p>
                     {future ? null : count > 0 ? (
                       <>
@@ -338,7 +439,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
             })}
           </tbody>
         </table>
-        <p aria-live="polite" className="type-label min-h-5 text-muted-foreground tabular-nums @[480px]:hidden">
+        <p aria-live="polite" className="type-label min-h-5 text-muted-foreground tabular-nums @[480px]:pointer-fine:hidden">
           {pickedText ?? "Select a day to see its full result."}
         </p>
       </div>

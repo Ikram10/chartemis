@@ -304,7 +304,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
       id="calendar"
       className={
         labPremium
-          ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-4 @[1080px]:col-span-2 @[1080px]:col-start-1 @[1080px]:row-start-3 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1"
+          ? "max-sm:px-2.5 @[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-4 @[1080px]:col-span-2 @[1080px]:col-start-1 @[1080px]:row-start-3 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1"
           : undefined
       }
       title="Calendar"

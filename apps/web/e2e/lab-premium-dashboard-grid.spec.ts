@@ -1,6 +1,133 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { settled } from "./settled";
+
+/** Verify every visible interactive Calendar day button is >= 44×44px and non-overlapping. */
+async function assertCalendarDayTouchTargets(cal: Locator, label: string) {
+  const buttons = cal.locator("[data-calendar-day-btn]:visible");
+  const count = await buttons.count();
+  expect(count, `${label} should render interactive day buttons`).toBeGreaterThan(0);
+
+  const boxes = await buttons.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        label: el.getAttribute("aria-label") ?? "",
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        width: r.width,
+        height: r.height,
+      };
+    }),
+  );
+
+  for (const b of boxes) {
+    expect(b.width, `${label} "${b.label}" width ${b.width.toFixed(1)}px`).toBeGreaterThanOrEqual(44);
+    expect(b.height, `${label} "${b.label}" height ${b.height.toFixed(1)}px`).toBeGreaterThanOrEqual(44);
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!;
+      const b = boxes[j]!;
+      const overlaps = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+      expect(overlaps, `${label} day buttons "${a.label}" and "${b.label}" overlap`).toBe(false);
+    }
+  }
+}
+
+/** Verify every visible Calendar cell has no text overflow and no overlapping child values. */
+async function assertCalendarCellsClean(cal: Locator, label: string) {
+  const cells = cal.locator('[data-calendar-table="v4b"] tbody td');
+  const issues = await cells.evaluateAll((tds) => {
+    const problems: string[] = [];
+    for (const td of tds) {
+      const r = td.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (td.scrollWidth > td.clientWidth + 1.5) {
+        problems.push(`td horizontal overflow (${td.scrollWidth} > ${td.clientWidth}): ${(td.textContent ?? "").trim()}`);
+      }
+      if (td.scrollHeight > td.clientHeight + 1.5) {
+        problems.push(`td vertical overflow (${td.scrollHeight} > ${td.clientHeight}): ${(td.textContent ?? "").trim()}`);
+      }
+      const visibleChildren = [...td.querySelectorAll("span, p")].filter((el) => {
+        if (el.classList.contains("sr-only")) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return false;
+        const cr = el.getBoundingClientRect();
+        return cr.width > 0 && cr.height > 0 && el.children.length === 0 && (el.textContent ?? "").trim().length > 0;
+      });
+      for (const el of visibleChildren) {
+        const cr = el.getBoundingClientRect();
+        if (cr.right > r.right + 1.5 || cr.left < r.left - 1.5 || cr.bottom > r.bottom + 1.5) {
+          problems.push(`value "${(el.textContent ?? "").trim()}" escapes cell bounds`);
+        }
+      }
+    }
+    return problems;
+  });
+  expect(issues, `${label} cell layout issues`).toEqual([]);
+}
+
+/** Walk Tab forward from Cumulative InfoTip through Balance InfoTip, then Shift+Tab back, verifying focus visibility and no traps. */
+async function assertSequentialTabOrder(page: Page, label: string) {
+  const startBtn = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="cumulative"] header button').first();
+  const endBtn = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="balance"] header button').first();
+  await startBtn.focus();
+  await expect(startBtn).toBeFocused();
+
+  const visitedCards: string[] = [];
+  let visibleFocusCount = 0;
+  let steps = 0;
+  const maxSteps = 80;
+
+  while (steps < maxSteps) {
+    const info = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return null;
+      const section = el.closest('[data-grid-layout="v4b"] > section[aria-labelledby]');
+      const cs = getComputedStyle(el);
+      const hasVisibleFocus =
+        (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) ||
+        (cs.boxShadow !== "none" && cs.boxShadow.length > 0);
+      return {
+        cardId: section?.getAttribute("aria-labelledby") ?? null,
+        hasVisibleFocus,
+        matchesFocusVisible: el.matches(":focus-visible"),
+      };
+    });
+    if (info?.cardId && visitedCards[visitedCards.length - 1] !== info.cardId) {
+      visitedCards.push(info.cardId);
+    }
+    if (info?.hasVisibleFocus) visibleFocusCount++;
+    if (await endBtn.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+    steps++;
+  }
+
+  expect(steps, `${label}: Tab should reach Balance without focus traps`).toBeLessThan(maxSteps);
+  expect(visitedCards, `${label}: coherent sequential card order`).toEqual([
+    "cumulative",
+    "scores",
+    "daily",
+    "progress",
+    "recent",
+    "calendar",
+    "drawdown",
+    "balance",
+  ]);
+  expect(visibleFocusCount, `${label}: focused controls must show visible focus indicators`).toBeGreaterThan(0);
+
+  // Reverse with Shift+Tab and verify we return to the starting Cumulative control cleanly.
+  let backSteps = 0;
+  while (backSteps < steps + 4) {
+    await page.keyboard.press("Shift+Tab");
+    backSteps++;
+    if (await startBtn.evaluate((el) => el === document.activeElement)) break;
+  }
+  await expect(startBtn, `${label}: Shift+Tab should return cleanly to Cumulative`).toBeFocused();
+}
 
 async function setTheme(page: Page, theme: "midnight" | "marble") {
   await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
@@ -223,15 +350,36 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999/2000/2001
   expect(wRecent.top).toBe(wDd.top);
   expect(wBal.width).toBe(m.width);
 
-  // Calendar at 1600px usable width (~385px card): zero overflow and preserves day numbers, signed results, trade counts, weekly totals, journal icons.
-  const calCard = page.locator('section[aria-labelledby="calendar"]');
+  // Calendar at 1600px usable width (~385px card): zero overflow and preserves exact fixture values.
+  const calCard = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
   expect(await calCard.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await expect(calCard.locator('svg[aria-label="Journaled"]').first()).toBeVisible();
-  expect(await calCard.evaluate((el) => el.textContent?.includes("t") ?? false)).toBe(true);
-  // Calendar must not artificially inflate Row 1 height beyond Scores (Calendar table stays compact inside the stretched row).
-  const calContentHeight = await calCard.locator("table").evaluate((el) => Math.round(el.getBoundingClientRect().height));
-  expect(calContentHeight).toBeLessThanOrEqual(360);
-  expect(wCal.height).toBeLessThanOrEqual(wScores.height + 2);
+  await expect(calCard.locator('[data-calendar-table="v4b"] svg[aria-label="Journaled"]').first()).toBeVisible();
+
+  // Verify specific visible fixture signed results, trade counts, and weekly totals at 1600px compact desktop.
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="2"]')).toContainText("+0.9R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="2"]')).toContainText("1t");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="3"]')).toContainText("−1.1R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="12"]')).toContainText("+4.2R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-day="19"]')).toContainText("+2.0R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("+3.8R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="2"]')).toContainText("4t");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="3"]')).toContainText("+3.0R");
+  await expect(calCard.locator('[data-calendar-table="v4b"] [data-calendar-week="4"]')).toContainText("+3.8R");
+  await assertCalendarCellsClean(calCard, "1600px primary Calendar");
+
+  // Measure intrinsic Calendar content height (independent of CSS Grid row stretch) and verify Row 1 stays balanced.
+  const intrinsicCalHeight = await calCard.evaluate((card) => {
+    const header = card.querySelector("header")!.getBoundingClientRect();
+    const wrap = card.querySelector('[data-calendar-responsive="v4b"]')!;
+    const children = [...wrap.children].filter((c) => getComputedStyle(c).display !== "none");
+    const first = children[0]!.getBoundingClientRect();
+    const last = children[children.length - 1]!.getBoundingClientRect();
+    const cs = getComputedStyle(card);
+    return Math.round(header.height + (last.bottom - first.top) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 16);
+  });
+  expect(intrinsicCalHeight, `intrinsic Calendar height ${intrinsicCalHeight}px`).toBeLessThanOrEqual(500);
+  expect(intrinsicCalHeight, `Calendar (${intrinsicCalHeight}px) must not inflate Row 1 (${wCum.height}px)`).toBeLessThanOrEqual(wCum.height);
+  expect(wCum.height, `Row 1 height ${wCum.height}px should not be excessively tall`).toBeLessThanOrEqual(560);
 
   // Exact 1999 / 2000 / 2001px usable-width cap check.
   await resizeToMainContentWidth(page, 1999);
@@ -287,12 +435,15 @@ test("Scores tabs, Calendar navigation/inspection, Recent trade links, Privacy &
   const href = await firstTradeLink.getAttribute("href");
   expect(href).toMatch(/^\/lab\/app-shell\/trade\//);
 
-  // Real sequential Tab navigation inside Scores tabs and Recent trades.
-  const firstTab = scores.getByRole("tab", { name: "Discipline" });
-  await firstTab.focus();
-  await expect(firstTab).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(scores.getByRole("tab", { name: "Rules vs results" })).toBeFocused();
+  // Real sequential Tab & Shift+Tab navigation across all interactive Dashboard cards at 3-column (1440px), tablet (820px), and 4-column (1600px usable width).
+  await assertSequentialTabOrder(page, "1440px 3-column");
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(100);
+  await assertSequentialTabOrder(page, "820px tablet 2-column");
+
+  await resizeToMainContentWidth(page, 1600);
+  await assertSequentialTabOrder(page, "1600px 4-column (Calendar in Row 1)");
 });
 
 test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress redistribution & mixed currencies", async ({ page }) => {
@@ -312,6 +463,14 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   const wideRecent = page.locator('[data-grid-state-case="wide-160r"] [data-grid-layout="v4b"] section[aria-labelledby="recent"]');
   await expect(wideRecent).toContainText("Discretionary");
   expect(await wideRecent.locator("table").evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+  // Verify compact Calendar with longer 160R values (+87.0R, +44.8R, No R, 6t) has zero cell overflow/overlap at 1600px usable width.
+  await resizeToMainContentWidth(page, 1600);
+  const wideCal = page.locator('[data-grid-state-case="wide-160r"] [data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="16"]')).toContainText("+87.0R");
+  await expect(wideCal.locator('[data-calendar-table="v4b"] [data-calendar-day="9"]')).toContainText("No R");
+  await assertCalendarCellsClean(wideCal, "1600px wide-160r Calendar");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   // 2. Flat 0R fixture: does not force unnecessary ticks.
@@ -392,15 +551,20 @@ test("375px phone, 820px coarse tablet touch targets, 200% zoom & reduced motion
   const tradeLinkBox = await page.locator('section[aria-labelledby="recent"] tbody a[href]').first().boundingBox();
   expect(tradeLinkBox!.height).toBeGreaterThanOrEqual(44);
 
-  // Interactive day tap works on 375px phone.
-  const cal = page.locator('section[aria-labelledby="calendar"]');
-  await cal.locator("td button").first().click();
+  // Interactive Calendar day touch targets (>= 44×44px, non-overlapping) and weekly totals beneath each week on 375px phone.
+  const cal = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
+  await assertCalendarDayTouchTargets(cal, "375px phone Calendar");
+  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("Week 2");
+  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("+3.76R");
+  await expect(cal.locator('[data-calendar-narrow="v4b"]')).toContainText("4 trades");
+  await cal.locator('[data-calendar-day-btn]:visible').first().click();
   await expect(cal.locator('[aria-live="polite"]').last()).toContainText("trade");
 
-  // 820px tablet check.
+  // 820px coarse-pointer tablet: verify 2-track layout and >= 44×44px non-overlapping interactive Calendar day targets.
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForTimeout(100);
   expect((await gridMetrics(page)).colCount).toBe(2);
+  await assertCalendarDayTouchTargets(cal, "820px coarse tablet Calendar");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   // 200% zoom equivalent (720×450 CSS px): zero horizontal overflow.
