@@ -91,6 +91,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
       ? resolved.currencies
       : null;
   const slotMismatchNotice = fixtureCurrencyMismatch ? resolved.currency : null;
+  const labMoneyOff = Boolean(slotMixedNotice || slotMismatchNotice);
   const filters = useFilters();
   const [open, setOpen] = useState(filtersOpen ?? false);
   const count = filters.selected.length;
@@ -102,7 +103,8 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
   const viewButton = useRef<HTMLButtonElement>(null);
   const rawMode = useViewMode((s) => s.mode);
   const moneyOff = pageCurrency === "mixed" || pageCurrency === null || Boolean(moneyDisabledReason);
-  const effectiveMode = shownMode(rawMode, moneyOff, pageSteps.step === null);
+  const baseEffectiveMode = shownMode(rawMode, moneyOff, pageSteps.step === null);
+  const effectiveMode = labMoneyOff && baseEffectiveMode === "percent" ? "r" : baseEffectiveMode;
   const modeLabel =
     effectiveMode === "currency" && pageCurrency && pageCurrency !== "mixed"
       ? CURRENCY_SYMBOL[pageCurrency]
@@ -221,6 +223,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
                 currency={accountRelocated ? (headerSlot.resolved?.currency ?? undefined) : undefined}
                 currencies={accountRelocated ? headerSlot.resolved?.currencies : undefined}
                 moneyDisabledReason={moneyDisabledReason}
+                percentOff={labMoneyOff}
               />
             ) : (
               viewMode

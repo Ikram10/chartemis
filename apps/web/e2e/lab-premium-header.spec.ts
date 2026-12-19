@@ -564,6 +564,97 @@ test("P1 regression: money mode, mixed-currency fallback, GBP mismatch & USD rec
   await expect(page.getByText(/Money view is off/)).toHaveCount(0);
 });
 
+test("P1 regression: percent mode (% -> R -> R -> %) stays aligned across selector, mobile View label and figures on Dashboard, Trades and Reports", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const { route, pctSample, rSample } of [
+    { route: "/lab/dashboard?design=premium", pctSample: "+10.55%", rSample: "+10.57R" },
+    { route: "/lab/trades/day?design=premium", pctSample: "+10.55%", rSample: "+10.57R" },
+    { route: "/lab/reports/performance?design=premium", pctSample: "+10.55%", rSample: "+10.57R" },
+  ]) {
+    await page.goto(route);
+    await settled(page);
+
+    const main = page.locator("main");
+    const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+    const popover = page.locator('[data-slot="popover-content"]');
+    const pctRadio = page.locator('#page-view-controls [role="radio"][aria-label="Percent of starting balance"]');
+    const rRadio = page.locator('#page-view-controls [role="radio"][aria-label="R multiple"]');
+
+    // 1. Activate % on USD.
+    await pctRadio.click();
+    await expect(pctRadio, `${route} % checked`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} renders % figure`).toContainText(pctSample);
+
+    // 2. Mixed USD + GBP -> % disables, R activates, figures fall back to +10.57R.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(page.locator('#page-view-controls [role="radio"][aria-label^="Percent of starting balance (off:"]'), `${route} % disabled on mixed`).toBeDisabled();
+    await expect(rRadio, `${route} R checked on mixed`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} falls back to R on mixed`).toContainText(rSample);
+    await expect(main, `${route} hides net % on mixed`).not.toContainText(pctSample);
+
+    // 3. GBP alone -> % stays disabled, R stays active, figures remain in R.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(page.locator('#page-view-controls [role="radio"][aria-label^="Percent of starting balance (off:"]'), `${route} % disabled on GBP`).toBeDisabled();
+    await expect(rRadio, `${route} R checked on GBP`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} stays in R on GBP`).toContainText(rSample);
+    await expect(main, `${route} hides net % on GBP`).not.toContainText(pctSample);
+
+    // 4. Return to USD -> % re-enables and recovers automatically.
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /FTMO 100k/ }).click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+
+    await expect(pctRadio, `${route} % re-enabled on USD`).toBeEnabled();
+    await expect(pctRadio, `${route} % auto-recovered on USD`).toHaveAttribute("aria-checked", "true");
+    await expect(main, `${route} recovers % figure`).toContainText(pctSample);
+  }
+
+  // Mobile (375x812): collapsed View label tracks % -> R -> R -> %.
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const route of [
+    "/lab/dashboard?design=premium",
+    "/lab/trades/day?design=premium",
+    "/lab/reports/performance?design=premium",
+  ]) {
+    await page.goto(route);
+    await settled(page);
+
+    const viewBtn = page.locator('button[aria-controls="page-view-controls"]');
+    const trigger = page.locator('[data-slot="top-bar"]').locator('[data-slot="account-selector-trigger"]');
+    const popover = page.locator('[data-slot="popover-content"]');
+
+    await viewBtn.click();
+    await page.locator('#page-view-controls [role="radio"][aria-label="Percent of starting balance"]').click();
+    await viewBtn.click();
+    await expect(viewBtn, `${route} mobile View shows %`).toContainText("· %");
+
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(viewBtn, `${route} mobile View falls back to R on mixed`).toContainText("· R");
+    await expect(viewBtn, `${route} mobile View drops % on mixed`).not.toContainText("· %");
+
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(viewBtn, `${route} mobile View stays R on GBP`).toContainText("· R");
+    await expect(viewBtn, `${route} mobile View drops % on GBP`).not.toContainText("· %");
+
+    await trigger.click();
+    await popover.getByRole("checkbox", { name: /FTMO 100k/ }).click();
+    await popover.getByRole("checkbox", { name: /Personal · Sample/ }).click();
+    await popover.getByRole("button", { name: "Apply" }).click();
+    await expect(viewBtn, `${route} mobile View recovers % on USD`).toContainText("· %");
+  }
+});
+
 test("P2 regression: drawer Shift+Tab & Tab cycle cleanly at 375, 640, 820 and 959px without stalling on hidden elements", async ({ page }) => {
   for (const width of [375, 640, 820, 959]) {
     await page.setViewportSize({ width, height: 900 });

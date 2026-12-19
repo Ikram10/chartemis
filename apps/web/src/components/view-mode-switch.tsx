@@ -27,6 +27,8 @@ export interface ViewModeSwitchProps {
   readonly currencies?: readonly Currency[];
   /** Optional lab-only reason money view is unavailable for a single-currency selection (e.g. non-USD account on USD fixtures). */
   readonly moneyDisabledReason?: string | null;
+  /** Optional lab-only flag: also fall back `%` to `R` when money view is off on a relocated Premium lab header selector. */
+  readonly percentOff?: boolean;
   /** The page's price steps (V1.2 P2-a): one names the pips option ("ticks"); a mix turns it off. Pips when unset. */
   readonly steps?: PageSteps;
 }
@@ -66,13 +68,15 @@ export function PrivacyToggle({ value, onValueChange }: { readonly value?: ViewM
  * Sits beside Filters, Date range and the account selector in the page header. Uncontrolled, it
  * drives the shared view-mode store, so every number on the page follows it.
  */
-export function ViewModeSwitch({ value, onValueChange, currency, currencies = [], moneyDisabledReason, steps }: ViewModeSwitchProps) {
+export function ViewModeSwitch({ value, onValueChange, currency, currencies = [], moneyDisabledReason, percentOff = false, steps }: ViewModeSwitchProps) {
   const stored = useViewMode((s) => s.mode);
   const setMode = useViewMode((s) => s.setMode);
   const mixed = currency === "mixed";
   const moneyOff = mixed || Boolean(moneyDisabledReason);
   const pipsOff = steps?.step === null;
-  const mode = value ?? shownMode(stored, moneyOff, pipsOff);
+  const baseMode = shownMode(stored, moneyOff, pipsOff);
+  const mode = value ?? (percentOff && baseMode === "percent" ? "r" : baseMode);
+  const percentReason = mixed ? mixedReason(currencies) : (moneyDisabledReason ?? "money view is off");
   // Money can't be added across currencies: the page shows R instead, and the stored choice is kept
   // for when a single currency is selected again.
   const options = OPTIONS.map((o) =>
@@ -86,6 +90,15 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
           }
         : steps?.step && steps.step !== "pip"
           ? { ...o, label: stepsWord(steps.step), ariaLabel: `Gross ${stepsWord(steps.step)}` }
+          : o
+      : o.value === "percent"
+        ? percentOff
+          ? {
+              ...o,
+              ariaLabel: `Percent of starting balance (off: ${percentReason})`,
+              disabled: true,
+              reason: `Percent view is off: ${percentReason}. R${pipsOff ? "" : " and pips"} still work${pipsOff ? "s" : ""}.`,
+            }
           : o
       : o.value !== "currency"
       ? o

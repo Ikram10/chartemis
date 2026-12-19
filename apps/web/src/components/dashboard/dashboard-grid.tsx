@@ -410,10 +410,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           </>
         ) : (
           <p className="type-body text-muted-foreground">
-            {balanceNote ??
-              (currency === null
-                ? "Sample figures are in USD, so there's no balance to draw for this currency. Pick the USD account to see money figures."
-                : "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency.")}
+            {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
           </p>
         )}
       </DashboardCard>
