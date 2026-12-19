@@ -3,7 +3,7 @@
 import { useId, useMemo } from "react";
 import { ProfitBeam, TwoBar, WinSplit } from "@/components/charts/kpi-visuals";
 import { InfoTip } from "@/components/info-tip";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { StatWidget } from "@/components/stat-widget";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { formatR } from "@/lib/format";
@@ -121,7 +121,7 @@ export const KPI_GRID =
 const GRID = KPI_GRID;
 
 /**
- * V4A lab preview KPI grid driven strictly by available content width (`@container`):
+ * V4A KPI grid driven strictly by available content width (`@container`):
  * - < 560px: 1 column stacked, 12px gap
  * - 560px–1079px: 2 columns, 16px gap, Net R spanning both, 144px desktop target
  * - >= 1080px: 5 equal columns, 16px gap, 144px desktop target
@@ -131,13 +131,13 @@ export const KPI_GRID_V4A =
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {
-  const labPremium = useLabPremiumPreview();
+  const premiumDashboard = usePremiumDashboard();
   const headingId = useId();
   const defs = [KPI_DEFS.net, KPI_DEFS.winRate, KPI_DEFS.profitFactor, KPI_DEFS.expectancy, KPI_DEFS.avg];
   const cards = KPI_LABELS.map((label, i) => (
-    <EmptyStat key={label} label={label} definition={defs[i]!} why="no data yet" compact={labPremium} />
+    <EmptyStat key={label} label={label} definition={defs[i]!} why="no data yet" compact={premiumDashboard} />
   ));
-  if (labPremium) {
+  if (premiumDashboard) {
     return (
       <section aria-labelledby={headingId} className="@container">
         <h2 id={headingId} className="sr-only">
@@ -160,7 +160,7 @@ export function EmptyKpiRow() {
  * it is "—", never 0.
  */
 export function LiveKpis({ k }: { k: KpiFigures }) {
-  const labPremium = useLabPremiumPreview();
+  const premiumDashboard = usePremiumDashboard();
   const headingId = useId();
   // With accounts in different currencies the money view shows R, as the switch does (Q93).
   const mode = useShownMode(k.currency === null);
@@ -212,14 +212,14 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
   const cards = (
     <>
       {net.value === null ? (
-        <EmptyStat label={label(mode)} definition={KPI_DEFS.net} why={net.why} detail={netDetail} compact={labPremium} />
+        <EmptyStat label={label(mode)} definition={KPI_DEFS.net} why={net.why} detail={netDetail} compact={premiumDashboard} />
       ) : (
         <StatWidget
           label={label(mode)}
           value={net.value}
           format={net.format}
           hero
-          compact={labPremium}
+          compact={premiumDashboard}
           result={resultBySign(net.value, net.digits)}
           definition={mode === "pips" ? `Sum of every trade's price move, in ${step ?? "pip"}s, before costs. Not net: R and money include commission, fees and swap.` : KPI_DEFS.net}
           secondary={netSecondary}
@@ -227,27 +227,27 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
         />
       )}
       {k.winRatePct === null ? (
-        <EmptyStat label="Trade win %" definition={KPI_DEFS.winRate} why="no trades with R" compact={labPremium} />
+        <EmptyStat label="Trade win %" definition={KPI_DEFS.winRate} why="no trades with R" compact={premiumDashboard} />
       ) : (
         <StatWidget
           label="Trade win %"
           value={Math.round(k.winRatePct)}
           format="percent"
-          compact={labPremium}
+          compact={premiumDashboard}
           visualLayout="below"
           definition={KPI_DEFS.winRate}
           detail={ofR}
-          visual={<WinSplit wins={k.wins} breakevens={k.breakevens} losses={k.losses} className={labPremium ? "w-full max-w-[144px]" : undefined} />}
+          visual={<WinSplit wins={k.wins} breakevens={k.breakevens} losses={k.losses} className={premiumDashboard ? "w-full max-w-[144px]" : undefined} />}
         />
       )}
       {k.profitFactor === null ? (
-        <EmptyStat label="Profit factor" definition={KPI_DEFS.profitFactor} why={k.withR ? "no losing trade yet" : "no trades with R"} detail={k.withR ? `${r.full(k.grossWinR)} · no losses` : undefined} compact={labPremium} />
+        <EmptyStat label="Profit factor" definition={KPI_DEFS.profitFactor} why={k.withR ? "no losing trade yet" : "no trades with R"} detail={k.withR ? `${r.full(k.grossWinR)} · no losses` : undefined} compact={premiumDashboard} />
       ) : (
         <StatWidget
           label="Profit factor"
           value={k.profitFactor}
           format="ratio"
-          compact={labPremium}
+          compact={premiumDashboard}
           visualLayout="beside"
           definition={KPI_DEFS.profitFactor}
           detail={[`${r.full(k.grossWinR)} / ${r.full(-k.grossLossR)}`, ofR].filter(Boolean).join(" · ")}
@@ -256,19 +256,19 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
               grossProfit={k.grossWinR}
               grossLoss={k.grossLossR}
               label={`Wins ${r.full(k.grossWinR)}, losses ${r.full(-k.grossLossR)}`}
-              className={labPremium ? "h-full w-full" : undefined}
+              className={premiumDashboard ? "h-full w-full" : undefined}
             />
           }
         />
       )}
       {k.expectancyR === null ? (
-        <EmptyStat label="Expectancy" definition={KPI_DEFS.expectancy} why="no trades with R" compact={labPremium} />
+        <EmptyStat label="Expectancy" definition={KPI_DEFS.expectancy} why="no trades with R" compact={premiumDashboard} />
       ) : (
         <StatWidget
           label="Expectancy"
           value={k.expectancyR}
           format={r.full}
-          compact={labPremium}
+          compact={premiumDashboard}
           result={resultBySign(k.expectancyR, 2)}
           definition={KPI_DEFS.expectancy}
           detail={ofR ?? `per trade · ${plural(k.withR, "trade")}`}
@@ -280,24 +280,24 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
           definition={KPI_DEFS.avg}
           why={k.avgWinR === null && k.avgLossR === null ? "no wins or losses yet" : k.avgWinR === null ? "no wins yet" : "no losses yet"}
           detail={k.avgWinR !== null ? `avg win ${formatR(k.avgWinR)}` : k.avgLossR !== null ? `avg loss ${formatR(k.avgLossR)}` : undefined}
-          compact={labPremium}
+          compact={premiumDashboard}
         />
       ) : (
         <StatWidget
           label="Avg win / avg loss"
           value={ratio}
           format="ratio"
-          compact={labPremium}
+          compact={premiumDashboard}
           visualLayout="below"
           definition={KPI_DEFS.avg}
           detail={ofR}
-          visual={<TwoBar win={k.avgWinR!} loss={Math.abs(k.avgLossR!)} winLabel={r.full(k.avgWinR!)} lossLabel={r.full(k.avgLossR!)} className={labPremium ? "max-w-36" : "max-w-24"} />}
+          visual={<TwoBar win={k.avgWinR!} loss={Math.abs(k.avgLossR!)} winLabel={r.full(k.avgWinR!)} lossLabel={r.full(k.avgLossR!)} className={premiumDashboard ? "max-w-36" : "max-w-24"} />}
         />
       )}
     </>
   );
 
-  if (labPremium) {
+  if (premiumDashboard) {
     return (
       <section aria-labelledby={headingId} className="@container">
         <h2 id={headingId} className="sr-only">

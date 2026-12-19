@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, CalendarClock, Check, Circle, Eye } from "lu
 import type { Route } from "next";
 import Link from "next/link";
 import { RuleMarks } from "@/components/review/rule-marks";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { NewsLine } from "@/lib/calendar/events";
@@ -77,7 +77,7 @@ export function TodayBanner({
   /** Next upcoming news release today under your news rules (P1-2), linking to Today's calendar. */
   nextNews?: BannerNextNews | null;
 }) {
-  const labPremium = useLabPremiumPreview();
+  const premiumDashboard = usePremiumDashboard();
   const steps = [
     { label: "Prepare", done: prepared },
     { label: ungraded > 0 ? `Grade · ${ungraded} to grade` : "Grade", done: graded },
@@ -88,7 +88,7 @@ export function TodayBanner({
   // directly to Close so the stepper matches the "Close the day" CTA.
   const current = !prepared ? 0 : ungraded > 0 ? 1 : !closed ? 2 : -1;
 
-  if (labPremium) {
+  if (premiumDashboard) {
     const hasSecondary = Boolean(stop.length || session?.blocked || review || lastImport);
     const touchLink = "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11";
     return (

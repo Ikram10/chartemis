@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/shell/app-shell";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { PageHeader } from "@/components/shell/page-header";
 import { InfoTip } from "@/components/info-tip";
@@ -156,16 +156,16 @@ export function AppDashboard({
   /** The title's context line (Ikram, 9 Dec 2026), streamed. */
   context?: ReactNode;
 }) {
-  const labPremium = useLabPremiumPreview();
+  const premiumDashboard = usePremiumDashboard();
   return (
     <AppShell active="dashboard" variant="app" now={now} headerAccount={account}>
       <div
-        data-dashboard-gutter={labPremium ? "v4b" : undefined}
-        className={cn(labPremium && "min-[2560px]:px-2")}
+        data-dashboard-gutter={premiumDashboard ? "v4b" : undefined}
+        className={cn(premiumDashboard && "min-[2560px]:px-2")}
       >
         <div
-          data-dashboard-shell={labPremium ? "v4b" : undefined}
-          className={cn("flex flex-col", labPremium ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+          data-dashboard-shell={premiumDashboard ? "v4b" : undefined}
+          className={cn("flex flex-col", premiumDashboard ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
         >
           <PageHeader title="Dashboard" icon={<LayoutDashboard />} context={context} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
           {gettingStarted}
@@ -188,11 +188,11 @@ export function AppDashboard({
               headingClassName="hidden group-has-[[data-dashboard-grid]]/bands:flex"
               className={cn(
                 "max-md:order-1 [&:not(:has(>div:not(:empty)))]:hidden",
-                labPremium ? "md:group-has-[[data-dashboard-grid]]/bands:mt-5" : "md:group-has-[[data-dashboard-grid]]/bands:mt-6",
+                premiumDashboard ? "md:group-has-[[data-dashboard-grid]]/bands:mt-5" : "md:group-has-[[data-dashboard-grid]]/bands:mt-6",
               )}
             >
-              <div className={cn("flex flex-col empty:hidden", labPremium ? "gap-3 sm:gap-5" : "gap-6")}>{todayBelow}</div>
-              <div className={cn("flex flex-col empty:hidden", labPremium ? "gap-3 sm:gap-5" : "gap-6")}>{cards}</div>
+              <div className={cn("flex flex-col empty:hidden", premiumDashboard ? "gap-3 sm:gap-5" : "gap-6")}>{todayBelow}</div>
+              <div className={cn("flex flex-col empty:hidden", premiumDashboard ? "gap-3 sm:gap-5" : "gap-6")}>{cards}</div>
             </Band>
           </div>
           <section aria-label="Next step" className="card-surface empty:hidden max-md:order-2">
@@ -228,13 +228,13 @@ export function MixedNotice({ currencies }: { currencies: readonly Currency[] })
 
 /** The challenge cards' grid. */
 export function ChallengeGrid({ children }: { children: ReactNode }) {
-  const labPremium = useLabPremiumPreview();
+  const premiumDashboard = usePremiumDashboard();
   // As many cards across as fit; with fewer cards than tracks they stretch to fill the row (auto-fit).
   return (
     <div
       className={cn(
         "grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(26rem,1fr))]",
-        labPremium ? "gap-3 sm:gap-5" : "gap-6",
+        premiumDashboard ? "gap-3 sm:gap-5" : "gap-6",
       )}
     >
       {children}

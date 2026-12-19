@@ -71,7 +71,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       today={
-        <Suspense fallback={<div aria-hidden className="card-surface h-14" />}>
+        <Suspense fallback={<div aria-hidden className="card-surface h-16" />}>
           <DashboardToday />
         </Suspense>
       }
@@ -163,23 +163,21 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
 
 
-/** The 8-card DashboardGrid placeholder (P1-2): matches exact tracks so the page never jumps on stream-in. */
+/** Reserve the premium grid tracks while the signed-in figures stream in. */
 function WidgetsSkeleton() {
   return (
-    <div aria-busy className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4">
+    <div aria-busy className="@container">
       <span className="sr-only">Loading your charts and scores</span>
-      {[
-        "h-[380px] xl:col-span-2",
-        "h-[380px]",
-        "h-[360px]",
-        "h-[360px]",
-        "h-[360px]",
-        "h-[320px]",
-        "h-[320px]",
-        "h-[320px] 3xl:col-span-4",
-      ].map((c, i) => (
-        <div key={i} aria-hidden className={`card-surface ${c}`} />
-      ))}
+      <div className="grid grid-cols-1 gap-3 @[760px]:grid-cols-2 @[760px]:gap-5 @[1080px]:grid-cols-3 @[1600px]:grid-cols-4">
+        <div aria-hidden className="card-surface h-[380px] @[760px]:col-span-2" />
+        <div aria-hidden className="card-surface h-[380px]" />
+        <div aria-hidden className="card-surface h-[360px]" />
+        <div aria-hidden className="card-surface h-[360px] @[760px]:col-start-2 @[760px]:row-start-2" />
+        <div aria-hidden className="card-surface h-[360px]" />
+        <div aria-hidden className="card-surface h-[320px] @[760px]:col-span-2 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1" />
+        <div aria-hidden className="card-surface h-[320px] @[760px]:col-span-2 @[1080px]:col-span-1" />
+        <div aria-hidden className="card-surface col-span-full h-[320px]" />
+      </div>
     </div>
   );
 }
@@ -303,7 +301,7 @@ async function Setup() {
 
 /**
  * Single Today Suspense boundary (P1-2): once trades exist, renders only the slim TodayBanner
- * (with Rule to watch and Next news event) without running the dead TodayCard queries or flashing
+ * (Rule to watch remains on expanded Today) without running the dead TodayCard queries or flashing
  * a 160px skeleton. Before any trade exists, renders the full TodayCard for onboarding.
  */
 async function DashboardToday() {
@@ -326,12 +324,11 @@ async function DashboardToday() {
     if (!day.settings) return null;
     const closed = day.entry.closedAt !== null;
     const now = new Date();
-    const [views, lastImport, review, calendar, watch] = await Promise.all([
+    const [views, lastImport, review, calendar] = await Promise.all([
       optional(challengeViews(), null),
       optional(loadLastImport(), null),
       loadReviewDue(day.today),
       optional(loadWeekCalendar(day.settings, now), null),
-      optional(loadRuleToWatch("/", day.today), null),
     ]);
     const newsLines = calendar?.status === "ok" ? todayNewsLines(calendar.week, day.settings.sessions) : [];
     const blocks = newsLines.flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : []));
@@ -363,7 +360,6 @@ async function DashboardToday() {
         review={review}
         session={view && !closed ? { next: view.nextOpen, blocked: view.blocked } : null}
         limitsHref="/today"
-        watch={closed ? null : watch}
         nextNews={!closed && upcomingNews ? { times: upcomingNews.times, name: upcomingNews.name, text: upcomingNews.text, tone: upcomingNews.tone, href: "/today" } : null}
       />
     );
