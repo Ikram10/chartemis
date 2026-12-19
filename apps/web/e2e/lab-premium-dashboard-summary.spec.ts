@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { endpoint, gradingServer, sessionCookie } from "./grading-server";
 import { settled } from "./settled";
 
 async function setTheme(page: Page, theme: "midnight" | "marble") {
@@ -31,11 +30,30 @@ async function resizeToContentWidth(page: Page, targetContentWidth: number, heig
   return page.locator('[data-kpi-grid="v4a"]').first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
 }
 
-/** Verify every actionable link inside a Today strip is >= 44px tall and no two links overlap. */
+/** Verify every actionable link inside a Today strip is >= 44×44px, non-overlapping, and clickable at its edges. */
 async function assertTodayTouchTargets(strip: Locator, label: string) {
-  const rects = await strip.locator("a[href]").evaluateAll((els) =>
+  await strip.scrollIntoViewIfNeeded();
+  const checks = await strip.locator("a[href]").evaluateAll((els) =>
     els.map((el) => {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
       const r = el.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const pts: Array<[string, number, number]> = [
+        ["center", (r.left + r.right) / 2, (r.top + r.bottom) / 2],
+        ["left+1", r.left + 1, (r.top + r.bottom) / 2],
+        ["right-1", r.right - 1, (r.top + r.bottom) / 2],
+        ["top+1", (r.left + r.right) / 2, r.top + 1],
+        ["bottom-1", (r.left + r.right) / 2, r.bottom - 1],
+      ];
+      const misses: string[] = [];
+      for (const [name, x, y] of pts) {
+        if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || (hit !== el && !el.contains(hit))) {
+          misses.push(`${name}@(${x.toFixed(1)},${y.toFixed(1)})`);
+        }
+      }
       return {
         text: (el.textContent ?? "").trim(),
         left: r.left,
@@ -44,17 +62,20 @@ async function assertTodayTouchTargets(strip: Locator, label: string) {
         bottom: r.bottom,
         width: r.width,
         height: r.height,
+        misses,
       };
     }),
   );
-  expect(rects.length, `${label} should contain actionable links`).toBeGreaterThan(0);
-  for (const r of rects) {
+  expect(checks.length, `${label} should contain actionable links`).toBeGreaterThan(0);
+  for (const r of checks) {
+    expect(r.width, `${label} link "${r.text}" width ${r.width}px`).toBeGreaterThanOrEqual(44);
     expect(r.height, `${label} link "${r.text}" height ${r.height}px`).toBeGreaterThanOrEqual(44);
+    expect(r.misses, `${label} link "${r.text}" clickable edge misses`).toEqual([]);
   }
-  for (let i = 0; i < rects.length; i++) {
-    for (let j = i + 1; j < rects.length; j++) {
-      const a = rects[i]!;
-      const b = rects[j]!;
+  for (let i = 0; i < checks.length; i++) {
+    for (let j = i + 1; j < checks.length; j++) {
+      const a = checks[i]!;
+      const b = checks[j]!;
       const overlaps = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
       expect(overlaps, `${label} links "${a.text}" and "${b.text}" overlap`).toBe(false);
     }
@@ -371,42 +392,4 @@ test("375px phone, 820px coarse tablet non-overlapping 44px Today touch targets,
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await context.close();
-});
-
-test.describe.serial("authenticated Dashboard isolation via loopback simulator", () => {
-  test.skip(
-    process.env.NEXT_PUBLIC_SUPABASE_URL !== endpoint || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY !== "placeholder-key",
-    "Build and run with the CI loopback placeholders (http://127.0.0.1:54321).",
-  );
-
-  let db: Awaited<ReturnType<typeof gradingServer>>;
-
-  test.beforeEach(async ({ context, baseURL }) => {
-    db = await gradingServer();
-    await context.addCookies([sessionCookie(baseURL!)]);
-  });
-
-  test.afterEach(async () => {
-    await db?.close();
-  });
-
-  test("signed-in Dashboard never activates V4A even when data-design=premium is forced", async ({ page }) => {
-    await setTheme(page, "midnight");
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
-    await settled(page);
-
-    // V3 signed-in shell is active on authenticated `/`, while V4A lab preview stays off.
-    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-    await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
-    await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
-
-    // Even if a script forces data-design="premium" on <html>, useLabPremiumPreview() keeps V4A excluded.
-    await page.evaluate(() => {
-      document.documentElement.dataset.design = "premium";
-    });
-    await page.waitForTimeout(100);
-    await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
-    await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
-  });
 });

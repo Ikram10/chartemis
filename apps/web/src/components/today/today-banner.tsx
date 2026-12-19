@@ -90,7 +90,7 @@ export function TodayBanner({
 
   if (labPremium) {
     const hasSecondary = Boolean(stop.length || session?.blocked || review || lastImport);
-    const touchLink = "max-sm:min-h-11 pointer-coarse:min-h-11";
+    const touchLink = "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11";
     return (
       <div className="@container">
         <section
