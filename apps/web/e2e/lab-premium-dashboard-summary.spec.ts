@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { endpoint, gradingServer, sessionCookie } from "./grading-server";
 import { settled } from "./settled";
 
 async function setTheme(page: Page, theme: "midnight" | "marble") {
@@ -15,9 +16,8 @@ async function gridColCount(page: Page, selector: string): Promise<number> {
   });
 }
 
-/** Resize the viewport so the `<main>` content area hits an exact target content width in px. */
+/** Resize the viewport so the `<main>` KPI container hits an exact target content width in px. */
 async function resizeToContentWidth(page: Page, targetContentWidth: number, height = 900) {
-  // Start with a rough viewport width and adjust using the measured delta of the KPI @container.
   await page.setViewportSize({ width: targetContentWidth + 320, height });
   await page.waitForTimeout(80);
   for (let i = 0; i < 4; i++) {
@@ -31,8 +31,38 @@ async function resizeToContentWidth(page: Page, targetContentWidth: number, heig
   return page.locator('[data-kpi-grid="v4a"]').first().evaluate((el) => Math.round(el.getBoundingClientRect().width));
 }
 
+/** Verify every actionable link inside a Today strip is >= 44px tall and no two links overlap. */
+async function assertTodayTouchTargets(strip: Locator, label: string) {
+  const rects = await strip.locator("a[href]").evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        text: (el.textContent ?? "").trim(),
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        width: r.width,
+        height: r.height,
+      };
+    }),
+  );
+  expect(rects.length, `${label} should contain actionable links`).toBeGreaterThan(0);
+  for (const r of rects) {
+    expect(r.height, `${label} link "${r.text}" height ${r.height}px`).toBeGreaterThanOrEqual(44);
+  }
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i]!;
+      const b = rects[j]!;
+      const overlaps = a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+      expect(overlaps, `${label} links "${a.text}" and "${b.text}" overlap`).toBe(false);
+    }
+  }
+}
+
 for (const theme of ["midnight", "marble"] as const) {
-  test(`${theme}: V4A primary route desktop 1440, 144px KPIs, ProfitBeam, Today strip, Option B & axe`, async ({ page }) => {
+  test(`${theme}: V4A primary route desktop 1440, 144px KPIs, beside ProfitBeam, Today strip, Option B & axe`, async ({ page }) => {
     await setTheme(page, theme);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/lab/app-shell/with-trades?design=premium");
@@ -61,7 +91,7 @@ for (const theme of ["midnight", "marble"] as const) {
     const sidebarGrade = page.locator('nav[aria-label="Main"] a', { hasText: "Grade" }).first();
     await expect(sidebarGrade).toContainText("2");
 
-    // Five equal KPI cards in one row targeting 144px desktop height with retained ProfitBeam.
+    // Five equal KPI cards in one row hitting the 144px desktop height target (144–148px).
     const kpiGrid = page.locator('[data-kpi-grid="v4a"]');
     await expect(kpiGrid).toHaveCount(1);
     expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(5);
@@ -71,12 +101,16 @@ for (const theme of ["midnight", "marble"] as const) {
     const heights = await cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
     for (const h of heights) {
       expect(h, `KPI card height ${h}px`).toBeGreaterThanOrEqual(144);
-      expect(h, `KPI card height ${h}px`).toBeLessThanOrEqual(168);
+      expect(h, `KPI card height ${h}px`).toBeLessThanOrEqual(148);
     }
 
-    // Profit Factor retains the approved ProfitBeam SVG.
+    // Profit Factor retains the approved ProfitBeam SVG beside the ratio at 1440px.
     const pfCard = kpiGrid.locator('section[aria-label="Profit factor"]');
     await expect(pfCard.locator('svg[role="img"]')).toHaveCount(1);
+    const pfColsAt1440 = await pfCard.locator('[data-kpi-layout="beside"]').evaluate((el) =>
+      getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length,
+    );
+    expect(pfColsAt1440).toBe(2);
 
     // Zero horizontal overflow and zero text clipping/ellipsis in KPI cards.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -85,9 +119,8 @@ for (const theme of ["midnight", "marble"] as const) {
     );
     expect(kpiOverflow).toBe(false);
 
-    // Lower DashboardGrid and ChallengeGrid remain untouched (no V4B 2000px cap on outer stack).
-    const grid = page.locator("[data-dashboard-grid]");
-    await expect(grid).toHaveCount(1);
+    // Lower DashboardGrid remains untouched (deferred to V4B).
+    await expect(page.locator("[data-dashboard-grid]")).toHaveCount(1);
 
     // Accessibility check on Today strip + KPI region.
     const axe = await new AxeBuilder({ page }).include('[data-today-strip="v4a"]').include('[data-kpi-grid="v4a"]').analyze();
@@ -95,44 +128,59 @@ for (const theme of ["midnight", "marble"] as const) {
   });
 }
 
-test("exact content-width boundaries (559/560, 979/980, 1079/1080) and live sidebar transition without reload", async ({ page }) => {
+test("exact content-width boundaries (559/560, 980–984, 1079/1080) and live sidebar transition without reload", async ({ page }) => {
   await setTheme(page, "midnight");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/lab/app-shell/with-trades?design=premium");
   await settled(page);
 
-  // At 1280px with expanded 248px sidebar, content width is ~984px (< 1080px) -> 2-column KPIs with Net R spanning 2.
+  // At 1280px with expanded 248px sidebar, content width is ~984px (< 1080px):
+  // KPI grid is 2-col with Net R spanning 2, and Today strip stays in its deliberate 2-column grid (no unintended CTA wrap).
   expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(2);
   const netSpanExpanded = await page.locator('[data-kpi-grid="v4a"] > :first-child').evaluate((el) => getComputedStyle(el).gridColumnEnd);
   expect(netSpanExpanded).toBe("span 2");
+  await expect(page.locator("[data-today-primary-row]")).toHaveCSS("display", "grid");
+  const ctaAlignedWithToday = await page.locator("[data-today-primary-row]").evaluate((row) => {
+    const today = row.querySelector('[data-today-action="today"]')!.getBoundingClientRect();
+    const cta = row.querySelector('[data-today-action="primary-cta"]')!.getBoundingClientRect();
+    return Math.abs(today.top + today.height / 2 - (cta.top + cta.height / 2)) < 6;
+  });
+  expect(ctaAlignedWithToday).toBe(true);
 
-  // Collapse sidebar to 68px rail WITHOUT reload -> content width jumps to ~1164px (>= 1080px) -> 5-column KPIs.
+  // Collapse sidebar to 68px rail WITHOUT reload -> content width jumps to ~1164px (>= 1080px) -> 5-column KPIs + single-row Today strip.
   await page.getByRole("button", { name: /Collapse the sidebar/i }).click();
   await page.waitForTimeout(150);
   expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(5);
+  await expect(page.locator("[data-today-primary-row]")).toHaveCSS("display", "flex");
 
   // Exact 1079 vs 1080 content-width boundary.
   const w1079 = await resizeToContentWidth(page, 1079);
   expect(w1079).toBe(1079);
   expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(2);
+  await expect(page.locator("[data-today-primary-row]")).toHaveCSS("display", "grid");
 
   const w1080 = await resizeToContentWidth(page, 1080);
   expect(w1080).toBe(1080);
   expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(5);
-  // At 1080px content width (card width ~203px < 210px), ProfitBeam stacks cleanly without clipping.
+  await expect(page.locator("[data-today-primary-row]")).toHaveCSS("display", "flex");
+  // At 1080px, Today and Grade CTA sit on the same single line (no CTA wrap).
+  const singleLineAt1080 = await page.locator("[data-today-primary-row]").evaluate((row) => {
+    const today = row.querySelector('[data-today-action="today"]')!.getBoundingClientRect();
+    const cta = row.querySelector('[data-today-action="primary-cta"]')!.getBoundingClientRect();
+    return Math.abs(today.top + today.height / 2 - (cta.top + cta.height / 2)) < 6;
+  });
+  expect(singleLineAt1080).toBe(true);
+  // At 1080px content width (card content-box ~165px < 172px), ProfitBeam stacks cleanly without clipping.
   const pfColsAt1080 = await page.locator('section[aria-label="Profit factor"] [data-kpi-layout="beside"]').evaluate((el) =>
     getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length,
   );
   expect(pfColsAt1080).toBe(1);
 
-  // Exact 979 vs 980 content-width boundary on Today strip primary row.
+  // At 980px usable width: deliberate 2-column grid (no unintended extra CTA row).
   const w980 = await resizeToContentWidth(page, 980);
   expect(w980).toBe(980);
-  await expect(page.locator("[data-today-primary-row]")).toHaveCSS("display", "flex");
-
-  const w979 = await resizeToContentWidth(page, 979);
-  expect(w979).toBe(979);
   await expect(page.locator("[data-today-primary-row]")).toHaveCSS("display", "grid");
+  expect(await gridColCount(page, "[data-today-primary-row]")).toBe(2);
 
   // Exact 559 vs 560 content-width boundary on KPI grid and Today strip.
   const w560 = await resizeToContentWidth(page, 560);
@@ -150,13 +198,11 @@ test("lab-only isolation: default lab off, reactive switch on/off, and non-lab e
   await setTheme(page, "midnight");
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // Default lab route without ?design=premium must NOT activate V4A.
   await page.goto("/lab/app-shell/with-trades");
   await settled(page);
   await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
   await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
 
-  // Reactive toggle via data-design="premium" activates V4A live without reload, and clearing it reverts live.
   await page.evaluate(() => {
     document.documentElement.dataset.design = "premium";
   });
@@ -169,7 +215,6 @@ test("lab-only isolation: default lab off, reactive switch on/off, and non-lab e
   await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
   await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
 
-  // Non-lab route (e.g. /sign-in) never mounts LabRouteProvider; forcing data-design="premium" must not leak V4A.
   await page.goto("/sign-in");
   await settled(page);
   await page.evaluate(() => {
@@ -179,34 +224,59 @@ test("lab-only isolation: default lab off, reactive switch on/off, and non-lab e
   await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
 });
 
-test("privacy mode, sample-size greying, and keyboard focus order", async ({ page }) => {
+test("privacy mode, real small-sample greying colour, real Tab order, and expanded Today reachability (Rule to watch & All limits)", async ({ page }) => {
   await setTheme(page, "marble");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/lab/app-shell/with-trades?design=premium");
   await settled(page);
 
+  // Record unfiltered Net R colour (laurel).
+  const netColorFull = await page.locator('[data-kpi-grid="v4a"] section[aria-label="Net R"] .type-kpi-hero').evaluate((el) => getComputedStyle(el).color);
+
   // Enable Privacy mode -> cash hidden in Net R card and masked in Today strip.
   await page.getByRole("button", { name: /Hide amounts|Privacy/i }).click();
   await expect(page.locator('[data-kpi-grid="v4a"] section[aria-label="Net R"]')).not.toContainText("$");
   await expect(page.locator('[data-today-strip="v4a"]')).toContainText("•••");
-  await expect(page.locator('[data-today-strip="v4a"]')).not.toContainText("$3,712");
+  await expect(page.locator('[data-today-strip="v4a"]')).not.toContainText("$4,122");
 
-  // Sample-size greying when filtered to < 10 trades (e.g. USD/CAD).
+  // Real sequential keyboard Tab order through Today strip into KPI InfoTips.
+  const todayLink = page.locator('[data-today-strip="v4a"] [data-today-action="today"]');
+  await todayLink.focus();
+  await expect(todayLink).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator('[data-today-strip="v4a"] [data-today-action="next-event"]')).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator('[data-today-strip="v4a"] [data-today-action="primary-cta"]')).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator('[data-today-strip="v4a"] [data-today-action="last-import"]')).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator('[data-kpi-grid="v4a"] section[aria-label="Net R"] button')).toBeFocused();
+
+  // Confirm Rule to watch and All limits remain accessible through expanded Today via the Today link.
+  await todayLink.click();
+  await page.waitForURL("**/lab/app-shell/day");
+  await settled(page);
+  await expect(page.getByText("Rule to watch", { exact: true })).toBeVisible();
+  await expect(page.getByText("All limits", { exact: true })).toBeVisible();
+
+  // Sample-size greying when filtered to < 10 trades (USD/CAD): Net R numeral switches to muted grey.
   await page.goto("/lab/app-shell/with-trades?design=premium&symbol=USD%2FCAD");
   await settled(page);
   await expect(page.getByRole("status")).toContainText("under 10 trades");
-  await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(1);
-
-  // Keyboard accessibility: Today link and Grade CTA are reachable and focusable.
-  const todayLink = page.locator('[data-today-strip="v4a"] a', { hasText: /^Today$/ });
-  await todayLink.focus();
-  await expect(todayLink).toBeFocused();
-  const gradeCta = page.locator('[data-today-strip="v4a"] a', { hasText: "Grade 1 today" });
-  await gradeCta.focus();
-  await expect(gradeCta).toBeFocused();
+  const netColorSmall = await page.locator('[data-kpi-grid="v4a"] section[aria-label="Net R"] .type-kpi-hero').evaluate((el) => getComputedStyle(el).color);
+  const mutedColor = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.className = "text-muted-foreground";
+    document.body.appendChild(probe);
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    return c;
+  });
+  expect(netColorSmall).not.toBe(netColorFull);
+  expect(netColorSmall).toBe(mutedColor);
 });
 
-test("edge states: clean 64px Today, closed, review+blocked, unavailable, empty, low-sample, negative, no-loss, missing-R, outlier, mixed-currency, warnings, open-pnl & loading", async ({ page }) => {
+test("edge states, mixed-currency displayed units, warnings, open-pnl & loading", async ({ page }) => {
   await setTheme(page, "midnight");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/lab/app-shell/with-trades/states?design=premium");
@@ -240,6 +310,14 @@ test("edge states: clean 64px Today, closed, review+blocked, unavailable, empty,
   await expect(page.locator('[data-state-case="outlier"]')).toContainText("12.34");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
+  // Switch to $ (currency) mode: USD KPI rows display $, while mixed-currency KPI row stays in R with no $ or %.
+  await page.getByRole("radio", { name: /Account currency/i }).click();
+  await expect(page.locator('[data-state-case="outlier"] section[aria-label="Net P&L"]')).toContainText("+$124,850.50");
+  const mixedNet = page.locator('[data-state-case="mixed-currency"] section[aria-label="Net R"]');
+  await expect(mixedNet).toContainText("+10.57R");
+  await expect(mixedNet).not.toContainText("$");
+  await expect(mixedNet).not.toContainText("%");
+
   // Warnings & open P&L staleness expand naturally beyond 64px.
   await page.goto("/lab/app-shell/today/states?design=premium");
   await settled(page);
@@ -259,19 +337,76 @@ test("edge states: clean 64px Today, closed, review+blocked, unavailable, empty,
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("375px phone floor & 200% zoom (720px) keep zero overflow and 44px touch targets", async ({ page }) => {
-  await setTheme(page, "midnight");
-  await page.setViewportSize({ width: 375, height: 812 });
+test("375px phone, 820px coarse tablet non-overlapping 44px Today touch targets, and 200% zoom (720px)", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true });
+  await context.addInitScript(() => localStorage.setItem("theme", "midnight"));
+  const page = await context.newPage();
+
+  // 375px phone on primary route.
   await page.goto("/lab/app-shell/with-trades?design=premium");
   await settled(page);
-
   expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  const mobileCta = page.locator('[data-today-strip="v4a"] a', { hasText: "Grade 1 today" });
-  expect(await mobileCta.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await assertTodayTouchTargets(page.locator('[data-today-strip="v4a"]'), "375px primary Today");
+
+  // 820px coarse-pointer tablet: every actionable Today link (Today, Next event, Grade CTA, Last import) >= 44px and non-overlapping.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(80);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await assertTodayTouchTargets(page.locator('[data-today-strip="v4a"]'), "820px coarse primary Today");
+
+  // 820px coarse-pointer tablet across all Today edge states (closed, review+blocked, unavailable limits).
+  await page.goto("/lab/app-shell/with-trades/states?design=premium");
+  await settled(page);
+  const strips = page.locator('[data-today-strip="v4a"]');
+  const count = await strips.count();
+  for (let i = 0; i < count; i++) {
+    await assertTodayTouchTargets(strips.nth(i), `820px coarse Today state #${i + 1}`);
+  }
 
   // 200% zoom equivalent of 1440×900 (720×450 CSS px): zero horizontal overflow.
+  await page.goto("/lab/app-shell/with-trades?design=premium");
   await page.setViewportSize({ width: 720, height: 450 });
-  await page.waitForTimeout(100);
+  await settled(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  await context.close();
+});
+
+test.describe.serial("authenticated Dashboard isolation via loopback simulator", () => {
+  test.skip(
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== endpoint || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY !== "placeholder-key",
+    "Build and run with the CI loopback placeholders (http://127.0.0.1:54321).",
+  );
+
+  let db: Awaited<ReturnType<typeof gradingServer>>;
+
+  test.beforeEach(async ({ context, baseURL }) => {
+    db = await gradingServer();
+    await context.addCookies([sessionCookie(baseURL!)]);
+  });
+
+  test.afterEach(async () => {
+    await db?.close();
+  });
+
+  test("signed-in Dashboard never activates V4A even when data-design=premium is forced", async ({ page }) => {
+    await setTheme(page, "midnight");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await settled(page);
+
+    // V3 signed-in shell is active on authenticated `/`, while V4A lab preview stays off.
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
+    await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
+
+    // Even if a script forces data-design="premium" on <html>, useLabPremiumPreview() keeps V4A excluded.
+    await page.evaluate(() => {
+      document.documentElement.dataset.design = "premium";
+    });
+    await page.waitForTimeout(100);
+    await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
+    await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
+  });
 });

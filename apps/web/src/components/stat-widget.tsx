@@ -81,7 +81,8 @@ export function StatWidget({
           data-kpi-layout={beside ? "beside" : "below"}
           className={cn(
             "grid grid-cols-1 content-start gap-y-1",
-            beside && "@[210px]:grid-cols-[minmax(0,1fr)_84px] @[210px]:gap-x-2",
+            // Content-box width is ~178px at 1440px (5-across) and ~165px at 1080px: beside at >=172px, stacked fallback below.
+            beside && "@[172px]:grid-cols-[minmax(0,1fr)_76px] @[172px]:gap-x-2",
           )}
         >
           <header className="col-span-full flex items-center gap-1.5">
@@ -98,8 +99,8 @@ export function StatWidget({
               className={cn(
                 "flex items-center empty:hidden",
                 beside
-                  ? "col-start-1 row-start-3 h-12 w-24 justify-start @[210px]:col-start-2 @[210px]:row-start-2 @[210px]:h-[50px] @[210px]:w-[84px] @[210px]:justify-end @[210px]:self-center"
-                  : "col-start-1 row-start-3 h-9 w-full justify-start",
+                  ? "col-start-1 row-start-3 h-11 w-20 justify-start @[172px]:col-start-2 @[172px]:row-start-2 @[172px]:h-[46px] @[172px]:w-[76px] @[172px]:justify-end @[172px]:self-center"
+                  : "col-start-1 row-start-3 h-8 w-full justify-start",
               )}
             >
               {visual}
@@ -108,7 +109,7 @@ export function StatWidget({
           <p
             className={cn(
               "type-label col-span-full min-h-[18px] break-words text-muted-foreground",
-              beside ? "row-start-4 @[210px]:row-start-3" : visual ? "row-start-4" : "row-start-3",
+              beside ? "row-start-4 @[172px]:row-start-3" : visual ? "row-start-4" : "row-start-3",
             )}
           >
             {detail}

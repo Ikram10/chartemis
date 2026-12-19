@@ -90,26 +90,31 @@ export function TodayBanner({
 
   if (labPremium) {
     const hasSecondary = Boolean(stop.length || session?.blocked || review || lastImport);
+    const touchLink = "max-sm:min-h-11 pointer-coarse:min-h-11";
     return (
       <div className="@container">
         <section
           aria-label={label}
           data-today-strip="v4a"
-          className="card-surface flex flex-col gap-2 px-4 py-3 @[560px]:px-[18px] @[560px]:py-2.5 @[980px]:min-h-[64px] @[980px]:justify-center"
+          className="card-surface flex flex-col gap-2 px-4 py-3 @[560px]:px-[18px] @[560px]:py-2.5 @[1080px]:min-h-[64px] @[1080px]:justify-center"
         >
           <div
             data-today-primary-row
-            className="grid grid-cols-1 gap-2.5 @[560px]:grid-cols-[minmax(0,1fr)_auto] @[560px]:items-center @[560px]:gap-x-4 @[560px]:gap-y-2 @[980px]:flex @[980px]:flex-wrap @[980px]:items-center @[980px]:justify-between @[980px]:gap-x-5 @[980px]:gap-y-2"
+            className="grid grid-cols-1 gap-2 @[560px]:grid-cols-[minmax(0,1fr)_auto] @[560px]:items-center @[560px]:gap-x-4 @[560px]:gap-y-2 @[1080px]:flex @[1080px]:flex-nowrap @[1080px]:items-center @[1080px]:justify-between @[1080px]:gap-x-4 @[1080px]:gap-y-2"
           >
             <div className="flex items-center gap-3">
               <Link
                 href={href as Route}
-                className="type-body inline-flex items-center rounded-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+                data-today-action="today"
+                className={cn(
+                  "type-body inline-flex items-center rounded-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                  touchLink,
+                )}
               >
                 Today
               </Link>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5 @[560px]:col-span-full @[560px]:row-start-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 @[560px]:col-span-full @[560px]:row-start-2">
               {closed ? (
                 <p className="type-label text-muted-foreground">Day closed</p>
               ) : room ? (
@@ -117,12 +122,16 @@ export function TodayBanner({
                   <BannerRoom compact room={room.buffer} account={room.account} timeZone={room.timeZone} nowMs={room.nowMs} />
                 </div>
               ) : (
-                <p className="type-label text-muted-foreground">
-                  Risk remaining{" "}
+                <p className="type-label flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
+                  <span>Risk remaining</span>
                   {limitsHref ? (
                     <Link
                       href={limitsHref as Route}
-                      className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      data-today-action="limits"
+                      className={cn(
+                        "inline-flex items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                        touchLink,
+                      )}
                     >
                       Unavailable · view limits
                     </Link>
@@ -134,7 +143,11 @@ export function TodayBanner({
               {!closed && nextNews ? (
                 <Link
                   href={nextNews.href as Route}
-                  className="type-label inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  data-today-action="next-event"
+                  className={cn(
+                    "type-label inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                    touchLink,
+                  )}
                 >
                   <CalendarClock aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="text-muted-foreground">Next event</span>
@@ -153,31 +166,35 @@ export function TodayBanner({
                 </p>
               ) : null}
             </div>
-            <div className="flex shrink-0 items-center @[560px]:col-start-2 @[560px]:row-start-1 @[980px]:ml-auto">
+            <div className="flex shrink-0 items-center @[560px]:col-start-2 @[560px]:row-start-1 @[1080px]:ml-auto">
               {done === 3 ? (
                 <Link
                   href={href as Route}
-                  className="type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11"
+                  data-today-action="view-today"
+                  className={cn(
+                    "type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    touchLink,
+                  )}
                 >
                   View today <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
                 </Link>
               ) : !prepared ? (
-                <Link href={href as Route} className={buttonVariants()}>
+                <Link href={href as Route} data-today-action="primary-cta" className={buttonVariants()}>
                   Start today
                 </Link>
               ) : ungraded > 0 ? (
-                <Link href={gradeHref as Route} className={buttonVariants()}>
+                <Link href={gradeHref as Route} data-today-action="primary-cta" className={buttonVariants()}>
                   Grade {ungraded} today
                 </Link>
               ) : (
-                <Link href={closeHref as Route} className={buttonVariants()}>
+                <Link href={closeHref as Route} data-today-action="primary-cta" className={buttonVariants()}>
                   Close the day
                 </Link>
               )}
             </div>
           </div>
           {hasSecondary ? (
-            <div data-today-secondary-row className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-hairline pt-2">
+            <div data-today-secondary-row className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-hairline pt-2">
               {session?.blocked ? <p className="type-label text-warn">{session.blocked}</p> : null}
               {stop.length ? (
                 <p role="status" className="type-label flex items-start gap-1.5 text-warn">
@@ -190,7 +207,11 @@ export function TodayBanner({
               {review ? (
                 <Link
                   href={review.href as Route}
-                  className="type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-today-action="review"
+                  className={cn(
+                    "type-label inline-flex items-center gap-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    touchLink,
+                  )}
                 >
                   Review this week <ArrowRight aria-hidden strokeWidth={1.5} className="size-3.5" />
                 </Link>
@@ -198,7 +219,11 @@ export function TodayBanner({
               {lastImport ? (
                 <Link
                   href={lastImport.href as Route}
-                  className="type-label ml-auto rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  data-today-action="last-import"
+                  className={cn(
+                    "type-label ml-auto inline-flex items-center rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                    touchLink,
+                  )}
                 >
                   {lastImport.text} · Import
                 </Link>
