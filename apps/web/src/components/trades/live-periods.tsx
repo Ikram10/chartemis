@@ -199,8 +199,8 @@ interface TableProps {
   readonly timeZone: string;
   readonly currencyOf: Readonly<Record<string, string>>;
   readonly startBalanceOf?: Readonly<Record<string, number>>;
-  readonly tradeHref?: (row: TradeListRow) => string;
-  readonly gradeHref?: (row: TradeListRow) => string;
+  readonly tradeHref?: (row: TradeListRow) => string | null;
+  readonly gradeHref?: (row: TradeListRow) => string | null;
 }
 
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */

@@ -443,27 +443,70 @@ test("Codex P2: coarse-pointer Calendar targets >= 44x44px with zero overlap acr
   await context.close();
 });
 
-test("Codex P2: lab trade-detail and Grade links navigate to working lab destinations (never /sign-in)", async ({ page }) => {
+test("Codex P2: lab trade-detail and Grade links match exact trade identity, and synthetic edge fixtures render without misleading links", async ({ page }) => {
   await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
   const table = page.locator('[data-trades-week-table="s2a"]').first();
   await expect(table).toBeVisible();
 
-  // Verify fixture trade link destination and navigation
-  const firstTradeLink = table.locator("a[data-row-link]").first();
+  // 1. Primary fixture: 16 Nov EUR/USD -> /lab/app-shell/trade/16-nov (matches instrument & date)
+  const firstTradeLink = table.locator("a[data-row-link]").nth(0);
   await expect(firstTradeLink).toHaveAttribute("href", "/lab/app-shell/trade/16-nov");
   await firstTradeLink.click();
   await expect(page).toHaveURL(/\/lab\/app-shell\/trade\/16-nov$/);
-  await expect(page).not.toHaveURL(/\/sign-in/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("EUR/USD");
+  await expect(page.getByRole("main")).toContainText("16 Nov");
 
-  // Return to S2A Trades Week and verify Grade link destination and navigation
+  // 2. Primary fixture: 17 Nov USD/CAD -> /lab/app-shell/trade/17-nov (distinct matching instrument & date)
+  await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
+  const secondTradeLink = page.locator('[data-trades-week-table="s2a"]').first().locator("a[data-row-link]").nth(1);
+  await expect(secondTradeLink).toHaveAttribute("href", "/lab/app-shell/trade/17-nov");
+  await secondTradeLink.click();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/trade\/17-nov$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("USD/CAD");
+  await expect(page.getByRole("main")).toContainText("17 Nov");
+
+  // 3. Primary fixture: 19 Nov Grade link -> /lab/grade/19-nov (matches instrument & date)
   await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
   const gradeLink = page.locator('[data-trades-week-table="s2a"]').first().getByRole("link", { name: "Grade" });
   await expect(gradeLink).toHaveAttribute("href", "/lab/grade/19-nov");
   await gradeLink.click();
   await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
-  await expect(page).not.toHaveURL(/\/sign-in/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("EUR/USD");
+  await expect(page.getByRole("main")).toContainText("19 Nov");
+
+  // 4. Synthetic edge fixtures (week-states & week-mixed-currencies): no matching trade/grade fixture -> plain text, no misleading links
+  for (const edgePath of ["/lab/app-shell/trades/week-states?design=premium", "/lab/app-shell/trades/week-mixed-currencies?design=premium"] as const) {
+    await openWeek(page, edgePath, "midnight", { width: 1440, height: 900 });
+    const edgeRecords = page.locator('[data-trades-week-records="s2a"]').first();
+    await expect(edgeRecords).toContainText("US100.CASH");
+    await expect(edgeRecords).toContainText("XAUUSD.PRO");
+    await expect(edgeRecords.locator("a[data-row-link]")).toHaveCount(0);
+    await expect(edgeRecords.getByRole("link", { name: "Grade" })).toHaveCount(0);
+    // Clicking the synthetic row does not navigate to an unrelated trade
+    await edgeRecords.locator('[data-trades-week-table="s2a"]').getByText("US100.CASH").click();
+    await expect(page).toHaveURL(new RegExp(edgePath.replace("?", "\\?")));
+  }
+});
+
+test("Codex P2: coarse-pointer record links (trade + Grade) >= 44x44px with zero overlap across 375–1440px", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: false });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("theme", "midnight"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  for (const width of [375, 632, 675, 720, 752, 820, 1024, 1280, 1440] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/lab/app-shell/trades/week?design=premium");
+    await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+    await settled(page);
+    await assertNoHorizontalOverflow(page, `coarse records ${width}px`);
+
+    const records = page.locator('[data-trades-week-records="s2a"]').first();
+    await assertTouchTargets(records.locator("a[data-row-link], a:has-text('Grade')"), `coarse ${width}px record links`);
+  }
+
+  await context.close();
 });
 
 test("Codex P2: intermediate widths retain all fields (including Side, Window, Execution) with zero internal table overflow", async ({ page }) => {

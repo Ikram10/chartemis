@@ -289,8 +289,14 @@ export function LabLiveTrades({
                   startBalanceOf,
                   ...(premiumWeek
                     ? {
-                        tradeHref: (row) => `/lab/app-shell/trade/${LAB_LIST_SLUG.get(row.id) ?? (row.rStatus === "no-stop" ? "12-oct" : "19-nov")}`,
-                        gradeHref: (row) => `/lab/grade/${LAB_LIST_SLUG.get(row.id) ?? (row.rStatus === "no-stop" ? "12-oct" : "19-nov")}`,
+                        tradeHref: (row) => {
+                          const slug = LAB_LIST_SLUG.get(row.id);
+                          return slug ? `/lab/app-shell/trade/${slug}` : null;
+                        },
+                        gradeHref: (row) => {
+                          const slug = LAB_LIST_SLUG.get(row.id);
+                          return slug ? `/lab/grade/${slug}` : null;
+                        },
                       }
                     : {}),
                 }}

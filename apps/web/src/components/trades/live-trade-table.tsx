@@ -149,10 +149,10 @@ export function LiveTradeTable({
   onSort?: (column: TradeSortColumn) => void;
   tradeBasePath?: string;
   gradeBasePath?: string;
-  /** Optional per-row trade detail destination resolver (e.g. lab fixture slugs). */
-  tradeHref?: (row: TradeListRow) => string;
-  /** Optional per-row grading destination resolver (e.g. lab fixture slugs). */
-  gradeHref?: (row: TradeListRow) => string;
+  /** Optional per-row trade detail destination resolver (e.g. lab fixture slugs; null renders plain text). */
+  tradeHref?: (row: TradeListRow) => string | null;
+  /** Optional per-row grading destination resolver (e.g. lab fixture slugs; null renders non-interactive text). */
+  gradeHref?: (row: TradeListRow) => string | null;
   /** Opt-in S2A premium Trades Week embedded records styling (lab preview only). */
   premiumWeek?: boolean;
 }) {
@@ -218,14 +218,20 @@ export function LiveTradeTable({
               <li key={t.id} className="rounded-md border border-hairline bg-raised/40 p-3">
                 <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
                   <div className="flex items-center gap-2">
-                    <Link
-                      href={href as Route}
-                      data-row-link
-                      className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${openedText}: open the trade`}
-                    >
-                      {pairLabel(t.symbol)}
-                    </Link>
+                    {href ? (
+                      <Link
+                        href={href as Route}
+                        data-row-link
+                        className="inline-flex min-h-11 min-w-11 items-center rounded-sm text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${openedText}: open the trade`}
+                      >
+                        {pairLabel(t.symbol)}
+                      </Link>
+                    ) : (
+                      <span className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground">
+                        {pairLabel(t.symbol)}
+                      </span>
+                    )}
                     <span className="type-label font-normal text-muted-foreground">{t.direction === "long" ? "Long" : "Short"}</span>
                   </div>
                   <div className="text-right text-sm tabular-nums">{renderR(t)}</div>
@@ -258,7 +264,8 @@ export function LiveTradeTable({
                         t={t}
                         hideExecutionStars
                         gradeBasePath={gradeBasePath}
-                        gradeHref={gHref}
+                        gradeHref={gHref ?? undefined}
+                        linkUngraded={gHref !== null}
                         gradeLinkClassName="min-h-11 min-w-11 justify-center px-2 -ml-2"
                       />
                     </dd>
@@ -306,19 +313,26 @@ export function LiveTradeTable({
                 return (
                   <TableRow
                     key={t.id}
-                    onClick={(e) => onRowClick(e, href)}
-                    className="h-11 cursor-pointer transition-colors duration-(--duration-ui) hover:bg-(--ct-state-hover) has-[a:focus-visible]:bg-(--ct-state-selected) has-[a:focus-visible]:shadow-[inset_2px_0_0_var(--color-foreground)]"
+                    onClick={href ? (e) => onRowClick(e, href) : undefined}
+                    className={cn(
+                      "h-11 transition-colors duration-(--duration-ui) hover:bg-(--ct-state-hover) has-[a:focus-visible]:bg-(--ct-state-selected) has-[a:focus-visible]:shadow-[inset_2px_0_0_var(--color-foreground)]",
+                      href && "cursor-pointer",
+                    )}
                   >
                     <TableCell className="whitespace-nowrap px-2.5 tabular-nums text-muted-foreground first:pl-3">{openedText}</TableCell>
                     <TableCell className="whitespace-nowrap px-2.5 font-medium">
-                      <Link
-                        href={href as Route}
-                        data-row-link
-                        className="rounded-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${openedText}: open the trade`}
-                      >
-                        {pairLabel(t.symbol)}
-                      </Link>
+                      {href ? (
+                        <Link
+                          href={href as Route}
+                          data-row-link
+                          className="inline-flex items-center rounded-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                          aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${openedText}: open the trade`}
+                        >
+                          {pairLabel(t.symbol)}
+                        </Link>
+                      ) : (
+                        <span className="text-foreground">{pairLabel(t.symbol)}</span>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-2.5">{t.direction === "long" ? "Long" : "Short"}</TableCell>
                     <TableCell className="whitespace-nowrap px-2.5">
@@ -332,7 +346,8 @@ export function LiveTradeTable({
                         t={t}
                         hideExecutionStars
                         gradeBasePath={gradeBasePath}
-                        gradeHref={gHref}
+                        gradeHref={gHref ?? undefined}
+                        linkUngraded={gHref !== null}
                         gradeLinkClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
                       />
                     </TableCell>
@@ -380,19 +395,26 @@ export function LiveTradeTable({
             return (
               <TableRow
                 key={t.id}
-                onClick={(e) => onRowClick(e, href)}
-                className="h-10 cursor-pointer transition-colors duration-(--duration-ui) hover:bg-raised/60 has-[a:focus-visible]:bg-raised has-[a:focus-visible]:shadow-[inset_2px_0_0_var(--color-foreground)]"
+                onClick={href ? (e) => onRowClick(e, href) : undefined}
+                className={cn(
+                  "h-10 transition-colors duration-(--duration-ui) hover:bg-raised/60 has-[a:focus-visible]:bg-raised has-[a:focus-visible]:shadow-[inset_2px_0_0_var(--color-foreground)]",
+                  href && "cursor-pointer",
+                )}
               >
                 <TableCell className="tabular-nums">{when.format(new Date(t.openedAt))}</TableCell>
                 <TableCell className="font-medium">
-                  <Link
-                    href={href as Route}
-                    data-row-link
-                    className="rounded-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
-                  >
-                    {pairLabel(t.symbol)}
-                  </Link>
+                  {href ? (
+                    <Link
+                      href={href as Route}
+                      data-row-link
+                      className="rounded-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${when.format(new Date(t.openedAt))}: open the trade`}
+                    >
+                      {pairLabel(t.symbol)}
+                    </Link>
+                  ) : (
+                    <span className="text-foreground">{pairLabel(t.symbol)}</span>
+                  )}
                 </TableCell>
                 <TableCell className={ph}>{t.direction === "long" ? "Long" : "Short"}</TableCell>
                 <TableCell className={ph}>
@@ -402,7 +424,7 @@ export function LiveTradeTable({
                 </TableCell>
                 <TableCell className={cn("text-muted-foreground", ph)}>{t.window ? rangeLabel(t.window) : "—"}</TableCell>
                 <TableCell>
-                  <RatingCell t={t} gradeBasePath={gradeBasePath} gradeHref={gHref} />
+                  <RatingCell t={t} gradeBasePath={gradeBasePath} gradeHref={gHref ?? undefined} linkUngraded={gHref !== null} />
                 </TableCell>
                 <TableCell className={cn("text-right tabular-nums", ph, netTone)}>{netText}</TableCell>
                 <TableCell className="text-right">
