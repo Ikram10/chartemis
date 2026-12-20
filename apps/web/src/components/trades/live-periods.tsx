@@ -1008,7 +1008,7 @@ function LiveViewTabsNav({
   return (
     <nav
       aria-label="Trades view"
-      data-trades-view-switch={premium ? (view === "day" ? "s2b" : "s2a") : undefined}
+      data-trades-view-switch={premium ? (view === "table" ? "s2c" : view === "day" ? "s2b" : "s2a") : undefined}
       className={cn(
         "inline-flex items-center gap-0.5 self-start rounded-md bg-raised p-0.5",
         premium ? "h-9 border border-hairline max-sm:h-auto max-sm:min-h-11 pointer-coarse:h-auto pointer-coarse:min-h-11" : "h-8",

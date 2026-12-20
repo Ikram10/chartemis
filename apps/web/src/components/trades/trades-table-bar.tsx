@@ -39,6 +39,7 @@ export function TradesTableBar({
   action,
   currencyOf,
   startBalanceOf,
+  premium = false,
 }: {
   rows: readonly TradeListRow[];
   countLabel?: string;
@@ -47,6 +48,8 @@ export function TradesTableBar({
   currencyOf?: Readonly<Record<string, string>>;
   /** Each account's starting balance: in % mode shows net % when accounts share one currency. */
   startBalanceOf?: Readonly<Record<string, number>>;
+  /** Opt-in S2C premium Trades Table compact summary bar styling (lab preview only). */
+  premium?: boolean;
 }) {
   const mode = useShownMode(false);
   const pageSteps = usePageSteps();
@@ -93,8 +96,20 @@ export function TradesTableBar({
   const inR = !showMoney && !showPercent && !showPips;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1" data-trades-bar>
-      <dl className="type-label flex flex-wrap items-baseline gap-x-6 gap-y-1 tabular-nums">
+    <div
+      data-trades-bar
+      data-trades-table-summary={premium ? "s2c" : undefined}
+      className={cn(
+        "flex flex-wrap items-center",
+        premium ? "card-surface justify-between gap-x-6 gap-y-3 px-4 py-3" : "gap-x-6 gap-y-1",
+      )}
+    >
+      <dl
+        className={cn(
+          "type-label flex flex-wrap items-baseline tabular-nums",
+          premium ? "gap-x-5 gap-y-1.5" : "gap-x-6 gap-y-1",
+        )}
+      >
         <div className="flex items-baseline gap-1.5">
           <dt className="text-muted-foreground">{label}</dt>
           <dd className={cn("type-figure font-semibold", tone)}>
@@ -121,7 +136,7 @@ export function TradesTableBar({
           </div>
         ) : null}
       </dl>
-      {action ? <div className="ml-auto">{action}</div> : null}
+      {action ? <div className={cn(premium ? "flex max-w-full flex-wrap items-center gap-2 max-sm:w-full" : "ml-auto")}>{action}</div> : null}
     </div>
   );
 }
