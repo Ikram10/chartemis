@@ -1,10 +1,12 @@
 "use client";
 
 import type { Instrument } from "@chartemis/core";
+import { CalendarDays, X } from "lucide-react";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { StepsProvider } from "@/components/steps-context";
 import { LivePeriodsView, LiveViewTabs } from "@/components/trades/live-periods";
 import { LiveTradesPanel } from "@/components/trades/live-trade-table";
@@ -16,33 +18,184 @@ import { LAB_FILTER_SOURCES } from "@/lab/filter-data";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { X } from "lucide-react";
 import { LAB_LIVE_INSIGHTS_BY_DAY } from "@/lab/insights-live";
 import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
+import type { TradeListRow } from "@/lib/trades/mapping";
 import { pageSteps } from "@/lib/steps";
-import { periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
+import { periodFigures, tradingDays, tradingWeeks, type PeriodAccount } from "@/lib/trades/periods";
+import { cn } from "@/lib/utils";
 
 const HREFS = { day: "/lab/app-shell/trades/day", week: "/lab/app-shell/trades/week", table: "/lab/app-shell/trades/table" } as const;
 const TZ = "Europe/London";
 const SPEC = buildFilterSpec(LAB_FILTER_SOURCES);
 
+const GBP_EDGE_ACCOUNT: PeriodAccount = {
+  id: "00000000-0000-4000-8000-000000000099",
+  currency: "GBP",
+  breakevenR: 0.1,
+  startBalance: 50000,
+};
+
+/**
+ * S2A edge-state fixture rows covering losing week, breakeven week, missing R (no stop),
+ * 7-day weekend trading week, large values, longer symbols, discretionary, ungraded, rule break,
+ * and mixed-currency scenarios without altering the primary fixture month.
+ */
+function buildWeekStateRows(mixedCurrencies: boolean): { rows: readonly TradeListRow[]; accounts: readonly PeriodAccount[] } {
+  const baseRow = LAB_LIST_ROWS[0]!;
+  const ruleBreakRow = LAB_LIST_ROWS.find((r) => r.rating?.automaticFail) ?? LAB_LIST_ROWS[1]!;
+  const aPlusRow = LAB_LIST_ROWS.find((r) => r.rating?.stored?.aPlus) ?? LAB_LIST_ROWS[0]!;
+  const rows: TradeListRow[] = [
+    // Week 1 (23 – 29 Nov 2026): 7-day week with Saturday & Sunday trades, large positive/negative, missing R, discretionary, ungraded
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9100-000000000001",
+      symbol: "US100.CASH",
+      instrumentId: "US100.CASH",
+      openedAt: "2026-11-23T09:15:00.000Z",
+      closedAt: "2026-11-23T11:30:00.000Z",
+      net: 14820.5,
+      gross: 14900,
+      commission: 79.5,
+      r: 4.12,
+      result: "win",
+    },
+    {
+      ...ruleBreakRow,
+      id: "00000000-0000-4000-9100-000000000002",
+      symbol: "XAUUSD.PRO",
+      instrumentId: "XAUUSD.PRO",
+      openedAt: "2026-11-24T13:05:00.000Z",
+      closedAt: "2026-11-24T14:20:00.000Z",
+      net: -11240.75,
+      gross: -11180,
+      commission: 60.75,
+      r: -3.15,
+      result: "loss",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9100-000000000003",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-25T08:00:00.000Z",
+      closedAt: "2026-11-25T09:45:00.000Z",
+      net: 640,
+      gross: 680,
+      commission: 40,
+      r: null,
+      rStatus: "no-stop",
+      stop: null,
+      result: null,
+      graded: false,
+      rating: null,
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9100-000000000004",
+      symbol: "BTCUSD",
+      instrumentId: "BTCUSD",
+      openedAt: "2026-11-28T10:00:00.000Z",
+      closedAt: "2026-11-28T12:10:00.000Z",
+      net: 45,
+      gross: 65,
+      commission: 20,
+      r: 0.04,
+      result: "breakeven",
+      discretionary: true,
+      graded: true,
+      rating: null,
+    },
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9100-000000000005",
+      accountId: mixedCurrencies ? GBP_EDGE_ACCOUNT.id : LAB_LIST_ACCOUNT.id,
+      symbol: "ETHUSD",
+      instrumentId: "ETHUSD",
+      openedAt: "2026-11-29T16:00:00.000Z",
+      closedAt: "2026-11-29T18:30:00.000Z",
+      net: 1250,
+      gross: 1280,
+      commission: 30,
+      r: 1.25,
+      result: "win",
+    },
+    // Week 2 (16 – 20 Nov 2026): Losing week
+    {
+      ...ruleBreakRow,
+      id: "00000000-0000-4000-9100-000000000006",
+      openedAt: "2026-11-17T08:30:00.000Z",
+      closedAt: "2026-11-17T10:00:00.000Z",
+      net: -2450,
+      gross: -2400,
+      commission: 50,
+      r: -2.45,
+      result: "loss",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9100-000000000007",
+      openedAt: "2026-11-19T14:00:00.000Z",
+      closedAt: "2026-11-19T15:00:00.000Z",
+      net: 400,
+      gross: 440,
+      commission: 40,
+      r: 0.4,
+      result: "win",
+      graded: false,
+      rating: null,
+    },
+    // Week 3 (9 – 13 Nov 2026): Breakeven week
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9100-000000000008",
+      openedAt: "2026-11-10T09:00:00.000Z",
+      closedAt: "2026-11-10T10:15:00.000Z",
+      net: 25,
+      gross: 50,
+      commission: 25,
+      r: 0.03,
+      result: "breakeven",
+      graded: false,
+      rating: null,
+    },
+  ];
+  return {
+    rows,
+    accounts: mixedCurrencies ? [LAB_LIST_ACCOUNT, GBP_EDGE_ACCOUNT] : [LAB_LIST_ACCOUNT],
+  };
+}
+
 export function LabLiveTrades({
   view,
   mixed = false,
+  states = false,
+  mixedCurrencies = false,
   only,
   subject,
 }: {
   view: "day" | "week" | "table";
   mixed?: boolean;
+  /** S2A edge-state fixture (losing, breakeven, missing R, 7-day, discretionary, ungraded, large values). */
+  states?: boolean;
+  /** S2A mixed-currency fixture (USD + GBP accounts). */
+  mixedCurrencies?: boolean;
   /** Lab trade ids the URL's filters leave (N05); absent: every trade. */
   only?: readonly string[];
   /** The figure whose evidence the table lists (N05 "Open in Trades"), with a link that drops it. */
   subject?: { readonly name: string; readonly clearHref: string };
 }) {
+  const labPremium = useLabPremiumPreview();
+  const premiumWeek = labPremium && view === "week";
+  const edgeData = states ? buildWeekStateRows(mixedCurrencies) : null;
   // `mixed` (V1.2 P0-2): the 18 Nov trade reads as a future (contracts, ticks), so its week mixes units and steps.
-  const all = mixed ? LAB_LIST_ROWS.map((r) => (r.openedAt.startsWith("2026-11-18") ? { ...r, sizeUnit: "contract", stepName: "tick" } : r)) : LAB_LIST_ROWS;
+  const all = edgeData
+    ? edgeData.rows
+    : mixed
+      ? LAB_LIST_ROWS.map((r) => (r.openedAt.startsWith("2026-11-18") ? { ...r, sizeUnit: "contract", stepName: "tick" } : r))
+      : LAB_LIST_ROWS;
   const rows = only ? all.filter((r) => only.includes(LAB_LIST_SLUG.get(r.id) ?? "")) : all;
-  const accounts = [LAB_LIST_ACCOUNT];
+  const accounts = edgeData ? edgeData.accounts : [LAB_LIST_ACCOUNT];
   const options = [FTMO_ACCOUNT].map(toSelectorAccount);
   const selector = <AccountSelector accounts={options} value="all" placement="header" />;
   const steps = pageSteps(
@@ -51,63 +204,79 @@ export function LabLiveTrades({
       sizeUnit: (r.sizeUnit ?? null) as Instrument["unit"] | null,
     })),
   );
-  const currencyOf = { [FTMO_ACCOUNT.id]: "USD" };
-  const startBalanceOf = { [FTMO_ACCOUNT.id]: LAB_LIST_ACCOUNT.startBalance };
+  const currencyOf: Record<string, string> = {
+    [FTMO_ACCOUNT.id]: "USD",
+    ...(mixedCurrencies ? { [GBP_EDGE_ACCOUNT.id]: "GBP" } : {}),
+  };
+  const startBalanceOf: Record<string, number> = {
+    [FTMO_ACCOUNT.id]: LAB_LIST_ACCOUNT.startBalance,
+    ...(mixedCurrencies ? { [GBP_EDGE_ACCOUNT.id]: GBP_EDGE_ACCOUNT.startBalance } : {}),
+  };
   return (
     <AppShell active="trades" variant="app" now={LAB_NOW} headerAccount={selector}>
-      <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Trades"
-          soon
-          dateRange=""
-          account={selector}
-          viewMode={<ViewModeSwitch currency="USD" steps={steps} />}
-          actions={<LiveViewTabs view={view} hrefs={HREFS} />}
-          chips={
-            only ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {subject ? (
-                  <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10">
-                    Behind the figure · {subject.name}
-                    <Link
-                      href={subject.clearHref as Route}
-                      aria-label={`Remove behind the figure · ${subject.name}`}
-                      className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-9"
-                    >
-                      <X aria-hidden strokeWidth={1.5} className="size-3.5" />
-                    </Link>
-                  </span>
-                ) : null}
-                <Suspense fallback={null}>
-                  <LiveFilterChips spec={SPEC} />
-                </Suspense>
-              </div>
-            ) : null
-          }
-        />
-        <StepsProvider value={steps}>
-          {view === "table" ? (
-            <LiveTradesPanel
-              rows={rows}
-              timeZone={TZ}
-              currencyOf={currencyOf}
-              startBalanceOf={startBalanceOf}
-              gradeBasePath="/lab/grade"
-            />
-          ) : (
-            <LivePeriodsView
-              view={view}
-              days={tradingDays(rows, accounts, TZ)}
-              weeks={view === "week" ? tradingWeeks(rows, accounts, TZ) : []}
-              total={periodFigures(rows, accounts)}
-              capped={false}
-              today="2026-11-19"
-              table={{ timeZone: TZ, currencyOf, startBalanceOf }}
-              dayHref={HREFS.day}
-              insights={LAB_LIVE_INSIGHTS_BY_DAY}
-            />
-          )}
-        </StepsProvider>
+      <div
+        data-trades-week-gutter={premiumWeek ? "s2a" : undefined}
+        className={cn(premiumWeek && "min-[2560px]:px-2")}
+      >
+        <div
+          data-trades-week-shell={premiumWeek ? "s2a" : undefined}
+          className={cn("flex flex-col", premiumWeek ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+        >
+          <PageHeader
+            title="Trades"
+            icon={premiumWeek ? <CalendarDays /> : undefined}
+            soon
+            dateRange=""
+            account={selector}
+            viewMode={<ViewModeSwitch currency={mixedCurrencies ? "mixed" : "USD"} percentOff={mixedCurrencies} steps={steps} />}
+            actions={<LiveViewTabs view={view} hrefs={HREFS} premium={premiumWeek} />}
+            chips={
+              only ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {subject ? (
+                    <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10">
+                      Behind the figure · {subject.name}
+                      <Link
+                        href={subject.clearHref as Route}
+                        aria-label={`Remove behind the figure · ${subject.name}`}
+                        className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-9"
+                      >
+                        <X aria-hidden strokeWidth={1.5} className="size-3.5" />
+                      </Link>
+                    </span>
+                  ) : null}
+                  <Suspense fallback={null}>
+                    <LiveFilterChips spec={SPEC} />
+                  </Suspense>
+                </div>
+              ) : null
+            }
+          />
+          <StepsProvider value={steps}>
+            {view === "table" ? (
+              <LiveTradesPanel
+                rows={rows}
+                timeZone={TZ}
+                currencyOf={currencyOf}
+                startBalanceOf={startBalanceOf}
+                gradeBasePath="/lab/grade"
+              />
+            ) : (
+              <LivePeriodsView
+                view={view}
+                days={tradingDays(rows, accounts, TZ)}
+                weeks={view === "week" ? tradingWeeks(rows, accounts, TZ) : []}
+                total={periodFigures(rows, accounts)}
+                capped={false}
+                today={states ? "2026-11-29" : "2026-11-19"}
+                table={{ timeZone: TZ, currencyOf, startBalanceOf }}
+                dayHref={HREFS.day}
+                insights={LAB_LIVE_INSIGHTS_BY_DAY}
+                premium={premiumWeek}
+              />
+            )}
+          </StepsProvider>
+        </div>
       </div>
     </AppShell>
   );

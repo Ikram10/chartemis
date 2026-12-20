@@ -1535,4 +1535,57 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "V3B · Backtesting scope pill",
     description: "Backtesting header shows non-interactive scope pill with zero live account controls.",
   },
+  {
+    path: "/lab/app-shell/trades/week-mixed?design=premium" as Route,
+    title: "S2A · Premium Trades Week mixed market",
+    description: "Lab-only S2A Trades Week mixed-market preview preserving R fallback for mixed price steps and units.",
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=375" as Route,
+    title: "S2A · Premium Trades Week at 375px",
+    description: "S2A mobile floor: 16px outer gutters, 12px gaps, 44px touch targets, stacked labelled trade records, zero overflow.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=820" as Route,
+    title: "S2A · Premium Trades Week at 820px",
+    description: "S2A tablet layout: Calendar rail reflows cleanly above weekly cards.",
+    width: 820,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=1024" as Route,
+    title: "S2A · Premium Trades Week at 1024px",
+    description: "S2A compact desktop layout with 68px rail and 280px Calendar rail.",
+    width: 1024,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=1920" as Route,
+    title: "S2A · Premium Trades Week at 1920px",
+    description: "S2A large desktop layout with balanced day tiles, weekly chart, statistics and 280px Calendar rail.",
+    width: 1920,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=2560" as Route,
+    title: "S2A · Premium Trades Week at 2560px (32px gutters)",
+    description: "S2A 2560px layout with 32px outer gutters and balanced two-region analytical card body.",
+    width: 2560,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=3440" as Route,
+    title: "S2A · Premium Trades Week at 3440px (2880px cap)",
+    description: "S2A 21:9 ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 3440,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=3600" as Route,
+    title: "S2A · Premium Trades Week at 3600px (2880px cap)",
+    description: "S2A 3600px ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 3600,
+  },
+  {
+    path: "/lab/app-shell/trades/week?design=premium&w=5120" as Route,
+    title: "S2A · Premium Trades Week at 5120px (2880px cap)",
+    description: "S2A 5K ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 5120,
+  },
 ];

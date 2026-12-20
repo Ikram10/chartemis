@@ -11,11 +11,14 @@ import type { TradeListRow } from "@/lib/trades/mapping";
 export function RatingCell({
   t,
   executionStars,
+  hideExecutionStars = false,
   gradeBasePath = "/grade",
   linkUngraded = true,
 }: {
   t: Pick<TradeListRow, "id" | "tradeType" | "rating" | "graded" | "rStatus">;
   executionStars?: number | null;
+  /** When true, renders the Rules kept fraction + verdict mark without replacing it with execution stars (used when Execution has its own column). */
+  hideExecutionStars?: boolean;
   gradeBasePath?: string;
   /** Set false when rendered inside an interactive row `<Link>` or `<button>` (e.g. Notebook trade list). */
   linkUngraded?: boolean;
@@ -32,7 +35,7 @@ export function RatingCell({
         overRiskCap={t.rating.overRiskCap}
         dataFlag={t.rating.dataFlag}
         stored={t.rating.stored}
-        executionStars={executionStars === undefined ? t.rating.executionStars : executionStars}
+        executionStars={hideExecutionStars ? undefined : executionStars === undefined ? t.rating.executionStars : executionStars}
       />
     );
   if (t.graded) return <span className="type-label">Discretionary</span>;
