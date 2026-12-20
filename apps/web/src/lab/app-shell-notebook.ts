@@ -54,6 +54,8 @@ export const LAB_TRADE_NO_R = { ...LAB_TRADE_16, id: id(92), r: null, rStatus: "
 export const LAB_TRADE_DISCRETIONARY = { ...LAB_TRADE_16, id: id(93), discretionary: true };
 export const LAB_TRADE_SAMPLE = { ...LAB_TRADE_16, id: id(94), tradeType: "sample" as const, r: null, rStatus: "ok" as const, result: null, rating: null, graded: false };
 
+export const LAB_TRADE_LONG = { ...LAB_TRADE_16, id: id(95) };
+
 export const LAB_LONG_TRADE_BODY: NoteDoc = {
   type: "doc",
   content: [
@@ -97,7 +99,7 @@ export const LAB_VARIANT_TRADE_NOTES: Readonly<Record<"aplus" | "missed" | "brea
   aplus: { id: id(35), folderId: id(1), tradeId: LAB_TRADE_17.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
   missed: { id: id(36), folderId: id(1), tradeId: LAB_TRADE_MISSED.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
   breakeven: { id: id(37), folderId: id(1), tradeId: LAB_TRADE_BE.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
-  long: { id: id(38), folderId: id(1), tradeId: LAB_TRADE_16.id, sessionId: null, title: "", body: LAB_LONG_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
+  long: { id: id(38), folderId: id(1), tradeId: LAB_TRADE_LONG.id, sessionId: null, title: "", body: LAB_LONG_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
 };
 
 const plainText = (d: NoteDoc) => (d.content ?? []).map((b) => (b.content ?? []).map((c) => c.text ?? (c.content ?? []).map((x) => (x.content ?? []).map((y) => y.text ?? "").join("")).join(" ")).join("")).join("\n");

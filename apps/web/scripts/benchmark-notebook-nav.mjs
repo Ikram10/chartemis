@@ -43,14 +43,15 @@ async function waitReady(url, timeoutMs = 30000) {
   throw new Error(`Server at ${url} did not become ready within ${timeoutMs}ms`);
 }
 
-const server = spawn("pnpm", ["exec", "next", "start", "--port", String(PORT)], {
+// Own the Next process directly so cleanup also stops the server on Windows.
+const server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", String(PORT)], {
   cwd: WEB_DIR,
-  shell: true,
   stdio: "ignore",
 });
 
 try {
   await waitReady(`${BASE}/sign-in`);
+  if (server.exitCode !== null) throw new Error(`Benchmark server exited before measurement on port ${PORT}`);
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();

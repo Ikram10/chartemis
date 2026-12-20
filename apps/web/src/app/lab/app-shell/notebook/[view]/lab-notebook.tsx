@@ -30,6 +30,7 @@ import {
   LAB_TRADE_19,
   LAB_TRADE_BE,
   LAB_TRADE_DISCRETIONARY,
+  LAB_TRADE_LONG,
   LAB_TRADE_MISSED,
   LAB_TRADE_NO_R,
   LAB_TRADE_SAMPLE,
@@ -159,23 +160,38 @@ interface SimTelemetryEntry {
 const EMPTY_TELEMETRY: SimTelemetryEntry = { noteId: "", rev: 0, saveCount: 0, lastFavId: "", lastFavRev: 0 };
 
 // In-memory SPA-session fixture store (survives `[view]` client-side route transitions; resets on page reload).
-const LAB_STORE = createMemoryLabStore(
+const createNotebookStore = () => createMemoryLabStore(
   createInitialLabStore(LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NOTEBOOK.notes),
 );
+
+// Keep edits within each preview across SPA navigation, including Templates round trips.
+const stores = { default: createNotebookStore(), "1000": createNotebookStore(), "20000": createNotebookStore() };
+
+// Resolve special fixtures without adding rows to the ordinary Trade Notes list.
+const extraTrades = {
+  missed: LAB_TRADE_MISSED,
+  long: LAB_TRADE_LONG,
+  "no-r": LAB_TRADE_NO_R,
+  discretionary: LAB_TRADE_DISCRETIONARY,
+  sample: LAB_TRADE_SAMPLE,
+};
 
 function LabNotebookInner({ view }: { view: LabNotebookView }) {
   const premium = useLabPremiumPreview();
   const searchParams = useSearchParams();
-  const stateParam = searchParams.get("state");
   const saveParam = searchParams.get("save");
   const folderParam = searchParams.get("folder");
-  const tradeParam = searchParams.get("trade");
+  const requestedTrade = searchParams.get("trade");
+  const extraState = Object.entries(extraTrades).find(([, trade]) => trade.id === requestedTrade)?.[0];
+  const tradeParam = extraState ? null : requestedTrade;
+  const stateParam = requestedTrade ? extraState : searchParams.get("state");
   const noteParam = searchParams.get("note");
   const dayParam = searchParams.get("day");
   const simParam = searchParams.get("sim");
   const datasetRaw = searchParams.get("dataset");
   const datasetParam: "1000" | "20000" | null =
     premium && (datasetRaw === "1000" || datasetRaw === "20000") ? datasetRaw : null;
+  const store = stores[datasetParam ?? "default"];
   const summaryOpen = searchParams.get("summary") === "open";
 
   // Opt-in large-folder dataset for N-3 benchmarks (never allocated on standard previews).
@@ -188,9 +204,9 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
   // Survives `[view]` SPA route transitions (`trade` -> `note?note=<id>`) without browser storage,
   // and keeps the 20,000-row `trades` reference untouched on note saves.
   const storeSnapshot = useSyncExternalStore(
-    LAB_STORE.subscribe,
-    LAB_STORE.getSnapshot,
-    LAB_STORE.getSnapshot,
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
   );
   const simFolders = storeSnapshot.folders;
   const simNotesById = storeSnapshot.notesById;
@@ -199,18 +215,19 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
   const [simNotice, setSimNotice] = useState<string | null>(null);
   const failedOnceKeysRef = useRef<Set<string>>(new Set());
 
-  // R2: Authoritatively register opt-in synthetic dataset notes into LAB_STORE once per dataset
+  // R2: Authoritatively register opt-in synthetic dataset notes into store once per dataset
   // (respecting permanent deletion tombstones and preserving the 20,000-row trades reference).
   useEffect(() => {
     if (!premium || !datasetParam) return;
-    LAB_STORE.update((prev) => registerLabNotes(prev, baseNotebookData.notes));
-  }, [premium, datasetParam, baseNotebookData.notes]);
+    store.update((prev) => registerLabNotes(prev, baseNotebookData.notes));
+  }, [premium, datasetParam, baseNotebookData.notes, store]);
 
   const notebookData = useMemo<NotebookData>(() => {
     if (!premium) return LAB_NOTEBOOK;
     return {
       ...baseNotebookData,
       folders: simFolders,
+      noteTrades: [...baseNotebookData.noteTrades, ...Object.values(extraTrades)],
       notes: deriveNotebookDataNotes(simNotesById),
     };
   }, [premium, baseNotebookData, simFolders, simNotesById]);
@@ -326,6 +343,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       baseTradeNote = null;
       activeGradeState = { kind: "unavailable" };
     } else if (stateParam === "long") {
+      activeTrade = LAB_TRADE_LONG;
       baseTradeNote = LAB_VARIANT_TRADE_NOTES.long;
     }
   }
@@ -356,7 +374,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
         return { ok: false as const, message: "This note was changed elsewhere. Reload to see the latest version.", conflict: true };
       }
       // R1: Refuse to silently reassign an existing note ID to a different trade.
-      const existingNote = LAB_STORE.getSnapshot().notesById[id]?.note;
+      const existingNote = store.getSnapshot().notesById[id]?.note;
       if (existingNote?.tradeId && input.tradeId && existingNote.tradeId !== input.tradeId) {
         return { ok: false as const, message: "Conflicting trade note identity." };
       }
@@ -365,7 +383,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
         const cur = prev[scopeKey] ?? EMPTY_TELEMETRY;
         return { ...prev, [scopeKey]: { ...cur, noteId: id, rev: nextRev, saveCount: cur.saveCount + 1 } };
       });
-      LAB_STORE.update((prev) => ({
+      store.update((prev) => ({
         ...prev,
         notesById: upsertLabNote(prev.notesById, {
           id,
@@ -380,7 +398,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       }));
       return { ok: true as const, rev: nextRev };
     },
-    [saveParam],
+    [saveParam, store],
   );
 
   const noteActions = useMemo<NoteActions>(
@@ -390,7 +408,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             saveNote: simulatedSaveNote,
             setFavorite: async (id, fav, rev) => {
               const variantSeed = Object.values(LAB_VARIANT_TRADE_NOTES).find((v) => v.id === id) ?? null;
-              const snap = LAB_STORE.getSnapshot();
+              const snap = store.getSnapshot();
               const existing = snap.notesById[id]?.note ?? (!(id in snap.deletedNoteIds) ? variantSeed : null);
               if (!existing) {
                 return { ok: false as const, message: "This note is no longer available." };
@@ -400,7 +418,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
                 const cur = prev[currentScopeKey] ?? EMPTY_TELEMETRY;
                 return { ...prev, [currentScopeKey]: { ...cur, rev: nextRev, lastFavId: id, lastFavRev: rev } };
               });
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const rec = prev.notesById[id] ?? (variantSeed ? { note: variantSeed, updatedAt: new Date().toISOString() } : null);
                 if (!rec) return prev;
                 return {
@@ -416,13 +434,13 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             },
             setTrashed: async (id, trashed, rev) => {
               const variantSeed = Object.values(LAB_VARIANT_TRADE_NOTES).find((v) => v.id === id) ?? null;
-              const snap = LAB_STORE.getSnapshot();
+              const snap = store.getSnapshot();
               const existing = snap.notesById[id]?.note ?? (!(id in snap.deletedNoteIds) ? variantSeed : null);
               if (!existing) {
                 return { ok: false as const, message: "This note is no longer available." };
               }
               const nextRev = rev + 1;
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const rec = prev.notesById[id] ?? (variantSeed ? { note: variantSeed, updatedAt: new Date().toISOString() } : null);
                 if (!rec) return prev;
                 return {
@@ -440,11 +458,11 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
               return { ok: true as const, rev: nextRev };
             },
             deleteNote: async (id, rev) => {
-              const snap = LAB_STORE.getSnapshot();
+              const snap = store.getSnapshot();
               if (!(id in snap.notesById)) {
                 return { ok: false as const, message: "This note is no longer available." };
               }
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const nextNotes = { ...prev.notesById };
                 delete nextNotes[id];
                 return {
@@ -458,7 +476,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             },
           }
         : DEFAULT_NOTE_ACTIONS,
-    [premium, simulatedSaveNote, currentScopeKey],
+    [premium, simulatedSaveNote, currentScopeKey, store],
   );
 
   const folderActions = useMemo<FolderActions>(
@@ -469,7 +487,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
               const name = rawName.trim();
               if (!name) return { ok: false as const, message: "Enter a folder name." };
               let newId = "";
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const nextSeq = prev.seq + 1;
                 newId = `00000000-0000-4000-a000-${String(nextSeq).padStart(12, "0")}`;
                 return {
@@ -487,7 +505,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             createNote: async (folderId) => {
               let newId = "";
               const nowIso = new Date().toISOString();
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const nextSeq = prev.seq + 1;
                 newId = `00000000-0000-4000-a000-${String(nextSeq).padStart(12, "0")}`;
                 return {
@@ -511,7 +529,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             saveFolder: async (id, rev, input) => {
               const name = input.name.trim();
               if (!name) return { ok: false as const, message: "Enter a folder name." };
-              LAB_STORE.update((prev) => ({
+              store.update((prev) => ({
                 ...prev,
                 folders: prev.folders.map((f) => (f.id === id ? { ...f, name, rev: rev + 1 } : f)),
               }));
@@ -520,7 +538,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             },
             deleteFolder: async (id, rev) => {
               const freeId = LAB_NB_FOLDERS.find((f) => f.kind === "free")!.id;
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const nextNotes: Record<string, LabNoteRecord> = {};
                 for (const [noteId, rec] of Object.entries(prev.notesById)) {
                   nextNotes[noteId] =
@@ -538,7 +556,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
               return { ok: true as const, rev: rev + 1 };
             },
             emptyTrash: async () => {
-              LAB_STORE.update((prev) => {
+              store.update((prev) => {
                 const nextNotes: Record<string, LabNoteRecord> = {};
                 const nextDeleted: Record<string, true> = { ...prev.deletedNoteIds };
                 for (const [noteId, rec] of Object.entries(prev.notesById)) {
@@ -555,7 +573,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             },
           }
         : FOLDER_ACTIONS,
-    [premium],
+    [premium, store],
   );
 
   const labLinks = useMemo<NotePaneLinks | undefined>(
@@ -564,7 +582,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
         ? {
             // R1: Authoritative fixture trade-detail destination via LAB_LIST_SLUG (never falls back to 16 Nov).
             tradeDetails: (tradeId) => {
-              const slug = labTradeSlugOf(tradeId);
+              const slug = labTradeSlugOf(tradeId === LAB_TRADE_LONG.id ? LAB_TRADE_16.id : tradeId);
               return slug ? withPremiumQuery(`/lab/app-shell/trade/${slug}`, true) : withPremiumQuery("/lab/app-shell/trades/day", true);
             },
             tradesDay: (d) => withPremiumQuery(`/lab/app-shell/trades/day#day-${d}`, true),
@@ -632,16 +650,13 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       : LAB_DAY_18;
 
   // F1, F2, R1 & R2: Resolve every trade note and personal note from the single authoritative fixture store.
-  const variantNote =
-    premium && stateParam && stateParam in LAB_VARIANT_TRADE_NOTES
-      ? LAB_VARIANT_TRADE_NOTES[stateParam as keyof typeof LAB_VARIANT_TRADE_NOTES]
-      : null;
-  const storeTradeNote = premium
-    ? variantNote
-      ? (simNotesById[variantNote.id]?.note ?? (variantNote.id in deletedNoteIds ? null : variantNote))
-      : findLabTradeNote(simNotesById, activeTrade.id)
-    : null;
-  const resolvedActiveTradeNote = premium ? storeTradeNote : baseTradeNote;
+  const variantNote = Object.values(LAB_VARIANT_TRADE_NOTES).find(
+    (note) => note === baseTradeNote && note.tradeId === activeTrade.id,
+  );
+  const resolvedActiveTradeNote = premium
+    ? findLabTradeNote(simNotesById, activeTrade.id) ??
+      (variantNote && !(variantNote.id in deletedNoteIds) ? variantNote : null)
+    : baseTradeNote;
   const resolvedEmptyTradeNote = premium ? findLabTradeNote(simNotesById, LAB_TRADE_19.id) : null;
 
   const targetOwnNoteId = premium && noteParam ? noteParam : LAB_NB_NOTES[1]!.id;
@@ -669,8 +684,8 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
 
   const frame: Record<Exclude<LabNotebookView, "templates">, { view: NotebookView; pane: React.ReactNode }> = {
     trade: {
-      view: { kind: "trade", id: activeTrade.id },
-      pane: (
+      view: { kind: "trade", id: premium && tradeParam ? tradeParam : activeTrade.id },
+      pane: premium && tradeParam && activeTrade.id !== tradeParam ? unavailablePane : (
         <TradeNotePane
           key={activeTrade.id}
           trade={activeTrade}
