@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeRestoredLimit,
   computeVisibleWindow,
   filterFolderEntries,
   INITIAL_VISIBLE_ROWS,
   LOAD_MORE_STEP,
+  MAX_RESTORE_WINDOW,
   type SearchableEntry,
 } from "./notebook-nav-helpers";
 
@@ -69,5 +71,25 @@ describe("notebook-nav-helpers", () => {
     const third = computeVisibleWindow(entries, INITIAL_VISIBLE_ROWS + LOAD_MORE_STEP * 2, midHref);
     expect(third.visible).toHaveLength(250);
     expect(third.remaining).toBe(0);
+  });
+
+  it("F3: restores sufficient bounded rows for deep anchors (350, 950), caps huge offsets, and handles deleted anchors", () => {
+    const entries1k = makeEntries(1000);
+    expect(
+      computeRestoredLimit(entries1k, { entryKey: "trade-350", offsetTop: -12, scrollTop: 18000, loadedLimit: 400 }),
+    ).toBe(400);
+    expect(
+      computeRestoredLimit(entries1k, { entryKey: "trade-950", offsetTop: -4, scrollTop: 52000, loadedLimit: 1000 }),
+    ).toBe(1000);
+    // Deleted anchor falls back safely to bounded loadedLimit
+    expect(
+      computeRestoredLimit(entries1k, { entryKey: "deleted-key", offsetTop: 0, scrollTop: 15000, loadedLimit: 400 }),
+    ).toBe(400);
+
+    // 20,000-row dataset never exceeds MAX_RESTORE_WINDOW
+    const entries20k = makeEntries(20_000);
+    expect(
+      computeRestoredLimit(entries20k, { entryKey: "trade-19500", offsetTop: 0, scrollTop: 900000, loadedLimit: 20000 }),
+    ).toBe(MAX_RESTORE_WINDOW);
   });
 });

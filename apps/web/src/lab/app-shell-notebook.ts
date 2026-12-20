@@ -158,6 +158,10 @@ export function buildLargeLabNotebook(count: 1000 | 20000): NotebookData {
       id: syntheticId,
       openedAt: new Date(openedMs).toISOString(),
       closedAt: new Date(closedMs).toISOString(),
+      // F6: Benchmark-only synthetic trades have no detailed grade fixture; keep navigation
+      // and document presentation internally consistent as ungraded (never fabricate a grade).
+      graded: false,
+      rating: null,
     };
     trades.push(row);
 

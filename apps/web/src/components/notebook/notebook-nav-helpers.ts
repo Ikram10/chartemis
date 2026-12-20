@@ -4,6 +4,37 @@
 
 export const INITIAL_VISIBLE_ROWS = 100;
 export const LOAD_MORE_STEP = 100;
+/** Upper bound on rows auto-mounted when restoring a saved deep scroll anchor (F3). */
+export const MAX_RESTORE_WINDOW = 1200;
+
+export interface FolderBrowseAnchor {
+  /** Key of the first visible entry in the unfiltered list viewport. */
+  readonly entryKey: string;
+  /** Offset (px) of that entry's top edge relative to the scroll container's top edge. */
+  readonly offsetTop: number;
+  /** Fallback scrollTop if the anchored entry was deleted or moved. */
+  readonly scrollTop: number;
+  /** Progressive rendering limit active when the anchor was recorded. */
+  readonly loadedLimit: number;
+}
+
+/**
+ * Computes the bounded progressive-rendering limit needed to restore a folder's saved
+ * browsing position without mounting thousands of rows on 20,000-entry datasets (F3).
+ */
+export function computeRestoredLimit<T extends SearchableEntry>(
+  entries: readonly T[],
+  anchor: FolderBrowseAnchor | undefined,
+  fallbackLimit = INITIAL_VISIBLE_ROWS,
+): number {
+  if (!anchor) return fallbackLimit;
+  const boundedSaved = Math.min(Math.max(anchor.loadedLimit, fallbackLimit), MAX_RESTORE_WINDOW);
+  const idx = entries.findIndex((e) => e.key === anchor.entryKey);
+  if (idx < 0) return Math.min(entries.length || fallbackLimit, boundedSaved);
+  if (idx >= MAX_RESTORE_WINDOW) return MAX_RESTORE_WINDOW;
+  const needed = Math.min(entries.length, Math.max(boundedSaved, idx + 20));
+  return Math.min(needed, MAX_RESTORE_WINDOW);
+}
 
 export interface SearchableEntry {
   readonly key: string;

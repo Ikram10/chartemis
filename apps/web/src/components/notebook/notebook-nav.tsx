@@ -21,6 +21,7 @@ import {
   useDeferredValue,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -52,10 +53,12 @@ import type { NotebookData } from "@/lib/notebook/data";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
 import {
+  computeRestoredLimit,
   computeVisibleWindow,
   filterFolderEntries,
   INITIAL_VISIBLE_ROWS,
   LOAD_MORE_STEP,
+  type FolderBrowseAnchor,
 } from "./notebook-nav-helpers";
 
 export interface NotebookNavEntry {
@@ -160,14 +163,14 @@ function NoteRowLink({
   linkHref: Route;
   isCurrent: boolean;
   pinnedLabel?: string;
-  onSelectNote?: () => void;
+  onSelectNote?: (targetLiveHref: string) => void;
 }) {
   return (
     <Link
       href={linkHref}
       prefetch={false}
       aria-current={isCurrent ? "page" : undefined}
-      onClick={onSelectNote}
+      onClick={onSelectNote ? () => onSelectNote(entry.href) : undefined}
       className={cn(
         "relative flex flex-col gap-1 rounded-md px-2.5 py-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
         "max-sm:min-h-11 pointer-coarse:min-h-11",
@@ -228,18 +231,25 @@ interface NavSurfaceProps {
   readonly query: string;
   readonly onQueryChange: (next: string) => void;
   readonly visibleLimit: number;
+  readonly searchLimit: number;
   readonly onShowMore: () => void;
-  readonly scrollTopByFolderRef: MutableRefObject<Record<string, number>>;
+  readonly getBrowseAnchor: (folderKey: string) => FolderBrowseAnchor | undefined;
+  readonly saveBrowseAnchor: (folderKey: string, anchor: FolderBrowseAnchor) => void;
   readonly currentHref: string | null;
   readonly data: NotebookData;
   readonly actions: NotebookNavFolderActions;
   readonly templatesHref: string;
   readonly resolveHref?: (liveHref: string) => string;
   readonly mode: "desktop" | "sheet" | "inline";
+  readonly addingFolder: boolean;
+  readonly onAddingFolderChange: (adding: boolean) => void;
+  readonly renamingFolderId: string | null;
+  readonly onRenamingFolderIdChange: (id: string | null) => void;
+  readonly addFolderButtonRef?: RefObject<HTMLButtonElement | null>;
   readonly onCollapseDesktop?: () => void;
   readonly hideDesktopButtonRef?: RefObject<HTMLButtonElement | null>;
   readonly onCloseSheet?: () => void;
-  readonly onSelectNote?: () => void;
+  readonly onSelectNote?: (targetLiveHref: string) => void;
   readonly searchInputRef?: RefObject<HTMLInputElement | null>;
 }
 
@@ -252,14 +262,21 @@ function NotebookNavSurface({
   query,
   onQueryChange,
   visibleLimit,
+  searchLimit,
   onShowMore,
-  scrollTopByFolderRef,
+  getBrowseAnchor,
+  saveBrowseAnchor,
   currentHref,
   data,
   actions,
   templatesHref,
   resolveHref,
   mode,
+  addingFolder,
+  onAddingFolderChange,
+  renamingFolderId,
+  onRenamingFolderIdChange,
+  addFolderButtonRef,
   onCollapseDesktop,
   hideDesktopButtonRef,
   onCloseSheet,
@@ -269,8 +286,6 @@ function NotebookNavSurface({
   const router = useRouter();
   const baseId = useId();
   const [busy, startBusy] = useTransition();
-  const [addingFolder, setAddingFolder] = useState(false);
-  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<
     | { kind: "delete-folder"; folderId: string; folderName: string; folderRev: number }
     | { kind: "empty-trash"; count: number }
@@ -280,6 +295,7 @@ function NotebookNavSurface({
 
   const listScrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const restoringScrollRef = useRef(false);
 
   const deferredQuery = useDeferredValue(query);
   const mapHref = useCallback(
@@ -314,23 +330,40 @@ function NotebookNavSurface({
   );
 
   const { visible, pinnedActive, activeIndex, remaining } = useMemo(
-    () => computeVisibleWindow(matched, visibleLimit, currentHref),
-    [matched, visibleLimit, currentHref],
+    () => computeVisibleWindow(matched, deferredQuery.trim() ? searchLimit : visibleLimit, currentHref),
+    [matched, searchLimit, visibleLimit, currentHref, deferredQuery],
   );
 
-  // Restore saved scroll position when expanding a folder, clearing search, or re-opening the pane/sheet.
+  // F3: Restore entry-based scroll anchor after the folder's restored rows have mounted.
+  // Guards against transient clamped scroll events overwriting the saved anchor.
   const trimmedDeferred = deferredQuery.trim();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!expandedFolderKey) return;
     const el = listScrollRef.current;
     if (!el) return;
-    if (!trimmedDeferred) {
-      const saved = scrollTopByFolderRef.current[expandedFolderKey] ?? 0;
-      el.scrollTop = saved;
-    } else {
+    restoringScrollRef.current = true;
+    if (trimmedDeferred) {
       el.scrollTop = 0;
+    } else {
+      const anchor = getBrowseAnchor(expandedFolderKey);
+      if (anchor) {
+        const anchorEl = el.querySelector<HTMLElement>(`li[data-entry-key="${CSS.escape(anchor.entryKey)}"]`);
+        if (anchorEl) {
+          const containerTop = el.getBoundingClientRect().top;
+          const itemTop = anchorEl.getBoundingClientRect().top;
+          el.scrollTop = Math.max(0, el.scrollTop + (itemTop - containerTop) - anchor.offsetTop);
+        } else {
+          el.scrollTop = Math.min(anchor.scrollTop, Math.max(0, el.scrollHeight - el.clientHeight));
+        }
+      } else {
+        el.scrollTop = 0;
+      }
     }
-  }, [expandedFolderKey, trimmedDeferred, mode, scrollTopByFolderRef]);
+    const raf = requestAnimationFrame(() => {
+      restoringScrollRef.current = false;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [expandedFolderKey, trimmedDeferred, mode, getBrowseAnchor]);
 
   // Progressive reveal via IntersectionObserver sentinel inside the expanded list scroll container.
   useEffect(() => {
@@ -356,8 +389,9 @@ function NotebookNavSurface({
       const res = await actions.createNote(newNoteTarget.id);
       if (!res.ok) return setError(res.message);
       setError(null);
-      onSelectNote?.();
-      router.push(mapHref(`/notebook/note/${res.id}`));
+      const liveHref = `/notebook/note/${res.id}`;
+      onSelectNote?.(liveHref);
+      router.push(mapHref(liveHref));
     });
   };
 
@@ -370,7 +404,7 @@ function NotebookNavSurface({
       if (!res.ok) return setError(res.message ?? null);
       setError(null);
       setConfirmState(null);
-      setRenamingFolderId(null);
+      onRenamingFolderIdChange(null);
       after?.();
       router.refresh();
     });
@@ -418,8 +452,9 @@ function NotebookNavSurface({
                 className="h-8 min-w-0 flex-1 text-sm max-sm:min-h-11 max-sm:text-base pointer-coarse:min-h-11"
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
+                    e.preventDefault();
                     e.stopPropagation();
-                    setRenamingFolderId(null);
+                    onRenamingFolderIdChange(null);
                   }
                 }}
               />
@@ -482,7 +517,7 @@ function NotebookNavSurface({
                 <Ellipsis aria-hidden strokeWidth={1.5} className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setRenamingFolderId(folderRecord.id)}>
+                <DropdownMenuItem onClick={() => onRenamingFolderIdChange(folderRecord.id)}>
                   Rename
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -547,14 +582,14 @@ function NotebookNavSurface({
                     onQueryChange("");
                   }
                 }}
-                className="h-9 pl-8 pr-8 text-sm max-sm:min-h-11 max-sm:text-base pointer-coarse:min-h-11"
+                className="h-9 pl-8 pr-9 text-sm max-sm:min-h-11 max-sm:pr-12 max-sm:text-base pointer-coarse:min-h-11 pointer-coarse:pr-12"
               />
               {query.length > 0 ? (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => onQueryChange("")}
-                  className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-state-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:size-9 pointer-coarse:size-9"
+                  className="absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-state-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:right-0 max-sm:size-11 pointer-coarse:right-0 pointer-coarse:size-11"
                 >
                   <X aria-hidden strokeWidth={1.5} className="size-3.5" />
                 </button>
@@ -575,8 +610,27 @@ function NotebookNavSurface({
                 ref={listScrollRef}
                 data-slot="notebook-nav-list-scroll"
                 onScroll={(e) => {
-                  if (!trimmedDeferred) {
-                    scrollTopByFolderRef.current[f.key] = e.currentTarget.scrollTop;
+                  if (query.trim().length > 0 || trimmedDeferred || restoringScrollRef.current) return;
+                  const container = e.currentTarget;
+                  const containerTop = container.getBoundingClientRect().top;
+                  const rows = container.querySelectorAll<HTMLElement>("li[data-entry-key]");
+                  let anchorKey = visible[0]?.key ?? "";
+                  let offsetTop = 0;
+                  for (const row of rows) {
+                    const rect = row.getBoundingClientRect();
+                    if (rect.bottom > containerTop + 1) {
+                      anchorKey = row.dataset.entryKey ?? anchorKey;
+                      offsetTop = rect.top - containerTop;
+                      break;
+                    }
+                  }
+                  if (anchorKey) {
+                    saveBrowseAnchor(f.key, {
+                      entryKey: anchorKey,
+                      offsetTop,
+                      scrollTop: container.scrollTop,
+                      loadedLimit: visibleLimit,
+                    });
                   }
                 }}
                 className="flex max-h-[min(46dvh,420px)] flex-col gap-1 overflow-y-auto pr-0.5"
@@ -604,7 +658,7 @@ function NotebookNavSurface({
                   {visible.map((entry) => {
                     const isCurrent = entry.href === currentHref;
                     return (
-                      <li key={entry.key} className="py-0.5 first:pt-0 last:pb-0">
+                      <li key={entry.key} data-entry-key={entry.key} className="py-0.5 first:pt-0 last:pb-0">
                         <NoteRowLink
                           entry={entry}
                           linkHref={mapHref(entry.href)}
@@ -734,7 +788,7 @@ function NotebookNavSurface({
               startBusy(async () => {
                 const res = await actions.createFolder(name);
                 if (!res.ok) return setError(res.message);
-                setAddingFolder(false);
+                onAddingFolderChange(false);
                 setError(null);
                 onToggleFolder(res.id);
               });
@@ -753,8 +807,9 @@ function NotebookNavSurface({
                 className="h-8 min-w-0 flex-1 text-sm max-sm:min-h-11 max-sm:text-base pointer-coarse:min-h-11"
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
+                    e.preventDefault();
                     e.stopPropagation();
-                    setAddingFolder(false);
+                    onAddingFolderChange(false);
                   }
                 }}
               />
@@ -766,8 +821,9 @@ function NotebookNavSurface({
         ) : (
           <div className="flex items-center justify-between gap-1">
             <button
+              ref={addFolderButtonRef}
               type="button"
-              onClick={() => setAddingFolder(true)}
+              onClick={() => onAddingFolderChange(true)}
               className="flex h-9 items-center gap-2 rounded-md px-2 text-[13px] leading-[18px] text-muted-foreground outline-none transition-colors hover:bg-state-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11"
             >
               <FolderPlus aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
@@ -775,7 +831,7 @@ function NotebookNavSurface({
             </button>
             <Link
               href={templatesHref as Route}
-              onClick={onSelectNote}
+              onClick={onSelectNote ? () => onSelectNote("/notebook/templates") : undefined}
               className="flex h-9 items-center gap-2 rounded-md px-2 text-[13px] leading-[18px] text-muted-foreground outline-none transition-colors hover:bg-state-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11"
             >
               <FileText aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
@@ -868,32 +924,113 @@ export function NotebookNav({
   }
 
   const [query, setQuery] = useState("");
-  const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ROWS);
-  const scrollTopByFolderRef = useRef<Record<string, number>>({});
+  const [visibleLimitByFolder, setVisibleLimitByFolder] = useState<Readonly<Record<string, number>>>({});
+  const [searchLimit, setSearchLimit] = useState(INITIAL_VISIBLE_ROWS);
+  const browseStateByFolderRef = useRef<Record<string, FolderBrowseAnchor>>({});
+
+  // F5: Lifted inline-edit state so Escape priority is enforced deterministically inside the mobile sheet.
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+  const addFolderButtonRef = useRef<HTMLButtonElement>(null);
+
   const queryRef = useRef(query);
+  const addingFolderRef = useRef(addingFolder);
+  const renamingFolderIdRef = useRef(renamingFolderId);
   useEffect(() => {
     queryRef.current = query;
   }, [query]);
+  useEffect(() => {
+    addingFolderRef.current = addingFolder;
+  }, [addingFolder]);
+  useEffect(() => {
+    renamingFolderIdRef.current = renamingFolderId;
+  }, [renamingFolderId]);
 
   const hideDesktopBtnRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const sheetSearchRef = useRef<HTMLInputElement>(null);
   const closingViaNavigateRef = useRef(false);
+  const pendingFocusHrefRef = useRef<string | null>(null);
 
-  const handleToggleFolder = useCallback((key: string) => {
-    setExpandedFolderKey((prev) => (prev === key ? null : key));
-    setQuery("");
-    setVisibleLimit(INITIAL_VISIBLE_ROWS);
-  }, []);
+  const activeVisibleLimit = expandedFolderKey
+    ? (visibleLimitByFolder[expandedFolderKey] ?? INITIAL_VISIBLE_ROWS)
+    : INITIAL_VISIBLE_ROWS;
 
-  const handleQueryChange = useCallback((next: string) => {
-    setQuery(next);
-    setVisibleLimit(INITIAL_VISIBLE_ROWS);
-  }, []);
+  const restoreFolderLimit = useCallback(
+    (folderKey: string) => {
+      const anchor = browseStateByFolderRef.current[folderKey];
+      const entries = entriesByFolder[folderKey] ?? [];
+      const needed = computeRestoredLimit(entries, anchor, INITIAL_VISIBLE_ROWS);
+      setVisibleLimitByFolder((prev) =>
+        (prev[folderKey] ?? INITIAL_VISIBLE_ROWS) === needed ? prev : { ...prev, [folderKey]: needed },
+      );
+    },
+    [entriesByFolder],
+  );
+
+  const handleToggleFolder = useCallback(
+    (key: string) => {
+      setExpandedFolderKey((prev) => {
+        const next = prev === key ? null : key;
+        if (next) restoreFolderLimit(next);
+        return next;
+      });
+      setQuery("");
+      setSearchLimit(INITIAL_VISIBLE_ROWS);
+    },
+    [restoreFolderLimit],
+  );
+
+  const handleQueryChange = useCallback(
+    (next: string) => {
+      setQuery(next);
+      setSearchLimit(INITIAL_VISIBLE_ROWS);
+      if (!next.trim() && expandedFolderKey) {
+        restoreFolderLimit(expandedFolderKey);
+      }
+    },
+    [expandedFolderKey, restoreFolderLimit],
+  );
 
   const handleShowMore = useCallback(() => {
-    setVisibleLimit((n) => n + LOAD_MORE_STEP);
+    if (queryRef.current.trim().length > 0) {
+      setSearchLimit((n) => n + LOAD_MORE_STEP);
+    } else if (expandedFolderKey) {
+      setVisibleLimitByFolder((prev) => ({
+        ...prev,
+        [expandedFolderKey]: (prev[expandedFolderKey] ?? INITIAL_VISIBLE_ROWS) + LOAD_MORE_STEP,
+      }));
+    }
+  }, [expandedFolderKey]);
+
+  const handleAddingFolderChange = useCallback((next: boolean) => {
+    setAddingFolder(next);
+    if (!next) {
+      requestAnimationFrame(() => addFolderButtonRef.current?.focus({ preventScroll: true }));
+    }
   }, []);
+
+  const handleRenamingFolderIdChange = useCallback((next: string | null) => {
+    const prevId = renamingFolderIdRef.current;
+    setRenamingFolderId(next);
+    if (next === null && prevId) {
+      requestAnimationFrame(() => {
+        const scope = sheetRef.current ?? document;
+        scope
+          .querySelector<HTMLButtonElement>(`button[data-folder-key="${CSS.escape(prevId)}"]`)
+          ?.focus({ preventScroll: true });
+      });
+    }
+  }, []);
+
+  // F5: Destination-aware focus after note selection from mobile sheet — waits until the
+  // target document (`currentHref`) actually commits rather than focusing the previous heading.
+  useEffect(() => {
+    const target = pendingFocusHrefRef.current;
+    if (!target || currentHref !== target) return;
+    pendingFocusHrefRef.current = null;
+    focusNoteTitleHeading();
+  }, [currentHref]);
 
   // Restore focus to Hide button after expanding desktop nav via Show notes navigation.
   useEffect(() => {
@@ -961,7 +1098,8 @@ export function NotebookNav({
       target?.focus({ preventScroll: true });
     });
 
-    // 5. Capture-phase keydown: Escape clears search first, then dismisses sheet; Tab traps inside sheet.
+    // 5. F5 Capture-phase keydown with strict 4-step Escape priority:
+    //    (1) open confirmation dialog/menu -> (2) inline Add/Rename folder -> (3) non-empty search -> (4) dismiss sheet.
     const onKeyDown = (event: KeyboardEvent) => {
       const isVisibleOpen = (el: Element) =>
         el.getBoundingClientRect().width > 0 && !el.hasAttribute("data-closed");
@@ -974,8 +1112,17 @@ export function NotebookNav({
       if (event.key === "Escape") {
         if (event.defaultPrevented || hasNestedOverlay) return;
         event.preventDefault();
+        if (addingFolderRef.current) {
+          handleAddingFolderChange(false);
+          return;
+        }
+        if (renamingFolderIdRef.current) {
+          handleRenamingFolderIdChange(null);
+          return;
+        }
         if (queryRef.current.trim().length > 0) {
           handleQueryChange("");
+          sheetSearchRef.current?.focus({ preventScroll: true });
           return;
         }
         onMobileSheetOpenChange(false);
@@ -1013,17 +1160,42 @@ export function NotebookNav({
       }
       if (closingViaNavigateRef.current) {
         closingViaNavigateRef.current = false;
-        focusNoteTitleHeading();
+        // If user re-selected the already-open note, focus its heading immediately;
+        // otherwise the `[currentHref]` effect focuses `#note-title` once navigation commits.
+        if (pendingFocusHrefRef.current && pendingFocusHrefRef.current === currentHref) {
+          pendingFocusHrefRef.current = null;
+          focusNoteTitleHeading();
+        }
       } else if (triggerBtn?.isConnected) {
         triggerBtn.focus({ preventScroll: true });
       }
     };
-  }, [sheetOpen, onMobileSheetOpenChange, mobileTriggerRef, handleQueryChange]);
+  }, [
+    sheetOpen,
+    onMobileSheetOpenChange,
+    mobileTriggerRef,
+    handleQueryChange,
+    handleAddingFolderChange,
+    handleRenamingFolderIdChange,
+    currentHref,
+  ]);
 
-  const handleSelectNoteInSheet = useCallback(() => {
-    closingViaNavigateRef.current = true;
-    onMobileSheetOpenChange(false);
-  }, [onMobileSheetOpenChange]);
+  const handleSelectNoteInSheet = useCallback(
+    (targetLiveHref: string) => {
+      pendingFocusHrefRef.current = targetLiveHref;
+      closingViaNavigateRef.current = true;
+      onMobileSheetOpenChange(false);
+    },
+    [onMobileSheetOpenChange],
+  );
+
+  const getBrowseAnchor = useCallback(
+    (folderKey: string) => browseStateByFolderRef.current[folderKey],
+    [],
+  );
+  const saveBrowseAnchor = useCallback((folderKey: string, anchor: FolderBrowseAnchor) => {
+    browseStateByFolderRef.current[folderKey] = anchor;
+  }, []);
 
   const sharedProps = {
     items,
@@ -1033,14 +1205,21 @@ export function NotebookNav({
     onToggleFolder: handleToggleFolder,
     query,
     onQueryChange: handleQueryChange,
-    visibleLimit,
+    visibleLimit: activeVisibleLimit,
+    searchLimit,
     onShowMore: handleShowMore,
-    scrollTopByFolderRef,
+    getBrowseAnchor,
+    saveBrowseAnchor,
     currentHref,
     data,
     actions,
     templatesHref,
     resolveHref,
+    addingFolder,
+    onAddingFolderChange: handleAddingFolderChange,
+    renamingFolderId,
+    onRenamingFolderIdChange: handleRenamingFolderIdChange,
+    addFolderButtonRef,
   };
 
   return (
