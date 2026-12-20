@@ -193,7 +193,15 @@ export function LiveFilterBar({ spec, today, defaultRange = "all", noRange = fal
 }
 
 /** The active filters as removable chips under the header. Removing one moves focus to its neighbour. */
-export function LiveFilterChips({ spec }: { readonly spec: readonly SpecCategory[] }) {
+export function LiveFilterChips({
+  spec,
+  chipClassName,
+  chipButtonClassName,
+}: {
+  readonly spec: readonly SpecCategory[];
+  readonly chipClassName?: string;
+  readonly chipButtonClassName?: string;
+}) {
   const params = useSearchParams();
   const { go } = useNavigate();
   const keys = keysFromParams(params, spec);
@@ -213,9 +221,9 @@ export function LiveFilterChips({ spec }: { readonly spec: readonly SpecCategory
         const label = chipLabel(key, spec);
         return (
           <li key={key}>
-            <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10">
+            <span className={cn("type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10", chipClassName)}>
               {label}
-              <Button variant="ghost" size="icon-xs" className="max-sm:size-9" data-chip={key} aria-label={`Remove filter ${label}`} onClick={() => remove(i)}>
+              <Button variant="ghost" size="icon-xs" className={cn("shrink-0 max-sm:size-9", chipButtonClassName)} data-chip={key} aria-label={`Remove filter ${label}`} onClick={() => remove(i)}>
                 <X aria-hidden strokeWidth={1.5} />
               </Button>
             </span>

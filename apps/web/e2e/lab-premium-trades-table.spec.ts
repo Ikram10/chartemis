@@ -13,17 +13,16 @@ async function openTable(
   url: string,
   theme: "midnight" | "marble" = "midnight",
   viewport?: { width: number; height: number },
-  pointer?: "coarse" | "fine",
 ) {
   if (viewport) await page.setViewportSize(viewport);
-  await page.emulateMedia({
-    reducedMotion: "reduce",
-    ...(pointer ? { pointer } : {}),
-  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
   await page.goto(url);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-  await expect(page.getByRole("heading", { level: 1, name: "Trades" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Trades" })).toBeVisible();
+  if (url.includes("design=premium") && url.includes("/trades/table")) {
+    await expect(page.locator('[data-trades-table-shell="s2c"]')).toBeVisible();
+  }
   await settled(page);
 }
 
@@ -36,14 +35,25 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 
   const grid = page.locator('[data-trades-table-grid="s2c"]');
   if (await grid.isVisible()) {
-    const tableOverflow = await grid.evaluate((el) => ({
+    const outerOverflow = await grid.evaluate((el) => ({
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
     }));
     expect(
-      tableOverflow.scrollWidth,
-      `${label}: table horizontal overflow (${tableOverflow.scrollWidth} > ${tableOverflow.clientWidth})`,
-    ).toBeLessThanOrEqual(tableOverflow.clientWidth);
+      outerOverflow.scrollWidth,
+      `${label}: outer table grid overflow (${outerOverflow.scrollWidth} > ${outerOverflow.clientWidth})`,
+    ).toBeLessThanOrEqual(outerOverflow.clientWidth);
+
+    const innerContainer = grid.locator('[data-slot="table-container"]');
+    await expect(innerContainer).toBeVisible();
+    const innerOverflow = await innerContainer.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(
+      innerOverflow.scrollWidth,
+      `${label}: nested [data-slot="table-container"] overflow (${innerOverflow.scrollWidth} > ${innerOverflow.clientWidth})`,
+    ).toBeLessThanOrEqual(innerOverflow.clientWidth);
   }
 }
 
@@ -338,7 +348,7 @@ test("search multi-word, no-match recovery, evidence intersection & preserving d
     "midnight",
     { width: 1440, height: 900 },
   );
-  await expect(page.getByText(/^Behind the figure · SLQ: /)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/^Behind the figure · SLQ: /)).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Showing 1–1 of 1 trade");
 
   // Clearing search cannot widen beyond active filters/evidence
@@ -462,8 +472,9 @@ test("responsive sweep: zero overflow across 375–5120px, 2880px cap, breakpoin
   // Clear search for width sweep
   await page.getByRole("button", { name: "Clear search" }).click();
 
-  // Exact container breakpoint probe (1075px -> 959px container = cards; 1076px -> 960px container = table) + 200% zoom (720px) + 2559/2560px gutter threshold
-  const widths = [375, 720, 820, 1024, 1075, 1076, 1279, 1280, 1440, 1920, 2559, 2560, 3440, 3600, 5120] as const;
+  // Exact container breakpoint probes around @[1040px] (1155/1156 with 68px rail; 1335/1336 with 248px sidebar),
+  // Codex P2-1 widths (1080, 1120, 1280), 200% zoom (720px), and 2559/2560px gutter threshold
+  const widths = [375, 720, 820, 1024, 1080, 1120, 1155, 1156, 1279, 1280, 1335, 1336, 1440, 1920, 2559, 2560, 3440, 3600, 5120] as const;
   for (const width of widths) {
     await page.setViewportSize({ width, height: width < 768 ? 812 : 1080 });
     await settled(page);
@@ -473,8 +484,8 @@ test("responsive sweep: zero overflow across 375–5120px, 2880px cap, breakpoin
     const gridVisible = await page.locator('[data-trades-table-grid="s2c"]').isVisible();
     expect(cardsVisible !== gridVisible, `w=${width}: exactly one representation visible`).toBe(true);
 
-    if (width === 1075) expect(cardsVisible, "just below 960px container breakpoint uses stacked cards").toBe(true);
-    if (width === 1076) expect(gridVisible, "at 960px container breakpoint uses 9-column table").toBe(true);
+    if (width === 1155 || width === 1335) expect(cardsVisible, `w=${width}: just below 1040px container uses stacked cards`).toBe(true);
+    if (width === 1156 || width === 1336) expect(gridVisible, `w=${width}: at 1040px container uses 9-column table`).toBe(true);
 
     if (width >= 3440) {
       const shellBox = await page.locator('[data-trades-table-shell="s2c"]').boundingBox();
@@ -483,11 +494,116 @@ test("responsive sweep: zero overflow across 375–5120px, 2880px cap, breakpoin
   }
 });
 
-test("coarse pointer: 44×44px controls with no overlap at 375px", async ({ page }) => {
-  await openTable(page, "/lab/app-shell/trades/table?design=premium", "midnight", { width: 375, height: 812 }, "coarse");
-  await assertNoOverlappingBoxes(page.locator('[data-trades-view-switch="s2c"] a'), "view switch", 44);
-  await assertNoOverlappingBoxes(page.locator('[data-trades-table-sort="s2c"] button'), "narrow sort controls", 44);
-  await assertNoOverlappingBoxes(page.locator('[data-trades-table-pagination="s2c"] button'), "pagination controls", 44);
+test("coarse pointer (hasTouch): all interactive S2C controls >= 44×44px with zero overlap at phone, tablet & desktop", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 812 } });
+  const page = await context.newPage();
+  try {
+    await openTable(page, "/lab/app-shell/trades/table-states?design=premium", "midnight", { width: 375, height: 812 });
+    expect(await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches)).toBe(true);
+
+    // Check phone (375), tablet (820, 1024), and desktop (1440)
+    const viewports = [
+      { width: 375, height: 812, label: "phone-375" },
+      { width: 820, height: 1080, label: "tablet-820" },
+      { width: 1024, height: 1080, label: "tablet-1024" },
+      { width: 1440, height: 900, label: "desktop-1440" },
+    ] as const;
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await settled(page);
+      await assertNoHorizontalOverflow(page, `coarse-${vp.label}`);
+
+      // View switch links
+      await assertNoOverlappingBoxes(page.locator('[data-trades-view-switch="s2c"] a'), `${vp.label} view switch`, 44);
+
+      // Search input, Clear search button & Export CSV (Clear sits inside input's reserved right padding, never overlapping Export CSV)
+      const search = page.getByRole("searchbox", { name: /Search trades/ });
+      await search.fill("EUR");
+      await assertNoOverlappingBoxes(
+        page.locator('[data-trades-table-summary="s2c"] input[type="search"], [data-trades-table-summary="s2c"] button[aria-label^="Export CSV"]'),
+        `${vp.label} search input & Export CSV`,
+        44,
+      );
+      await assertNoOverlappingBoxes(
+        page.locator('[data-trades-table-summary="s2c"] button[aria-label="Clear search"], [data-trades-table-summary="s2c"] button[aria-label^="Export CSV"]'),
+        `${vp.label} clear search & Export CSV`,
+        44,
+      );
+      await page.getByRole("button", { name: "Clear search" }).click();
+
+      // Sorting controls (narrow Sort by + direction OR desktop 7 sort header buttons)
+      if (await page.locator('[data-trades-table-sort="s2c"]').isVisible()) {
+        await assertNoOverlappingBoxes(
+          page.locator('[data-trades-table-sort="s2c"] button'),
+          `${vp.label} narrow sort controls`,
+          44,
+        );
+      } else {
+        await assertNoOverlappingBoxes(
+          page.locator('[data-trades-table-grid="s2c"] thead button'),
+          `${vp.label} desktop sort headers`,
+          44,
+        );
+      }
+
+      // Active records interactive targets: score buttons, No stop buttons, Pair links, Grade links
+      const recordsScope = (await page.locator('[data-trades-table-cards="s2c"]').isVisible())
+        ? page.locator('[data-trades-table-cards="s2c"]')
+        : page.locator('[data-trades-table-grid="s2c"] tbody');
+      // Verify score tooltip triggers, No stop buttons, instrument links, and Grade links
+      const scoreButtons = recordsScope.locator('button[aria-label*="rules kept"], button[aria-label*="Rule break"], button[aria-label*="Within the rules"], button[aria-label*="A+"]');
+      const noStopButtons = recordsScope.getByRole("button", { name: "No stop" });
+      const pairLinks = recordsScope.locator("a[data-row-link]");
+      const gradeLinks = recordsScope.getByRole("link", { name: "Grade" });
+
+      expect(await scoreButtons.count(), `${vp.label} has score buttons`).toBeGreaterThan(0);
+      expect(await noStopButtons.count(), `${vp.label} has No stop buttons`).toBeGreaterThan(0);
+      expect(await pairLinks.count(), `${vp.label} has instrument links`).toBeGreaterThan(0);
+      expect(await gradeLinks.count(), `${vp.label} has Grade links`).toBeGreaterThan(0);
+
+      await assertNoOverlappingBoxes(scoreButtons.first(), `${vp.label} score button`, 44);
+      await assertNoOverlappingBoxes(noStopButtons.first(), `${vp.label} No stop button`, 44);
+      await assertNoOverlappingBoxes(pairLinks.first(), `${vp.label} instrument link`, 44);
+      await assertNoOverlappingBoxes(gradeLinks.first(), `${vp.label} Grade link`, 44);
+
+      // Verify no overlaps within the first row/card containing both Pair link and Grade link (19 Nov)
+      const nov19Container = (await page.locator('[data-trades-table-cards="s2c"]').isVisible())
+        ? recordsScope.locator("li").filter({ hasText: "19 Nov 2026, 08:42" }).first()
+        : recordsScope.locator("tr").filter({ hasText: "19 Nov 2026, 08:42" }).first();
+      await assertNoOverlappingBoxes(nov19Container.locator("a, button"), `${vp.label} 19 Nov controls`, 44);
+
+      // Pagination controls (Rows per page combobox, Previous, Next)
+      await assertNoOverlappingBoxes(
+        page.locator('[data-trades-table-pagination="s2c"] button'),
+        `${vp.label} pagination controls`,
+        44,
+      );
+    }
+
+    // Also verify Evidence + Filter chip removal targets >= 44×44px with zero overlap at phone, tablet & desktop
+    await openTable(
+      page,
+      "/lab/app-shell/trades/table?design=premium&evidence=rule%3Aslq.s2.dxy-confirmed&side=long",
+      "midnight",
+      { width: 375, height: 812 },
+    );
+    for (const vp of [
+      { width: 375, height: 812, label: "chips-375" },
+      { width: 820, height: 1080, label: "chips-820" },
+      { width: 1440, height: 900, label: "chips-1440" },
+    ] as const) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await settled(page);
+      await assertNoOverlappingBoxes(
+        page.getByRole("main").locator('a[aria-label^="Remove behind the figure"], button[aria-label^="Remove filter"]'),
+        vp.label,
+        44,
+      );
+    }
+  } finally {
+    await context.close();
+  }
 });
 
 /* ---------------------------------- Isolation & Tabs ---------------------------------- */

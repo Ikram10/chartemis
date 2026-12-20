@@ -87,7 +87,7 @@ function SortHeader({
         onClick={() => onSort(column)}
         className={cn(
           "inline-flex items-center gap-1 rounded-sm outline-none transition-colors duration-(--duration-ui) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-          premium && "pointer-coarse:min-h-11",
+          premium && "pointer-coarse:min-h-11 pointer-coarse:min-w-11",
           align === "right" && "ml-auto flex-row-reverse",
           active && (premium ? "font-medium text-foreground" : "text-foreground"),
         )}
@@ -226,7 +226,10 @@ export function LiveTradeTable({
       ) : t.rStatus === "no-pip-value" ? (
         <span className="type-label text-warn">Needs a pip value</span>
       ) : (
-        <NoStopFlag reason={noStopReason(t.rStatus, t.stop, t.entry)} />
+        <NoStopFlag
+          reason={noStopReason(t.rStatus, t.stop, t.entry)}
+          className="pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        />
       );
 
     const sortOptions: readonly { value: TradeSortColumn; label: string }[] = [
@@ -241,8 +244,8 @@ export function LiveTradeTable({
 
     return (
       <div data-trades-table-records="s2c" className="min-w-0">
-        {/* Narrow containers (< 960px): labelled Sort by selector + direction button + stacked labelled records with all 9 fields and zero horizontal scroll. */}
-        <div className="flex flex-col gap-2.5 @[960px]:hidden">
+        {/* Narrow containers (< 1040px): labelled Sort by selector + direction button + stacked labelled records with all 9 fields and zero horizontal scroll. */}
+        <div className="flex flex-col gap-2.5 @[1040px]:hidden">
           {sort && onSort ? (
             <div data-trades-table-sort="s2c" className="flex flex-wrap items-center gap-2">
               <span id={sortLabelId} className="type-label text-muted-foreground">
@@ -359,6 +362,7 @@ export function LiveTradeTable({
                           gradeHref={gHref ?? undefined}
                           linkUngraded={gHref !== null}
                           gradeLinkClassName="min-h-11 min-w-11 justify-center px-2 -ml-2"
+                          ratingClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         />
                       </dd>
                     </div>
@@ -379,10 +383,10 @@ export function LiveTradeTable({
           </ul>
         </div>
 
-        {/* Wide containers (>= 960px): full 9-column sortable table with 36px raised header and 44px+ rows. */}
+        {/* Wide containers (>= 1040px): full 9-column sortable table with 36px raised header and 44px+ rows. */}
         <div
           data-trades-table-grid="s2c"
-          className="hidden overflow-x-auto rounded-lg border border-hairline bg-surface @[960px]:block"
+          className="hidden overflow-x-auto rounded-lg border border-hairline bg-surface @[1040px]:block"
         >
           <Table className="text-[13px]">
             <caption className="sr-only">Your trades. Times in {timeZone}.</caption>
@@ -432,7 +436,7 @@ export function LiveTradeTable({
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-2.5 py-2">{t.direction === "long" ? "Long" : "Short"}</TableCell>
-                    <TableCell className="px-2.5 py-2">
+                    <TableCell className="min-w-36 whitespace-normal px-2.5 py-2">
                       {t.modelName ?? <span className="text-muted-foreground">No model</span>}
                       {t.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
                       {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
@@ -447,6 +451,7 @@ export function LiveTradeTable({
                         gradeHref={gHref ?? undefined}
                         linkUngraded={gHref !== null}
                         gradeLinkClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+                        ratingClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                       />
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-2.5 py-2">
@@ -483,7 +488,10 @@ export function LiveTradeTable({
       ) : t.rStatus === "no-pip-value" ? (
         <span className="type-label text-warn">Needs a pip value</span>
       ) : (
-        <NoStopFlag reason={noStopReason(t.rStatus, t.stop, t.entry)} />
+        <NoStopFlag
+          reason={noStopReason(t.rStatus, t.stop, t.entry)}
+          className="pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        />
       );
 
     return (

@@ -993,13 +993,13 @@ export function LabLiveTrades({
               only ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {subject ? (
-                    <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10">
+                    <span className={cn("type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10", premiumTable && "pointer-coarse:min-h-11")}>
                       Behind the figure · {subject.name}
                       <Link
                         href={subject.clearHref as Route}
                         aria-label={`Remove behind the figure · ${subject.name}`}
                         className={cn(
-                          "inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-9",
+                          "inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-9",
                           premiumTable && "pointer-coarse:size-11",
                         )}
                       >
@@ -1008,7 +1008,11 @@ export function LabLiveTrades({
                     </span>
                   ) : null}
                   <Suspense fallback={null}>
-                    <LiveFilterChips spec={SPEC} />
+                    <LiveFilterChips
+                      spec={SPEC}
+                      chipClassName={premiumTable ? "pointer-coarse:min-h-11" : undefined}
+                      chipButtonClassName={premiumTable ? "pointer-coarse:size-11" : undefined}
+                    />
                   </Suspense>
                 </div>
               ) : null

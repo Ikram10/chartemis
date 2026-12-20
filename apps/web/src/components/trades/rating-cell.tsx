@@ -16,6 +16,7 @@ export function RatingCell({
   gradeBasePath = "/grade",
   gradeHref,
   gradeLinkClassName,
+  ratingClassName,
   linkUngraded = true,
 }: {
   t: Pick<TradeListRow, "id" | "tradeType" | "rating" | "graded" | "rStatus">;
@@ -27,6 +28,8 @@ export function RatingCell({
   gradeHref?: string;
   /** Optional extra classes for the ungraded Grade anchor (e.g. 44×44px mobile touch target in S2A). */
   gradeLinkClassName?: string;
+  /** Optional extra classes for the compact StarRating trigger (e.g. 44×44px coarse-pointer target in S2C). */
+  ratingClassName?: string;
   /** Set false when rendered inside an interactive row `<Link>` or `<button>` (e.g. Notebook trade list). */
   linkUngraded?: boolean;
 }) {
@@ -43,6 +46,7 @@ export function RatingCell({
         dataFlag={t.rating.dataFlag}
         stored={t.rating.stored}
         executionStars={hideExecutionStars ? undefined : executionStars === undefined ? t.rating.executionStars : executionStars}
+        className={ratingClassName}
       />
     );
   if (t.graded) return <span className="type-label">Discretionary</span>;
