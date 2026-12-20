@@ -258,6 +258,7 @@ export function LiveDayCard({
   const inR = (mode === "r" || mode === "privacy") && day.figures.withR > 0;
   const unit = mode === "pips" ? stepsUnit(stepsOf(day.figures)) : inR ? unitFor("r") : mode === "privacy" ? MONEY_HIDDEN : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
   const noPct = mode === "percent" && day.figures.netPct === null;
+  const noMoney = !inR && mode !== "pips" && mode !== "percent" && (day.figures.currency === null || day.figures.netMoney === null);
   const curve = day.curve.map((p) => ({
     time: p.time,
     label: p.label,
@@ -305,12 +306,22 @@ export function LiveDayCard({
           className="grid grid-cols-1 gap-5 @[720px]:grid-cols-[minmax(280px,1fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(440px,680px)_minmax(0,1fr)] @[720px]:items-center @[720px]:gap-6"
         >
           <figure data-day-chart="s2b" className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
-            {noPct ? (
-              <div className="type-label flex h-[160px] items-center text-muted-foreground">No % with accounts in different currencies</div>
-            ) : curve.length > 1 ? (
-              <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
+            {curve.length <= 1 ? (
+              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                No closed trades
+              </div>
+            ) : noPct ? (
+              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                No % with accounts in different currencies
+              </div>
+            ) : noMoney ? (
+              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                {day.figures.withR === 0 && (mode === "r" || mode === "privacy")
+                  ? "No R figures and accounts use different currencies"
+                  : "No monetary chart with accounts in different currencies"}
+              </div>
             ) : (
-              <div className="type-label flex h-[160px] items-center text-muted-foreground">No closed trades</div>
+              <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
             )}
             <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
           </figure>
@@ -684,7 +695,10 @@ export function LiveMiniCalendar({
     }
     return out;
   }, [days]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => {
+    const targetMonth = selectedDay?.slice(0, 7);
+    return targetMonth && months.includes(targetMonth) ? targetMonth : null;
+  });
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [prevSelectedDay, setPrevSelectedDay] = useState<string | null>(selectedDay);
@@ -692,6 +706,12 @@ export function LiveMiniCalendar({
     setPrevSelectedDay(selectedDay);
     setHoveredKey(null);
     setFocusedKey(null);
+    if (selectedDay) {
+      const targetMonth = selectedDay.slice(0, 7);
+      if (months.includes(targetMonth)) {
+        setSelected(targetMonth);
+      }
+    }
   }
   if (!months.length) return null;
   const idx = selected && months.includes(selected) ? months.indexOf(selected) : 0;
@@ -1083,6 +1103,7 @@ export function LivePeriodsView({
 }) {
   const premiumPeriod = premium && (view === "week" || view === "day");
   const variant: "s2a" | "s2b" = view === "day" ? "s2b" : "s2a";
+  const validDayKeys = useMemo(() => new Set(days.map((d) => d.key)), [days]);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ readonly key: string; readonly seq: number } | null>(null);
   const toggleSelectedDay = (key: string) => setSelectedDay((prev) => (prev === key ? null : key));
@@ -1091,6 +1112,21 @@ export function LivePeriodsView({
     setFocusRequest((prev) => ({ key, seq: (prev?.seq ?? 0) + 1 }));
   };
   const syncHashSelectedDay = useMemo(() => (key: string) => setSelectedDay(key), []);
+
+  useEffect(() => {
+    if (!premiumPeriod || view !== "day") return;
+    const onHistoryChange = () => {
+      const h = window.location.hash;
+      const k = h.startsWith("#day-") && validDayKeys.has(h.slice(5)) ? h.slice(5) : null;
+      setSelectedDay(k);
+    };
+    window.addEventListener("popstate", onHistoryChange);
+    window.addEventListener("hashchange", onHistoryChange);
+    return () => {
+      window.removeEventListener("popstate", onHistoryChange);
+      window.removeEventListener("hashchange", onHistoryChange);
+    };
+  }, [premiumPeriod, view, validDayKeys]);
 
   if (premiumPeriod) {
     return (

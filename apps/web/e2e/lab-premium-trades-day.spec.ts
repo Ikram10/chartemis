@@ -450,3 +450,69 @@ test("keyboard navigation, 200% zoom, mobile drawer focus restore & strict lab-o
   await settled(page);
   await expect(page.locator('[data-trades-day-shell="s2b"]')).toHaveCount(0);
 });
+
+/* ----------------------- Codex review P2 regression coverage ----------------------- */
+
+test("Codex P2-1: cross-month deep link syncs Calendar month/selection and Back to hashless URL clears stale state", async ({ page }) => {
+  // 1. Cross-month deep link: October card receives focus AND Calendar switches to October 2026 with 29 selected
+  await openDay(page, "/lab/app-shell/trades/day-states?design=premium#day-2026-10-29", "midnight", { width: 1440, height: 900 });
+  const cal = page.locator('[data-trades-calendar="s2b"]');
+  const readout = page.locator('[data-trades-calendar-readout="s2b"]');
+  await expect(cal.locator("#mini-calendar")).toHaveText("October 2026");
+  const oct29 = cal.locator('[data-calendar-day-link="2026-10-29"]');
+  await expect(oct29).toHaveAttribute("data-selected", "true");
+  await expect(readout).toContainText("29 Oct 2026");
+  await expect(readout).toContainText("−0.50R");
+  const octCard = page.locator("#day-2026-10-29");
+  await expect(octCard).toHaveAttribute("data-expanded", "true");
+  await expect(octCard.getByRole("button", { name: "Thu, 29 Oct 2026", exact: true })).toBeFocused();
+
+  // Manual month browsing remains functional after cross-month deep link
+  await cal.getByRole("button", { name: "Next month" }).click();
+  await expect(cal.locator("#mini-calendar")).toHaveText("November 2026");
+
+  // 2. Select 17 Nov on primary Day preview, then press Back to hashless URL -> stale selection & +3.94R readout clear
+  await openDay(page, "/lab/app-shell/trades/day?design=premium", "midnight", { width: 1440, height: 900 });
+  const novCal17 = cal.locator('[data-calendar-day-link="2026-11-17"]');
+  await novCal17.click();
+  await page.mouse.move(10, 10);
+  await expect(page).toHaveURL(/#day-2026-11-17$/);
+  await expect(novCal17).toHaveAttribute("data-selected", "true");
+  await expect(readout).toContainText("17 Nov 2026");
+  await expect(readout).toContainText("+3.94R");
+
+  await page.goBack();
+  await expect(page).not.toHaveURL(/#day-/);
+  await expect(novCal17).not.toHaveAttribute("data-selected", "true");
+  await expect(readout).not.toContainText("+3.94R");
+  await expect(readout).toHaveClass(/sr-only/);
+
+  // 3. Forward restores 17 Nov selection & +3.94R readout
+  await page.goForward();
+  await expect(page).toHaveURL(/#day-2026-11-17$/);
+  await expect(novCal17).toHaveAttribute("data-selected", "true");
+  await expect(readout).toContainText("17 Nov 2026");
+  await expect(readout).toContainText("+3.94R");
+});
+
+test("Codex P2-2: mixed-currency missing-R day shows unavailable chart state while single-currency fallback preserves monetary chart", async ({ page }) => {
+  // 1. Mixed-currency route: 24 Nov has no valid R and no common currency -> no currency-less +850.00 chart or aria-label
+  await openDay(page, "/lab/app-shell/trades/day-mixed-currencies?design=premium", "midnight", { width: 1440, height: 900 });
+  const mixedDay24 = page.locator("#day-2026-11-24");
+  await expect(mixedDay24.locator('[data-day-chart-unavailable="s2b"]')).toBeVisible();
+  await expect(mixedDay24.locator('[data-day-chart-unavailable="s2b"]')).toContainText("different currencies");
+  await expect(mixedDay24.locator('[data-day-chart="s2b"] [role="img"]')).toHaveCount(0);
+  await expect(mixedDay24).not.toContainText("+850.00");
+
+  // 2. Single-currency route: 24 Nov has no valid R but valid USD currency -> legitimate USD monetary chart fallback & Privacy masking
+  await openDay(page, "/lab/app-shell/trades/day-states?design=premium", "midnight", { width: 1440, height: 900 });
+  const usdDay24 = page.locator("#day-2026-11-24");
+  const usdChart = usdDay24.locator('[data-day-chart="s2b"] [role="img"]');
+  await expect(usdChart).toBeVisible();
+  await expect(usdChart).toHaveAttribute("aria-label", /\+\$850\.00/);
+  await expect(usdDay24.locator('[data-day-chart-unavailable="s2b"]')).toHaveCount(0);
+
+  // Privacy mode masks the single-currency monetary fallback chart aria-label
+  await page.getByRole("button", { name: /Privacy/ }).click();
+  await expect(usdChart).not.toHaveAttribute("aria-label", /\$850/);
+});
