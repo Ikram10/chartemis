@@ -421,14 +421,14 @@ test("Codex P1: Calendar inspection synchronises with explicit day selection, ho
   await expect(stateReadout).toContainText("Select a traded day to inspect its result.");
 });
 
-test("Codex P2: coarse-pointer Calendar targets >= 44x44px with zero overlap across 375–820px and exact 719/720px rail transition", async ({ browser }) => {
+test("Codex P2: coarse-pointer Calendar targets >= 44x44px with zero overlap across all 16 viewports and exact 719/720px rail transition", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: false });
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem("theme", "midnight"));
   await page.emulateMedia({ reducedMotion: "reduce" });
 
-  // Measure across all reported problem widths + exact 719px / 720px container transition (751px / 752px viewport with 32px gutters)
-  for (const width of [375, 632, 640, 675, 700, 720, 751, 752, 820] as const) {
+  // Measure across all 16 required widths + exact 751/752px (719/720px container) transition boundary
+  for (const width of [375, 390, 400, 414, 430, 632, 640, 675, 700, 719, 720, 751, 752, 820, 1024, 1280, 1440] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/lab/app-shell/trades/week?design=premium");
     await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
@@ -437,11 +437,93 @@ test("Codex P2: coarse-pointer Calendar targets >= 44x44px with zero overlap acr
 
     const cal = page.locator('[data-trades-calendar="s2a"]');
     await assertTouchTargets(cal.locator("[data-calendar-day-link]"), `coarse ${width}px calendar days`);
-    await assertTouchTargets(cal.getByRole("button"), `coarse ${width}px calendar nav buttons`);
+    // Only enabled month-navigation buttons are tested here (single-month fixture disables Prev/Next)
+    const enabledNav = cal.locator("button:not([disabled])");
+    if ((await enabledNav.count()) > 0) {
+      await assertTouchTargets(enabledNav, `coarse ${width}px calendar nav buttons`);
+    }
   }
+
+  // Multi-month fixture verifies enabled Previous/Next month buttons are also >= 44x44px on coarse pointer
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/lab/app-shell/trades/week-states?design=premium");
+  await settled(page);
+  await assertTouchTargets(
+    page.locator('[data-trades-calendar="s2a"] button:not([disabled])'),
+    "coarse 375px enabled calendar nav",
+  );
 
   await context.close();
 });
+
+for (const theme of THEMES) {
+  test(`Calendar restoration: original pre-S2A underlined typographic treatment in ${theme}`, async ({ page }) => {
+    await openWeek(page, "/lab/app-shell/trades/week?design=premium", theme, { width: 1440, height: 900 });
+    const cal = page.locator('[data-trades-calendar="s2a"]');
+
+    // Win (17 Nov): solid 2px underline, laurel colour, transparent background (no heatmap fill), 28x28px fine desktop
+    const winLink = cal.locator('[data-calendar-day-link="2026-11-17"]');
+    const winStyles = await winLink.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const tdCs = getComputedStyle(el.closest("td")!);
+      const rect = el.getBoundingClientRect();
+      return {
+        textDecorationLine: cs.textDecorationLine,
+        textDecorationStyle: cs.textDecorationStyle,
+        textDecorationThickness: cs.textDecorationThickness,
+        bg: cs.backgroundColor,
+        tdBg: tdCs.backgroundColor,
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      };
+    });
+    expect(winStyles.textDecorationLine).toContain("underline");
+    expect(winStyles.textDecorationStyle).toBe("solid");
+    expect(winStyles.textDecorationThickness).toBe("2px");
+    expect(winStyles.bg).toBe("rgba(0, 0, 0, 0)");
+    expect(winStyles.tdBg).toBe("rgba(0, 0, 0, 0)");
+    expect(winStyles.width).toBe(28);
+    expect(winStyles.height).toBe(28);
+
+    // Loss (18 Nov): dashed 2px underline, no heatmap fill
+    const lossStyles = await cal.locator('[data-calendar-day-link="2026-11-18"]').evaluate((el) => ({
+      style: getComputedStyle(el).textDecorationStyle,
+      thickness: getComputedStyle(el).textDecorationThickness,
+      tdBg: getComputedStyle(el.closest("td")!).backgroundColor,
+    }));
+    expect(lossStyles.style).toBe("dashed");
+    expect(lossStyles.thickness).toBe("2px");
+    expect(lossStyles.tdBg).toBe("rgba(0, 0, 0, 0)");
+
+    // Breakeven (11 Nov): dotted 2px underline, no heatmap fill
+    const beStyles = await cal.locator('[data-calendar-day-link="2026-11-11"]').evaluate((el) => ({
+      style: getComputedStyle(el).textDecorationStyle,
+      thickness: getComputedStyle(el).textDecorationThickness,
+      tdBg: getComputedStyle(el.closest("td")!).backgroundColor,
+    }));
+    expect(beStyles.style).toBe("dotted");
+    expect(beStyles.thickness).toBe("2px");
+    expect(beStyles.tdBg).toBe("rgba(0, 0, 0, 0)");
+
+    // Current day (19 Nov): aria-current="date" on td
+    await expect(cal.locator('td[data-calendar-day="19"]')).toHaveAttribute("aria-current", "date");
+
+    // Non-trading day (20 Nov): muted, not a link, no underline
+    const nonTradingTd = cal.locator('td[data-calendar-day="20"]');
+    await expect(nonTradingTd.locator("a")).toHaveCount(0);
+    await expect(nonTradingTd).toContainText("20");
+
+    // Missing-R day on week-states (25 Nov): dotted underline, neutral, no heatmap fill
+    await openWeek(page, "/lab/app-shell/trades/week-states?design=premium", theme, { width: 1440, height: 900 });
+    const missingRLink = page.locator('[data-trades-calendar="s2a"] [data-calendar-day-link="2026-11-25"]');
+    const missingStyles = await missingRLink.evaluate((el) => ({
+      style: getComputedStyle(el).textDecorationStyle,
+      tdBg: getComputedStyle(el.closest("td")!).backgroundColor,
+    }));
+    expect(missingStyles.style).toBe("dotted");
+    expect(missingStyles.tdBg).toBe("rgba(0, 0, 0, 0)");
+  });
+}
 
 test("Codex P2: lab trade-detail and Grade links match exact trade identity, and synthetic edge fixtures render without misleading links", async ({ page }) => {
   await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });

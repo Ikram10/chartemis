@@ -21,7 +21,6 @@ import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useShownMode, type
 import { LiveTradeTable } from "./live-trade-table";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { isSmallSample, LowSamplePill, SMALL_SAMPLE } from "@/components/sample-size";
-import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";
 import { disciplineOfRatings } from "@/lib/grading/view";
 
 /** Whether the trades shown span currencies: then the money view shows R (Q93). */
@@ -541,9 +540,6 @@ const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
 /** Not by colour alone: a win is underlined solid, a loss dashed, a breakeven dotted. */
 const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeven: "decoration-dotted" } as const;
 
-const TINT_COLOUR = { win: "var(--color-laurel)", loss: "var(--color-terracotta)" } as const;
-const DAY_SIGN = { win: "+", loss: "−", breakeven: "=" } as const;
-
 /**
  * The month of the newest trading day, Monday first, with Previous/Next month navigation (P2-5).
  * Traded days are underlined by result and jump to their day card.
@@ -601,7 +597,6 @@ export function LiveMiniCalendar({
   const title = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
 
   if (premium) {
-    const maxAbs = Math.max(CALENDAR_SCALE_FLOOR_R, ...monthDays.map((d) => (d.figures.netR === null ? 0 : Math.abs(d.figures.netR))));
     const selectedInMonth = selectedDay && selectedDay.startsWith(month) ? selectedDay : null;
     const activeInspectKey = hoveredKey ?? focusedKey ?? selectedInMonth;
     const inspectedDay = activeInspectKey ? monthDays.find((d) => d.key === activeInspectKey) ?? null : null;
@@ -649,7 +644,7 @@ export function LiveMiniCalendar({
             <ChevronRight aria-hidden strokeWidth={1.5} />
           </Button>
         </div>
-        <table className="w-full table-fixed border-separate border-spacing-[2px] text-center max-sm:border-spacing-[1px] pointer-coarse:border-spacing-[1px]">
+        <table className="w-full table-fixed text-center">
           <caption className="sr-only">{title}, traded days link to their trades</caption>
           <thead>
             <tr>
@@ -670,25 +665,8 @@ export function LiveMiniCalendar({
                   const isToday = today === dayKey;
                   const isSelected = selectedDay === dayKey;
                   const result = day?.figures.result ?? null;
-                  const r = day?.figures.netR ?? null;
-                  const tinted = r !== null && (result === "win" || result === "loss");
-                  const bgStyle = tinted
-                    ? { backgroundColor: `color-mix(in srgb, ${TINT_COLOUR[result as "win" | "loss"]} ${(calendarTint(r, maxAbs) * 100).toFixed(1)}%, transparent)` }
-                    : undefined;
-                  const netInfo = day ? netOf(day.figures, mode, true) : null;
                   return (
-                    <td
-                      key={dom}
-                      data-calendar-day={dom}
-                      aria-current={isToday ? "date" : undefined}
-                      className={cn(
-                        "rounded-[6px] p-0 align-middle",
-                        result === "breakeven" && "outline-1 -outline-offset-1 outline-dotted outline-muted-foreground/60",
-                        day && !result && "bg-raised",
-                        isSelected && "outline-2 -outline-offset-2 outline-foreground",
-                      )}
-                      style={bgStyle}
-                    >
+                    <td key={dom} data-calendar-day={dom} aria-current={isToday ? "date" : undefined} className="py-0.5 max-sm:py-0 pointer-coarse:py-0">
                       {day ? (
                         <Tooltip>
                           <TooltipTrigger
@@ -696,6 +674,7 @@ export function LiveMiniCalendar({
                               <Link
                                 href={`${dayHref}#day-${day.key}` as Route}
                                 data-calendar-day-link={day.key}
+                                data-selected={isSelected ? "true" : undefined}
                                 onFocus={() => setFocusedKey(day.key)}
                                 onBlur={() => setFocusedKey((k) => (k === day.key ? null : k))}
                                 onMouseEnter={() => setHoveredKey(day.key)}
@@ -708,46 +687,30 @@ export function LiveMiniCalendar({
                             }
                             aria-label={`${day.dateLabel}: ${result ?? "no R"}, ${plural(day.figures.trades, "trade")}`}
                             className={cn(
-                              "flex min-h-8 w-full flex-col items-center justify-center rounded-[6px] outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11",
-                              tinted ? "text-foreground" : "text-foreground",
+                              "type-label inline-flex size-7 items-center justify-center rounded-sm font-semibold tabular-nums underline decoration-2 underline-offset-4 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11",
+                              result ? [UNDERLINE[result], TONE[result]] : "decoration-dotted",
+                              isToday && !isSelected && "ring-1 ring-inset ring-foreground/45",
+                              isSelected && "outline-2 -outline-offset-2 outline-foreground",
                             )}
                           >
-                            <span
-                              className={cn(
-                                "inline-flex size-5 items-center justify-center rounded-full text-xs leading-none font-semibold tabular-nums",
-                                isToday && "bg-foreground text-background",
-                              )}
-                            >
-                              {dom}
-                              {isToday ? <span className="sr-only"> (today)</span> : null}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                "text-[10px] leading-none font-semibold",
-                                result ? (tinted ? "text-foreground" : "text-muted-foreground") : "text-muted-foreground",
-                              )}
-                            >
-                              {result ? DAY_SIGN[result] : "·"}
-                            </span>
+                            {dom}
+                            {isToday ? <span className="sr-only"> (today)</span> : null}
                           </TooltipTrigger>
                           <TooltipContent>
                             <span className="tabular-nums">
-                              {netInfo?.text} · {plural(day.figures.trades, "trade")}
+                              {netOf(day.figures, mode, true).text} · {plural(day.figures.trades, "trade")}
                             </span>
                           </TooltipContent>
                         </Tooltip>
                       ) : (
                         <span
                           className={cn(
-                            "inline-flex min-h-8 w-full items-center justify-center text-xs tabular-nums text-muted-foreground max-sm:min-h-11 pointer-coarse:min-h-11",
-                            isToday && "font-semibold text-foreground",
+                            "type-label inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground tabular-nums max-sm:size-11 pointer-coarse:size-11",
+                            isToday && "ring-1 ring-inset ring-foreground/45 text-foreground",
                           )}
                         >
-                          <span className={cn("inline-flex size-5 items-center justify-center rounded-full", isToday && "bg-foreground text-background")}>
-                            {dom}
-                            {isToday ? <span className="sr-only"> (today)</span> : null}
-                          </span>
+                          {dom}
+                          {isToday ? <span className="sr-only"> (today)</span> : null}
                         </span>
                       )}
                     </td>
@@ -757,6 +720,9 @@ export function LiveMiniCalendar({
             ))}
           </tbody>
         </table>
+        {months.length > 1 ? (
+          <p className="type-micro text-center text-muted-foreground">Use arrows to browse months, or switch to Table.</p>
+        ) : null}
         <p
           aria-live="polite"
           data-trades-calendar-readout="s2a"
