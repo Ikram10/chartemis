@@ -34,6 +34,7 @@ export function NoteEditor({
   revRef,
   meta,
   headerActions,
+  premium = false,
 }: {
   /** Null: no note yet; the first save gives it an id. */
   id: string | null;
@@ -57,6 +58,8 @@ export function NoteEditor({
   meta?: string;
   /** Beside the title: favourite and the note's menu. */
   headerActions?: ReactNode;
+  /** S3A default-off premium document layout & contextual toolbar. */
+  premium?: boolean;
 }) {
   const router = useRouter();
   const defaultTemplate = templates.find((t) => t.id === defaultTemplateId) ?? null;
@@ -85,9 +88,32 @@ export function NoteEditor({
   };
 
   const text = saveStatusText(status);
+  const templateButton = (
+    <Button
+      variant={empty ? "default" : "secondary"}
+      size="sm"
+      onClick={() => setPicking(true)}
+      className={cn(premium && "max-sm:min-h-11 pointer-coarse:min-h-11")}
+    >
+      <FileText aria-hidden strokeWidth={1.5} /> {empty ? "Use a template" : "Template"}
+    </Button>
+  );
+  const statusNode = (
+    <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-warn" : "text-muted-foreground")}>
+      {text}
+      {status.kind === "error" && status.stopped ? (
+        <>
+          {" "}
+          <button type="button" onClick={() => router.refresh()} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Reload
+          </button>
+        </>
+      ) : null}
+    </p>
+  );
   return (
-    // Lines stay readable on wide screens (about 80 characters).
-    <div className="flex max-w-[80ch] flex-col gap-3" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && flush()}>
+    // Default keeps 80ch wrapper; S3A premium uses full document width while prose caps at 74ch inside RichEditor.
+    <div className={cn("flex flex-col gap-3", !premium && "max-w-[80ch]")} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && flush()}>
       {withTitle ? (
         // Your own note's header: the title is the heading (20px, as other notes'), its folder under it.
         <header className="flex flex-wrap items-start justify-between gap-3">
@@ -113,27 +139,21 @@ export function NoteEditor({
           {headerActions ? <div className="flex items-center gap-1.5 max-sm:gap-3 sm:pointer-coarse:gap-4">{headerActions}</div> : null}
         </header>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant={empty ? "default" : "secondary"} size="sm" onClick={() => setPicking(true)}>
-          <FileText aria-hidden strokeWidth={1.5} /> {empty ? "Use a template" : "Template"}
-        </Button>
-        <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-warn" : "text-muted-foreground")}>
-          {text}
-          {status.kind === "error" && status.stopped ? (
-            <>
-              {" "}
-              <button type="button" onClick={() => router.refresh()} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Reload
-              </button>
-            </>
-          ) : null}
-        </p>
-      </div>
+      {premium ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {templateButton}
+          {statusNode}
+        </div>
+      )}
       <RichEditor
         key={version}
         initial={initial}
         label={label}
         placeholder={placeholder}
+        premium={premium}
+        utilityLeft={premium ? templateButton : undefined}
+        utilityRight={premium ? statusNode : undefined}
+        hasSaveError={premium && status.kind === "error"}
         onChange={(doc) => change({ body: doc })}
       />
       <TemplateDialog

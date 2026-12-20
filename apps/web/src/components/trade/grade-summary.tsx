@@ -24,10 +24,10 @@ export function gradeDataFlag(trade: LiveTrade): boolean {
 
 const RESULT_TEXT = { met: "Met", missed: "Missed", na: "N/A", undecided: "Not checked" } as const;
 
-const gradedOn = (iso: string, timeZone: string) =>
+export const gradedOn = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(new Date(iso));
 
-interface GradeSummaryMeta {
+export interface GradeSummaryMeta {
   readonly letter: ReturnType<typeof letterGrade>;
   readonly scoreText: string;
   readonly shortScore: string;
@@ -37,7 +37,7 @@ interface GradeSummaryMeta {
   readonly firstMissed: { readonly text: string; readonly reason: string | null } | null;
 }
 
-function summarizeGrade(view: GradeView, dataFlag: boolean): GradeSummaryMeta {
+export function summarizeGrade(view: GradeView, dataFlag: boolean): GradeSummaryMeta {
   const stored = view.stored;
   if (stored.basis === "rules") {
     const aPlus = stored.aPlus && !dataFlag;
@@ -147,7 +147,7 @@ function UnifiedRuleRow({ rule }: { rule: ViewRule }) {
  * Collapsible rule sections containing ALL rules (check + hard with inline Hard badges), with
  * failed sections open by default and passed sections folded (Challenge C4 / P1-4).
  */
-function RuleSections({ view }: { view: GradeView }) {
+export function RuleSections({ view }: { view: GradeView }) {
   const seen = new Set(view.sections.flatMap((s) => s.rules.map((r) => r.id)));
   const orphanHard = view.hardRules.filter((r) => !seen.has(r.id));
   const groups = [

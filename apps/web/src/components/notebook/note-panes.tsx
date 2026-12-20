@@ -26,7 +26,18 @@ import { dayLabel, sumR, tradeTitle } from "./live-notebook";
 import { NoteEditor } from "./note-editor";
 import { RichEditor } from "./rich-editor";
 import { TemplateDialog } from "./template-dialog";
+import { TradeSummary, type TradeGradeState } from "./trade-summary";
 import type { SaveNoteAction } from "./use-note-save";
+
+/** Optional document-level destination overrides for fixture-only isolation (S3A / F7). */
+export interface NotePaneLinks {
+  readonly tradeDetails?: (tradeId: string) => string;
+  readonly tradesDay?: (day: string) => string;
+  readonly today?: string;
+  readonly dayJournal?: (day: string) => string;
+  readonly dayRecap?: (day: string) => string;
+  readonly afterDelete?: () => void;
+}
 
 export interface NoteActions {
   readonly saveNote: SaveNoteAction;
@@ -122,7 +133,7 @@ function ConfirmDelete({ open, onOpenChange, onConfirm, busy }: { open: boolean;
 }
 
 /** A trashed note: read only, with Restore and Delete for good. */
-function Trashed({ note, actions, after }: { note: OpenNote; actions: NoteActions; after: () => void }) {
+function Trashed({ note, actions, after, premium = false }: { note: OpenNote; actions: NoteActions; after: () => void; premium?: boolean }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
@@ -137,12 +148,12 @@ function Trashed({ note, actions, after }: { note: OpenNote; actions: NoteAction
     });
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-md bg-raised px-4 py-3">
+      <div className={cn("flex flex-wrap items-center gap-2 rounded-md bg-raised px-4 py-3", premium && "rounded-[12px] border border-hairline")}>
         <p className="type-body flex-1">This note is in the trash.</p>
-        <Button size="sm" variant="outline" className="bg-surface" disabled={busy} onClick={() => run(() => actions.setTrashed(note.id, false, note.rev, note.tradeId), () => {})}>
+        <Button size="sm" variant="outline" className={cn("bg-surface", premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} disabled={busy} onClick={() => run(() => actions.setTrashed(note.id, false, note.rev, note.tradeId), () => {})}>
           <RotateCcw aria-hidden strokeWidth={1.5} /> Restore
         </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirm(true)}>
+        <Button size="sm" variant="outline" className={cn(premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} disabled={busy} onClick={() => setConfirm(true)}>
           <Trash2 aria-hidden strokeWidth={1.5} /> Delete for good
         </Button>
       </div>
@@ -151,7 +162,7 @@ function Trashed({ note, actions, after }: { note: OpenNote; actions: NoteAction
           {error}
         </p>
       ) : null}
-      <RichEditor initial={note.body} readOnly label="Note (in the trash, read only)" />
+      <RichEditor initial={note.body} readOnly premium={premium} label="Note (in the trash, read only)" />
       <ConfirmDelete open={confirm} onOpenChange={setConfirm} busy={busy} onConfirm={() => run(() => actions.deleteNote(note.id, note.rev, note.tradeId), after)} />
     </div>
   );
@@ -242,6 +253,8 @@ export function OwnNotePane({
   templates,
   actions,
   sessionHref = note.sessionId ? `/backtest/${note.sessionId}` : null,
+  premium = false,
+  links,
 }: {
   note: OpenNote;
   folders: readonly NoteFolder[];
@@ -249,6 +262,9 @@ export function OwnNotePane({
   actions: NoteActions;
   /** The session's page, for a session note (the lab passes its own). */
   sessionHref?: string | null;
+  /** S3A default-off premium document layout. */
+  premium?: boolean;
+  links?: NotePaneLinks;
 }) {
   const router = useRouter();
   const [folderId, setFolderId] = useState(note.folderId);
@@ -258,7 +274,12 @@ export function OwnNotePane({
     return (
       <>
         <Header title={note.title.trim() || "Untitled"} meta={`${folder?.name ?? "Note"} · In the trash`} />
-        <Trashed note={note} actions={actions} after={() => router.push("/notebook/folder/trash" as Route)} />
+        <Trashed
+          note={note}
+          actions={actions}
+          premium={premium}
+          after={() => (links?.afterDelete ? links.afterDelete() : router.push("/notebook/folder/trash" as Route))}
+        />
       </>
     );
   }
@@ -270,7 +291,7 @@ export function OwnNotePane({
         headerActions={
           <>
             {sessionHref ? (
-              <Link href={sessionHref as Route} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Link href={sessionHref as Route} className={cn(buttonVariants({ variant: "outline", size: "sm" }), premium && "max-sm:min-h-11 pointer-coarse:min-h-11")}>
                 Open the session
               </Link>
             ) : null}
@@ -290,9 +311,10 @@ export function OwnNotePane({
         defaultTemplateId={folder?.defaultTemplateId ?? null}
         save={actions.saveNote}
         withTitle
+        premium={premium}
         label="Note"
       />
-      <AttachmentGallery owner={{ kind: "note", id: note.id }} className="max-w-[80ch]" />
+      <AttachmentGallery owner={{ kind: "note", id: note.id }} className={premium ? "w-full" : "max-w-[80ch]"} />
     </>
   );
 }
@@ -338,6 +360,10 @@ export function TradeNotePane({
   defaultTemplateId,
   actions,
   grade,
+  premium = false,
+  gradeState,
+  links,
+  initialSummaryExpanded = false,
 }: {
   /** The stored grade from its snapshot (the Strategy tab's card), read only (4E plan decision 3). */
   grade?: ReactNode;
@@ -349,39 +375,69 @@ export function TradeNotePane({
   templates: readonly NoteTemplate[];
   defaultTemplateId: string | null;
   actions: NoteActions;
+  /** S3A default-off premium document & unified trade summary. */
+  premium?: boolean;
+  /** S3A explicit grade-availability state (F1). */
+  gradeState?: TradeGradeState;
+  /** Optional fixture-safe link overrides (F7). */
+  links?: NotePaneLinks;
+  initialSummaryExpanded?: boolean;
 }) {
   const { hero, figures } = useTradeFigures(trade, currency);
   const revRef = useLatestRev(note?.rev ?? 0);
+  const tradeHref = links?.tradeDetails ? links.tradeDetails(trade.id) : `/trades/${trade.id}`;
   return (
     <>
       <Header title={tradeTitle(trade, timeZone)} meta={note?.trashedAt ? "Trade note · In the trash" : note ? "Trade note" : "Trade note · Not written yet"}>
         {note && !note.trashedAt ? <NoteMenu note={note} folders={[]} actions={actions} revRef={revRef} /> : null}
       </Header>
-      <Strip
-        heroLabel={hero.label}
-        hero={<p className={cn("type-kpi tabular-nums", hero.tone)}>{hero.text}</p>}
-        figures={figures}
-        action={
-          <Link href={`/trades/${trade.id}` as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
-            View trade details <ArrowUpRight aria-hidden strokeWidth={1.5} />
-          </Link>
-        }
-      >
-        {trade.tradeType === "live" ? (
-          <div className="flex items-center gap-2">
-            <span className="type-label text-muted-foreground">Rating</span>
-            <RatingCell t={trade} />
-          </div>
-        ) : null}
-      </Strip>
-      {grade ? (
-        <section aria-label="Grade" className="flex flex-col gap-3">
-          {grade}
-        </section>
-      ) : null}
-      <TradeNoteBody tradeId={trade.id} note={note} folderId={folderId} templates={templates} defaultTemplateId={defaultTemplateId} actions={actions} revRef={revRef} />
+      {premium ? (
+        <TradeSummary
+          trade={trade}
+          currency={currency}
+          tradeHref={tradeHref}
+          gradeState={gradeState ?? (trade.tradeType === "missed" ? { kind: "missed" } : { kind: "unavailable" })}
+          initialExpanded={initialSummaryExpanded}
+        />
+      ) : (
+        <>
+          <Strip
+            heroLabel={hero.label}
+            hero={<p className={cn("type-kpi tabular-nums", hero.tone)}>{hero.text}</p>}
+            figures={figures}
+            action={
+              <Link href={tradeHref as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
+                View trade details <ArrowUpRight aria-hidden strokeWidth={1.5} />
+              </Link>
+            }
+          >
+            {trade.tradeType === "live" ? (
+              <div className="flex items-center gap-2">
+                <span className="type-label text-muted-foreground">Rating</span>
+                <RatingCell t={trade} />
+              </div>
+            ) : null}
+          </Strip>
+          {grade ? (
+            <section aria-label="Grade" className="flex flex-col gap-3">
+              {grade}
+            </section>
+          ) : null}
+        </>
+      )}
+      <TradeNoteBody
+        tradeId={trade.id}
+        note={note}
+        folderId={folderId}
+        templates={templates}
+        defaultTemplateId={defaultTemplateId}
+        actions={actions}
+        revRef={revRef}
+        premium={premium}
+        afterDelete={links?.afterDelete}
+      />
       {/* The trade's screenshots, the same ones as on its trade page. */}
-      <AttachmentGallery owner={{ kind: "trade", id: trade.id }} label="Trade screenshots" className="max-w-[80ch]" />
+      <AttachmentGallery owner={{ kind: "trade", id: trade.id }} label="Trade screenshots" className={premium ? "w-full" : "max-w-[80ch]"} />
     </>
   );
 }
@@ -395,6 +451,8 @@ export function TradeNoteBody({
   defaultTemplateId,
   actions,
   revRef: sharedRev,
+  premium = false,
+  afterDelete,
 }: {
   tradeId: string;
   note: OpenNote | null;
@@ -403,11 +461,14 @@ export function TradeNoteBody({
   defaultTemplateId: string | null;
   actions: NoteActions;
   revRef?: MutableRefObject<number>;
+  /** S3A default-off premium editor (never passed by Trade detail Notes tab). */
+  premium?: boolean;
+  afterDelete?: () => void;
 }) {
   const router = useRouter();
   const ownRev = useLatestRev(note?.rev ?? 0);
   const revRef = sharedRev ?? ownRev;
-  if (note?.trashedAt) return <Trashed note={note} actions={actions} after={() => router.refresh()} />;
+  if (note?.trashedAt) return <Trashed note={note} actions={actions} premium={premium} after={() => (afterDelete ? afterDelete() : router.refresh())} />;
   return (
     <NoteEditor
       // Keyed on the trade, so the first save (which creates the row) doesn't remount the editor.
@@ -424,6 +485,7 @@ export function TradeNoteBody({
       defaultTemplateId={defaultTemplateId}
       save={actions.saveNote}
       withTitle={false}
+      premium={premium}
       label="Trade note"
       placeholder="Execute with conviction. Journal with clarity."
     />
@@ -431,7 +493,21 @@ export function TradeNoteBody({
 }
 
 /** A day's figures from its trades (the day each one closed, as Trades counts them). */
-function DayStrip({ day, trades, isToday, breakevenR }: { day: string; trades: readonly DayTrade[]; isToday: boolean; breakevenR: number }) {
+function DayStrip({
+  day,
+  trades,
+  isToday,
+  breakevenR,
+  premium = false,
+  links,
+}: {
+  day: string;
+  trades: readonly DayTrade[];
+  isToday: boolean;
+  breakevenR: number;
+  premium?: boolean;
+  links?: NotePaneLinks;
+}) {
   const live = trades.filter((t) => t.tradeType === "live");
   const { r, withR } = sumR(live);
   const w = live.filter((t) => t.result === "win").length;
@@ -439,6 +515,48 @@ function DayStrip({ day, trades, isToday, breakevenR }: { day: string; trades: r
   const l = live.filter((t) => t.result === "loss").length;
   // A day's result is decided on its summed net R (Q46), with the band the selected accounts share, as Trades does.
   const result = dayResult(live.filter((t) => t.rStatus === "ok").map((t) => t.r), breakevenR);
+  const tradesHref = links?.tradesDay ? links.tradesDay(day) : `/trades/day#day-${day}`;
+  const todayHref = links?.today ?? "/today";
+
+  if (premium) {
+    return (
+      <section aria-label="Day summary" data-slot="premium-day-summary" className="rounded-[12px] border border-hairline bg-raised px-4 py-3">
+        <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-5 gap-y-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="type-label text-muted-foreground">
+              {r === null ? "Day result" : `Day result · R${withR < live.length ? ` (of ${live.length} with R: ${withR})` : ""}`}
+            </span>
+            {live.length ? (
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className={cn("type-figure tabular-nums", result ? TONE[result] : "")}>{r === null ? "—" : formatR(r)}</span>
+                <span className="type-label tabular-nums text-muted-foreground">
+                  {live.length} {live.length === 1 ? "trade" : "trades"} · {w}W / {be}BE / {l}L
+                </span>
+              </div>
+            ) : (
+              <p className="type-body text-muted-foreground">No trades this day</p>
+            )}
+          </div>
+          {live.length ? (
+            <Link
+              href={tradesHref as Route}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-9 bg-surface max-sm:min-h-11 pointer-coarse:min-h-11")}
+            >
+              View in Trades <ArrowUpRight aria-hidden strokeWidth={1.5} />
+            </Link>
+          ) : isToday ? (
+            <Link
+              href={todayHref as Route}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-9 bg-surface max-sm:min-h-11 pointer-coarse:min-h-11")}
+            >
+              Open Today <ArrowUpRight aria-hidden strokeWidth={1.5} />
+            </Link>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <Strip
       heroLabel={r === null ? "Day result" : `Day result · R${withR < live.length ? ` (of ${live.length} with R: ${withR})` : ""}`}
@@ -446,11 +564,11 @@ function DayStrip({ day, trades, isToday, breakevenR }: { day: string; trades: r
       figures={live.length ? [{ label: "Trades", value: String(live.length) }, { label: withR < live.length ? `W / BE / L (of ${withR} with R)` : "W / BE / L", value: `${w} / ${be} / ${l}` }] : []}
       action={
         live.length ? (
-          <Link href={`/trades/day#day-${day}` as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
+          <Link href={tradesHref as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
             View in Trades <ArrowUpRight aria-hidden strokeWidth={1.5} />
           </Link>
         ) : isToday ? (
-          <Link href={"/today" as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
+          <Link href={todayHref as Route} className={cn(buttonVariants({ variant: "outline" }), "bg-surface")}>
             Open Today <ArrowUpRight aria-hidden strokeWidth={1.5} />
           </Link>
         ) : undefined
@@ -470,6 +588,8 @@ export function DayPane({
   noSettings,
   breakevenR,
   timeZone,
+  premium = false,
+  links,
 }: {
   breakevenR: number;
   entry: JournalDayFull;
@@ -480,6 +600,8 @@ export function DayPane({
   saveDay: SaveDayAction;
   noSettings: boolean;
   timeZone?: string | null;
+  premium?: boolean;
+  links?: NotePaneLinks;
 }) {
   const router = useRouter();
   const planId = useId();
@@ -519,22 +641,23 @@ export function DayPane({
   const firstSaved = entry.planFirstSavedAt
     ? new Date(entry.planFirstSavedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
     : null;
+  const recapHref = links?.dayRecap ? links.dayRecap(entry.day) : `/notebook/recap/${entry.day}`;
   return (
     <>
       <Header title={dayLabel(entry.day)} meta={`Daily Journal · ${closed ? "Day closed" : isToday ? "Today" : "Open"}${firstSaved && isToday ? ` · plan first saved ${firstSaved}` : ""}`} />
-      <DayStrip day={entry.day} trades={trades} isToday={isToday} breakevenR={breakevenR} />
-      <section aria-labelledby={planId} className="flex max-w-[80ch] flex-col gap-2">
+      <DayStrip day={entry.day} trades={trades} isToday={isToday} breakevenR={breakevenR} premium={premium} links={links} />
+      <section aria-labelledby={planId} className={cn("flex flex-col gap-2", premium ? "max-w-[74ch]" : "max-w-[80ch]")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id={planId} className="type-card-title">
             Plan
           </h3>
           {closed ? (
-            <Link href={`/notebook/recap/${entry.day}` as Route} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={recapHref as Route} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
               Open the session recap
             </Link>
           ) : null}
           {!closed && !noSettings ? (
-            <Button size="sm" variant={plan.trim() ? "secondary" : "default"} onClick={() => setPicking(true)}>
+            <Button size="sm" variant={plan.trim() ? "secondary" : "default"} className={cn(premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} onClick={() => setPicking(true)}>
               {plan.trim() ? "Template" : "Use a template"}
             </Button>
           ) : null}
@@ -544,12 +667,20 @@ export function DayPane({
         ) : closed ? (
           <>
             <p className="type-label text-muted-foreground">{isToday ? "This day is closed. Reopen it on Today to change it." : "This day is closed; it keeps its plan as it was."}</p>
-            <div className="rounded-md bg-raised p-4">{plan.trim() ? <TemplateText body={plan} /> : <p className="type-body text-muted-foreground">No plan was written.</p>}</div>
+            <div className={cn("rounded-md bg-raised p-4", premium && "rounded-[12px] border border-hairline text-base leading-[26px]")}>{plan.trim() ? <TemplateText body={plan} /> : <p className="type-body text-muted-foreground">No plan was written.</p>}</div>
           </>
         ) : (
           <>
             {!isToday ? <p className="type-label text-muted-foreground">A plan written after its day is kept, but only a plan saved on the day counts for Journal by.</p> : null}
-            <Textarea aria-label="Plan" value={plan} onChange={(e) => change(e.target.value)} onBlur={() => timer.current && (clearTimeout(timer.current), void save())} rows={18} maxLength={20_000} className="font-sans [field-sizing:content]" />
+            <Textarea
+              aria-label="Plan"
+              value={plan}
+              onChange={(e) => change(e.target.value)}
+              onBlur={() => timer.current && (clearTimeout(timer.current), void save())}
+              rows={18}
+              maxLength={20_000}
+              className={cn("font-sans [field-sizing:content]", premium && "text-base leading-[26px]")}
+            />
             <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-warn" : "text-muted-foreground")}>
               {status.kind === "pending" ? "Unsaved changes" : status.kind === "saving" ? "Saving…" : status.kind === "saved" ? "Saved" : status.kind === "error" ? status.message : ""}
               {status.kind === "error" ? (
@@ -564,7 +695,7 @@ export function DayPane({
           </>
         )}
       </section>
-      {noSettings ? null : <AttachmentGallery owner={{ kind: "day", id: entry.day }} className="max-w-[80ch]" />}
+      {noSettings ? null : <AttachmentGallery owner={{ kind: "day", id: entry.day }} className={premium ? "w-full" : "max-w-[80ch]"} />}
       <TemplateDialog open={picking} onOpenChange={setPicking} templates={dayTemplates} defaultId={defaultTemplateId} replaces={!!plan.trim()} onUse={(t) => change(t.body)} />
     </>
   );
@@ -580,24 +711,39 @@ function Recorded({ label, value }: { label: string; value: string | null }) {
 }
 
 /** A Sessions Recap note: the day's Close review (0022), read only here. */
-export function RecapPane({ entry, today, trades, breakevenR }: { entry: JournalDayFull; today: string | null; trades: readonly DayTrade[]; breakevenR: number }) {
+export function RecapPane({
+  entry,
+  today,
+  trades,
+  breakevenR,
+  premium = false,
+  links,
+}: {
+  entry: JournalDayFull;
+  today: string | null;
+  trades: readonly DayTrade[];
+  breakevenR: number;
+  premium?: boolean;
+  links?: NotePaneLinks;
+}) {
   const reviewId = useId();
   const isToday = entry.day === today;
+  const dayHref = links?.dayJournal ? links.dayJournal(entry.day) : `/notebook/day/${entry.day}`;
   return (
     <>
       <Header title={dayLabel(entry.day)} meta="Sessions Recap · Day closed" />
-      <DayStrip day={entry.day} trades={trades} isToday={isToday} breakevenR={breakevenR} />
-      <section aria-labelledby={reviewId} className="flex flex-col gap-2">
+      <DayStrip day={entry.day} trades={trades} isToday={isToday} breakevenR={breakevenR} premium={premium} links={links} />
+      <section aria-labelledby={reviewId} className={cn("flex flex-col gap-2", premium && "max-w-[74ch]")}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id={reviewId} className="type-card-title">
             Session review
           </h3>
-          <Link href={`/notebook/day/${entry.day}` as Route} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Link href={dayHref as Route} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
             Open the day journal
           </Link>
         </div>
         <p className="type-label text-muted-foreground">Written on Today when the day is closed{isToday ? "; reopen it there to change it" : ""}.</p>
-        <div className="rounded-md bg-raised p-4">{entry.note?.trim() ? <TemplateText body={entry.note} /> : <p className="type-body text-muted-foreground">No review was written.</p>}</div>
+        <div className={cn("rounded-md bg-raised p-4", premium && "rounded-[12px] border border-hairline text-base leading-[26px]")}>{entry.note?.trim() ? <TemplateText body={entry.note} /> : <p className="type-body text-muted-foreground">No review was written.</p>}</div>
         {entry.tomorrow?.trim() ? (
           <div className="flex flex-col gap-1 rounded-md border border-border px-4 py-3">
             <span className="type-label text-muted-foreground">One thing for tomorrow</span>
