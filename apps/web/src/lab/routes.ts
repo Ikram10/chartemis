@@ -1646,4 +1646,67 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "S2B 5K ultrawide layout centred at 2880px maximum analytical content width.",
     width: 5120,
   },
+  {
+    path: "/lab/app-shell/trades/table?design=premium" as Route,
+    title: "S2C · Premium Trades Table (1440px)",
+    description: "Lab-only S2C Trades Table preview: compact summary bar, wrapping search & Export CSV toolbar, 9-column sortable table with 36px raised header and 44px rows.",
+  },
+  {
+    path: "/lab/app-shell/trades/table-states?design=premium" as Route,
+    title: "S2C · Premium Trades Table edge states & 101-row pagination",
+    description: "Lab-only S2C 101-row fixture covering A+, rule break, discretionary, ungraded, missed, sample, open, no stop, breakeven, long symbols/models, large values and 51-match search.",
+  },
+  {
+    path: "/lab/app-shell/trades/table-mixed-currencies?design=premium" as Route,
+    title: "S2C · Premium Trades Table mixed currencies & steps",
+    description: "Lab-only S2C mixed-currency (USD + GBP) and mixed-step (pips + ticks) fixture exercising unit fallbacks and privacy.",
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=375" as Route,
+    title: "S2C · Premium Trades Table at 375px",
+    description: "S2C mobile floor: 16px outer gutters, 44px touch targets, Sort by selector + direction button, stacked labelled 9-field records, zero overflow.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=820" as Route,
+    title: "S2C · Premium Trades Table at 820px",
+    description: "S2C tablet layout: compact summary, wrapping toolbar, Sort by bar and stacked labelled records.",
+    width: 820,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=1024" as Route,
+    title: "S2C · Premium Trades Table at 1024px",
+    description: "S2C compact desktop layout with 68px rail and full-width Trades Table.",
+    width: 1024,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=1920" as Route,
+    title: "S2C · Premium Trades Table at 1920px",
+    description: "S2C large desktop layout with full-width 9-column sortable table.",
+    width: 1920,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=2560" as Route,
+    title: "S2C · Premium Trades Table at 2560px (32px gutters)",
+    description: "S2C 2560px layout with 32px outer gutters and full-width analytical table.",
+    width: 2560,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=3440" as Route,
+    title: "S2C · Premium Trades Table at 3440px (2880px cap)",
+    description: "S2C 21:9 ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 3440,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=3600" as Route,
+    title: "S2C · Premium Trades Table at 3600px (2880px cap)",
+    description: "S2C 3600px ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 3600,
+  },
+  {
+    path: "/lab/app-shell/trades/table?design=premium&w=5120" as Route,
+    title: "S2C · Premium Trades Table at 5120px (2880px cap)",
+    description: "S2C 5K ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 5120,
+  },
 ];

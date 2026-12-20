@@ -506,6 +506,397 @@ function buildDayStateRows(mixedCurrencies: boolean): { rows: readonly TradeList
   };
 }
 
+/**
+ * S2C dedicated Table fixtures:
+ * - `table-states`: 101 uniquely identified rows (12 primary fixture rows with real slugs + 89
+ *   deterministic synthetic rows with inert destinations). Exactly 51 rows match `"london-sweep"`
+ *   (49 live + 1 missed + 1 sample), exercising 25/50/100 pagination, page-2 CSV parity, summary
+ *   population rules, and all edge record types (A+, rule break, discretionary, ungraded, missed,
+ *   sample, open, no stop, breakeven, long symbols/models, large signed values, stable ties).
+ * - `table-mixed-currencies`: USD + GBP accounts combined with mixed price steps (pips + ticks /
+ *   lots + contracts) to exercise money/percent/R/pips/privacy modes and fallback rules.
+ */
+function buildTableStateRows(mixedCurrencies: boolean): { rows: readonly TradeListRow[]; accounts: readonly PeriodAccount[] } {
+  const baseRow = LAB_LIST_ROWS[0]!;
+  const ruleBreakRow = LAB_LIST_ROWS.find((r) => r.rating?.automaticFail) ?? LAB_LIST_ROWS[1]!;
+  const aPlusRow = LAB_LIST_ROWS.find((r) => r.rating?.stored?.aPlus) ?? LAB_LIST_ROWS[0]!;
+
+  if (mixedCurrencies) {
+    const rows: TradeListRow[] = [
+      {
+        ...aPlusRow,
+        id: "00000000-0000-4000-9400-000000000001",
+        accountId: LAB_LIST_ACCOUNT.id,
+        symbol: "EURUSD",
+        instrumentId: "EURUSD",
+        direction: "long",
+        openedAt: "2026-11-29T08:15:00.000Z",
+        closedAt: "2026-11-29T09:40:00.000Z",
+        net: 2450,
+        gross: 2500,
+        commission: 50,
+        r: 2.45,
+        pips: 24.5,
+        sizeUnit: "lot",
+        stepName: "pip",
+        result: "win",
+      },
+      {
+        ...ruleBreakRow,
+        id: "00000000-0000-4000-9400-000000000002",
+        accountId: GBP_EDGE_ACCOUNT.id,
+        symbol: "GBPUSD",
+        instrumentId: "GBPUSD",
+        direction: "short",
+        openedAt: "2026-11-28T13:10:00.000Z",
+        closedAt: "2026-11-28T14:25:00.000Z",
+        net: -1180.5,
+        gross: -1140,
+        commission: 40.5,
+        r: -1.18,
+        pips: -14.2,
+        sizeUnit: "lot",
+        stepName: "pip",
+        result: "loss",
+      },
+      {
+        ...aPlusRow,
+        id: "00000000-0000-4000-9400-000000000003",
+        accountId: LAB_LIST_ACCOUNT.id,
+        symbol: "ESZ26",
+        instrumentId: "ESZ26",
+        direction: "long",
+        openedAt: "2026-11-27T14:30:00.000Z",
+        closedAt: "2026-11-27T15:50:00.000Z",
+        net: 1875,
+        gross: 1900,
+        commission: 25,
+        r: 1.88,
+        pips: 38.0,
+        sizeUnit: "contract",
+        stepName: "tick",
+        result: "win",
+      },
+      {
+        ...baseRow,
+        id: "00000000-0000-4000-9400-000000000004",
+        accountId: GBP_EDGE_ACCOUNT.id,
+        symbol: "NQZ26",
+        instrumentId: "NQZ26",
+        direction: "short",
+        openedAt: "2026-11-26T15:05:00.000Z",
+        closedAt: "2026-11-26T16:15:00.000Z",
+        net: 620,
+        gross: 645,
+        commission: 25,
+        r: null,
+        rStatus: "no-stop",
+        stop: null,
+        pips: 16.0,
+        sizeUnit: "contract",
+        stepName: "tick",
+        result: null,
+        graded: false,
+        rating: null,
+      },
+      {
+        ...baseRow,
+        id: "00000000-0000-4000-9400-000000000005",
+        accountId: GBP_EDGE_ACCOUNT.id,
+        symbol: "EURUSD",
+        instrumentId: "EURUSD",
+        direction: "long",
+        openedAt: "2026-11-25T08:45:00.000Z",
+        closedAt: "2026-11-25T09:55:00.000Z",
+        net: 35,
+        gross: 60,
+        commission: 25,
+        r: 0.04,
+        pips: 0.8,
+        sizeUnit: "lot",
+        stepName: "pip",
+        result: "breakeven",
+        discretionary: true,
+        graded: true,
+        rating: null,
+      },
+      ...LAB_LIST_ROWS.slice(0, 3),
+    ];
+    return {
+      rows,
+      accounts: [LAB_LIST_ACCOUNT, GBP_EDGE_ACCOUNT],
+    };
+  }
+
+  // 10 edge rows (all tagged with "london-sweep": 8 live + 1 missed + 1 sample)
+  const edgeRows: TradeListRow[] = [
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9300-000000000001",
+      symbol: "US100.CASH",
+      instrumentId: "US100.CASH",
+      direction: "long",
+      modelName: "Institutional Liquidity Sweep Model",
+      window: "8 - 9am",
+      openedAt: "2026-11-29T08:15:00.000Z",
+      closedAt: "2026-11-29T10:30:00.000Z",
+      net: 14820.5,
+      gross: 14900,
+      commission: 79.5,
+      r: 4.12,
+      pips: 148.2,
+      result: "win",
+      tagValues: ["london-sweep", "pro trend"],
+      noteText: "london-sweep high-conviction continuation after Asia sweep",
+    },
+    {
+      ...ruleBreakRow,
+      id: "00000000-0000-4000-9300-000000000002",
+      symbol: "XAUUSD.PRO",
+      instrumentId: "XAUUSD.PRO",
+      direction: "short",
+      modelName: "SLQ",
+      window: "12 - 1pm",
+      openedAt: "2026-11-28T12:20:00.000Z",
+      closedAt: "2026-11-28T13:45:00.000Z",
+      net: -11240.75,
+      gross: -11180,
+      commission: 60.75,
+      r: -3.15,
+      pips: -112.4,
+      result: "loss",
+      tagValues: ["london-sweep", "market chased"],
+      noteText: "london-sweep chased entry outside plan",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000003",
+      symbol: "GBPUSD",
+      instrumentId: "GBPUSD",
+      direction: "long",
+      modelName: "Traditional SMC",
+      window: "9 - 10am",
+      openedAt: "2026-11-27T09:10:00.000Z",
+      closedAt: "2026-11-27T10:25:00.000Z",
+      net: 1120,
+      gross: 1160,
+      commission: 40,
+      r: 1.12,
+      pips: 14.5,
+      result: "win",
+      discretionary: true,
+      graded: true,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep discretionary tape read",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000004",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      direction: "short",
+      modelName: "SMC 2.0",
+      window: "1 - 2pm",
+      openedAt: "2026-11-26T13:05:00.000Z",
+      closedAt: "2026-11-26T14:20:00.000Z",
+      net: 540,
+      gross: 580,
+      commission: 40,
+      r: 0.54,
+      pips: 7.2,
+      result: "win",
+      graded: false,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep synthetic ungraded live trade",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000005",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      direction: "long",
+      modelName: "SLQ",
+      window: "8 - 9am",
+      openedAt: "2026-11-25T08:30:00.000Z",
+      closedAt: null,
+      net: null,
+      gross: null,
+      commission: 0,
+      r: null,
+      rStatus: "no-stop",
+      stop: null,
+      pips: null,
+      result: null,
+      graded: false,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep open position still running",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000006",
+      symbol: "USDCAD",
+      instrumentId: "USDCAD",
+      direction: "short",
+      modelName: null,
+      window: "2 - 3pm",
+      openedAt: "2026-11-24T14:15:00.000Z",
+      closedAt: "2026-11-24T15:30:00.000Z",
+      net: 640,
+      gross: 680,
+      commission: 40,
+      r: null,
+      rStatus: "no-stop",
+      stop: null,
+      pips: 8.4,
+      result: null,
+      graded: false,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep closed without initial stop",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000007",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      direction: "long",
+      modelName: "SLQ",
+      window: "7 - 8am",
+      openedAt: "2026-11-23T07:45:00.000Z",
+      closedAt: "2026-11-23T08:40:00.000Z",
+      net: 35,
+      gross: 65,
+      commission: 30,
+      r: 0.04,
+      pips: 0.9,
+      result: "breakeven",
+      graded: false,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep breakeven scratch",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000008",
+      symbol: "GBPUSD",
+      instrumentId: "GBPUSD",
+      direction: "short",
+      modelName: "SLQ",
+      window: "7 - 8am",
+      openedAt: "2026-11-23T07:45:00.000Z",
+      closedAt: "2026-11-23T09:10:00.000Z",
+      net: -420,
+      gross: -380,
+      commission: 40,
+      r: -0.42,
+      pips: -5.2,
+      result: "loss",
+      graded: false,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep timestamp tie-breaker row",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9300-000000000009",
+      symbol: "GBPUSD",
+      instrumentId: "GBPUSD",
+      direction: "long",
+      tradeType: "missed",
+      modelName: "SLQ",
+      window: "8 - 9am",
+      openedAt: "2026-11-22T08:20:00.000Z",
+      closedAt: null,
+      net: null,
+      gross: null,
+      commission: 0,
+      r: null,
+      rStatus: "missed",
+      pips: null,
+      result: null,
+      graded: false,
+      rating: null,
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep missed limit fill",
+    },
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9300-000000000010",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      direction: "long",
+      tradeType: "sample",
+      modelName: "SLQ",
+      window: "8 - 9am",
+      openedAt: "2026-11-21T08:10:00.000Z",
+      closedAt: "2026-11-21T09:30:00.000Z",
+      net: 2500,
+      gross: 2540,
+      commission: 40,
+      r: 2.5,
+      pips: 25.0,
+      result: "win",
+      tagValues: ["london-sweep"],
+      noteText: "london-sweep sample reference trade",
+    },
+  ];
+
+  // 79 deterministic historical synthetic live rows (41 matching "london-sweep" + 38 non-matching).
+  // Combined with the 12 primary LAB_LIST_ROWS + 10 edgeRows above = 101 unique rows total,
+  // with exactly 51 matching "london-sweep" (49 live + 1 missed + 1 sample).
+  const symbols = ["EURUSD", "USDCAD", "GBPUSD", "AUDUSD"] as const;
+  const models = ["SLQ", "Traditional SMC", "SMC 2.0"] as const;
+  const windows = ["7 - 8am", "8 - 9am", "9 - 10am", "12 - 1pm", "1 - 2pm"] as const;
+  const startMs = Date.UTC(2026, 9, 31, 15, 0, 0); // 31 Oct 2026 15:00 UTC, stepping backward 12h per row
+  const historicalRows: TradeListRow[] = [];
+  for (let i = 0; i < 79; i++) {
+    const num = i + 11;
+    const isSweep = i < 41;
+    const openMs = startMs - i * 12 * 60 * 60 * 1000;
+    const closeMs = openMs + 75 * 60 * 1000;
+    const mod = i % 5;
+    const r = mod === 0 ? 1.5 : mod === 1 ? -0.9 : mod === 2 ? 0.05 : mod === 3 ? 2.1 : -1.0;
+    const net = Math.round(r * 1000 * 100) / 100;
+    const result: TradeListRow["result"] = Math.abs(r) <= 0.1 ? "breakeven" : r > 0 ? "win" : "loss";
+    const template = mod === 0 ? aPlusRow : mod === 1 ? ruleBreakRow : baseRow;
+    const graded = mod === 0 || mod === 1;
+    historicalRows.push({
+      ...template,
+      id: `00000000-0000-4000-9300-${String(num).padStart(12, "0")}`,
+      accountId: LAB_LIST_ACCOUNT.id,
+      symbol: symbols[i % symbols.length]!,
+      instrumentId: symbols[i % symbols.length]!,
+      direction: i % 2 === 0 ? "long" : "short",
+      tradeType: "live",
+      modelName: models[i % models.length]!,
+      discretionary: false,
+      window: windows[i % windows.length]!,
+      openedAt: new Date(openMs).toISOString(),
+      closedAt: new Date(closeMs).toISOString(),
+      net,
+      gross: net + 40,
+      commission: 40,
+      swap: 0,
+      r,
+      rStatus: "ok",
+      pips: Math.round(r * 12 * 10) / 10,
+      result,
+      graded,
+      rating: graded ? template.rating : null,
+      tagValues: isSweep ? ["london-sweep"] : ["ny-continuation"],
+      noteText: isSweep ? `london-sweep archive row #${num}` : `ny-continuation archive row #${num}`,
+    });
+  }
+
+  return {
+    rows: [...edgeRows, ...LAB_LIST_ROWS, ...historicalRows],
+    accounts: [LAB_LIST_ACCOUNT],
+  };
+}
+
 export function LabLiveTrades({
   view,
   mixed = false,
@@ -516,9 +907,9 @@ export function LabLiveTrades({
 }: {
   view: "day" | "week" | "table";
   mixed?: boolean;
-  /** S2A/S2B edge-state fixture (multi-trade intraday curves, losing, breakeven, missing R, 7-day, discretionary, ungraded, large values). */
+  /** S2A/S2B/S2C edge-state fixture (multi-trade intraday curves, losing, breakeven, missing R, 7-day, 101-row table, discretionary, ungraded, large values). */
   states?: boolean;
-  /** S2A/S2B mixed-currency fixture (USD + GBP accounts). */
+  /** S2A/S2B/S2C mixed-currency fixture (USD + GBP accounts). */
   mixedCurrencies?: boolean;
   /** Lab trade ids the URL's filters leave (N05); absent: every trade. */
   only?: readonly string[];
@@ -528,9 +919,17 @@ export function LabLiveTrades({
   const labPremium = useLabPremiumPreview();
   const premiumWeek = labPremium && view === "week";
   const premiumDay = labPremium && view === "day";
+  const premiumTable = labPremium && view === "table";
   const premiumPeriod = premiumWeek || premiumDay;
-  const edgeData = states ? (view === "day" ? buildDayStateRows(mixedCurrencies) : buildWeekStateRows(mixedCurrencies)) : null;
-  // `mixed` (V1.2 P0-2): the 18 Nov trade reads as a future (contracts, ticks), so its week mixes units and steps.
+  const premiumTrades = premiumPeriod || premiumTable;
+  const edgeData = states
+    ? view === "table"
+      ? buildTableStateRows(mixedCurrencies)
+      : view === "day"
+        ? buildDayStateRows(mixedCurrencies)
+        : buildWeekStateRows(mixedCurrencies)
+    : null;
+  // `mixed` (V1.2 P0-2): the 18 Nov trade reads as a future (contracts, ticks), so its week/table mixes units and steps.
   const all = edgeData
     ? edgeData.rows
     : mixed
@@ -560,43 +959,60 @@ export function LabLiveTrades({
         ? "/lab/app-shell/trades/day-mixed-currencies"
         : "/lab/app-shell/trades/day-states"
       : HREFS.day;
+  const labTradeHref = (row: TradeListRow) => {
+    const slug = LAB_LIST_SLUG.get(row.id);
+    return slug ? `/lab/app-shell/trade/${slug}` : null;
+  };
+  const labGradeHref = (row: TradeListRow) => {
+    const slug = LAB_LIST_SLUG.get(row.id);
+    return slug ? `/lab/grade/${slug}` : null;
+  };
   return (
     <AppShell active="trades" variant="app" now={LAB_NOW} headerAccount={selector}>
       <div
         data-trades-week-gutter={premiumWeek ? "s2a" : undefined}
         data-trades-day-gutter={premiumDay ? "s2b" : undefined}
-        className={cn(premiumPeriod && "min-[2560px]:px-2")}
+        data-trades-table-gutter={premiumTable ? "s2c" : undefined}
+        className={cn(premiumTrades && "min-[2560px]:px-2")}
       >
         <div
           data-trades-week-shell={premiumWeek ? "s2a" : undefined}
           data-trades-day-shell={premiumDay ? "s2b" : undefined}
-          className={cn("flex flex-col", premiumPeriod ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+          data-trades-table-shell={premiumTable ? "s2c" : undefined}
+          className={cn("flex flex-col", premiumTrades ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
         >
           <PageHeader
             title="Trades"
-            icon={premiumPeriod ? <CalendarDays /> : undefined}
+            icon={premiumTrades ? <CalendarDays /> : undefined}
             soon
             dateRange=""
             account={selector}
             viewMode={<ViewModeSwitch currency={mixedCurrencies ? "mixed" : "USD"} percentOff={mixedCurrencies} steps={steps} />}
-            actions={<LiveViewTabs view={view} hrefs={HREFS} premium={premiumPeriod} />}
+            actions={<LiveViewTabs view={view} hrefs={HREFS} premium={premiumTrades} />}
             chips={
               only ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {subject ? (
-                    <span className="type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10">
+                    <span className={cn("type-label inline-flex h-7 items-center gap-1 rounded-sm bg-raised pr-1 pl-2.5 max-sm:min-h-10", premiumTable && "pointer-coarse:min-h-11")}>
                       Behind the figure · {subject.name}
                       <Link
                         href={subject.clearHref as Route}
                         aria-label={`Remove behind the figure · ${subject.name}`}
-                        className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-9"
+                        className={cn(
+                          "inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-9",
+                          premiumTable && "pointer-coarse:size-11",
+                        )}
                       >
                         <X aria-hidden strokeWidth={1.5} className="size-3.5" />
                       </Link>
                     </span>
                   ) : null}
                   <Suspense fallback={null}>
-                    <LiveFilterChips spec={SPEC} />
+                    <LiveFilterChips
+                      spec={SPEC}
+                      chipClassName={premiumTable ? "pointer-coarse:min-h-11" : undefined}
+                      chipButtonClassName={premiumTable ? "pointer-coarse:size-11" : undefined}
+                    />
                   </Suspense>
                 </div>
               ) : null
@@ -610,6 +1026,9 @@ export function LabLiveTrades({
                 currencyOf={currencyOf}
                 startBalanceOf={startBalanceOf}
                 gradeBasePath="/lab/grade"
+                premium={premiumTable}
+                tradeHref={premiumTable ? labTradeHref : undefined}
+                gradeHref={premiumTable ? labGradeHref : undefined}
               />
             ) : (
               <LivePeriodsView
@@ -625,14 +1044,8 @@ export function LabLiveTrades({
                   startBalanceOf,
                   ...(premiumPeriod
                     ? {
-                        tradeHref: (row) => {
-                          const slug = LAB_LIST_SLUG.get(row.id);
-                          return slug ? `/lab/app-shell/trade/${slug}` : null;
-                        },
-                        gradeHref: (row) => {
-                          const slug = LAB_LIST_SLUG.get(row.id);
-                          return slug ? `/lab/grade/${slug}` : null;
-                        },
+                        tradeHref: labTradeHref,
+                        gradeHref: labGradeHref,
                       }
                     : {}),
                 }}

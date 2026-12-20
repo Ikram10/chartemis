@@ -15,11 +15,18 @@ async function FilteredTable({ searchParams }: { searchParams: PageProps<"/lab/a
   if (query.evidence !== undefined) {
     const view = labEvidenceView(query);
     const rest = carriedQuery(query);
+    const design = Array.isArray(query.design) ? query.design[0] : query.design;
+    const clearParams = new URLSearchParams(rest);
+    if (design === "premium") clearParams.set("design", "premium");
+    const clearQuery = clearParams.toString();
     return (
       <LabLiveTrades
         view="table"
         only={view ? view.evidence.rows.map((r) => r.id) : []}
-        subject={{ name: view ? `${view.context.replace(/ · (rule cost|difference vs clean)$/, "")}: ${view.name}` : "Unknown figure", clearHref: `/lab/app-shell/trades/table${rest ? `?${rest}` : ""}` }}
+        subject={{
+          name: view ? `${view.context.replace(/ · (rule cost|difference vs clean)$/, "")}: ${view.name}` : "Unknown figure",
+          clearHref: `/lab/app-shell/trades/table${clearQuery ? `?${clearQuery}` : ""}`,
+        }}
       />
     );
   }
@@ -36,6 +43,9 @@ export function generateStaticParams() {
     { view: "week-mixed-currencies" },
     { view: "day-states" },
     { view: "day-mixed-currencies" },
+    { view: "table-mixed" },
+    { view: "table-states" },
+    { view: "table-mixed-currencies" },
   ];
 }
 
@@ -50,6 +60,10 @@ export default async function LabAppShellTrades({ params, searchParams }: PagePr
   // S2B multi-trade & edge-state Day fixtures.
   if (view === "day-states") return <LabLiveTrades view="day" states />;
   if (view === "day-mixed-currencies") return <LabLiveTrades view="day" states mixedCurrencies />;
+  // S2C Table edge-state, pagination (101 rows), mixed-step and mixed-currency fixtures.
+  if (view === "table-mixed") return <LabLiveTrades view="table" mixed />;
+  if (view === "table-states") return <LabLiveTrades view="table" states />;
+  if (view === "table-mixed-currencies") return <LabLiveTrades view="table" states mixedCurrencies />;
   if (view !== "day" && view !== "week" && view !== "table") notFound();
   if (view === "table")
     return (

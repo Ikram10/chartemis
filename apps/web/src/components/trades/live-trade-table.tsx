@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, X }
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";
 import { usePageSteps } from "@/components/steps-context";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -47,6 +47,7 @@ function SortHeader({
   onSort,
   align = "left",
   className,
+  premium = false,
 }: {
   label: string;
   column: TradeSortColumn;
@@ -54,10 +55,17 @@ function SortHeader({
   onSort?: (col: TradeSortColumn) => void;
   align?: "left" | "right";
   className?: string;
+  premium?: boolean;
 }) {
   if (!sort || !onSort) {
     return (
-      <TableHead className={cn("type-micro text-muted-foreground", align === "right" && "text-right", className)}>
+      <TableHead
+        className={cn(
+          premium ? "type-label h-9 px-2.5 text-muted-foreground first:pl-3 last:pr-3" : "type-micro text-muted-foreground",
+          align === "right" && "text-right",
+          className,
+        )}
+      >
         {label}
       </TableHead>
     );
@@ -66,18 +74,26 @@ function SortHeader({
   const ariaSort = active ? (sort.direction === "asc" ? "ascending" : "descending") : "none";
   const Icon = active ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
   return (
-    <TableHead aria-sort={ariaSort} className={cn("type-micro text-muted-foreground", align === "right" && "text-right", className)}>
+    <TableHead
+      aria-sort={ariaSort}
+      className={cn(
+        premium ? "type-label h-9 px-2.5 text-muted-foreground first:pl-3 last:pr-3" : "type-micro text-muted-foreground",
+        align === "right" && "text-right",
+        className,
+      )}
+    >
       <button
         type="button"
         onClick={() => onSort(column)}
         className={cn(
           "inline-flex items-center gap-1 rounded-sm outline-none transition-colors duration-(--duration-ui) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          premium && "pointer-coarse:min-h-11 pointer-coarse:min-w-11",
           align === "right" && "ml-auto flex-row-reverse",
-          active && "text-foreground",
+          active && (premium ? "font-medium text-foreground" : "text-foreground"),
         )}
       >
         <span>{label}</span>
-        <Icon aria-hidden strokeWidth={1.75} className={cn("size-3", active ? "text-foreground" : "opacity-50")} />
+        <Icon aria-hidden strokeWidth={1.75} className={cn(premium ? "size-3.5 shrink-0" : "size-3", active ? "text-foreground" : "opacity-50")} />
       </button>
     </TableHead>
   );
@@ -136,6 +152,7 @@ export function LiveTradeTable({
   gradeHref,
   premiumWeek = false,
   premiumPeriod,
+  premiumTable = false,
 }: {
   rows: readonly TradeListRow[];
   timeZone: string;
@@ -158,10 +175,13 @@ export function LiveTradeTable({
   premiumWeek?: boolean;
   /** Opt-in S2A/S2B shared premium embedded records styling (lab preview only). */
   premiumPeriod?: "s2a" | "s2b";
+  /** Opt-in S2C standalone premium Trades Table styling with sortable headers and responsive sort bar (lab preview only). */
+  premiumTable?: boolean;
 }) {
   const router = useRouter();
   const mode = useShownMode(false);
   const pageSteps = usePageSteps();
+  const sortLabelId = useId();
   // In a day or week card on a phone: time, pair (its link names the side), rating and Net R, with no sideways scroll (V1.1 P0-8).
   const ph = bare ? "max-sm:hidden" : undefined;
   const when = new Intl.DateTimeFormat(
@@ -192,6 +212,267 @@ export function LiveTradeTable({
 
   const premiumVariant = premiumPeriod ?? (premiumWeek ? "s2a" : null);
 
+  if (premiumTable) {
+    const resolveTradeHref = (t: TradeListRow) => (tradeHref ? tradeHref(t) : `${tradeBasePath}/${t.id}`);
+    const resolveGradeHref = (t: TradeListRow) => (gradeHref ? gradeHref(t) : `${gradeBasePath}/${t.id}`);
+
+    const renderR = (t: TradeListRow) =>
+      t.r !== null ? (
+        <span className={cn("font-semibold tabular-nums", t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "text-muted-foreground")}>
+          {formatR(t.r)}
+        </span>
+      ) : t.rStatus === "missed" ? (
+        <span className="text-muted-foreground">—</span>
+      ) : t.rStatus === "no-pip-value" ? (
+        <span className="type-label text-warn">Needs a pip value</span>
+      ) : (
+        <NoStopFlag
+          reason={noStopReason(t.rStatus, t.stop, t.entry)}
+          className="pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        />
+      );
+
+    const sortOptions: readonly { value: TradeSortColumn; label: string }[] = [
+      { value: "opened", label: "Opened" },
+      { value: "pair", label: "Pair" },
+      { value: "side", label: "Side" },
+      { value: "model", label: "Model" },
+      { value: "rating", label: "Rules kept" },
+      { value: "net", label: netHeader },
+      { value: "r", label: "Net R" },
+    ];
+
+    return (
+      <div data-trades-table-records="s2c" className="min-w-0">
+        {/* Narrow containers (< 1040px): labelled Sort by selector + direction button + stacked labelled records with all 9 fields and zero horizontal scroll. */}
+        <div className="flex flex-col gap-2.5 @[1040px]:hidden">
+          {sort && onSort ? (
+            <div data-trades-table-sort="s2c" className="flex flex-wrap items-center gap-2">
+              <span id={sortLabelId} className="type-label text-muted-foreground">
+                Sort by
+              </span>
+              <Select
+                items={sortOptions}
+                value={sort.column}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  const nextCol = v as TradeSortColumn;
+                  if (nextCol !== sort.column) onSort(nextCol);
+                }}
+              >
+                <SelectTrigger
+                  aria-labelledby={sortLabelId}
+                  className="h-9 min-w-36 text-xs max-sm:min-h-11 pointer-coarse:min-h-11"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sortOptions.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onSort(sort.column)}
+                aria-label={`Sort direction: ${sort.direction === "asc" ? "ascending" : "descending"}. Switch to ${sort.direction === "asc" ? "descending" : "ascending"}.`}
+                className="h-9 gap-1.5 px-3 text-xs max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              >
+                {sort.direction === "asc" ? (
+                  <>
+                    <ArrowUp aria-hidden strokeWidth={1.75} className="size-3.5" />
+                    <span>Ascending</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowDown aria-hidden strokeWidth={1.75} className="size-3.5" />
+                    <span>Descending</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : null}
+
+          <ul
+            data-trades-table-cards="s2c"
+            className="flex flex-col gap-2.5"
+            aria-label={`Your trades. Times in ${timeZone}.`}
+          >
+            {rows.map((t) => {
+              const { netText, netTone } = formatTradeNet(t, mode, currencyOf, startBalanceOf, pageSteps.step);
+              const href = resolveTradeHref(t);
+              const gHref = resolveGradeHref(t);
+              const openedText = when.format(new Date(t.openedAt));
+              const execStars = t.rating?.executionStars ?? null;
+              return (
+                <li key={t.id} data-trade-id={t.id} className="card-surface p-3.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {href ? (
+                        <Link
+                          href={href as Route}
+                          data-row-link
+                          className="inline-flex min-h-11 min-w-11 items-center rounded-sm text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${openedText}: open the trade`}
+                        >
+                          {pairLabel(t.symbol)}
+                        </Link>
+                      ) : (
+                        <span className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground">
+                          {pairLabel(t.symbol)}
+                        </span>
+                      )}
+                      <span className="type-label shrink-0 font-normal text-muted-foreground">{t.direction === "long" ? "Long" : "Short"}</span>
+                    </div>
+                    <div className="shrink-0 text-right text-sm tabular-nums">{renderR(t)}</div>
+                  </div>
+                  <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs @[520px]:grid-cols-3">
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="type-micro text-muted-foreground">Opened</dt>
+                      <dd className="tabular-nums text-foreground">{openedText}</dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5 text-right @[520px]:text-left">
+                      <dt className="type-micro text-muted-foreground">{netHeader}</dt>
+                      <dd className={cn("font-medium tabular-nums", netTone || "text-foreground")}>{netText}</dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5 @[520px]:text-right">
+                      <dt className="type-micro text-muted-foreground">Window</dt>
+                      <dd className="text-muted-foreground">{t.window ? rangeLabel(t.window) : "—"}</dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5 text-right @[520px]:text-left">
+                      <dt className="type-micro text-muted-foreground">Model</dt>
+                      <dd className="min-w-0 break-words text-foreground">
+                        {t.modelName ?? <span className="text-muted-foreground">No model</span>}
+                        {t.discretionary ? <span className="text-muted-foreground"> · Discretionary</span> : null}
+                        {t.tradeType === "missed" ? <span className="text-muted-foreground"> · Missed</span> : null}
+                        {t.tradeType === "sample" ? <span className="text-muted-foreground"> · Sample</span> : null}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <dt className="type-micro text-muted-foreground">Rules kept</dt>
+                      <dd className="flex min-h-11 items-center">
+                        <RatingCell
+                          t={t}
+                          hideExecutionStars
+                          gradeBasePath={gradeBasePath}
+                          gradeHref={gHref ?? undefined}
+                          linkUngraded={gHref !== null}
+                          gradeLinkClassName="min-h-11 min-w-11 justify-center px-2 -ml-2"
+                          ratingClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                        />
+                      </dd>
+                    </div>
+                    <div className="flex flex-col items-end gap-0.5 text-right">
+                      <dt className="type-micro text-muted-foreground">Execution</dt>
+                      <dd className="flex min-h-11 items-center justify-end">
+                        {typeof execStars === "number" ? (
+                          <ExecutionStarsDisplay stars={execStars} size="sm" />
+                        ) : (
+                          <span className="type-label text-muted-foreground">—</span>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {/* Wide containers (>= 1040px): full 9-column sortable table with 36px raised header and 44px+ rows. */}
+        <div
+          data-trades-table-grid="s2c"
+          className="hidden overflow-x-auto rounded-lg border border-hairline bg-surface @[1040px]:block"
+        >
+          <Table className="text-[13px]">
+            <caption className="sr-only">Your trades. Times in {timeZone}.</caption>
+            <TableHeader className="bg-raised/80 [&_tr]:border-b [&_tr]:border-hairline">
+              <TableRow className="h-9 hover:bg-transparent">
+                <SortHeader premium label="Opened" column="opened" sort={sort} onSort={onSort} />
+                <SortHeader premium label="Pair" column="pair" sort={sort} onSort={onSort} />
+                <SortHeader premium label="Side" column="side" sort={sort} onSort={onSort} />
+                <SortHeader premium label="Model" column="model" sort={sort} onSort={onSort} />
+                <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Window</TableHead>
+                <SortHeader premium label="Rules kept" column="rating" sort={sort} onSort={onSort} />
+                <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Execution</TableHead>
+                <SortHeader premium label={netHeader} column="net" sort={sort} onSort={onSort} align="right" />
+                <SortHeader premium label="Net R" column="r" sort={sort} onSort={onSort} align="right" />
+              </TableRow>
+            </TableHeader>
+            <TableBody className="[&_tr]:border-hairline">
+              {rows.map((t) => {
+                const { netText, netTone } = formatTradeNet(t, mode, currencyOf, startBalanceOf, pageSteps.step);
+                const href = resolveTradeHref(t);
+                const gHref = resolveGradeHref(t);
+                const openedText = when.format(new Date(t.openedAt));
+                const execStars = t.rating?.executionStars ?? null;
+                return (
+                  <TableRow
+                    key={t.id}
+                    data-trade-id={t.id}
+                    onClick={href ? (e) => onRowClick(e, href) : undefined}
+                    className={cn(
+                      "h-11 transition-colors duration-(--duration-ui) hover:bg-(--ct-state-hover) has-[a:focus-visible]:bg-(--ct-state-selected) has-[a:focus-visible]:shadow-[inset_2px_0_0_var(--color-foreground)]",
+                      href && "cursor-pointer",
+                    )}
+                  >
+                    <TableCell className="whitespace-nowrap px-2.5 py-2 tabular-nums text-muted-foreground first:pl-3">{openedText}</TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-2 font-medium">
+                      {href ? (
+                        <Link
+                          href={href as Route}
+                          data-row-link
+                          className="inline-flex items-center rounded-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                          aria-label={`${pairLabel(t.symbol)} ${t.direction === "long" ? "long" : "short"}, opened ${openedText}: open the trade`}
+                        >
+                          {pairLabel(t.symbol)}
+                        </Link>
+                      ) : (
+                        <span className="text-foreground">{pairLabel(t.symbol)}</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-2">{t.direction === "long" ? "Long" : "Short"}</TableCell>
+                    <TableCell className="min-w-36 whitespace-normal px-2.5 py-2">
+                      {t.modelName ?? <span className="text-muted-foreground">No model</span>}
+                      {t.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
+                      {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
+                      {t.tradeType === "sample" ? <span className="type-label ml-1.5 text-muted-foreground">· Sample</span> : null}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-2 text-muted-foreground">{t.window ? rangeLabel(t.window) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-2">
+                      <RatingCell
+                        t={t}
+                        hideExecutionStars
+                        gradeBasePath={gradeBasePath}
+                        gradeHref={gHref ?? undefined}
+                        linkUngraded={gHref !== null}
+                        gradeLinkClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+                        ratingClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-2">
+                      {typeof execStars === "number" ? (
+                        <ExecutionStarsDisplay stars={execStars} size="sm" />
+                      ) : (
+                        <span className="type-label text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className={cn("whitespace-nowrap px-2.5 py-2 text-right tabular-nums", netTone)}>{netText}</TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 py-2 text-right last:pr-3">{renderR(t)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    );
+  }
+
   if (premiumVariant) {
     const isDay = premiumVariant === "s2b";
     const resolveTradeHref = (t: TradeListRow) => (tradeHref ? tradeHref(t) : `${tradeBasePath}/${t.id}`);
@@ -207,7 +488,10 @@ export function LiveTradeTable({
       ) : t.rStatus === "no-pip-value" ? (
         <span className="type-label text-warn">Needs a pip value</span>
       ) : (
-        <NoStopFlag reason={noStopReason(t.rStatus, t.stop, t.entry)} />
+        <NoStopFlag
+          reason={noStopReason(t.rStatus, t.stop, t.entry)}
+          className="pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        />
       );
 
     return (
@@ -481,6 +765,9 @@ export function LiveTradesPanel({
   notice,
   tradeBasePath = "/trades",
   gradeBasePath = "/grade",
+  tradeHref,
+  gradeHref,
+  premium = false,
 }: {
   rows: readonly TradeListRow[];
   timeZone: string;
@@ -490,6 +777,12 @@ export function LiveTradesPanel({
   notice?: ReactNode;
   tradeBasePath?: string;
   gradeBasePath?: string;
+  /** Optional per-row trade detail destination resolver (e.g. lab fixture slugs; null renders plain text). */
+  tradeHref?: (row: TradeListRow) => string | null;
+  /** Optional per-row grading destination resolver (e.g. lab fixture slugs; null renders non-interactive text). */
+  gradeHref?: (row: TradeListRow) => string | null;
+  /** Opt-in S2C premium Trades Table presentation (lab preview only). */
+  premium?: boolean;
 }) {
   const mode = useShownMode(false);
   const [query, setQuery] = useState("");
@@ -513,15 +806,19 @@ export function LiveTradesPanel({
   const sizeItems = PAGE_SIZES.map((n) => ({ value: String(n), label: `${n} per page` }));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      data-trades-table-panel={premium ? "s2c" : undefined}
+      className={cn("flex flex-col", premium ? "@container gap-3 sm:gap-4" : "gap-3")}
+    >
       <TradesTableBar
         currencyOf={currencyOf}
         startBalanceOf={startBalanceOf}
         rows={sorted}
         countLabel={query.trim() ? `${sorted.length} of ${rows.length} matching` : countLabel}
+        premium={premium}
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-56 max-sm:w-full">
+          <div className={cn("flex flex-wrap items-center gap-2", premium && "max-sm:w-full")}>
+            <div className={cn("relative", premium ? "w-64 max-w-full max-sm:w-full" : "w-56 max-sm:w-full")}>
               <Search aria-hidden strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
@@ -532,7 +829,12 @@ export function LiveTradesPanel({
                 }}
                 aria-label="Search trades by symbol, model, tag, or note"
                 placeholder="Search pair, model, or note…"
-                className="h-8 pr-7 pl-8 text-[13px]"
+                className={cn(
+                  "pl-8 text-[13px]",
+                  premium
+                    ? "h-9 pr-8 max-sm:h-11 max-sm:pr-11 pointer-coarse:h-11 pointer-coarse:pr-11"
+                    : "h-8 pr-7",
+                )}
               />
               {query ? (
                 <button
@@ -542,13 +844,27 @@ export function LiveTradesPanel({
                     setQuery("");
                     setPage(1);
                   }}
-                  className="absolute top-1/2 right-1.5 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className={cn(
+                    "absolute top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    premium
+                      ? "right-1 size-7 max-sm:right-0 max-sm:size-11 pointer-coarse:right-0 pointer-coarse:size-11"
+                      : "right-1.5 size-5",
+                  )}
                 >
                   <X aria-hidden strokeWidth={1.75} className="size-3.5" />
                 </button>
               ) : null}
             </div>
-            <ExportCsvButton rows={sorted} timeZone={timeZone} currencyOf={currencyOf} />
+            <ExportCsvButton
+              rows={sorted}
+              timeZone={timeZone}
+              currencyOf={currencyOf}
+              className={
+                premium
+                  ? "h-9 border border-hairline bg-raised/50 px-3 hover:bg-raised max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  : undefined
+              }
+            />
           </div>
         }
       />
@@ -566,8 +882,14 @@ export function LiveTradesPanel({
             onSort={toggleSort}
             tradeBasePath={tradeBasePath}
             gradeBasePath={gradeBasePath}
+            tradeHref={tradeHref}
+            gradeHref={gradeHref}
+            premiumTable={premium}
           />
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+          <div
+            data-trades-table-pagination={premium ? "s2c" : undefined}
+            className="flex flex-wrap items-center justify-between gap-3 px-1"
+          >
             <p className="type-label text-muted-foreground tabular-nums" role="status">
               Showing {paged.start}–{paged.end} of {paged.total} {paged.total === 1 ? "trade" : "trades"}
             </p>
@@ -581,7 +903,13 @@ export function LiveTradesPanel({
                   setPage(1);
                 }}
               >
-                <SelectTrigger aria-label="Rows per page" className="h-8 w-32 text-xs">
+                <SelectTrigger
+                  aria-label="Rows per page"
+                  className={cn(
+                    "text-xs",
+                    premium ? "h-9 w-36 max-sm:min-h-11 pointer-coarse:min-h-11" : "h-8 w-32",
+                  )}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -600,9 +928,10 @@ export function LiveTradesPanel({
                   disabled={paged.page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   aria-label="Previous page"
+                  className={premium ? "h-9 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11" : undefined}
                 >
                   <ChevronLeft aria-hidden strokeWidth={1.5} className="size-3.5" />
-                  Prev
+                  {premium ? "Previous" : "Prev"}
                 </Button>
                 <span className="type-label px-2 text-muted-foreground tabular-nums">
                   Page {paged.page} of {paged.pageCount}
@@ -614,6 +943,7 @@ export function LiveTradesPanel({
                   disabled={paged.page >= paged.pageCount}
                   onClick={() => setPage((p) => Math.min(paged.pageCount, p + 1))}
                   aria-label="Next page"
+                  className={premium ? "h-9 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11" : undefined}
                 >
                   Next
                   <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5" />
@@ -624,18 +954,23 @@ export function LiveTradesPanel({
         </>
       ) : (
         <div className="card-surface flex flex-col items-start gap-2 p-6">
-          <p className="type-body font-medium">No trades match “{query.trim()}”.</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setQuery("");
-              setPage(1);
-            }}
-          >
-            Clear search
-          </Button>
+          <p className="type-body font-medium">
+            {premium && !query.trim() ? "No trades match the active filters." : `No trades match “${query.trim()}”.`}
+          </p>
+          {query.trim() || !premium ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={premium ? "max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+              onClick={() => {
+                setQuery("");
+                setPage(1);
+              }}
+            >
+              Clear search
+            </Button>
+          ) : null}
         </div>
       )}
     </div>

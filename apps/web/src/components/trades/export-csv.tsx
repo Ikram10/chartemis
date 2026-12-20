@@ -14,10 +14,12 @@ export function ExportCsvButton({
   rows,
   timeZone,
   currencyOf,
+  className,
 }: {
   rows: readonly TradeListRow[];
   timeZone: string;
   currencyOf: Readonly<Record<string, string>>;
+  className?: string;
 }) {
   const privacy = useViewMode((s) => s.mode) === "privacy";
   const download = () => {
@@ -38,6 +40,7 @@ export function ExportCsvButton({
       variant="ghost"
       size="sm"
       onClick={download}
+      className={className}
       title={privacy ? "Privacy is on: money and size are left out of the file" : undefined}
       aria-label={`Export CSV: ${n} ${n === 1 ? "trade" : "trades"}${privacy ? ", without money and size" : ""}`}
     >
