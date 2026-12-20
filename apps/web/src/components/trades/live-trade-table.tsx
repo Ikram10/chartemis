@@ -171,11 +171,11 @@ export function LiveTradeTable({
   tradeHref?: (row: TradeListRow) => string | null;
   /** Optional per-row grading destination resolver (e.g. lab fixture slugs; null renders non-interactive text). */
   gradeHref?: (row: TradeListRow) => string | null;
-  /** Opt-in S2A premium Trades Week embedded records styling (lab preview only). */
+  /** Opt-in S2A premium Trades Week embedded records styling. */
   premiumWeek?: boolean;
-  /** Opt-in S2A/S2B shared premium embedded records styling (lab preview only). */
+  /** Opt-in S2A/S2B shared premium embedded records styling. */
   premiumPeriod?: "s2a" | "s2b";
-  /** Opt-in S2C standalone premium Trades Table styling with sortable headers and responsive sort bar (lab preview only). */
+  /** Opt-in S2C standalone premium Trades Table styling with sortable headers and responsive sort bar. */
   premiumTable?: boolean;
 }) {
   const router = useRouter();
@@ -781,7 +781,7 @@ export function LiveTradesPanel({
   tradeHref?: (row: TradeListRow) => string | null;
   /** Optional per-row grading destination resolver (e.g. lab fixture slugs; null renders non-interactive text). */
   gradeHref?: (row: TradeListRow) => string | null;
-  /** Opt-in S2C premium Trades Table presentation (lab preview only). */
+  /** Opt-in S2C premium Trades Table presentation. */
   premium?: boolean;
 }) {
   const mode = useShownMode(false);

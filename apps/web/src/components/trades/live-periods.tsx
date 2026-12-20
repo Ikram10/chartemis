@@ -216,7 +216,7 @@ export function LiveDayCard({
   defaultOpen?: boolean;
   table: TableProps;
   insights?: readonly Insight[];
-  /** Opt-in S2B premium Trades Day presentation (strictly lab-only). */
+  /** Opt-in S2B premium Trades Day presentation. */
   premium?: boolean;
   /** Bumped when the user clicks the same day repeatedly in the Calendar so it re-expands, scrolls and focuses. */
   focusRequest?: { readonly key: string; readonly seq: number } | null;
@@ -1098,7 +1098,7 @@ export function LivePeriodsView({
   dayHref: string;
   /** The day cards' insights by close day (5E-ii); absent when they couldn't be worked out. */
   insights?: Readonly<Record<string, readonly Insight[]>>;
-  /** Opt-in S2A/S2B premium Trades Week & Day presentation (strictly lab-only). */
+  /** Opt-in S2A/S2B premium Trades Week & Day presentation. */
   premium?: boolean;
 }) {
   const premiumPeriod = premium && (view === "week" || view === "day");

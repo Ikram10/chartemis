@@ -57,11 +57,15 @@ async function ScopedTradesFrame(props: FrameProps) {
   return (
     <AppShell active="trades" variant="app" headerAccount={journal ? undefined : <AccountControl pathname={props.pathname} />}>
       <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
-        <FrameContent {...props} />
+        <div className="min-[2560px]:px-2">
+          <FrameContent {...props} />
+        </div>
       </Suspense>
     </AppShell>
   );
 }
+
+const chipTargets = { chipClassName: "pointer-coarse:min-h-11", chipButtonClassName: "pointer-coarse:size-11" };
 
 async function FrameContent({ view, pathname, searchParams, children }: FrameProps) {
   const journal = journalTag(await searchParams) ? await loadDataset(pathname, JOURNAL_SCOPE) : null;
@@ -69,7 +73,7 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
   const steps = journal && pageSteps(journal.trades);
   const currency = journal && resolveSelection(journal.accounts, "all").currency;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-[2880px] flex-col gap-3 sm:gap-5">
       <PageHeader
         title="Trades"
         icon={<CalendarDays />}
@@ -77,18 +81,20 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
         context={journal ? undefined : <StreamedContext><TradesContext pathname={pathname} searchParams={searchParams} /></StreamedContext>}
         dateRange=""
         controls={journal && spec ? <LiveFilterBar spec={spec} today={dateKeyIn(new Date(), journal.timeZone)} /> : <FilterControls pathname={pathname} />}
-        chips={spec ? <LiveFilterChips spec={spec} /> : <FilterChips pathname={pathname} />}
+        chips={spec ? <LiveFilterChips spec={spec} {...chipTargets} /> : <FilterChips pathname={pathname} {...chipTargets} />}
         account={journal ? <span className="type-label text-muted-foreground">Active live accounts</span> : undefined}
         viewMode={journal && steps ? <ViewModeSwitch percentOff={currency === "mixed"} currency={currency} currencies={currenciesOf(journal.accounts)} steps={steps} /> : <UnitControl pathname={pathname} withSteps />}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <LiveViewTabs view={view} hrefs={TRADES_VIEWS} />
-            <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary" })}>
-              <Upload aria-hidden strokeWidth={1.5} /> Import
-            </Link>
-            <Link href={"/add-trade" as Route} className={buttonVariants()}>
-              <Plus aria-hidden strokeWidth={2} /> Add trade
-            </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <LiveViewTabs view={view} hrefs={TRADES_VIEWS} premium />
+            <div className="flex flex-wrap gap-2">
+              <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary", className: "pointer-coarse:min-h-11" })}>
+                <Upload aria-hidden strokeWidth={1.5} /> Import
+              </Link>
+              <Link href={"/add-trade" as Route} className={buttonVariants({ className: "pointer-coarse:min-h-11" })}>
+                <Plus aria-hidden strokeWidth={2} /> Add trade
+              </Link>
+            </div>
           </div>
         }
       />
@@ -167,7 +173,7 @@ export function CappedScope({ capped, scope }: { capped: boolean; scope: Narrowe
       {scope.clearHref ? (
         <>
           {" · "}
-          <Link href={scope.clearHref as Route} className="text-foreground underline underline-offset-2 hover:no-underline">
+          <Link href={scope.clearHref as Route} className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center text-foreground underline underline-offset-2 hover:no-underline">
             Show every trade these filters select
           </Link>
         </>
@@ -199,6 +205,7 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
   const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, trades, Boolean(journalTag(await searchParams))) : undefined;
   return (
     <LivePeriodsView
+      premium
       view={view}
       days={tradingDays(trades, periodAccounts, timeZone)}
       weeks={view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : []}

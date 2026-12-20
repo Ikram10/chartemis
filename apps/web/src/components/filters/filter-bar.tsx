@@ -37,10 +37,12 @@ async function Controls({ pathname, defaultRange, noRange }: { pathname: string;
   return <LiveFilterBar spec={buildFilterSpec(d.sources)} today={dateKeyIn(new Date(), d.timeZone)} defaultRange={defaultRange} noRange={noRange} views={views} />;
 }
 
-async function Chips({ pathname }: { pathname: string }) {
+type ChipProps = { pathname: string; chipClassName?: string; chipButtonClassName?: string };
+
+async function Chips({ pathname, ...targets }: ChipProps) {
   const d = await dataset(pathname);
   if (!d?.trades.length) return null;
-  return <LiveFilterChips spec={buildFilterSpec(d.sources)} />;
+  return <LiveFilterChips spec={buildFilterSpec(d.sources)} {...targets} />;
 }
 
 /** The header's live Filters and Date range (Phase 5A); the frame shows inert buttons until your options load. */
@@ -52,10 +54,10 @@ export function FilterControls({ pathname, defaultRange = "all", noRange = false
   );
 }
 
-export function FilterChips({ pathname }: { pathname: string }) {
+export function FilterChips(props: ChipProps) {
   return (
     <Suspense fallback={null}>
-      <Chips pathname={pathname} />
+      <Chips {...props} />
     </Suspense>
   );
 }
