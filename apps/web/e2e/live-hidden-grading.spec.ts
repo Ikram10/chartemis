@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
 
@@ -164,7 +165,7 @@ for (const theme of ["midnight", "marble"]) {
       if (width === 375) await page.getByRole("button", { name: /^View ·/ }).click();
       await expect(page.getByText("Active live accounts", { exact: true })).toBeVisible();
       await expect(page.locator("header [data-slot=account-selector-trigger]:visible")).toHaveCount(0);
-      for (const id of [trade, weekly.mistake]) await expect(page.locator(`table a[href="/trades/${id}"]`).first()).toBeVisible();
+      for (const id of [trade, weekly.mistake]) await expect(page.locator(`[data-trades-table-records] a[href="/trades/${id}"]:visible`).first()).toBeVisible();
       await expect(page.locator(`a[href="/trades/${replayTrade}"]`)).toHaveCount(0);
       expect((await context.cookies()).find((c) => c.name === "chartemis.accounts")?.value).toBe(weekly.account);
     });
@@ -257,12 +258,12 @@ test("four-week journal links count weekday closes and leave normal Trades on th
   await page.getByRole("link", { name: "View all 2 trades with Sample mistake" }).click();
   await expect(page).toHaveURL(`/trades?range=custom&from=2026-10-26&to=2026-11-20&tag=${weekly.tag}&graded=yes&disc=exclude&scope=journal`);
   await expect(page.getByText("Showing 1–2 of 2 trades")).toBeVisible();
-  for (const id of [weekly.prior, weekly.mistake]) await expect(page.locator(`table a[href="/trades/${id}"]`).first()).toBeVisible();
+  for (const id of [weekly.prior, weekly.mistake]) await expect(page.locator(`[data-trades-table-records] a[href="/trades/${id}"]:visible`).first()).toBeVisible();
   await expect(page.locator(`a[href="/trades/${weekly.weekend}"]`)).toHaveCount(0);
   await page.goto("/trades");
   await expect(page.getByRole("main").getByText("Showing 1–1 of 1 trade")).toBeVisible();
   await expect(page.locator("header [data-slot=account-selector-trigger]:visible")).toContainText("Live");
-  await expect(page.locator(`table a[href="/trades/${trade}"]`).first()).toBeVisible();
+  await expect(page.locator(`[data-trades-table-records] a[href="/trades/${trade}"]:visible`).first()).toBeVisible();
 });
 
 async function upload(target: Locator, method: "paste" | "drop") {
@@ -540,3 +541,88 @@ for (const theme of ["midnight", "marble"]) {
     await page.screenshot({ path: info.outputPath("dashboard-phone.png"), fullPage: true, animations: "disabled" });
   });
 }
+
+for (const theme of ["midnight", "marble"]) {
+  test(`signed-in premium Trades preserves live IDs and scope in ${theme}`, async ({ page }, info) => {
+    await page.addInitScript(value => localStorage.setItem("theme", value), theme);
+    const main = page.getByRole("main");
+    const tabs = page.getByRole("navigation", { name: "Trades view" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/trades/week?side=long");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    for (const [view, variant] of [["week", "s2a"], ["day", "s2b"], ["table", "s2c"]] as const) {
+      const records = main.locator(`[data-trades-${view}-records="${variant}"]`).first();
+      await expect(records).toBeVisible();
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText(new RegExp(view, "i"));
+      expect(new URL(page.url()).searchParams.get("side")).toBe("long");
+      await expect(main.locator('a[href^="/lab/"]')).toHaveCount(0);
+      for (const width of [1440, 1280, 375]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(records.locator(`a[href="/trades/${trade}"]:visible`)).toHaveCount(1);
+        await expect(records).toContainText("+1.95R");
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        if (view === "table") {
+          await expect(records.locator(width === 1440 ? "table" : "ul")).toBeVisible();
+          if (width === 1440) {
+            const container = records.locator('[data-slot="table-container"]');
+            expect(await container.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+          }
+        }
+        if (width !== 1280) await page.screenshot({ path: info.outputPath(`${view}-${width}.png`), fullPage: true, animations: "disabled" });
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      if (view === "week") {
+        const jump = main.locator('[data-trades-calendar] a[href$="#day-2026-11-19"]');
+        await expect(jump).toHaveAttribute("href", "/trades/day?side=long#day-2026-11-19");
+        await jump.click();
+      }
+      if (view === "day") await tabs.getByRole("link", { name: "Table" }).click();
+    }
+    await expect(main.locator('a[href="/import"]:visible').first()).toBeVisible();
+    await expect(main.locator('a[href="/add-trade"]:visible').first()).toBeVisible();
+    await page.getByRole("button", { name: /Privacy/ }).click();
+    await expect(main.locator("[data-trades-table-records]")).not.toContainText("$");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      main.getByRole("button", { name: /^Export CSV: 1 trade, without money and size/ }).click(),
+    ]);
+    // This fixture has a single live trade and no quoted commas.
+    const lines = (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
+    expect(lines).toHaveLength(2);
+    const columns = lines[0]!.split(",");
+    expect(columns).not.toContain("Size");
+    expect(columns).not.toContain("Net");
+    const values = lines[1]!.split(",");
+    expect(values[columns.indexOf("Trade id")]).toBe(trade);
+    expect(values[columns.indexOf("Net R")]).toBe("1.95");
+  });
+}
+
+test.describe("signed-in Trades touch controls", () => {
+  test.use({ hasTouch: true });
+
+  test("filters, actions and live destinations remain reachable", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/trades?side=long");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const main = page.getByRole("main");
+    for (const selector of [
+      "button[data-chip]",
+      'a[href="/import"]',
+      'a[href="/add-trade"]',
+      'a[href="/trades/stops"]',
+      `a[href="/trades/${trade}"]`,
+      `a[href="/grade/${trade}"]`,
+    ]) {
+      const target = main.locator(`${selector}:visible`).first();
+      await expect(target).toBeVisible();
+      const bounds = await target.boundingBox();
+      expect(bounds!.width, selector).toBeGreaterThanOrEqual(44);
+      expect(bounds!.height, selector).toBeGreaterThanOrEqual(44);
+    }
+    await main.locator("button[data-chip]:visible").first().tap();
+    await expect(page).not.toHaveURL(/side=long/);
+    await main.locator(`a[href="/trades/${trade}"]:visible`).tap();
+    await expect(page).toHaveURL(`/trades/${trade}`);
+  });
+});

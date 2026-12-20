@@ -28,6 +28,7 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   const startBalanceOf = Object.fromEntries(accounts.map((a) => [a.id, a.baseBalance]));
   return (
     <LiveTradesPanel
+      premium
       rows={trades}
       timeZone={timeZone}
       currencyOf={currencyOf}
@@ -52,7 +53,7 @@ async function StopsNotice({ accountIds }: { accountIds: readonly string[] }) {
   return (
     <p className="type-label text-muted-foreground" role="status">
       {n} imported {n === 1 ? "stop is" : "stops are"} unconfirmed ·{" "}
-      <Link href={"/trades/stops" as Route} className="text-foreground underline underline-offset-2 hover:no-underline">
+      <Link href={"/trades/stops" as Route} className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center text-foreground underline underline-offset-2 hover:no-underline">
         Check stops
       </Link>
     </p>
