@@ -33,6 +33,7 @@ import {
   LAB_TRADE_MISSED,
   LAB_TRADE_NO_R,
   LAB_TRADE_SAMPLE,
+  labTradeSlugOf,
   type LabNotebookView,
 } from "@/lab/app-shell-notebook";
 import { labLiveTrade } from "@/lab/app-shell-trade";
@@ -80,7 +81,7 @@ function withPremiumQuery(path: string, premium: boolean): string {
 }
 
 /**
- * Fixture-only href mapper (S3A / F2 & F7):
+ * Fixture-only href mapper (S3A / F2, F7 & R1):
  * - Maps folder destinations to `/lab/app-shell/notebook/trade?design=premium&folder=<key>` so mobile
  *   "Back to <Folder>" opens the real FolderTree + NoteList inside the existing NotebookFrame.
  * - Maps every fixture trade, note, day, recap, weekly review, and session to its exact fixture document
@@ -98,7 +99,6 @@ function resolveLabNotebookHref(liveHref: string, premium: boolean): string {
     const id = liveHref.slice("/notebook/trade/".length);
     if (id === LAB_TRADE_16.id) return withPremiumQuery("/lab/app-shell/notebook/trade", premium);
     if (id === LAB_TRADE_19.id) return withPremiumQuery("/lab/app-shell/notebook/trade-empty", premium);
-    if (id === LAB_TRADE_17.id) return withPremiumQuery("/lab/app-shell/notebook/trade?state=aplus", premium);
     return withPremiumQuery(`/lab/app-shell/notebook/trade?trade=${encodeURIComponent(id)}`, premium);
   }
   if (liveHref.startsWith("/notebook/note/")) {
@@ -130,6 +130,16 @@ function folderLabelFor(key: string): string {
   return LAB_NB_FOLDERS.find((f) => f.id === key)?.name ?? "Notes";
 }
 
+interface SimTelemetryEntry {
+  readonly noteId: string;
+  readonly rev: number;
+  readonly saveCount: number;
+  readonly lastFavId: string;
+  readonly lastFavRev: number;
+}
+
+const EMPTY_TELEMETRY: SimTelemetryEntry = { noteId: "", rev: 0, saveCount: 0, lastFavId: "", lastFavRev: 0 };
+
 function LabNotebookInner({ view }: { view: LabNotebookView }) {
   const premium = useLabPremiumPreview();
   const searchParams = useSearchParams();
@@ -141,22 +151,121 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
   const simParam = searchParams.get("sim");
   const summaryOpen = searchParams.get("summary") === "open";
 
-  // Simulated first-save creation & F7 telemetry for fixture verification.
-  const [createdEmptyNote, setCreatedEmptyNote] = useState<OpenNote | null>(null);
+  // R2: Per-trade simulated notes & telemetry so unwritten trade notes work across all trade views
+  // without state leaking between trades or delayed saves overwriting a newly selected trade.
+  const [simulatedTradeNotes, setSimulatedTradeNotes] = useState<Readonly<Record<string, OpenNote>>>({});
+  const [simTelemetryByKey, setSimTelemetryByKey] = useState<Readonly<Record<string, SimTelemetryEntry>>>({});
   const [simNotice, setSimNotice] = useState<string | null>(null);
-  const failedOnceRef = useRef(false);
-  const [simTelemetry, setSimTelemetry] = useState<{
-    readonly noteId: string;
-    readonly rev: number;
-    readonly saveCount: number;
-    readonly lastFavId: string;
-    readonly lastFavRev: number;
-  }>({ noteId: "", rev: 0, saveCount: 0, lastFavId: "", lastFavRev: 0 });
+  const failedOnceKeysRef = useRef<Set<string>>(new Set());
+
+  // Resolve the active trade row & gradeState first so telemetry and save isolation know the active key.
+  let activeTrade = LAB_TRADE_16;
+  let baseTradeNote: OpenNote | null = LAB_NB_NOTES[0]!;
+  let activeGradeState: TradeGradeState = {
+    kind: "loaded",
+    trade: labLiveTrade("16-nov")!,
+    gradeHref: withPremiumQuery("/lab/grade", premium),
+    modelHref: withPremiumQuery("/lab/models/slq", premium),
+  };
+
+  if (premium && view === "trade") {
+    if (tradeParam) {
+      const matched = LAB_NOTEBOOK.trades.find((t) => t.id === tradeParam);
+      if (matched) {
+        activeTrade = matched;
+        baseTradeNote = matched.id === LAB_TRADE_16.id ? LAB_NB_NOTES[0]! : null;
+        const slug = labTradeSlugOf(matched.id);
+        const matchedLive = slug ? labLiveTrade(slug) : null;
+        activeGradeState = matchedLive
+          ? {
+              kind: "loaded",
+              trade: matchedLive,
+              gradeHref: withPremiumQuery("/lab/grade", true),
+              modelHref: matchedLive.modelSlug ? withPremiumQuery(`/lab/models/${matchedLive.modelSlug}`, true) : null,
+            }
+          : { kind: "ungraded", accountActive: true, gradeHref: withPremiumQuery("/lab/grade", true) };
+      }
+    } else if (stateParam === "aplus") {
+      activeTrade = LAB_TRADE_17;
+      baseTradeNote = { ...LAB_NB_NOTES[0]!, tradeId: LAB_TRADE_17.id };
+      const live17 = labLiveTrade("17-nov")!;
+      activeGradeState = {
+        kind: "loaded",
+        trade: live17,
+        gradeHref: withPremiumQuery("/lab/grade", true),
+        modelHref: live17.modelSlug ? withPremiumQuery(`/lab/models/${live17.modelSlug}`, true) : null,
+      };
+    } else if (stateParam === "unavailable") {
+      // Previously graded 16 Nov trade whose grade details failed to load (F1).
+      activeTrade = LAB_TRADE_16;
+      activeGradeState = { kind: "unavailable" };
+    } else if (stateParam === "missed") {
+      activeTrade = LAB_TRADE_MISSED;
+      baseTradeNote = { ...LAB_NB_NOTES[0]!, tradeId: LAB_TRADE_MISSED.id };
+      activeGradeState = { kind: "missed" };
+    } else if (stateParam === "no-r") {
+      activeTrade = LAB_TRADE_NO_R;
+      activeGradeState = { kind: "ungraded", accountActive: true, gradeHref: withPremiumQuery("/lab/grade", true) };
+    } else if (stateParam === "breakeven") {
+      activeTrade = LAB_TRADE_BE;
+      baseTradeNote = { ...LAB_NB_NOTES[0]!, tradeId: LAB_TRADE_BE.id };
+      const beSlug = labTradeSlugOf(LAB_TRADE_BE.id);
+      const beLive = beSlug ? labLiveTrade(beSlug) : null;
+      activeGradeState = beLive
+        ? {
+            kind: "loaded",
+            trade: beLive,
+            gradeHref: withPremiumQuery("/lab/grade", true),
+            modelHref: beLive.modelSlug ? withPremiumQuery(`/lab/models/${beLive.modelSlug}`, true) : null,
+          }
+        : { kind: "ungraded", accountActive: true, gradeHref: withPremiumQuery("/lab/grade", true) };
+    } else if (stateParam === "discretionary") {
+      activeTrade = LAB_TRADE_DISCRETIONARY;
+      const baseLive = labLiveTrade("16-nov")!;
+      activeGradeState = {
+        kind: "loaded",
+        trade: {
+          ...baseLive,
+          discretionary: true,
+          grade: baseLive.grade
+            ? {
+                ...baseLive.grade,
+                verdict: "discretionary",
+                view: baseLive.grade.view ? { ...baseLive.grade.view, stored: { ...baseLive.grade.view.stored, verdict: "discretionary", aPlus: false } } : null,
+              }
+            : null,
+        },
+        gradeHref: withPremiumQuery("/lab/grade", true),
+        modelHref: withPremiumQuery("/lab/models/slq", true),
+      };
+    } else if (stateParam === "archived") {
+      const baseLive = labLiveTrade("16-nov")!;
+      activeGradeState = {
+        kind: "loaded",
+        trade: { ...baseLive, accountActive: false },
+        gradeHref: withPremiumQuery("/lab/grade", true),
+        modelHref: withPremiumQuery("/lab/models/slq", true),
+      };
+    } else if (stateParam === "sample") {
+      activeTrade = LAB_TRADE_SAMPLE;
+      activeGradeState = { kind: "unavailable" };
+    } else if (stateParam === "long") {
+      baseTradeNote = { ...LAB_NB_NOTES[0]!, body: LAB_LONG_TRADE_BODY };
+    }
+  }
+
+  const currentScopeKey =
+    view === "trade-empty"
+      ? `trade:${LAB_TRADE_19.id}`
+      : view === "trade"
+        ? `trade:${activeTrade.id}`
+        : `view:${view}`;
 
   const simulatedSaveNote: SaveNoteAction = useCallback(
     async (id, rev, input) => {
-      if (saveParam === "fail-once" && !failedOnceRef.current) {
-        failedOnceRef.current = true;
+      const scopeKey = input.tradeId ? `trade:${input.tradeId}` : currentScopeKey;
+      if (saveParam === "fail-once" && !failedOnceKeysRef.current.has(scopeKey)) {
+        failedOnceKeysRef.current.add(scopeKey);
         throw new Error("Simulated transient network error");
       }
       if (saveParam === "slow") {
@@ -169,23 +278,33 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
         return { ok: false as const, message: "This note was changed elsewhere. Reload to see the latest version.", conflict: true };
       }
       const nextRev = rev + 1;
-      setSimTelemetry((prev) => ({ ...prev, noteId: id, rev: nextRev, saveCount: prev.saveCount + 1 }));
-      if (view === "trade-empty" && rev === 0) {
-        setCreatedEmptyNote({
-          id,
-          folderId: input.folderId,
-          tradeId: input.tradeId,
-          sessionId: null,
-          title: input.title,
-          body: input.body,
-          favorite: false,
-          trashedAt: null,
-          rev: nextRev,
+      setSimTelemetryByKey((prev) => {
+        const cur = prev[scopeKey] ?? EMPTY_TELEMETRY;
+        return { ...prev, [scopeKey]: { ...cur, noteId: id, rev: nextRev, saveCount: cur.saveCount + 1 } };
+      });
+      if (input.tradeId) {
+        const targetTradeId = input.tradeId;
+        setSimulatedTradeNotes((prev) => {
+          const existing = prev[targetTradeId];
+          return {
+            ...prev,
+            [targetTradeId]: {
+              id: existing?.id ?? id,
+              folderId: input.folderId,
+              tradeId: targetTradeId,
+              sessionId: null,
+              title: input.title,
+              body: input.body,
+              favorite: existing?.favorite ?? false,
+              trashedAt: null,
+              rev: nextRev,
+            },
+          };
         });
       }
       return { ok: true as const, rev: nextRev };
     },
-    [saveParam, view],
+    [saveParam, currentScopeKey],
   );
 
   const noteActions = useMemo<NoteActions>(
@@ -195,7 +314,15 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             saveNote: simulatedSaveNote,
             setFavorite: async (id, fav, rev) => {
               const nextRev = rev + 1;
-              setSimTelemetry((prev) => ({ ...prev, rev: nextRev, lastFavId: id, lastFavRev: rev }));
+              setSimTelemetryByKey((prev) => {
+                const cur = prev[currentScopeKey] ?? EMPTY_TELEMETRY;
+                return { ...prev, [currentScopeKey]: { ...cur, rev: nextRev, lastFavId: id, lastFavRev: rev } };
+              });
+              setSimulatedTradeNotes((prev) => {
+                const match = Object.values(prev).find((n) => n.id === id);
+                if (!match || !match.tradeId) return prev;
+                return { ...prev, [match.tradeId]: { ...match, favorite: fav, rev: nextRev } };
+              });
               setSimNotice(fav ? "Simulated: added to Favorites (lab only)." : "Simulated: removed from Favorites (lab only).");
               return { ok: true as const, rev: nextRev };
             },
@@ -209,16 +336,17 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             },
           }
         : DEFAULT_NOTE_ACTIONS,
-    [premium, simulatedSaveNote],
+    [premium, simulatedSaveNote, currentScopeKey],
   );
 
   const labLinks = useMemo<NotePaneLinks | undefined>(
     () =>
       premium
         ? {
+            // R1: Authoritative fixture trade-detail destination via LAB_LIST_SLUG (never falls back to 16 Nov).
             tradeDetails: (tradeId) => {
-              const slug = tradeId === LAB_TRADE_19.id ? "19-nov" : tradeId === LAB_TRADE_17.id ? "17-nov" : "16-nov";
-              return withPremiumQuery(`/lab/app-shell/trade/${slug}`, true);
+              const slug = labTradeSlugOf(tradeId);
+              return slug ? withPremiumQuery(`/lab/app-shell/trade/${slug}`, true) : withPremiumQuery("/lab/app-shell/trades/day", true);
             },
             tradesDay: (d) => withPremiumQuery(`/lab/app-shell/trades/day#day-${d}`, true),
             today: withPremiumQuery("/lab/app-shell/day", true),
@@ -269,92 +397,6 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
     );
   }
 
-  // Build S3A trade variant & explicit gradeState (F1 & F3) when premium preview is active.
-  let activeTrade = LAB_TRADE_16;
-  let activeTradeNote: OpenNote | null = LAB_NB_NOTES[0]!;
-  let activeGradeState: TradeGradeState = {
-    kind: "loaded",
-    trade: labLiveTrade("16-nov")!,
-    gradeHref: withPremiumQuery("/lab/grade", premium),
-    modelHref: withPremiumQuery("/lab/models/slq", premium),
-  };
-
-  if (premium && view === "trade") {
-    if (tradeParam) {
-      const matched = LAB_NOTEBOOK.trades.find((t) => t.id === tradeParam);
-      if (matched) {
-        activeTrade = matched;
-        activeTradeNote = matched.id === LAB_TRADE_16.id ? LAB_NB_NOTES[0]! : null;
-        const daySlug = new Date(matched.openedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }).toLowerCase().replace(/\s+/g, "-");
-        const matchedLive = labLiveTrade(daySlug);
-        activeGradeState = matchedLive
-          ? {
-              kind: "loaded",
-              trade: matchedLive,
-              gradeHref: withPremiumQuery("/lab/grade", true),
-              modelHref: withPremiumQuery("/lab/models/slq", true),
-            }
-          : { kind: "ungraded", accountActive: true, gradeHref: withPremiumQuery("/lab/grade", true) };
-      }
-    } else if (stateParam === "aplus") {
-      activeTrade = LAB_TRADE_17;
-      activeTradeNote = { ...LAB_NB_NOTES[0]!, tradeId: LAB_TRADE_17.id };
-      activeGradeState = {
-        kind: "loaded",
-        trade: labLiveTrade("17-nov")!,
-        gradeHref: withPremiumQuery("/lab/grade", true),
-        modelHref: withPremiumQuery("/lab/models/slq", true),
-      };
-    } else if (stateParam === "unavailable") {
-      // Previously graded 16 Nov trade whose grade details failed to load (F1).
-      activeTrade = LAB_TRADE_16;
-      activeGradeState = { kind: "unavailable" };
-    } else if (stateParam === "missed") {
-      activeTrade = LAB_TRADE_MISSED;
-      activeTradeNote = { ...LAB_NB_NOTES[0]!, tradeId: LAB_TRADE_MISSED.id };
-      activeGradeState = { kind: "missed" };
-    } else if (stateParam === "no-r") {
-      activeTrade = LAB_TRADE_NO_R;
-      activeGradeState = { kind: "ungraded", accountActive: true, gradeHref: withPremiumQuery("/lab/grade", true) };
-    } else if (stateParam === "breakeven") {
-      activeTrade = LAB_TRADE_BE;
-      activeTradeNote = { ...LAB_NB_NOTES[0]!, tradeId: LAB_TRADE_BE.id };
-      activeGradeState = { kind: "ungraded", accountActive: true, gradeHref: withPremiumQuery("/lab/grade", true) };
-    } else if (stateParam === "discretionary") {
-      activeTrade = LAB_TRADE_DISCRETIONARY;
-      const baseLive = labLiveTrade("16-nov")!;
-      activeGradeState = {
-        kind: "loaded",
-        trade: {
-          ...baseLive,
-          discretionary: true,
-          grade: baseLive.grade
-            ? {
-                ...baseLive.grade,
-                verdict: "discretionary",
-                view: baseLive.grade.view ? { ...baseLive.grade.view, stored: { ...baseLive.grade.view.stored, verdict: "discretionary", aPlus: false } } : null,
-              }
-            : null,
-        },
-        gradeHref: withPremiumQuery("/lab/grade", true),
-        modelHref: withPremiumQuery("/lab/models/slq", true),
-      };
-    } else if (stateParam === "archived") {
-      const baseLive = labLiveTrade("16-nov")!;
-      activeGradeState = {
-        kind: "loaded",
-        trade: { ...baseLive, accountActive: false },
-        gradeHref: withPremiumQuery("/lab/grade", true),
-        modelHref: withPremiumQuery("/lab/models/slq", true),
-      };
-    } else if (stateParam === "sample") {
-      activeTrade = LAB_TRADE_SAMPLE;
-      activeGradeState = { kind: "unavailable" };
-    } else if (stateParam === "long") {
-      activeTradeNote = { ...LAB_NB_NOTES[0]!, body: LAB_LONG_TRADE_BODY };
-    }
-  }
-
   const emptyTradeGradeState: TradeGradeState = {
     kind: "ungraded",
     accountActive: true,
@@ -370,15 +412,20 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       ? { day: dayParam, plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: `${dayParam}T17:30:00Z`, rev: 1 }
       : LAB_DAY_18;
 
+  // R2: Resolve per-trade simulated note for both `trade` (parameterised unwritten trades) and `trade-empty`.
+  const resolvedActiveTradeNote = premium ? (simulatedTradeNotes[activeTrade.id] ?? baseTradeNote) : baseTradeNote;
+  const resolvedEmptyTradeNote = premium ? (simulatedTradeNotes[LAB_TRADE_19.id] ?? null) : null;
+
   const frame: Record<Exclude<LabNotebookView, "templates">, { view: NotebookView; pane: React.ReactNode }> = {
     trade: {
       view: { kind: "trade", id: activeTrade.id },
       pane: (
         <TradeNotePane
+          key={activeTrade.id}
           trade={activeTrade}
           currency="USD"
           timeZone="Europe/London"
-          note={activeTradeNote}
+          note={resolvedActiveTradeNote}
           folderId={tradeFolder.id}
           templates={LAB_NOTEBOOK.templates}
           defaultTemplateId={tradeFolder.defaultTemplateId}
@@ -395,10 +442,11 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       view: { kind: "trade", id: LAB_TRADE_19.id },
       pane: (
         <TradeNotePane
+          key={LAB_TRADE_19.id}
           trade={LAB_TRADE_19}
           currency="USD"
           timeZone="Europe/London"
-          note={premium ? createdEmptyNote : null}
+          note={resolvedEmptyTradeNote}
           folderId={tradeFolder.id}
           templates={LAB_NOTEBOOK.templates}
           defaultTemplateId={null}
@@ -495,16 +543,19 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       }
     : frame[view];
 
+  const activeTelemetry = simTelemetryByKey[currentScopeKey] ?? EMPTY_TELEMETRY;
+
   return (
     <AttachmentBackendProvider backend={LAB_FILES}>
       <AppShell active="notebook" variant="app" now={LAB_NOW} headerAccount={selector}>
         <div
           className="flex flex-col gap-6"
-          data-sim-note-id={simTelemetry.noteId || undefined}
-          data-sim-rev={simTelemetry.rev || undefined}
-          data-sim-save-count={simTelemetry.saveCount || undefined}
-          data-sim-last-fav-id={simTelemetry.lastFavId || undefined}
-          data-sim-last-fav-rev={simTelemetry.lastFavRev || undefined}
+          data-sim-scope={currentScopeKey}
+          data-sim-note-id={activeTelemetry.noteId || undefined}
+          data-sim-rev={activeTelemetry.rev || undefined}
+          data-sim-save-count={activeTelemetry.saveCount || undefined}
+          data-sim-last-fav-id={activeTelemetry.lastFavId || undefined}
+          data-sim-last-fav-rev={activeTelemetry.lastFavRev || undefined}
         >
           {header("Notebook")}
           {simNotice || simParam === "created" ? (

@@ -7,7 +7,8 @@
 import { MEMO_TEMPLATE, NOTE_TEMPLATE_LIBRARY, templateToDoc, type NoteDoc } from "@chartemis/core";
 import type { JournalDayFull, NotebookData, NoteFolder, NoteTemplate, OpenNote } from "@/lib/notebook/data";
 import { FTMO_ACCOUNT } from "./settings-data";
-import { LAB_LIST_ROWS } from "./app-shell-trades-list";
+import { LAB_LIST_ROWS, LAB_LIST_SLUG } from "./app-shell-trades-list";
+import { labLiveTrade } from "./app-shell-trade";
 import { FIXTURE_TRADES } from "./fixtures";
 
 export const LAB_NOTEBOOK_VIEWS = ["trade", "trade-empty", "note", "trash", "day", "recap", "session", "templates", "weekly"] as const;
@@ -120,3 +121,12 @@ export const LAB_DAY_19: JournalDayFull = { day: "2026-11-19", plan: MEMO_TEMPLA
 export const LAB_DAY_18: JournalDayFull = { day: "2026-11-18", plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: "2026-11-18T17:30:00Z", rev: 1 };
 
 export const labTemplateDoc = (key: string) => templateToDoc(NOTE_TEMPLATE_LIBRARY.find((t) => t.key === key)!.body);
+
+/**
+ * Authoritative fixture trade-detail slug lookup (R1): reuses `LAB_LIST_SLUG` and verifies a
+ * matching `labLiveTrade` exists so no trade ever silently falls back to an unrelated trade.
+ */
+export function labTradeSlugOf(tradeId: string): string | null {
+  const slug = LAB_LIST_SLUG.get(tradeId);
+  return slug && labLiveTrade(slug) ? slug : null;
+}
