@@ -1,6 +1,6 @@
 # Chartemis: how the agents work together
 
-This file is the source of truth for agent roles, review routing and failover. Read it before every task.
+This file is the source of truth for agent roles, review routing and handovers. Read it before every task.
 
 - **Project rules** (product, non-negotiables, stack, repo layout, commands) live in `CLAUDE.md`. It is named for Claude, but **every agent follows it**.
 - **Where things stand:** `docs/00-handoff.md`. **Decisions:** `docs/master-plan.md`. **UI rules:** `docs/design/design-direction.md`.
@@ -13,31 +13,40 @@ Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktree
 
 | Agent | Role | Model | Branch prefix | Dev port |
 |---|---|---|---|---|
-| OpenAI Codex | Primary builder, backend owner, R-math owner and non-UI reviewer | GPT-6.3 Astra by default. GPT-6.2 Sol for small, low-impact edits, docs, copy and `pnpm screens`. | `codex/` | 3002 |
-| Google Antigravity | Primary UI and visual builder, browser QA and primary independent reviewer | Gemini 4 Neon | `gemini/` | 3000 |
-| Claude Code | Cold-standby failover only | Opus | `claude/` | 3003 |
+| OpenAI Codex | Architecture and planning lead, default backend and R-math owner, independent reviewer | GPT-6.3 Astra by default. GPT-6.2 Sol for small, low-impact edits, docs, copy and `pnpm screens`. | `codex/` | 3002 |
+| Google Antigravity | UI and visual design lead, browser QA and independent review | Gemini 4 Neon | `gemini/` | 3000 |
+| Claude Code | Independent review, audits, specialist debugging and scoped implementation | Sonnet for routine work, Opus for complex work | `claude/` | 3003 |
 
 **Codex sessions** start with Persistent mode off by default.
 
 **One backend owner at a time.** Codex normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. Only the active backend owner edits these areas.
 
-**Cold-standby activation.** Keep Claude Code out of normal rotation while either primary pool has quota. Activate it with Opus by default only when both primary pools are blocked by weekly exhaustion or 5-hour cooldowns. Before any takeover edit, record Ikram's explicit instruction naming Claude Code, its role and its scope on the issue or PR. Record the active branch, reserved migration numbers, outstanding checks and last verified deployments. Keep branch authorship intact.
+**Active rotation.** All three agents can work concurrently on separately scoped tickets. Claude Code can review, audit, debug, implement a parallel ticket or take over interrupted work regardless of other agents’ quota. Use Sonnet for routine reviews, documentation audits, regression testing and small implementations. Use Opus for architecture reviews, database security, trading maths, complex debugging and takeovers. Follow Ikram’s explicit model choice.
 
-**Handback.** As soon as either primary pool resets, Claude Code stops taking new work and hands review back to the available primary agent within that agent's review scope. Record the handback and outstanding work on the issue or PR. Record the backend ownership transfer before Codex resumes backend edits.
+**Ownership transfer.** Before taking over unfinished implementation, record Ikram’s explicit assignment, scope and handover on the issue or PR. Preserve the prior author’s work and branch. Record any backend transfer before the incoming owner edits backend files. A quota reset does not transfer ownership. Follow the [handover steps](docs/agent-workflow.md#hand-over-unfinished-work) when returning work.
 
 **Ikram's recorded approval.** Every agent posts on GitHub as `Ikram10`, so an approval is recognised only by a comment that starts with `APPROVED-BY-IKRAM:` followed by what it approves (agent, role, scope, issue or PR). Agents never write that phrase, and never treat an unmarked `Ikram10` comment as his approval. Approval given in a chat session is copied to GitHub by Ikram or quoted by the agent as "Ikram approved in chat on <date>: <his words>".
 
 **High-collision files** have one writer at a time, named on the issue: `apps/web/src/components/grading/grade-panel.tsx`, `apps/web/src/components/review/week-review.tsx`, `apps/web/src/components/backtest/backtest-lab.tsx`, `apps/web/src/components/dashboard/rule-cost-card.tsx`, `design/screens/` and `docs/00-handoff.md`. Ask before a second PR touches one. Check main and outstanding PRs for reserved migration numbers. Only the active owner writes migration files.
 
-**Independent review.** Antigravity reviews Codex-authored PRs and leads browser QA and visual review. Codex reviews non-UI changes by other authors, including Claude Code failover changes. Antigravity reviews Claude Code failover changes in its independent review role and covers any UI changes. Keep review-only sessions read-only. Reviewers must be independent of the authoring branch. Keep the PR in draft if the applicable independent reviewer is unavailable. Ikram decides on merge.
+**Independent review.** One independent reviewer normally suffices. Route by who implemented the changes, including work carried over from another branch or session.
 
-Antigravity runs locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
+| Implementation | Preferred reviewer | Alternative |
+|---|---|---|
+| Codex | Antigravity | Claude Code |
+| Antigravity | Codex | Claude Code |
+| Claude Code | Codex | Antigravity |
+| Multiple agents | An agent who contributed no implementation to the reviewed scope | Keep in draft if none is available |
+
+Keep review sessions read-only. A new session, model or checklist does not make an author independent. Antigravity leads visual review and browser QA. Claude Code can cover functional, accessibility and browser checks when Antigravity is unavailable. Consider a second independent review for sensitive database security, authentication, trading maths or major architecture changes. Keep the PR in draft until independent review is complete. Only Ikram decides whether to merge.
+
+All three agents run locally on Windows at `C:\Dev\Chartemis` and its isolated worktrees. Use local `git` and the `gh` CLI as `Ikram10`, without cloud GitHub OAuth. Never print `.env*` secrets into chat or walkthrough artifacts. Keep credentials out of logs, screenshots, commits, issues and PRs.
 
 Only Ikram merges GitHub PRs and approves and runs each database deployment. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on staging (`yokatzhdpnitpztameqq`) or production (`fwlefiaomywovcysbquy`). This includes `execute_sql` writes and `apply_migration`, even after approval. Test locally and give Ikram the reviewed steps.
 
 ## 2. The flows
 
-- **Design.** Neon opens a docs proposal PR. After Ikram approves, build only in `/lab/*` with fixtures. List what the backend owner must wire live. After Ikram approves the preview, the owner implements live wiring on a separate branch.
+- **Design.** Antigravity normally opens a docs proposal PR. After Ikram approves, build only in `/lab/*` with fixtures. List what the backend owner must wire live. After Ikram approves the preview, the owner implements live wiring on a separate branch.
 - **Codex.** Require a written ticket from Ikram or an authorised GitHub issue with files, acceptance criteria and tests. Ask about missing scope before building.
 - **Logic and data.** The active owner opens a PR. Route independent review through §1. Record staging results before asking Ikram for separate production approval. Flag any schema-before-code dependency before release.
 
@@ -46,8 +55,8 @@ Only Ikram merges GitHub PRs and approves and runs each database deployment. Age
 
 - **Prefixes:** Use the branch prefix in the table in §1. **One owner per branch.** Never commit to another agent's branch.
 - **A fix to someone else's branch** goes in as a small PR *into that branch*, with a one-line reason. Ikram merges it.
-- **Before every task:** fetch and branch from a fresh `origin/main` in an isolated worktree, then check the open PRs for work touching the same files. If two PRs would edit the same file, say so in your PR and ask Ikram which goes first.
-- **Stacked PRs** are fine. Retarget each to `main` before it merges.
+- **Before every task:** fetch fresh `origin/main` and check the open PRs for work touching the same files. Use an isolated worktree from fresh `origin/main` for new work, the target branch for a correction, or the exact PR head for read-only review. If two PRs would edit the same file, say so in your PR and ask Ikram which goes first.
+- **Stacked PRs** are fine. Retarget feature PRs to `main` before they merge. A correction PR merges into the original implementation branch first, then the consolidated PR is checked against `main`.
 - **PRs are the handoff.** Every PR description says: what changed, what was checked, what is left, and any question for Ikram.
 - **Only Ikram merges.** No agent pushes to `main`.
 - No agent applies migrations or runs remote writes/DDL on staging or production; Ikram runs deployments. Never change Supabase/Vercel settings or delete branches without his go-ahead.

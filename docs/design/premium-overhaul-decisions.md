@@ -1,5 +1,7 @@
 # Premium overhaul: decisions and coordination (17 Dec 2026)
 
+> **Workflow update, 20 Dec 2026.** Follow [AGENTS.md §1](../../AGENTS.md#1-who-does-what) for current owners, reviewers, branches and ports. Earlier assignments below are historical. Product decisions and approval gates are unchanged.
+
 This record sits beside the plan, `docs/design/premium-overhaul.md` (the "Benchmark revision · 17 December 2026", sections A–E, then the original 16 Dec proposal and the §7 response to Neon's audit). It records Ikram's decisions of 17 Dec 2026 and how the work is split. **It changes nothing in the plan's text, so its history is kept as written.** Where the two differ, this record wins.
 
 Status: Ikram approved the coordinated approach (17 Dec). **No production deployment or live design rollout is approved.** Lab work and Wave 1 correctness PRs may proceed. Each PR still needs Ikram's merge.

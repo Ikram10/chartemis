@@ -3,7 +3,7 @@
 Chartemis is a trading journal and analytics app for rule-based intraday traders, starting with prop-firm FX, indices and commodities traders. It began as Ikram's journal (EUR/USD and USD/CAD, FTMO on cTrader, UK time), and his setup is now the first set of templates. On 25 Nov 2026 it became a commercial product, with the app as the source of truth (`docs/research/ux-review.md`). Brand line: "Quantify the hunt."
 
 ## Read first, every session
-- @AGENTS.md — source of truth for agent roles, ownership, review routing and cold-standby activation.
+- @AGENTS.md — source of truth for agent roles, ownership, review routing and handovers. Claude Code is an active reviewer, debugger and scoped implementer. Use Sonnet for routine work and Opus for complex work as specified in §1.
 - @docs/00-handoff.md — where the project stands and what to do next
 - @docs/master-plan.md — decisions, stack, data model, phases (wins over anything older)
 - @docs/design/design-direction.md — UI rules (TradeZella layout, Chartemis skin, mythos moments)
@@ -64,6 +64,6 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
   - Migrations, RLS or grants: the `supabase/tests` checks, then `db-security-auditor`. **Before every apply to staging or prod**, whatever the PR cadence; once per migration, not once per edit.
   - Server actions, auth, cookies or data fetching: `server-code-reviewer`. Add `db-security-auditor` only if a migration or grant also changed.
   - `docs-sync-auditor`: once at the end of a phase or milestone (schema plus UI complete), and after a docs-only change.
-- **Every reviewer prompt names its scope:** the exact `git diff --name-only main...HEAD` list (grouped by area if long), the lab and live route URLs to open, and "decisions already recorded: see `docs/00-handoff.md` and `docs/handoff-archive.md`". Run `pnpm screens` first so captures exist. Each agent has its own tool-call budget; do not ask it to sweep the repo.
-- Fix what a reviewer finds before asking Ikram to look.
+- **Every reviewer prompt names its scope:** the exact `git diff --name-only <base-sha>...<head-sha>` list for the actual PR base (grouped by area if long), the lab and live route URLs to open, and "decisions already recorded: see `docs/00-handoff.md` and `docs/handoff-archive.md`". For UI review, run `pnpm screens` in an isolated worktree so captures exist. Each agent has its own tool-call budget; do not ask it to sweep the repo.
+- In review-only sessions, report findings to the implementation owner and leave the source unchanged. The owner addresses findings before asking Ikram to look.
 - Ikram prefers direct, structured answers: headings, tables, short lines; say what's wrong first.

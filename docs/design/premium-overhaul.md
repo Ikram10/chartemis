@@ -1,5 +1,7 @@
 # Premium overhaul and the moved-stop R fix: plan
 
+> **Workflow update, 20 Dec 2026.** Follow [AGENTS.md §1](../../AGENTS.md#1-who-does-what) for current owners, reviewers, branches and ports. Earlier assignments below are historical. Product decisions and approval gates are unchanged.
+
 > The [decisions record](premium-overhaul-decisions.md) takes precedence throughout this plan. Marble uses ink for primary actions and moonlight for focus. The brass alternative in section A is for Variant C comparison only.
 
 ## Benchmark revision · 17 December 2026
