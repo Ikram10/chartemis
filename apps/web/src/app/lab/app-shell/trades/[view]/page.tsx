@@ -27,7 +27,7 @@ async function FilteredTable({ searchParams }: { searchParams: PageProps<"/lab/a
 }
 
 export function generateStaticParams() {
-  return [{ view: "day" }, { view: "week" }, { view: "table" }, { view: "week-mixed" }];
+  return [{ view: "day" }, { view: "week" }, { view: "table" }, { view: "week-mixed" }, { view: "week-states" }, { view: "week-mixed-currencies" }];
 }
 
 /** The real Day, Week and Table views (4B-iii-b-2; the table since V1.1 P1-12, F13) on the fixture month, through the same builder as the app. */
@@ -35,6 +35,9 @@ export default async function LabAppShellTrades({ params, searchParams }: PagePr
   const { view } = await params;
   // "week-mixed" (V1.2 P0-2): one future among the FX trades, so units and steps aren't added.
   if (view === "week-mixed") return <LabLiveTrades view="week" mixed />;
+  // S2A edge-state fixtures (losing, breakeven, missing R, 7-day, discretionary, ungraded, large values, mixed currencies).
+  if (view === "week-states") return <LabLiveTrades view="week" states />;
+  if (view === "week-mixed-currencies") return <LabLiveTrades view="week" states mixedCurrencies />;
   if (view !== "day" && view !== "week" && view !== "table") notFound();
   if (view === "table")
     return (

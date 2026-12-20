@@ -14,11 +14,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
 import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
+import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
 import { listWords } from "@/lib/steps";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
 import { LiveTradeTable } from "./live-trade-table";
 import { ScoreBar } from "@/components/charts/score-radar";
+import { isSmallSample, LowSamplePill, SMALL_SAMPLE } from "@/components/sample-size";
 import { disciplineOfRatings } from "@/lib/grading/view";
 
 /** Whether the trades shown span currencies: then the money view shows R (Q93). */
@@ -100,7 +102,7 @@ function Stat({ label, children, note }: { label: string; children: ReactNode; n
  * A day's or week's stats grid (the lab's `StatsGrid`, on real trades): gross is before costs, so it
  * is money in R mode, never R; rates say how many trades they used; money is masked in privacy.
  */
-export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
+export function PeriodStatsGrid({ f, premium = false }: { f: PeriodFigures; premium?: boolean }) {
   const mode = useMode();
   const symbol = f.currency ? CURRENCY_SYMBOL[f.currency] : null;
   const money = (v: number | null) => (v === null || !symbol ? "—" : mode === "privacy" ? MASK : formatMoney(v, symbol, { signed: false }));
@@ -108,7 +110,12 @@ export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
   // The period's own unit and step (V1.2 P0-2); a mix reads "—" with its reason in view.
   const w = instrumentWords({ unit: (f.sizeUnit ?? undefined) as Instrument["unit"], stepName: (f.stepName ?? undefined) as Instrument["stepName"] });
   return (
-    <dl className="grid max-w-[720px] grid-cols-2 content-start gap-x-6 gap-y-3 sm:grid-cols-4">
+    <dl
+      className={cn(
+        "grid grid-cols-2 content-start",
+        premium ? "gap-x-5 gap-y-3.5 @[440px]:grid-cols-4" : "max-w-[720px] gap-x-6 gap-y-3 sm:grid-cols-4",
+      )}
+    >
       <Stat label="Total trades" note={f.missed ? `+${f.missed} missed` : undefined}>
         {f.trades}
       </Stat>
@@ -157,7 +164,21 @@ export function PeriodStatsGrid({ f }: { f: PeriodFigures }) {
   );
 }
 
-function Disclosure({ ref, open, onToggle, controls, children }: { ref?: React.Ref<HTMLButtonElement>; open: boolean; onToggle: () => void; controls: string; children: ReactNode }) {
+function Disclosure({
+  ref,
+  open,
+  onToggle,
+  controls,
+  className,
+  children,
+}: {
+  ref?: React.Ref<HTMLButtonElement>;
+  open: boolean;
+  onToggle: () => void;
+  controls: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <button
       ref={ref}
@@ -165,9 +186,9 @@ function Disclosure({ ref, open, onToggle, controls, children }: { ref?: React.R
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="inline-flex items-center gap-2 rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn("inline-flex items-center gap-2 rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
     >
-      <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-4 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
+      <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-4 shrink-0 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
       {children}
     </button>
   );
@@ -177,6 +198,8 @@ interface TableProps {
   readonly timeZone: string;
   readonly currencyOf: Readonly<Record<string, string>>;
   readonly startBalanceOf?: Readonly<Record<string, number>>;
+  readonly tradeHref?: (row: TradeListRow) => string | null;
+  readonly gradeHref?: (row: TradeListRow) => string | null;
 }
 
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
@@ -252,13 +275,30 @@ const TILE = {
  * when it has trades), daily bars and the week's stats, and its Discipline score from the week's
  * stored grades (4C-ii; shown once a trade in it is graded); expanded, its trades.
  */
-export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week: LiveWeek; defaultOpen?: boolean; today: string; table: TableProps }) {
+export function LiveWeekCard({
+  week,
+  defaultOpen = false,
+  today,
+  table,
+  premium = false,
+  selectedDay = null,
+  onSelectDay,
+}: {
+  week: LiveWeek;
+  defaultOpen?: boolean;
+  today: string;
+  table: TableProps;
+  premium?: boolean;
+  selectedDay?: string | null;
+  onSelectDay?: (key: string) => void;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   const mode = useMode();
   const symbol = week.figures.currency ? CURRENCY_SYMBOL[week.figures.currency] : "";
   const inR = mode === "r" || mode === "privacy";
   const discipline = disciplineOfRatings(week.rows.filter((t) => t.tradeType === "live").map((t) => t.rating));
+  const disciplineGreyed = discipline.score !== null && isSmallSample(discipline.graded);
   // A week that mixes steps never draws pips and ticks on one axis: its bars read in R (V1.2 P0-2).
   const pipsMixed = mode === "pips" && week.figures.grossPips === null;
   const barUnit = mode === "pips" && !pipsMixed ? stepsUnit(stepsOf(week.figures)) : inR || pipsMixed ? unitFor("r") : mode === "percent" ? unitFor("percent") : moneyUnit(symbol);
@@ -274,6 +314,170 @@ export function LiveWeekCard({ week, defaultOpen = false, today, table }: { week
       result: f?.result ?? undefined,
     };
   });
+
+  if (premium) {
+    const dayTiles = (
+      <ol
+        data-week-tiles="s2a"
+        className={cn(
+          "grid gap-2 sm:gap-2.5",
+          week.days.length > 5 ? "grid-cols-2 @[520px]:grid-cols-4 @[760px]:grid-cols-7" : "grid-cols-2 @[520px]:grid-cols-5",
+        )}
+        aria-label={`${week.label}, by day`}
+      >
+        {week.days.map((d) => {
+          const n = d.figures ? netOf(d.figures, mode, true) : null;
+          const isToday = d.key === today;
+          const isSelected = selectedDay === d.key;
+          const hasResult = Boolean(d.figures?.result);
+          const missingRTraded = Boolean(d.figures && !d.figures.result);
+          const tileSurface = hasResult
+            ? TILE[d.figures!.result!]
+            : missingRTraded
+              ? "bg-raised ring-1 ring-inset ring-border"
+              : "ring-1 ring-inset ring-hairline";
+          return (
+            <li key={d.key} className="min-w-0">
+              <button
+                type="button"
+                data-week-day-tile={d.key}
+                data-selected={isSelected ? "true" : undefined}
+                aria-pressed={isSelected}
+                aria-current={isToday ? "date" : undefined}
+                onClick={() => onSelectDay?.(d.key)}
+                className={cn(
+                  "flex min-h-[84px] w-full flex-col items-end justify-between rounded-md p-2.5 text-right outline-none transition-colors duration-(--duration-ui) hover:bg-(--ct-state-hover) focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[92px]",
+                  tileSurface,
+                  isSelected && "outline-2 -outline-offset-2 outline-foreground",
+                )}
+              >
+                <span className="flex w-full items-center justify-between gap-1">
+                  <span
+                    className={cn(
+                      "type-micro tabular-nums",
+                      isToday
+                        ? "rounded-full bg-foreground px-1.5 py-0.5 font-semibold text-background"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {d.label}
+                    {isToday ? <span className="sr-only"> (today)</span> : null}
+                  </span>
+                </span>
+                {n ? (
+                  <span className="flex w-full min-w-0 flex-col items-end gap-0.5">
+                    <span className={cn("w-full truncate text-sm leading-tight font-semibold tabular-nums", n.tone)} title={n.text}>
+                      {n.text}
+                    </span>
+                    <span className="type-micro text-muted-foreground tabular-nums">
+                      {missingRTraded && mode === "r" ? `No R · ${plural(d.trades, "trade")}` : plural(d.trades, "trade")}
+                    </span>
+                  </span>
+                ) : d.key > today ? (
+                  <span className="sr-only">Upcoming day</span>
+                ) : (
+                  <span className="type-micro text-muted-foreground">No trades</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    );
+
+    const chartBlock = (
+      <div className="flex min-w-0 flex-col gap-2 overflow-hidden">
+        {pipsMixed ? <p className="type-label text-muted-foreground">Bars in R: this week&apos;s trades use different steps.</p> : null}
+        <DailyRBars data={bars} unit={mode === "privacy" && !inR ? MONEY_HIDDEN : barUnit} className="h-[192px] w-full min-w-0 overflow-hidden" allTicks premium />
+      </div>
+    );
+
+    const statsAndDiscipline = (
+      <div className="flex min-w-0 flex-col justify-between gap-4">
+        <PeriodStatsGrid f={week.figures} premium />
+        <div data-week-discipline="s2a" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-hairline pt-3.5">
+          <p className="type-label text-muted-foreground">Discipline score</p>
+          {discipline.score === null ? (
+            <p className="type-label text-muted-foreground">No graded trades</p>
+          ) : (
+            <>
+              <p className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-semibold tabular-nums", disciplineGreyed && "text-muted-foreground")}>
+                <span>{Math.round(discipline.score)}</span>
+                <span className="type-label font-normal text-muted-foreground">of {plural(discipline.graded, "graded trade")}</span>
+                {disciplineGreyed ? <LowSamplePill text={`Greyed under ${SMALL_SAMPLE} graded trades: too few to read as a pattern.`} /> : null}
+              </p>
+              <ScoreBar
+                value={Math.round(discipline.score)}
+                label={`Discipline score, ${week.label}`}
+                ticks={false}
+                greyed={disciplineGreyed}
+                className="min-w-28 max-w-72 flex-1"
+              />
+            </>
+          )}
+        </div>
+      </div>
+    );
+
+    return (
+      <article
+        aria-labelledby={`${id}-title`}
+        data-week-card="s2a"
+        data-expanded={open ? "true" : "false"}
+        className="card-surface @container flex flex-col gap-4 p-4 sm:gap-5 sm:p-5"
+      >
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hairline pb-3.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 id={`${id}-title`} className="contents">
+              <Disclosure
+                open={open}
+                onToggle={() => setOpen((o) => !o)}
+                controls={`${id}-trades`}
+                className="type-card-title max-sm:min-h-11 pointer-coarse:min-h-11"
+              >
+                {week.label}
+              </Disclosure>
+            </h2>
+            <span className="type-label text-muted-foreground tabular-nums">
+              {plural(week.figures.trades, "trade")}
+            </span>
+          </div>
+          <p className="flex items-baseline gap-2">
+            <span className="type-label text-muted-foreground">Net</span>
+            <Net f={week.figures} className="type-figure font-semibold" />
+          </p>
+        </header>
+
+        {/* Single-DOM responsive grid: below 720px stacked; 720–1499px day tiles full-width over chart+stats; >=1500px (ultrawide) 2-region band so tiles never over-stretch. */}
+        <div className="grid grid-cols-1 gap-5 @[720px]:grid-cols-[minmax(280px,1.05fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(340px,460px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(0,1.35fr)_minmax(440px,0.85fr)] @[1500px]:items-start @[1500px]:gap-x-6 @[1500px]:gap-y-5">
+          <div className="min-w-0 @[720px]:col-span-2 @[1500px]:col-span-1 @[1500px]:col-start-1 @[1500px]:row-start-1">
+            {dayTiles}
+          </div>
+          <div className="min-w-0 @[720px]:col-start-1 @[720px]:row-start-2 @[1500px]:col-start-1 @[1500px]:row-start-2">
+            {chartBlock}
+          </div>
+          <div className="min-w-0 @[720px]:col-start-2 @[720px]:row-start-2 @[1500px]:col-start-2 @[1500px]:row-start-1 @[1500px]:row-span-2 @[1500px]:border-l @[1500px]:border-hairline @[1500px]:pl-6">
+            {statsAndDiscipline}
+          </div>
+        </div>
+
+        <div id={`${id}-trades`} hidden={!open} className="border-t border-hairline pt-4">
+          <LiveTradeTable
+            rows={week.rows}
+            timeZone={table.timeZone}
+            currencyOf={table.currencyOf}
+            startBalanceOf={table.startBalanceOf}
+            tradeHref={table.tradeHref}
+            gradeHref={table.gradeHref}
+            opened="day-time"
+            bare
+            premiumWeek
+          />
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-5 p-5">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -340,7 +544,21 @@ const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeve
  * The month of the newest trading day, Monday first, with Previous/Next month navigation (P2-5).
  * Traded days are underlined by result and jump to their day card.
  */
-export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; dayHref: string }) {
+export function LiveMiniCalendar({
+  days,
+  dayHref,
+  today,
+  selectedDay = null,
+  onSelectDay,
+  premium = false,
+}: {
+  days: readonly LiveDay[];
+  dayHref: string;
+  today?: string;
+  selectedDay?: string | null;
+  onSelectDay?: (key: string) => void;
+  premium?: boolean;
+}) {
   const mode = useMode();
   const months = useMemo(() => {
     const seen = new Set<string>();
@@ -355,6 +573,14 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
     return out;
   }, [days]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [prevSelectedDay, setPrevSelectedDay] = useState<string | null>(selectedDay);
+  if (selectedDay !== prevSelectedDay) {
+    setPrevSelectedDay(selectedDay);
+    setHoveredKey(null);
+    setFocusedKey(null);
+  }
   if (!months.length) return null;
   const idx = selected && months.includes(selected) ? months.indexOf(selected) : 0;
   const month = months[idx]!;
@@ -363,11 +589,154 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
   const [y, m] = month.split("-").map(Number) as [number, number];
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
-  const traded = new Map(days.filter((d) => d.key.startsWith(month)).map((d) => [Number(d.key.slice(8)), d]));
+  const monthDays = days.filter((d) => d.key.startsWith(month));
+  const traded = new Map(monthDays.map((d) => [Number(d.key.slice(8)), d]));
   const cells: (number | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   const title = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+
+  if (premium) {
+    const selectedInMonth = selectedDay && selectedDay.startsWith(month) ? selectedDay : null;
+    const activeInspectKey = hoveredKey ?? focusedKey ?? selectedInMonth;
+    const inspectedDay = activeInspectKey ? monthDays.find((d) => d.key === activeInspectKey) ?? null : null;
+    const inspectedSummary = inspectedDay
+      ? `${inspectedDay.dateLabel}: ${netOf(inspectedDay.figures, mode, true).text} · ${plural(inspectedDay.figures.trades, "trade")}`
+      : null;
+
+    const navigateMonth = (nextMonth: string) => {
+      setSelected(nextMonth);
+      setHoveredKey(null);
+      setFocusedKey(null);
+    };
+
+    return (
+      <section
+        aria-labelledby="mini-calendar"
+        data-trades-calendar="s2a"
+        onMouseLeave={() => setHoveredKey(null)}
+        className="card-surface flex flex-col gap-3 p-4 max-sm:px-2.5 pointer-coarse:px-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!hasPrev}
+            aria-label="Previous month"
+            className="max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            onClick={() => hasPrev && navigateMonth(months[idx + 1]!)}
+          >
+            <ChevronLeft aria-hidden strokeWidth={1.5} />
+          </Button>
+          <h2 id="mini-calendar" className="type-card-title text-center" aria-live="polite">
+            {title}
+          </h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={!hasNext}
+            aria-label="Next month"
+            className="max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            onClick={() => hasNext && navigateMonth(months[idx - 1]!)}
+          >
+            <ChevronRight aria-hidden strokeWidth={1.5} />
+          </Button>
+        </div>
+        <table className="w-full table-fixed text-center">
+          <caption className="sr-only">{title}, traded days link to their trades</caption>
+          <thead>
+            <tr>
+              {WEEKDAYS.map((d) => (
+                <th key={d} scope="col" className="type-micro pb-1 font-medium text-muted-foreground">
+                  {d}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, i) => (
+              <tr key={i}>
+                {week.map((dom, j) => {
+                  if (dom === null) return <td key={`b${j}`} aria-hidden="true" />;
+                  const day = traded.get(dom);
+                  const dayKey = `${month}-${String(dom).padStart(2, "0")}`;
+                  const isToday = today === dayKey;
+                  const isSelected = selectedDay === dayKey;
+                  const result = day?.figures.result ?? null;
+                  return (
+                    <td key={dom} data-calendar-day={dom} aria-current={isToday ? "date" : undefined} className="py-0.5 max-sm:py-0 pointer-coarse:py-0">
+                      {day ? (
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Link
+                                href={`${dayHref}#day-${day.key}` as Route}
+                                data-calendar-day-link={day.key}
+                                data-selected={isSelected ? "true" : undefined}
+                                onFocus={() => setFocusedKey(day.key)}
+                                onBlur={() => setFocusedKey((k) => (k === day.key ? null : k))}
+                                onMouseEnter={() => setHoveredKey(day.key)}
+                                onMouseLeave={() => setHoveredKey((k) => (k === day.key ? null : k))}
+                                onClick={() => {
+                                  setHoveredKey(null);
+                                  onSelectDay?.(day.key);
+                                }}
+                              />
+                            }
+                            aria-label={`${day.dateLabel}: ${result ?? "no R"}, ${plural(day.figures.trades, "trade")}`}
+                            className={cn(
+                              "type-label inline-flex size-7 items-center justify-center rounded-sm font-semibold tabular-nums underline decoration-2 underline-offset-4 outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 pointer-coarse:size-11",
+                              result ? [UNDERLINE[result], TONE[result]] : "decoration-dotted",
+                              isToday && !isSelected && "ring-1 ring-inset ring-foreground/45",
+                              isSelected && "outline-2 -outline-offset-2 outline-foreground",
+                            )}
+                          >
+                            {dom}
+                            {isToday ? <span className="sr-only"> (today)</span> : null}
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <span className="tabular-nums">
+                              {netOf(day.figures, mode, true).text} · {plural(day.figures.trades, "trade")}
+                            </span>
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span
+                          className={cn(
+                            "type-label inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground tabular-nums max-sm:size-11 pointer-coarse:size-11",
+                            isToday && "ring-1 ring-inset ring-foreground/45 text-foreground",
+                          )}
+                        >
+                          {dom}
+                          {isToday ? <span className="sr-only"> (today)</span> : null}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {months.length > 1 ? (
+          <p className="type-micro text-center text-muted-foreground">Use arrows to browse months, or switch to Table.</p>
+        ) : null}
+        <p
+          aria-live="polite"
+          data-trades-calendar-readout="s2a"
+          className={cn(
+            "type-micro text-muted-foreground tabular-nums",
+            inspectedSummary ? "border-t border-hairline pt-2" : "sr-only",
+          )}
+        >
+          {inspectedSummary ?? "Select a traded day to inspect its result."}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="mini-calendar" className="card-surface flex flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
@@ -451,17 +820,21 @@ export function LiveMiniCalendar({ days, dayHref }: { days: readonly LiveDay[]; 
 }
 
 /** The one hero of the Day and Week views: net over the trades shown (all time, newest 500). */
-export function AllTimeHero({ f, capped, scope }: { f: PeriodFigures; capped: boolean; scope?: string }) {
+export function AllTimeHero({ f, capped, scope, premium = false }: { f: PeriodFigures; capped: boolean; scope?: string; premium?: boolean }) {
   const mode = useMode();
   const n = netOf(f, mode);
   return (
-    <section aria-labelledby="period-net" className="card-surface flex flex-col gap-1 p-5">
+    <section
+      aria-labelledby="period-net"
+      data-trades-week-hero={premium ? "s2a" : undefined}
+      className={cn("card-surface flex flex-col p-5", premium ? "gap-2" : "gap-1")}
+    >
       <h2 id="period-net" className="type-label text-muted-foreground">
         {mode === "pips" ? (f.grossPips === null ? "Gross pips, ticks or points" : `Gross ${stepsOf(f)}`) : "Net result"} · {scope ?? (capped ? "recent trades" : "all time")}
       </h2>
       <p className={cn("type-kpi-hero tabular-nums", n.tone)}>{n.text}</p>
       {n.why ? <p className="type-label text-muted-foreground">No figure: {n.why}.</p> : null}
-      <p className="type-label text-muted-foreground tabular-nums">
+      <p className={cn("type-label text-muted-foreground tabular-nums", premium && "border-t border-hairline pt-2.5")}>
         {plural(f.trades, "trade")} · {f.wins} W · {f.breakevens} BE · {f.losses} L{f.withR < f.trades ? ` · ${f.withR} with R` : ""}
       </p>
       {capped ? <p className="type-label text-muted-foreground">Your newest 20,000 trades, whole weeks only.</p> : null}
@@ -475,10 +848,12 @@ function LiveViewTabsNav({
   view,
   hrefs,
   query,
+  premium = false,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   query: string;
+  premium?: boolean;
 }) {
   const views: readonly { id: LiveTradesView; label: string }[] = [
     { id: "day", label: "Day" },
@@ -486,7 +861,14 @@ function LiveViewTabsNav({
     { id: "table", label: "Table" },
   ];
   return (
-    <nav aria-label="Trades view" className="inline-flex h-8 items-center gap-0.5 self-start rounded-md bg-raised p-0.5">
+    <nav
+      aria-label="Trades view"
+      data-trades-view-switch={premium ? "s2a" : undefined}
+      className={cn(
+        "inline-flex items-center gap-0.5 self-start rounded-md bg-raised p-0.5",
+        premium ? "h-9 border border-hairline max-sm:h-auto max-sm:min-h-11 pointer-coarse:h-auto pointer-coarse:min-h-11" : "h-8",
+      )}
+    >
       {views.map((v) => {
         const href = (query ? `${hrefs[v.id]}?${query}` : hrefs[v.id]) as Route;
         return (
@@ -495,7 +877,10 @@ function LiveViewTabsNav({
             href={href}
             aria-current={v.id === view ? "page" : undefined}
             className={cn(
-              "inline-flex h-7 items-center rounded-sm px-3 text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center justify-center text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
+              premium
+                ? "h-full min-h-[30px] rounded-[6px] px-3.5 font-medium max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                : "h-7 rounded-sm px-3",
               v.id === view ? "segment-active" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -507,16 +892,32 @@ function LiveViewTabsNav({
   );
 }
 
-function LiveViewTabsWithParams({ view, hrefs }: { view: LiveTradesView; hrefs: Readonly<Record<LiveTradesView, string>> }) {
+function LiveViewTabsWithParams({
+  view,
+  hrefs,
+  premium = false,
+}: {
+  view: LiveTradesView;
+  hrefs: Readonly<Record<LiveTradesView, string>>;
+  premium?: boolean;
+}) {
   const searchParams = useSearchParams();
-  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} />;
+  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} premium={premium} />;
 }
 
 /** Day · Week · Table on the real Trades pages: each view is its own page, preserving active URL filters. */
-export function LiveViewTabs({ view, hrefs }: { view: LiveTradesView; hrefs: Readonly<Record<LiveTradesView, string>> }) {
+export function LiveViewTabs({
+  view,
+  hrefs,
+  premium = false,
+}: {
+  view: LiveTradesView;
+  hrefs: Readonly<Record<LiveTradesView, string>>;
+  premium?: boolean;
+}) {
   return (
-    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" />}>
-      <LiveViewTabsWithParams view={view} hrefs={hrefs} />
+    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" premium={premium} />}>
+      <LiveViewTabsWithParams view={view} hrefs={hrefs} premium={premium} />
     </Suspense>
   );
 }
@@ -533,6 +934,7 @@ export function LivePeriodsView({
   table,
   dayHref,
   insights,
+  premium = false,
 }: {
   view: "day" | "week";
   days: readonly LiveDay[];
@@ -546,7 +948,53 @@ export function LivePeriodsView({
   dayHref: string;
   /** The day cards' insights by close day (5E-ii); absent when they couldn't be worked out. */
   insights?: Readonly<Record<string, readonly Insight[]>>;
+  /** Opt-in S2A premium Trades Week presentation (strictly lab-only, week view only). */
+  premium?: boolean;
 }) {
+  const premiumWeek = premium && view === "week";
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const toggleSelectedDay = (key: string) => setSelectedDay((prev) => (prev === key ? null : key));
+
+  if (premiumWeek) {
+    return (
+      <Mixed.Provider value={total.currency === null}>
+        <div data-trades-week-layout="s2a" className="@container min-w-0">
+          {/* Below 900px usable content width (or on coarse pointers so 7×44px calendar targets fit cleanly), the rail reflows above the cards. */}
+          <div className="grid grid-cols-1 items-start gap-3 sm:gap-5 @[900px]:pointer-fine:grid-cols-[minmax(0,1fr)_280px]">
+            <aside
+              data-trades-week-rail="s2a"
+              className="grid grid-cols-1 gap-3 sm:gap-5 @[720px]:grid-cols-2 @[900px]:pointer-fine:sticky @[900px]:pointer-fine:top-20 @[900px]:pointer-fine:col-start-2 @[900px]:pointer-fine:row-start-1 @[900px]:pointer-fine:grid-cols-1"
+            >
+              <AllTimeHero f={total} capped={capped} scope={scope} premium />
+              <LiveMiniCalendar
+                days={days}
+                dayHref={dayHref}
+                today={today}
+                selectedDay={selectedDay}
+                onSelectDay={toggleSelectedDay}
+                premium
+              />
+            </aside>
+            <div className="flex min-w-0 flex-col gap-3 sm:gap-5 @[900px]:pointer-fine:col-start-1 @[900px]:pointer-fine:row-start-1">
+              {weeks.map((w, i) => (
+                <LiveWeekCard
+                  key={w.key}
+                  week={w}
+                  defaultOpen={i === 0}
+                  today={today}
+                  table={table}
+                  premium
+                  selectedDay={selectedDay}
+                  onSelectDay={toggleSelectedDay}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </Mixed.Provider>
+    );
+  }
+
   return (
     <Mixed.Provider value={total.currency === null}>
       {/* The hero and calendar come first, so below the wide breakpoint they sit on top and keyboard users reach them first. */}
