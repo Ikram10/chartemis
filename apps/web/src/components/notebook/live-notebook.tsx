@@ -582,7 +582,10 @@ export function NotebookFrame({
         {hasOpenNote ? (
           <Link
             href={folderHref}
-            className="type-label inline-flex min-h-10 items-center gap-1.5 self-start rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11 lg:hidden"
+            className={cn(
+              "type-label inline-flex min-h-10 items-center gap-1.5 self-start rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
+              premiumDocument && "max-sm:min-h-11 pointer-coarse:min-h-11",
+            )}
           >
             <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
             Back to {name}

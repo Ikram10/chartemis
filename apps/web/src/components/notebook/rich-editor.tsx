@@ -199,10 +199,12 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
 }
 
 /**
- * S3A Contextual Formatting Toolbar (N-1 Option A, F4 dynamic sticky offset, F5 width-aware More menu):
- * - Idle state (desktop): stable 40px strip showing Template + Save status (zero layout jump on focus).
- * - Editing state: reveals priority-ordered formatting tools; overflow tools group into an accessible More menu.
- * - Zero horizontal scroll; 44x44px targets on <640px and coarse pointers.
+ * S3A Contextual Formatting Toolbar (N-1 Option A, F1 stable Template button, F3 error-row & flexible min tools,
+ * F4 dynamic sticky offset, F5 zero-jump mobile stability & width-aware More menu):
+ * - ONE single stable Template button remains mounted in the right utility slot across idle/editing & mobile/desktop.
+ * - Single primary row (40px desktop, 44px mobile/coarse) prevents vertical layout jumps on focus/blur (F5).
+ * - Lengthy save errors/conflicts wrap cleanly in a dedicated row below without colliding with formatting tools (F3).
+ * - Zero unconditional minimum visible tools; zero horizontal scroll; 44x44px coarse targets.
  */
 function PremiumToolbar({
   editor,
@@ -214,6 +216,8 @@ function PremiumToolbar({
   onLinkOpenChange,
   utilityLeft,
   utilityRight,
+  hasSaveError = false,
+  utilityRef,
 }: {
   readonly editor: Editor;
   readonly disabled: boolean;
@@ -224,6 +228,8 @@ function PremiumToolbar({
   readonly onLinkOpenChange: (open: boolean) => void;
   readonly utilityLeft?: ReactNode;
   readonly utilityRight?: ReactNode;
+  readonly hasSaveError?: boolean;
+  readonly utilityRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const state = useEditorState({
     editor,
@@ -236,7 +242,6 @@ function PremiumToolbar({
   const [href, setHref] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const linkId = useId();
-  const wrapRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState<number>(0);
   const [coarseOrNarrow, setCoarseOrNarrow] = useState<boolean>(false);
@@ -250,29 +255,24 @@ function PremiumToolbar({
   }, []);
 
   useEffect(() => {
-    const el = trackRef.current ?? wrapRef.current;
+    const el = trackRef.current;
     if (!el) return;
-    const measure = () => {
-      const target = trackRef.current;
-      if (target) {
-        setTrackWidth(target.getBoundingClientRect().width);
-      } else if (wrapRef.current) {
-        // Pre-measure before editing opens so the first editing frame never overflows on 375px phones.
-        const w = wrapRef.current.getBoundingClientRect().width;
-        setTrackWidth(w < 640 ? Math.max(0, w - 16) : Math.max(0, w - 200));
-      }
-    };
+    const measure = () => setTrackWidth(el.getBoundingClientRect().width);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    if (wrapRef.current && wrapRef.current !== el) ro.observe(wrapRef.current);
     return () => ro.disconnect();
-  }, [editing]);
+  }, []);
 
   const btnStep = coarseOrNarrow ? 48 : 36; // 44px + 4px gap on mobile/coarse, 32px + 4px gap on desktop
-  const available = trackWidth > 0 ? trackWidth : coarseOrNarrow ? 260 : 440;
-  const allFit = PREMIUM_TOOLS.length * btnStep <= available;
-  const maxVisible = allFit ? PREMIUM_TOOLS.length : Math.max(3, Math.floor((available - btnStep) / btnStep));
+  const available = trackWidth;
+  const allFit = available > 0 && PREMIUM_TOOLS.length * btnStep <= available;
+  // F3: No unconditional minimum of 3 tools — gracefully degrade to 2, 1, or 0 + More so controls never collide.
+  const maxVisible = allFit
+    ? PREMIUM_TOOLS.length
+    : available > 0
+      ? Math.max(0, Math.floor((available - btnStep) / btnStep))
+      : 0;
   const visibleTools = PREMIUM_TOOLS.slice(0, maxVisible);
   const overflowTools = PREMIUM_TOOLS.slice(maxVisible);
 
@@ -311,115 +311,106 @@ function PremiumToolbar({
 
   return (
     <div
-      ref={wrapRef}
       data-slot="premium-editor-toolbar"
       data-editing={showFormatting ? "true" : "false"}
-      className="sticky top-[var(--notebook-sticky-top,56px)] z-20 flex flex-col gap-2 bg-surface py-1 md:top-[var(--notebook-sticky-top,80px)]"
+      className="sticky top-[var(--notebook-sticky-top,56px)] z-20 flex flex-col gap-1.5 bg-surface py-1 md:top-[var(--notebook-sticky-top,80px)]"
     >
-      {/* Mobile (<640px): dedicated utility row for Template + Save status */}
-      {utilityLeft || utilityRight ? (
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 sm:hidden">
-          <div className="flex items-center gap-2">{utilityLeft}</div>
-          <div className="min-w-0">{utilityRight}</div>
+      {/* Single stable primary row across idle/editing & mobile/desktop (F1 + F5 zero vertical jump) */}
+      <div
+        className={cn(
+          "flex min-h-10 items-center justify-between gap-2 rounded-[8px] px-1.5 transition-colors duration-(--duration-ui) max-sm:min-h-11 pointer-coarse:min-h-11",
+          showFormatting ? "border border-hairline bg-raised" : "border border-transparent bg-transparent",
+        )}
+      >
+        <div ref={trackRef} className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+          {showFormatting ? (
+            <div role="toolbar" aria-label="Text formatting" className="flex min-w-0 items-center gap-1">
+              {visibleTools.map((b) => {
+                const isDisabled = disabled || (state.disabled[b.id] ?? false);
+                const isActive = state.active[b.id] ?? false;
+                const isLink = b.id === "link";
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    disabled={isDisabled}
+                    aria-label={b.label}
+                    aria-pressed={b.id === "undo" || b.id === "redo" ? undefined : isActive}
+                    aria-expanded={isLink ? linkOpen : undefined}
+                    onMouseDown={(e) => {
+                      // Keep TipTap selection intact when clicking formatting buttons.
+                      e.preventDefault();
+                    }}
+                    onClick={() => runTool(b)}
+                    className={cn(premiumToolClass, isActive && "segment-active text-foreground")}
+                  >
+                    <b.Icon aria-hidden strokeWidth={1.5} className="size-4" />
+                  </button>
+                );
+              })}
+              {overflowTools.length > 0 ? (
+                <DropdownMenu open={moreOpen} onOpenChange={onMoreOpenChange}>
+                  <DropdownMenuTrigger
+                    render={
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        aria-label="More formatting options"
+                        aria-expanded={moreOpen}
+                        className={cn(
+                          premiumToolClass,
+                          overflowTools.some((t) => state.active[t.id]) && "segment-active text-foreground",
+                        )}
+                      />
+                    }
+                  >
+                    <Ellipsis aria-hidden strokeWidth={1.5} className="size-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="min-w-44">
+                    {overflowTools.map((b) => {
+                      const isDisabled = disabled || (state.disabled[b.id] ?? false);
+                      const isActive = state.active[b.id] ?? false;
+                      return (
+                        <DropdownMenuItem
+                          key={b.id}
+                          disabled={isDisabled}
+                          onClick={() => runTool(b)}
+                          className={cn("min-h-9 gap-2 max-sm:min-h-11 pointer-coarse:min-h-11", isActive && "font-medium text-foreground")}
+                        >
+                          <b.Icon aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
+                          <span className="flex-1">{b.label}</span>
+                          {isActive ? (
+                            <span aria-hidden className="type-micro text-muted-foreground">
+                              On
+                            </span>
+                          ) : null}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {/* ONE stable utility cluster mounted across idle/editing & mobile/desktop (F1) */}
+        <div ref={utilityRef} className="flex shrink-0 items-center gap-2">
+          {showFormatting && utilityLeft ? <Separator orientation="vertical" className="hidden h-5 sm:block" /> : null}
+          {utilityLeft}
+          {!hasSaveError && utilityRight ? <div className="hidden shrink-0 sm:block">{utilityRight}</div> : null}
+        </div>
+      </div>
+
+      {/* F3: Dedicated wrapping feedback row for save errors / conflicts so text never collides with formatting tools */}
+      {hasSaveError && utilityRight ? (
+        <div data-slot="premium-editor-error-row" className="rounded-[8px] border border-hairline bg-raised px-3 py-2">
+          {utilityRight}
         </div>
       ) : null}
 
-      {/* Desktop (>=640px): single reserved 40px contextual strip (zero vertical jump) */}
-      <div
-        className={cn(
-          "flex min-h-10 items-center justify-between gap-2 rounded-[8px] px-1.5 transition-colors duration-(--duration-ui)",
-          showFormatting ? "border border-hairline bg-raised" : "border border-transparent bg-transparent max-sm:hidden",
-          !showFormatting && "max-sm:hidden",
-        )}
-      >
-        {showFormatting ? (
-          <div
-            ref={trackRef}
-            role="toolbar"
-            aria-label="Text formatting"
-            className="flex min-w-0 flex-1 items-center gap-1"
-          >
-            {visibleTools.map((b) => {
-              const isDisabled = disabled || (state.disabled[b.id] ?? false);
-              const isActive = state.active[b.id] ?? false;
-              const isLink = b.id === "link";
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  disabled={isDisabled}
-                  aria-label={b.label}
-                  aria-pressed={b.id === "undo" || b.id === "redo" ? undefined : isActive}
-                  aria-expanded={isLink ? linkOpen : undefined}
-                  onMouseDown={(e) => {
-                    // Keep TipTap selection intact when clicking formatting buttons.
-                    e.preventDefault();
-                  }}
-                  onClick={() => runTool(b)}
-                  className={cn(premiumToolClass, isActive && "segment-active text-foreground")}
-                >
-                  <b.Icon aria-hidden strokeWidth={1.5} className="size-4" />
-                </button>
-              );
-            })}
-            {overflowTools.length > 0 ? (
-              <DropdownMenu open={moreOpen} onOpenChange={onMoreOpenChange}>
-                <DropdownMenuTrigger
-                  render={
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      aria-label="More formatting options"
-                      aria-expanded={moreOpen}
-                      className={cn(
-                        premiumToolClass,
-                        overflowTools.some((t) => state.active[t.id]) && "segment-active text-foreground",
-                      )}
-                    />
-                  }
-                >
-                  <Ellipsis aria-hidden strokeWidth={1.5} className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-44">
-                  {overflowTools.map((b) => {
-                    const isDisabled = disabled || (state.disabled[b.id] ?? false);
-                    const isActive = state.active[b.id] ?? false;
-                    return (
-                      <DropdownMenuItem
-                        key={b.id}
-                        disabled={isDisabled}
-                        onClick={() => runTool(b)}
-                        className={cn("min-h-9 gap-2 max-sm:min-h-11 pointer-coarse:min-h-11", isActive && "font-medium text-foreground")}
-                      >
-                        <b.Icon aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
-                        <span className="flex-1">{b.label}</span>
-                        {isActive ? (
-                          <span aria-hidden className="type-micro text-muted-foreground">
-                            On
-                          </span>
-                        ) : null}
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </div>
-        ) : (
-          <div className="hidden items-center gap-2 sm:flex">{utilityLeft}</div>
-        )}
-
-        {/* Right desktop utility cluster (always accessible in both idle & editing states) */}
-        <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          {showFormatting && utilityLeft ? (
-            <>
-              <Separator orientation="vertical" className="h-5" />
-              {utilityLeft}
-            </>
-          ) : null}
-          {utilityRight}
-        </div>
-      </div>
+      {/* Mobile healthy status line (reserved 18px height so Saved/Saving never shifts prose) */}
+      {!hasSaveError && utilityRight ? <div className="min-h-[18px] px-1.5 sm:hidden">{utilityRight}</div> : null}
 
       {linkOpen ? (
         <form onSubmit={applyLink} className="flex flex-wrap items-start gap-2 rounded-[8px] border border-hairline bg-raised p-2">
@@ -480,6 +471,7 @@ function RichEditorInner({
   premium = false,
   utilityLeft,
   utilityRight,
+  hasSaveError = false,
 }: {
   /** The body it opens with; remount (a new `key`) to load another. */
   initial: NoteDoc;
@@ -494,10 +486,13 @@ function RichEditorInner({
   utilityLeft?: ReactNode;
   /** Rendered inside the S3A reserved toolbar strip (e.g., Save status). */
   utilityRight?: ReactNode;
+  /** F3: Moves lengthy save error/conflict feedback to a dedicated wrapping row below the toolbar. */
+  hasSaveError?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const utilityRef = useRef<HTMLDivElement>(null);
 
   const editor = useEditor({
     extensions: editorExtensions(placeholder),
@@ -523,8 +518,11 @@ function RichEditorInner({
     return (
       <div
         className={cn("flex flex-col gap-2", className)}
-        onFocusCapture={() => {
-          if (!readOnly) setEditing(true);
+        onFocusCapture={(e) => {
+          if (readOnly) return;
+          // F1: Focusing the idle utility cluster (Template / Reload) does not force toolbar mode or unmount the focused button.
+          if (!editing && utilityRef.current?.contains(e.target as Node)) return;
+          setEditing(true);
         }}
         onBlurCapture={(e) => {
           if (moreOpen || linkOpen) return;
@@ -550,6 +548,8 @@ function RichEditorInner({
             }}
             utilityLeft={utilityLeft}
             utilityRight={utilityRight}
+            hasSaveError={hasSaveError}
+            utilityRef={utilityRef}
           />
         )}
         <EditorContent editor={editor} />

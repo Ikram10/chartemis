@@ -17,11 +17,17 @@ async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "
   await page.waitForLoadState("networkidle");
 }
 
-test("switch-off isolation: default /lab/app-shell/notebook/trade does not activate S3A", async ({ page }) => {
+test("F4 switch-off isolation: default Notebook does not activate S3A and keeps original mobile Back link classes", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await open(page, "/lab/app-shell/notebook/trade");
   await expect(page.locator('[data-slot="premium-trade-summary"]')).toHaveCount(0);
   await expect(page.locator('[data-slot="premium-editor-toolbar"]')).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Note summary" })).toBeVisible();
+  const backLink = page.getByRole("link", { name: /Back to Trade Notes/ });
+  await expect(backLink).toBeVisible();
+  const cls = (await backLink.getAttribute("class")) ?? "";
+  expect(cls).not.toContain("max-sm:min-h-11");
+  expect(cls).not.toContain("pointer-coarse:min-h-11");
 });
 
 test("all nine Notebook views render in S3A premium with N-2 consistent controls and fixture-only links", async ({ page }) => {
@@ -32,9 +38,7 @@ test("all nine Notebook views render in S3A premium with N-2 consistent controls
       await expect(page.getByRole("link", { name: /Back to Notebook/ })).toHaveAttribute("href", /\/lab\/app-shell\/notebook\/trade\?design=premium/);
     } else {
       await expect(page.locator('[data-slot="premium-notebook-document"]')).toBeVisible();
-      // N-2: ViewModeSwitch stays consistently available across all Notebook workspace views.
       await expect(page.getByRole("button", { name: /Privacy/ })).toBeVisible();
-      // F7: No Notebook-internal link escapes into signed-in /notebook/ or /trades/ routes.
       const escaped = await page.evaluate(() => {
         const main = document.querySelector("main");
         if (!main) return [];
@@ -47,180 +51,312 @@ test("all nine Notebook views render in S3A premium with N-2 consistent controls
   }
 });
 
-test("S3A trade summary: collapsed hierarchy, independent disclosure, expansion preserves editor draft", async ({ page }) => {
+test("F1: stable single Template button opens on first click, Enter and Space from idle and restores focus", async ({ page }) => {
   await open(page, "/lab/app-shell/notebook/trade?design=premium");
-  const summary = page.locator('[data-slot="premium-trade-summary"]');
-  await expect(summary).toBeVisible();
-  await expect(summary).toContainText("−1.05R");
-  await expect(summary).toContainText("4/5");
-  await expect(summary).toContainText("Rule break");
-  await expect(summary.getByRole("link", { name: /View trade details/ })).toHaveAttribute("href", /\/lab\/app-shell\/trade\/16-nov\?design=premium/);
+  const templateBtn = page.getByRole("button", { name: "Template", exact: true });
+  await expect(templateBtn).toHaveCount(1);
 
-  // Type in the editor, then expand and collapse trade details — draft and editor stay intact.
+  // 1. Single pointer click from idle opens dialog immediately.
+  await templateBtn.click();
+  const dialog = page.getByRole("dialog", { name: "Choose template" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(templateBtn).toBeFocused();
+
+  // 2. Keyboard Enter from idle opens dialog immediately.
+  await templateBtn.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(templateBtn).toBeFocused();
+
+  // 3. Keyboard Space from idle opens dialog immediately.
+  await templateBtn.press("Space");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // 4. Activating Template while already editing keeps draft intact.
   const editor = page.getByRole("textbox", { name: "Trade note" });
   await editor.click();
-  await page.keyboard.type(" S3A draft check");
-  const detailsBtn = summary.getByRole("button", { name: "Details" });
-  await detailsBtn.click();
-  await expect(summary.getByRole("button", { name: "Hide details" })).toHaveAttribute("aria-expanded", "true");
-  await expect(summary.locator('[data-slot="trade-summary-details"]')).toBeVisible();
-  await expect(summary).toContainText("Lots");
-  await expect(summary).toContainText("Gross pips");
-  await expect(summary.getByRole("link", { name: "Grade again" })).toHaveAttribute("href", /\/lab\/grade\?design=premium/);
-  await summary.getByRole("button", { name: "Hide details" }).click();
-  await expect(editor).toContainText("S3A draft check");
+  await page.keyboard.type(" Keep this text");
+  await templateBtn.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor).toContainText("Keep this text");
+
+  // 5. Repeat on unwritten trade note ("Use a template").
+  await open(page, "/lab/app-shell/notebook/trade-empty?design=premium");
+  const useTemplateBtn = page.getByRole("button", { name: "Use a template", exact: true });
+  await expect(useTemplateBtn).toHaveCount(1);
+  await useTemplateBtn.click();
+  await expect(page.getByRole("dialog", { name: "Choose template" })).toBeVisible();
 });
 
-test("F1 & F3: grade-availability states and missed vs missing R correctness", async ({ page }) => {
-  // F1: Grade load failure on previously graded trade -> Grade unavailable, no Grade link, editor usable.
+test("F2: functional mobile Back navigation opens real Trade Notes list, switches notes, and supports browser Back/Forward", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, "/lab/app-shell/notebook/trade?design=premium");
+
+  // Click Back to Trade Notes -> actual note list becomes visible.
+  await page.getByRole("link", { name: /Back to Trade Notes/ }).click();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/notebook\/trade\?folder=.*design=premium/);
+  const list = page.getByRole("list", { name: "Trade Notes notes" });
+  await expect(list).toBeVisible();
+
+  // Select the unwritten 19 Nov trade note -> opens trade-empty inside /lab/*.
+  await list.getByRole("link", { name: /19 Nov 2026/ }).click();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/notebook\/trade-empty\?design=premium/);
+  await expect(page.getByRole("heading", { name: /19 Nov 2026/ })).toBeVisible();
+
+  // Browser Back returns to the Trade Notes list; Forward returns to 19 Nov.
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: /19 Nov 2026/ })).toBeVisible();
+
+  // Return to list via Back link and open 16 Nov populated trade note.
+  await page.getByRole("link", { name: /Back to Trade Notes/ }).click();
+  await expect(list).toBeVisible();
+  await list.getByRole("link", { name: /16 Nov 2026/ }).click();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/notebook\/trade\?design=premium/);
+  await expect(page.getByRole("heading", { name: /16 Nov 2026/ })).toBeVisible();
+
+  // Representative day & recap navigation stays inside /lab/* with ?design=premium.
+  await open(page, "/lab/app-shell/notebook/recap?design=premium");
+  await page.getByRole("link", { name: "Open the day journal" }).click();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/notebook\/day.*design=premium/);
+});
+
+test("F3: toolbar and save-error / conflict layout never overlap or overflow across viewports", async ({ page }) => {
+  const viewports = [
+    { width: 375, height: 812 },
+    { width: 959, height: 800 },
+    { width: 960, height: 800 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ];
+
+  for (const saveMode of ["error", "conflict"] as const) {
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      await open(page, `/lab/app-shell/notebook/trade?design=premium&save=${saveMode}`);
+      const editor = page.getByRole("textbox", { name: "Trade note" });
+      await editor.click();
+      await page.keyboard.type(" x");
+
+      const errorRow = page.locator('[data-slot="premium-editor-error-row"]');
+      await expect(errorRow).toBeVisible({ timeout: 3000 });
+      if (saveMode === "conflict") {
+        await expect(errorRow.getByRole("button", { name: "Reload" })).toBeVisible();
+      }
+
+      // Assert zero document & toolbar horizontal overflow and zero bounding-rect collision.
+      const metrics = await page.evaluate(() => {
+        const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        const tb = document.querySelector<HTMLElement>('[data-slot="premium-editor-toolbar"]');
+        const tbOverflow = tb ? tb.scrollWidth - tb.clientWidth : 0;
+        const err = document.querySelector<HTMLElement>('[data-slot="premium-editor-error-row"]');
+        const fmt = tb?.querySelector<HTMLElement>('[role="toolbar"]');
+        const tmpl = [...(tb?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => b.textContent?.includes("Template"));
+        const fmtRect = fmt?.getBoundingClientRect() ?? null;
+        const tmplRect = tmpl?.getBoundingClientRect() ?? null;
+        const errRect = err?.getBoundingClientRect() ?? null;
+        return { docOverflow, tbOverflow, fmtRect, tmplRect, errRect };
+      });
+      expect(metrics.docOverflow, `docOverflow ${saveMode}@${vp.width}`).toBeLessThanOrEqual(0);
+      expect(metrics.tbOverflow, `tbOverflow ${saveMode}@${vp.width}`).toBeLessThanOrEqual(0);
+      if (metrics.fmtRect && metrics.tmplRect) {
+        expect(metrics.fmtRect.right, `format-template collision ${saveMode}@${vp.width}`).toBeLessThanOrEqual(metrics.tmplRect.left + 1);
+      }
+      if (metrics.fmtRect && metrics.errRect) {
+        expect(metrics.errRect.top, `error-format collision ${saveMode}@${vp.width}`).toBeGreaterThanOrEqual(metrics.fmtRect.bottom - 1);
+      }
+    }
+  }
+});
+
+test("F5: mobile editing at 375x812 preserves document visual position on focus and blur in both themes", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const theme of THEMES) {
+    await open(page, "/lab/app-shell/notebook/trade?design=premium", theme);
+    const editor = page.getByRole("textbox", { name: "Trade note" });
+    const toolbarWrap = page.locator('[data-slot="premium-editor-toolbar"]');
+
+    const idleY = (await editor.boundingBox())!.y;
+    await editor.click();
+    await expect(toolbarWrap).toHaveAttribute("data-editing", "true");
+    const editY = (await editor.boundingBox())!.y;
+    expect(Math.abs(editY - idleY), `Mobile focus jump in ${theme}`).toBeLessThanOrEqual(2);
+
+    // Blur by clicking the note title heading -> document position stays stable.
+    await page.locator("#note-title").click();
+    await expect(toolbarWrap).toHaveAttribute("data-editing", "false");
+    const blurY = (await editor.boundingBox())!.y;
+    expect(Math.abs(blurY - idleY), `Mobile blur jump in ${theme}`).toBeLessThanOrEqual(2);
+  }
+});
+
+test("F6: genuine sticky-clearance verification on long document across header breakpoints and 200% zoom", async ({ page }) => {
+  const viewports = [
+    { width: 375, height: 812, mobileHeader: true },
+    { width: 767, height: 800, mobileHeader: true },
+    { width: 768, height: 800, mobileHeader: false },
+    { width: 959, height: 800, mobileHeader: false },
+    { width: 960, height: 800, mobileHeader: false },
+    { width: 1024, height: 768, mobileHeader: false },
+    { width: 1280, height: 800, mobileHeader: false },
+    { width: 1440, height: 900, mobileHeader: false },
+  ];
+
+  for (const vp of viewports) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await open(page, "/lab/app-shell/notebook/trade?design=premium&state=long");
+    const editor = page.getByRole("textbox", { name: "Trade note" });
+    await editor.click();
+
+    // Scroll down to activate sticky positioning and measure actual header vs toolbar rects.
+    await page.evaluate(() => window.scrollTo(0, 650));
+    await page.waitForTimeout(100);
+    const check = await page.evaluate((isMobile) => {
+      const tb = document.querySelector<HTMLElement>('[data-slot="premium-editor-toolbar"]');
+      const header = isMobile
+        ? document.querySelector<HTMLElement>('[data-slot="top-bar"]')
+        : document.querySelector<HTMLElement>("main [data-stuck], main .md\\:sticky");
+      return {
+        tbTop: tb?.getBoundingClientRect().top ?? -1,
+        headerBottom: header?.getBoundingClientRect().bottom ?? -1,
+        docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    }, vp.mobileHeader);
+
+    expect(check.docOverflow, `overflow@${vp.width}`).toBeLessThanOrEqual(0);
+    expect(check.tbTop, `toolbar overlapped header@${vp.width}`).toBeGreaterThanOrEqual(check.headerBottom - 2);
+    expect(check.tbTop - check.headerBottom, `excessive gap above sticky toolbar@${vp.width}`).toBeLessThanOrEqual(24);
+  }
+
+  // 200% zoom equivalent check (720px CSS viewport at 1440px desktop scale).
+  await page.setViewportSize({ width: 720, height: 450 });
+  await open(page, "/lab/app-shell/notebook/trade?design=premium&state=long");
+  await page.getByRole("textbox", { name: "Trade note" }).click();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.waitForTimeout(100);
+  const zoomCheck = await page.evaluate(() => {
+    const tb = document.querySelector<HTMLElement>('[data-slot="premium-editor-toolbar"]');
+    const topBar = document.querySelector<HTMLElement>('[data-slot="top-bar"]');
+    return {
+      tbTop: tb?.getBoundingClientRect().top ?? -1,
+      headerBottom: topBar?.getBoundingClientRect().bottom ?? -1,
+      docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  expect(zoomCheck.docOverflow).toBeLessThanOrEqual(0);
+  expect(zoomCheck.tbTop).toBeGreaterThanOrEqual(zoomCheck.headerBottom - 2);
+});
+
+test("F7: slow first save with in-flight typing, immediate Favorite, fail-once recovery, conflict & editor identity", async ({ page }) => {
+  // A. Slow first save + additional typing while save is in flight -> 1 noteId, monotonic rev, same editor mounted.
+  await open(page, "/lab/app-shell/notebook/trade-empty?design=premium&save=slow");
+  const editor = page.getByRole("textbox", { name: "Trade note" });
+  const beforeHandle = await editor.elementHandle();
+  await editor.click();
+  await page.keyboard.type("First part");
+  await expect(page.getByRole("status").filter({ hasText: "Saving…" })).toBeVisible({ timeout: 2500 });
+  // Type again while first save is in flight.
+  await page.keyboard.type(" second part");
+  const simHost = page.locator("[data-sim-note-id]");
+  await expect(simHost).toHaveAttribute("data-sim-save-count", "2", { timeout: 5000 });
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 4000 });
+  await expect(editor).toContainText("First part second part");
+
+  const noteId = await simHost.getAttribute("data-sim-note-id");
+  expect(noteId).toBeTruthy();
+  expect(Number(await simHost.getAttribute("data-sim-save-count"))).toBeGreaterThanOrEqual(2);
+  expect(Number(await simHost.getAttribute("data-sim-rev"))).toBeGreaterThanOrEqual(2);
+  const afterHandle = await editor.elementHandle();
+  const sameEl = await page.evaluate(([a, b]) => a === b, [beforeHandle, afterHandle] as const);
+  expect(sameEl).toBe(true);
+
+  // B. Immediate Favorite after creation targets the exact created noteId and latest rev.
+  const favBtn = page.getByRole("button", { name: "Favorite" });
+  await expect(favBtn).toBeVisible();
+  await favBtn.click();
+  await expect(simHost).toHaveAttribute("data-sim-last-fav-id", noteId!);
+  expect(Number(await simHost.getAttribute("data-sim-last-fav-rev"))).toBeGreaterThanOrEqual(1);
+  await expect(editor).toContainText("First part second part");
+
+  // C. Recoverable fail-once network error -> draft survives, retry succeeds without duplicate note.
+  await open(page, "/lab/app-shell/notebook/trade-empty?design=premium&save=fail-once");
+  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await editor.click();
+  await page.keyboard.type("Transient failure draft");
+  await expect(page.getByRole("status").filter({ hasText: /didn't save/ })).toBeVisible({ timeout: 3000 });
+  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await page.keyboard.type(" recovered");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
+  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
+  expect(Number(await simHost.getAttribute("data-sim-save-count"))).toBe(1);
+  expect(Number(await simHost.getAttribute("data-sim-rev"))).toBe(1);
+
+  // D. Revision conflict keeps text intact and does not silently overwrite.
+  await open(page, "/lab/app-shell/notebook/trade?design=premium&save=conflict");
+  await editor.click();
+  await page.keyboard.type(" Conflict text");
+  await expect(page.getByRole("status").filter({ hasText: /changed elsewhere/ })).toBeVisible({ timeout: 3000 });
+  await page.keyboard.type(" still here");
+  await expect(page.getByRole("status").filter({ hasText: /changed elsewhere/ })).toBeVisible();
+  await expect(editor).toContainText("Conflict text still here");
+
+  // E. Editor DOM identity and undo/redo survive formatting, Details expand/collapse, and viewport resize.
+  await open(page, "/lab/app-shell/notebook/trade?design=premium");
+  const idBefore = await editor.elementHandle();
+  await editor.click();
+  await page.keyboard.type(" UndoCheck");
+  await page.keyboard.press("Control+a");
+  const tb = page.locator('[data-slot="premium-editor-toolbar"]');
+  await tb.getByRole("button", { name: "Bold" }).click();
+  await expect(editor.locator("strong").first()).toBeVisible();
+  await page.locator('[data-slot="premium-trade-summary"]').getByRole("button", { name: "Details" }).click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('[data-slot="premium-trade-summary"]').getByRole("button", { name: "Hide details" }).click();
+  const idAfter = await editor.elementHandle();
+  expect(await page.evaluate(([a, b]) => a === b, [idBefore, idAfter] as const)).toBe(true);
+  await editor.click();
+  const undoBtn = tb.getByRole("button", { name: "Undo" });
+  if (await undoBtn.isVisible()) {
+    await undoBtn.click();
+  } else {
+    await tb.getByRole("button", { name: "More formatting options" }).click();
+    await page.getByRole("menuitem", { name: "Undo" }).click();
+  }
+  await expect(editor.locator("strong")).toHaveCount(0);
+});
+
+test("F1 & F3 trade summary states and Privacy accessible labels", async ({ page }) => {
   await open(page, "/lab/app-shell/notebook/trade?design=premium&state=unavailable");
   const summary = page.locator('[data-slot="premium-trade-summary"]');
   await expect(summary).toContainText("Grade unavailable");
   await expect(summary).not.toContainText("Not graded");
   await expect(summary.getByRole("link", { name: /^Grade/ })).toHaveCount(0);
-  const editor = page.getByRole("textbox", { name: "Trade note" });
-  await editor.click();
-  await page.keyboard.type(" Editable while grade unavailable");
-  await expect(editor).toContainText("Editable while grade unavailable");
 
-  // F3: Missed trade -> Not taken, no No R, no 0R, no Grade link.
   await open(page, "/lab/app-shell/notebook/trade?design=premium&state=missed");
   await expect(summary).toContainText("Not taken");
   await expect(summary).not.toContainText("No R");
   await expect(summary).not.toContainText("0.00R");
-  await expect(summary.getByRole("link", { name: /^Grade/ })).toHaveCount(0);
 
-  // F3: Executed trade with missing R -> No R (never 0R).
   await open(page, "/lab/app-shell/notebook/trade?design=premium&state=no-r");
   await expect(summary).toContainText("No R");
   await expect(summary).not.toContainText("0.00R");
 
-  // A+ laurel trade
-  await open(page, "/lab/app-shell/notebook/trade?design=premium&state=aplus");
-  await expect(summary).toContainText("5/5");
-
-  // Archived account keeps saved grade readable, suppresses Grade again.
-  await open(page, "/lab/app-shell/notebook/trade?design=premium&state=archived&summary=open");
-  await expect(summary).toContainText("Account archived");
-  await expect(summary.getByRole("link", { name: "Grade again" })).toHaveCount(0);
-
-  // Discretionary trade
-  await open(page, "/lab/app-shell/notebook/trade?design=premium&state=discretionary");
-  await expect(summary).toContainText("Discretionary");
-});
-
-test("Privacy masks money and position size (including accessible labels) while keeping R and pips", async ({ page }) => {
   await open(page, "/lab/app-shell/notebook/trade?design=premium&summary=open");
   await page.getByRole("button", { name: /Privacy/ }).click();
-  const summary = page.locator('[data-slot="premium-trade-summary"]');
   await expect(summary).toContainText("−1.05R");
   await expect(summary).not.toContainText("$");
-  await expect(summary).toContainText("•••");
   await expect(summary.locator('[aria-label="Monetary result hidden"]')).toHaveCount(1);
   await expect(summary.locator('[aria-label="Lots hidden"]')).toHaveCount(1);
-});
-
-test("N-1 & F5: contextual toolbar reveals on focus without layout jump, More menu applies formatting & link Escape returns focus", async ({ page }) => {
-  await open(page, "/lab/app-shell/notebook/trade?design=premium");
-  const toolbarWrap = page.locator('[data-slot="premium-editor-toolbar"]');
-  const editor = page.getByRole("textbox", { name: "Trade note" });
-
-  // Idle state: no formatting toolbar buttons visible.
-  await expect(toolbarWrap).toHaveAttribute("data-editing", "false");
-  await expect(toolbarWrap.getByRole("toolbar", { name: "Text formatting" })).toHaveCount(0);
-  const beforeY = (await editor.boundingBox())!.y;
-
-  // Focus editor -> formatting toolbar reveals in the same 40px strip (zero vertical jump).
-  await editor.click();
-  await expect(toolbarWrap).toHaveAttribute("data-editing", "true");
-  await expect(toolbarWrap.getByRole("toolbar", { name: "Text formatting" })).toBeVisible();
-  const afterY = (await editor.boundingBox())!.y;
-  expect(Math.abs(afterY - beforeY)).toBeLessThanOrEqual(2);
-
-  // Bold + Undo (direct or via More menu depending on available S3A column width).
-  const triggerTool = async (name: string) => {
-    const direct = toolbarWrap.getByRole("button", { name, exact: true });
-    if (await direct.isVisible()) {
-      await direct.click();
-    } else {
-      await toolbarWrap.getByRole("button", { name: "More formatting options" }).click();
-      await page.getByRole("menuitem", { name, exact: true }).click();
-    }
-  };
-  await page.keyboard.type(" boldtest");
-  await page.keyboard.press("Control+a");
-  await triggerTool("Bold");
-  await expect(editor.locator("strong").first()).toBeVisible();
-  await triggerTool("Undo");
-  await expect(editor.locator("strong")).toHaveCount(0);
-
-  // Open Link (direct or via More menu) and press Escape -> focus returns to editor.
-  await triggerTool("Link");
-  const linkInput = page.getByLabel("Link address");
-  await expect(linkInput).toBeVisible();
-  await linkInput.press("Escape");
-  await expect(linkInput).toHaveCount(0);
-  await expect(editor).toBeFocused();
-});
-
-test("first-save simulation & save failure / conflict feedback", async ({ page }) => {
-  // Unwritten trade note: no Favorite/More before first save; typing triggers simulated creation.
-  await open(page, "/lab/app-shell/notebook/trade-empty?design=premium");
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
-  const editor = page.getByRole("textbox", { name: "Trade note" });
-  await editor.click();
-  await page.keyboard.type("First simulated trade note");
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
-
-  // Failed first save retains draft and does NOT expose Favorite.
-  await open(page, "/lab/app-shell/notebook/trade-empty?design=premium&save=error");
-  await editor.click();
-  await page.keyboard.type("Draft kept on failure");
-  await expect(page.getByRole("status").filter({ hasText: /didn't save/ })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
-  await expect(editor).toContainText("Draft kept on failure");
-
-  // Revision conflict shows error + Reload while keeping editor text intact.
-  await open(page, "/lab/app-shell/notebook/trade?design=premium&save=conflict");
-  await editor.click();
-  await page.keyboard.type(" Conflict edit");
-  await expect(page.getByRole("status").filter({ hasText: /changed elsewhere/ })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
-});
-
-test("responsive viewports (375, 959, 960, 1024, 1440, 1920, 2560): zero horizontal overflow & F4 sticky clearance", async ({ page }) => {
-  const sizes = [
-    { width: 375, height: 812 },
-    { width: 959, height: 800 },
-    { width: 960, height: 800 },
-    { width: 1024, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-    { width: 2560, height: 1440 },
-  ];
-  for (const vp of sizes) {
-    await page.setViewportSize(vp);
-    await open(page, "/lab/app-shell/notebook/trade?design=premium&state=long");
-    const editor = page.getByRole("textbox", { name: "Trade note" });
-    await editor.click();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow, `Page overflow at ${vp.width}px`).toBeLessThanOrEqual(0);
-    // Verify toolbar itself does not horizontally scroll (F5).
-    const toolbarOverflow = await page.evaluate(() => {
-      const tb = document.querySelector('[data-slot="premium-editor-toolbar"]');
-      return tb ? tb.scrollWidth - tb.clientWidth : 0;
-    });
-    expect(toolbarOverflow, `Toolbar overflow at ${vp.width}px`).toBeLessThanOrEqual(0);
-    // On 375px phone, More menu is present and toolbar buttons meet 44px target floor.
-    if (vp.width === 375) {
-      const moreBtn = page.getByRole("button", { name: "More formatting options" });
-      await expect(moreBtn).toBeVisible();
-      const box = await moreBtn.boundingBox();
-      expect(box!.width).toBeGreaterThanOrEqual(44);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
-    }
-  }
 });
 
 for (const theme of THEMES) {

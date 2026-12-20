@@ -153,6 +153,7 @@ export function NoteEditor({
         premium={premium}
         utilityLeft={premium ? templateButton : undefined}
         utilityRight={premium ? statusNode : undefined}
+        hasSaveError={premium && status.kind === "error"}
         onChange={(doc) => change({ body: doc })}
       />
       <TemplateDialog
