@@ -314,11 +314,16 @@ test("S3B-6: progressive rendering, pinned active late entry, full-dataset searc
     const boundedRowsAfterClear = await list.locator("li").count();
     expect(boundedRowsAfterClear).toBe(100);
 
-    // Show more reveals +100 rows
+    // Activate the button without scrolling the automatic loading sentinel into view.
+    // Test scrolling separately so one gesture cannot trigger both loading paths.
     const showMore = nav.getByRole("button", { name: /Show more notes/ });
     await expect(showMore).toBeVisible();
-    await showMore.click();
+    await showMore.dispatchEvent("click");
     await expect(list.locator("li")).toHaveCount(200);
+    await nav.locator('[data-slot="notebook-nav-list-scroll"]').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(list.locator("li")).toHaveCount(300);
 
     // Log benchmark metrics for PR report
     console.log(`[S3B-BENCH dataset=${size}] switchMs=${switchMs} searchMs=${searchMs} initialRows=${initialRows} boundedRowsAfterLateSelect=${boundedRowsAfterClear}`);
@@ -466,7 +471,7 @@ test("F3: deep list scroll restoration beyond initial 100 rows (entry ~350) acro
 
   // Load 400 rows via Show more notes
   for (let expected = 200; expected <= 400; expected += 100) {
-    await nav.getByRole("button", { name: /Show more notes/ }).click();
+    await nav.getByRole("button", { name: /Show more notes/ }).dispatchEvent("click");
     await expect(list.locator("li")).toHaveCount(expected);
   }
 
@@ -771,7 +776,7 @@ for (const width of [1440, 375]) {
 
     // Load past row 1,500 (15 clicks of +100)
     for (let expected = 200; expected <= 1600; expected += 100) {
-      await nav.getByRole("button", { name: /Show more notes/ }).click();
+      await nav.getByRole("button", { name: /Show more notes/ }).dispatchEvent("click");
       await expect(list.locator("li")).toHaveCount(expected);
     }
 
@@ -819,7 +824,7 @@ for (const width of [1440, 375]) {
     // Clicking Show earlier notes loads +100 earlier entries
     await showEarlier.click();
     await expect(list.locator("li")).toHaveCount(restoredCount + 100);
-    await nav.getByRole("button", { name: /Show more notes/ }).click();
+    await nav.getByRole("button", { name: /Show more notes/ }).dispatchEvent("click");
     await expect(list.locator("li")).toHaveCount(restoredCount + 200);
   });
 }

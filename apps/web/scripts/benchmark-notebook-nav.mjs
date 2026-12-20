@@ -172,12 +172,12 @@ try {
     const clicksNeeded = Math.ceil((targetRow + 20 - initialRows) / 100);
     for (let step = 0; step < clicksNeeded; step++) {
       const btn = nav.getByRole("button", { name: /Show more notes/ });
-      if (await btn.isVisible()) await btn.click();
+      await btn.dispatchEvent("click");
     }
     const anchorKey = await page.evaluate((idx) => {
       const scroller = document.querySelector('[data-slot="notebook-nav-list-scroll"]');
       const rows = scroller?.querySelectorAll("li[data-entry-key]") ?? [];
-      const target = rows[Math.min(idx - 1, rows.length - 1)];
+      const target = rows[idx - 1];
       if (!target) throw new Error(`Target row ${idx} not mounted (rows=${rows.length})`);
       target.scrollIntoView({ block: "start" });
       scroller.dispatchEvent(new Event("scroll"));
