@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarCheck, CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarCheck, CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, PanelLeft, PanelLeftOpen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
 import { weekLabels } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
+import { NotebookNav } from "./notebook-nav";
 
 /**
  * The live Notebook's frame (4E-i, design-direction §2.7): folders as an ARIA tree, the note list
@@ -474,6 +475,7 @@ export function NotebookFrame({
   actions,
   templatesHref = "/notebook/templates",
   premiumDocument = false,
+  unifiedNavigation = false,
   resolveHref,
   children,
 }: {
@@ -483,13 +485,21 @@ export function NotebookFrame({
   templatesHref?: string;
   /** S3A default-off premium document canvas & dynamic sticky header offset (F4). */
   premiumDocument?: boolean;
-  /** Optional fixture-only href resolver to keep S3A lab navigation inside `/lab/*` (F7). */
+  /** S3B default-off unified 312px collapsible navigation pane & <960px modal Notes sheet. */
+  unifiedNavigation?: boolean;
+  /** Optional fixture-only href resolver to keep S3A/S3B lab navigation inside `/lab/*` (F7). */
   resolveHref?: (liveHref: string) => string;
   children: ReactNode;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
+  const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const restoreDesktopTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+  const focusHideDesktopAfterExpandRef = useRef(false);
+
   useEffect(() => {
-    if (!premiumDocument) return;
+    if (!premiumDocument && !unifiedNavigation) return;
     const frame = frameRef.current;
     if (!frame) return;
     const updateStickyTop = () => {
@@ -517,7 +527,7 @@ export function NotebookFrame({
       ro.disconnect();
       window.removeEventListener("resize", updateStickyTop);
     };
-  }, [premiumDocument]);
+  }, [premiumDocument, unifiedNavigation]);
 
   const entries = useMemo(() => buildEntries(data), [data]);
   const folder = folderKeyOf(view, data);
@@ -536,6 +546,97 @@ export function NotebookFrame({
   const hasOpenNote = view.kind !== "folder";
   const rawFolderHref = folder === "all" ? "/notebook" : `/notebook/folder/${folder}`;
   const folderHref = (resolveHref ? resolveHref(rawFolderHref) : rawFolderHref) as Route;
+
+  if (unifiedNavigation) {
+    const folderCount = entries[folder]?.length ?? 0;
+    const showTopBar = hasOpenNote || desktopNavCollapsed;
+    return (
+      <div
+        ref={frameRef}
+        data-slot="premium-notebook-workspace"
+        data-nav-collapsed={desktopNavCollapsed ? "true" : "false"}
+        className={cn(
+          "grid grid-cols-1 items-start gap-4",
+          !desktopNavCollapsed && "min-[960px]:grid-cols-[312px_minmax(0,1fr)]",
+        )}
+      >
+        <NotebookNav
+          items={items}
+          entriesByFolder={entries}
+          activeFolderKey={folder}
+          currentHref={current}
+          data={data}
+          actions={actions}
+          templatesHref={templatesHref}
+          resolveHref={resolveHref}
+          hasOpenNote={hasOpenNote}
+          desktopCollapsed={desktopNavCollapsed}
+          onDesktopCollapsedChange={setDesktopNavCollapsed}
+          mobileSheetOpen={mobileSheetOpen}
+          onMobileSheetOpenChange={setMobileSheetOpen}
+          restoreDesktopTriggerRef={restoreDesktopTriggerRef}
+          mobileTriggerRef={mobileTriggerRef}
+          focusHideDesktopAfterExpandRef={focusHideDesktopAfterExpandRef}
+        />
+        <article
+          aria-labelledby="note-title"
+          data-slot={premiumDocument ? "premium-notebook-document" : undefined}
+          className={cn(
+            "card-surface flex min-w-0 flex-col",
+            premiumDocument ? "gap-4 rounded-[12px] px-6 py-5 max-sm:px-4 max-sm:py-4" : "gap-5 p-5",
+            !hasOpenNote && "max-[959.98px]:hidden",
+          )}
+        >
+          {showTopBar ? (
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-2",
+                !desktopNavCollapsed && "min-[960px]:hidden",
+                !hasOpenNote && "max-[959.98px]:hidden",
+              )}
+            >
+              {hasOpenNote ? (
+                <Button
+                  ref={mobileTriggerRef}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  aria-expanded={mobileSheetOpen}
+                  aria-controls="notebook-nav-sheet"
+                  onClick={() => setMobileSheetOpen(true)}
+                  className="min-[960px]:hidden max-sm:min-h-11 pointer-coarse:min-h-11"
+                >
+                  <PanelLeft aria-hidden strokeWidth={1.5} className="size-4" />
+                  <span>Notes · {name}</span>
+                  <span className="tabular-nums text-muted-foreground">({folderCount.toLocaleString()})</span>
+                </Button>
+              ) : null}
+              {desktopNavCollapsed ? (
+                <Button
+                  ref={restoreDesktopTriggerRef}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    focusHideDesktopAfterExpandRef.current = true;
+                    setDesktopNavCollapsed(false);
+                  }}
+                  className="hidden min-[960px]:inline-flex"
+                >
+                  <PanelLeftOpen aria-hidden strokeWidth={1.5} className="size-4" />
+                  <span>Show notes navigation</span>
+                  <span className="text-muted-foreground">· {name}</span>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {children}
+        </article>
+      </div>
+    );
+  }
+
   return (
     <div ref={frameRef} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
       {/* Between lg and xl (1024–1279px) folders sit in a compact bar so the note list and TipTap editor get two full columns. */}

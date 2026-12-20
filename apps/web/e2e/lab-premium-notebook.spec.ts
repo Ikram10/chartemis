@@ -75,6 +75,8 @@ test("F4 switch-off isolation: default Notebook does not activate S3A and keeps 
   await open(page, "/lab/app-shell/notebook/trade");
   await expect(page.locator('[data-slot="premium-trade-summary"]')).toHaveCount(0);
   await expect(page.locator('[data-slot="premium-editor-toolbar"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="premium-notebook-nav"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="premium-notebook-workspace"]')).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Note summary" })).toBeVisible();
   const backLink = page.getByRole("link", { name: /Back to Trade Notes/ });
   await expect(backLink).toBeVisible();
@@ -143,16 +145,18 @@ test("F1: stable single Template button opens on first click, Enter and Space fr
 });
 
 test("F2 & R1: Trade Notes list opens matching trades and exact View trade details destinations (18 Nov, 13 Nov, 16 Nov, 17 Nov, 19 Nov)", async ({ page }) => {
-  // Mobile (375px): Back to Trade Notes -> list -> 18 Nov -> View trade details -> 18 Nov trade page.
+  // Mobile (375px): S3B Notes sheet -> list -> 18 Nov -> View trade details -> 18 Nov trade page.
   await page.setViewportSize({ width: 375, height: 812 });
   await open(page, "/lab/app-shell/notebook/trade?design=premium");
 
-  await page.getByRole("link", { name: /Back to Trade Notes/ }).click();
-  await expect(page).toHaveURL(/\/lab\/app-shell\/notebook\/trade\?folder=.*design=premium/);
-  const list = page.getByRole("list", { name: "Trade Notes notes" });
+  await page.getByRole("button", { name: /Notes · Trade Notes/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Notebook navigation" });
+  await expect(sheet).toBeVisible();
+  const list = sheet.getByRole("list", { name: "Trade Notes notes" });
   await expect(list).toBeVisible();
 
   await list.getByRole("link", { name: /18 Nov 2026/ }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /18 Nov 2026/ })).toBeVisible();
   const detailsLink = page.locator('[data-slot="premium-trade-summary"]').getByRole("link", { name: /View trade details/ });
   await expect(detailsLink).toHaveAttribute("href", /\/lab\/app-shell\/trade\/18-nov\?design=premium/);
@@ -197,25 +201,25 @@ test("R2: per-trade first-save via Trade Notes list, identity separation, delaye
   // A. Create a simulated note on 18 Nov (unwritten trade outside trade-empty).
   await list.getByRole("link", { name: /18 Nov 2026/ }).click();
   await expect(page.getByRole("heading", { name: /18 Nov 2026/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More actions" })).toHaveCount(0);
 
   const editor = page.getByRole("textbox", { name: "Trade note" });
   await editor.click();
   await page.keyboard.type("Trade A 18 Nov note");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "More actions" })).toBeVisible();
 
   const noteIdA = await simHost.getAttribute("data-sim-note-id");
   expect(noteIdA).toBeTruthy();
-  await page.getByRole("button", { name: "Favorite" }).click();
+  await page.getByRole("button", { name: "Favorite", exact: true }).click();
   await expect(simHost).toHaveAttribute("data-sim-last-fav-id", noteIdA!);
 
   // B. Switch to unwritten 13 Nov (trade B) -> must NOT inherit A's text, noteId, rev, or Favorite.
   await list.getByRole("link", { name: /13 Nov 2026/ }).click();
   await expect(page.getByRole("heading", { name: /13 Nov 2026/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await expect(simHost).not.toHaveAttribute("data-sim-note-id", noteIdA!);
   await expect(editor).not.toContainText("Trade A 18 Nov note");
 
@@ -242,20 +246,20 @@ test("R2: per-trade first-save via Trade Notes list, identity separation, delaye
   await list.getByRole("link", { name: /13 Nov 2026/ }).click();
   await expect(page.getByRole("heading", { name: /13 Nov 2026/ })).toBeVisible();
   await page.waitForTimeout(1100);
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await expect(simHost).not.toHaveAttribute("data-sim-note-id", /.+/);
   await expect(editor).not.toContainText("Delayed A text");
 
   // D. Recoverable fail-once on parameterised unwritten trade (18 Nov).
   await open(page, "/lab/app-shell/notebook/trade?trade=00000000-0000-4000-9000-000000000011&design=premium&save=fail-once");
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await editor.click();
   await page.keyboard.type("Fail once param trade");
   await expect(page.getByRole("status").filter({ hasText: /didn't save/ })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await page.keyboard.type(" retried");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toBeVisible();
   await expect(simHost).toHaveAttribute("data-sim-save-count", "1");
   await expect(simHost).toHaveAttribute("data-sim-rev", "1");
 });
@@ -406,21 +410,21 @@ test("F7: dedicated trade-empty slow first save, immediate Favorite, fail-once, 
   const afterHandle = await editor.elementHandle();
   expect(await page.evaluate(([a, b]) => a === b, [beforeHandle, afterHandle] as const)).toBe(true);
 
-  const favBtn = page.getByRole("button", { name: "Favorite" });
+  const favBtn = page.getByRole("button", { name: "Favorite", exact: true });
   await expect(favBtn).toBeVisible();
   await favBtn.click();
   await expect(simHost).toHaveAttribute("data-sim-last-fav-id", noteId!);
   expect(Number(await simHost.getAttribute("data-sim-last-fav-rev"))).toBeGreaterThanOrEqual(1);
 
   await open(page, "/lab/app-shell/notebook/trade-empty?design=premium&save=fail-once");
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await editor.click();
   await page.keyboard.type("Transient failure draft");
   await expect(page.getByRole("status").filter({ hasText: /didn't save/ })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toHaveCount(0);
   await page.keyboard.type(" recovered");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
-  await expect(page.getByRole("button", { name: "Favorite" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Favorite", exact: true })).toBeVisible();
   await expect(simHost).toHaveAttribute("data-sim-save-count", "1");
   await expect(simHost).toHaveAttribute("data-sim-rev", "1");
 

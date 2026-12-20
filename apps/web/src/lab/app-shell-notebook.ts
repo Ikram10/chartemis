@@ -6,6 +6,7 @@
  */
 import { MEMO_TEMPLATE, NOTE_TEMPLATE_LIBRARY, templateToDoc, type NoteDoc } from "@chartemis/core";
 import type { JournalDayFull, NotebookData, NoteFolder, NoteTemplate, OpenNote } from "@/lib/notebook/data";
+import type { TradeListRow } from "@/lib/trades/mapping";
 import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_LIST_ROWS, LAB_LIST_SLUG } from "./app-shell-trades-list";
 import { labLiveTrade } from "./app-shell-trade";
@@ -129,4 +130,57 @@ export const labTemplateDoc = (key: string) => templateToDoc(NOTE_TEMPLATE_LIBRA
 export function labTradeSlugOf(tradeId: string): string | null {
   const slug = LAB_LIST_SLUG.get(tradeId);
   return slug && labLiveTrade(slug) ? slug : null;
+}
+
+/**
+ * Deterministic, opt-in synthetic large-folder fixture builder for S3B N-3 benchmarking (1,000 or 20,000 trades).
+ * Never invoked by regular Notebook previews or unrelated lab routes.
+ * Reuses existing fixture shapes and does not invent trading rules or present artificial aggregates as real results.
+ */
+export function buildLargeLabNotebook(count: 1000 | 20000): NotebookData {
+  const baseRows = LAB_LIST_ROWS;
+  const trades: TradeListRow[] = [...baseRows];
+  const extraCount = Math.max(0, count - baseRows.length);
+  const startMs = Date.parse("2026-10-31T15:00:00Z");
+  const syntheticNotes: NotebookData["notes"][number][] = [...LAB_NOTEBOOK.notes];
+
+  // Distinctive late entry indices for search and beyond-initial-100 selection tests.
+  const lateTarget = count === 20000 ? 19500 : 950;
+
+  for (let i = 0; i < extraCount; i++) {
+    const seq = baseRows.length + i + 1;
+    const template = baseRows[i % baseRows.length]!;
+    const syntheticId = `00000000-0000-4000-b000-${String(seq).padStart(12, "0")}`;
+    const openedMs = startMs - (i + 1) * 3_600_000;
+    const closedMs = openedMs + 1_800_000;
+    const row: TradeListRow = {
+      ...template,
+      id: syntheticId,
+      openedAt: new Date(openedMs).toISOString(),
+      closedAt: new Date(closedMs).toISOString(),
+    };
+    trades.push(row);
+
+    if (seq === lateTarget || seq === 250) {
+      syntheticNotes.push({
+        id: `00000000-0000-4000-c000-${String(seq).padStart(12, "0")}`,
+        folderId: LAB_NB_FOLDERS[0]!.id,
+        tradeId: syntheticId,
+        sessionId: null,
+        title: "",
+        text: `Synthetic fixture entry #${seq} · benchmark needle`,
+        favorite: false,
+        trashedAt: null,
+        updatedAt: new Date(closedMs).toISOString(),
+        rev: 1,
+      });
+    }
+  }
+
+  return {
+    ...LAB_NOTEBOOK,
+    trades,
+    tradesCapped: count === 20000,
+    notes: syntheticNotes,
+  };
 }

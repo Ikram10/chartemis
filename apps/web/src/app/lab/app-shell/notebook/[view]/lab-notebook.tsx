@@ -19,6 +19,7 @@ import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { GradeSummaryBar } from "@/components/trade/grade-summary";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import {
+  buildLargeLabNotebook,
   LAB_DAY_18,
   LAB_DAY_19,
   LAB_LONG_TRADE_BODY,
@@ -39,7 +40,7 @@ import {
 import { labLiveTrade } from "@/lab/app-shell-trade";
 import { LAB_ATTACHMENTS } from "@/lab/lab-attachments";
 import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";
-import type { JournalDayFull, OpenNote } from "@/lib/notebook/data";
+import type { JournalDayFull, NotebookData, NoteFolder, OpenNote } from "@/lib/notebook/data";
 
 // The lab pretends to save: each call succeeds with the next rev, and nothing is kept.
 const ok = async (_id: string, rev: number) => ({ ok: true as const, rev: rev + 1 });
@@ -73,53 +74,61 @@ const tradeFolder = LAB_NB_FOLDERS[0]!;
 const dayFolder = LAB_NB_FOLDERS[1]!;
 const ofDay = (d: string) => LAB_NOTEBOOK.trades.filter((t) => t.closedAt?.startsWith(d));
 
-function withPremiumQuery(path: string, premium: boolean): string {
-  if (!premium) return path;
+function withLabQueries(path: string, premium: boolean, dataset: "1000" | "20000" | null = null): string {
   const [base, hash] = path.split("#");
+  const params: string[] = [];
+  if (dataset && !base!.includes("dataset=")) params.push(`dataset=${dataset}`);
+  if (premium && !base!.includes("design=premium")) params.push("design=premium");
+  if (!params.length) return path;
   const sep = base!.includes("?") ? "&" : "?";
-  return `${base}${sep}design=premium${hash ? `#${hash}` : ""}`;
+  return `${base}${sep}${params.join("&")}${hash ? `#${hash}` : ""}`;
+}
+
+function withPremiumQuery(path: string, premium: boolean): string {
+  return withLabQueries(path, premium, null);
 }
 
 /**
- * Fixture-only href mapper (S3A / F2, F7 & R1):
+ * Fixture-only href mapper (S3A / S3B — F2, F7 & R1):
  * - Maps folder destinations to `/lab/app-shell/notebook/trade?design=premium&folder=<key>` so mobile
- *   "Back to <Folder>" opens the real FolderTree + NoteList inside the existing NotebookFrame.
+ *   and folder routes stay inside the lab NotebookFrame.
  * - Maps every fixture trade, note, day, recap, weekly review, and session to its exact fixture document
  *   without silently substituting an unrelated document or escaping into signed-in routes.
+ * - Preserves opt-in large-folder `?dataset=1000|20000` when active.
  */
-function resolveLabNotebookHref(liveHref: string, premium: boolean): string {
-  if (liveHref.startsWith("/lab/")) return withPremiumQuery(liveHref, premium);
-  if (liveHref === "/notebook") return withPremiumQuery("/lab/app-shell/notebook/trade?folder=all", premium);
+function resolveLabNotebookHref(liveHref: string, premium: boolean, dataset: "1000" | "20000" | null = null): string {
+  if (liveHref.startsWith("/lab/")) return withLabQueries(liveHref, premium, null);
+  if (liveHref === "/notebook") return withLabQueries("/lab/app-shell/notebook/trade?folder=all", premium, dataset);
   if (liveHref.startsWith("/notebook/folder/")) {
     const key = liveHref.slice("/notebook/folder/".length);
-    if (key === WEEKLY_FOLDER) return withPremiumQuery("/lab/app-shell/notebook/weekly", premium);
-    return withPremiumQuery(`/lab/app-shell/notebook/trade?folder=${encodeURIComponent(key)}`, premium);
+    if (key === WEEKLY_FOLDER) return withLabQueries("/lab/app-shell/notebook/weekly", premium, dataset);
+    return withLabQueries(`/lab/app-shell/notebook/trade?folder=${encodeURIComponent(key)}`, premium, dataset);
   }
   if (liveHref.startsWith("/notebook/trade/")) {
     const id = liveHref.slice("/notebook/trade/".length);
-    if (id === LAB_TRADE_16.id) return withPremiumQuery("/lab/app-shell/notebook/trade", premium);
-    if (id === LAB_TRADE_19.id) return withPremiumQuery("/lab/app-shell/notebook/trade-empty", premium);
-    return withPremiumQuery(`/lab/app-shell/notebook/trade?trade=${encodeURIComponent(id)}`, premium);
+    if (id === LAB_TRADE_16.id) return withLabQueries("/lab/app-shell/notebook/trade", premium, dataset);
+    if (id === LAB_TRADE_19.id) return withLabQueries("/lab/app-shell/notebook/trade-empty", premium, dataset);
+    return withLabQueries(`/lab/app-shell/notebook/trade?trade=${encodeURIComponent(id)}`, premium, dataset);
   }
   if (liveHref.startsWith("/notebook/note/")) {
     const id = liveHref.slice("/notebook/note/".length);
-    if (id === LAB_NB_NOTES[1]!.id) return withPremiumQuery("/lab/app-shell/notebook/note", premium);
-    if (id === LAB_NB_NOTES[2]!.id) return withPremiumQuery("/lab/app-shell/notebook/trash", premium);
-    if (id === LAB_NB_NOTES[3]!.id) return withPremiumQuery("/lab/app-shell/notebook/session", premium);
-    return withPremiumQuery("/lab/app-shell/notebook/note?sim=created", premium);
+    if (id === LAB_NB_NOTES[1]!.id) return withLabQueries("/lab/app-shell/notebook/note", premium, dataset);
+    if (id === LAB_NB_NOTES[2]!.id) return withLabQueries("/lab/app-shell/notebook/trash", premium, dataset);
+    if (id === LAB_NB_NOTES[3]!.id) return withLabQueries("/lab/app-shell/notebook/session", premium, dataset);
+    return withLabQueries("/lab/app-shell/notebook/note?sim=created", premium, dataset);
   }
   if (liveHref.startsWith("/notebook/day/")) {
     const d = liveHref.slice("/notebook/day/".length);
-    if (d === "2026-11-19") return withPremiumQuery("/lab/app-shell/notebook/day", premium);
-    return withPremiumQuery(`/lab/app-shell/notebook/day?day=${encodeURIComponent(d)}`, premium);
+    if (d === "2026-11-19") return withLabQueries("/lab/app-shell/notebook/day", premium, dataset);
+    return withLabQueries(`/lab/app-shell/notebook/day?day=${encodeURIComponent(d)}`, premium, dataset);
   }
   if (liveHref.startsWith("/notebook/recap/")) {
     const d = liveHref.slice("/notebook/recap/".length);
-    if (d === "2026-11-18") return withPremiumQuery("/lab/app-shell/notebook/recap", premium);
-    return withPremiumQuery(`/lab/app-shell/notebook/recap?day=${encodeURIComponent(d)}`, premium);
+    if (d === "2026-11-18") return withLabQueries("/lab/app-shell/notebook/recap", premium, dataset);
+    return withLabQueries(`/lab/app-shell/notebook/recap?day=${encodeURIComponent(d)}`, premium, dataset);
   }
-  if (liveHref === "/notebook/templates") return withPremiumQuery("/lab/app-shell/notebook/templates", premium);
-  return withPremiumQuery("/lab/app-shell/notebook/trade", premium);
+  if (liveHref === "/notebook/templates") return withLabQueries("/lab/app-shell/notebook/templates", premium, null);
+  return withLabQueries("/lab/app-shell/notebook/trade", premium, dataset);
 }
 
 function folderLabelFor(key: string): string {
@@ -149,7 +158,39 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
   const tradeParam = searchParams.get("trade");
   const dayParam = searchParams.get("day");
   const simParam = searchParams.get("sim");
+  const datasetRaw = searchParams.get("dataset");
+  const datasetParam: "1000" | "20000" | null =
+    premium && (datasetRaw === "1000" || datasetRaw === "20000") ? datasetRaw : null;
   const summaryOpen = searchParams.get("summary") === "open";
+
+  // Opt-in large-folder dataset for N-3 benchmarks (never allocated on standard previews).
+  const baseNotebookData = useMemo<NotebookData>(
+    () => (datasetParam ? buildLargeLabNotebook(Number(datasetParam) as 1000 | 20000) : LAB_NOTEBOOK),
+    [datasetParam],
+  );
+
+  // S3B local simulated folder & note state (fixture-only, zero DB writes).
+  const [simFolders, setSimFolders] = useState<readonly NoteFolder[]>(LAB_NB_FOLDERS);
+  const [simExtraNotes, setSimExtraNotes] = useState<readonly NotebookData["notes"][number][]>([]);
+  const [simFavOverrides, setSimFavOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const [simTrashedOverrides, setSimTrashedOverrides] = useState<Readonly<Record<string, string | null>>>({});
+  const [simDeletedNoteIds, setSimDeletedNoteIds] = useState<readonly string[]>([]);
+  const [simMovedFolders, setSimMovedFolders] = useState<Readonly<Record<string, string>>>({});
+  const simSeqRef = useRef(100);
+
+  const notebookData = useMemo<NotebookData>(() => {
+    if (!premium) return LAB_NOTEBOOK;
+    const deletedSet = new Set(simDeletedNoteIds);
+    const notes = [...baseNotebookData.notes, ...simExtraNotes]
+      .filter((n) => !deletedSet.has(n.id))
+      .map((n) => ({
+        ...n,
+        folderId: simMovedFolders[n.id] ?? n.folderId,
+        favorite: n.id in simFavOverrides ? simFavOverrides[n.id]! : n.favorite,
+        trashedAt: n.id in simTrashedOverrides ? simTrashedOverrides[n.id]! : n.trashedAt,
+      }));
+    return { ...baseNotebookData, folders: simFolders, notes };
+  }, [premium, baseNotebookData, simFolders, simExtraNotes, simFavOverrides, simTrashedOverrides, simDeletedNoteIds, simMovedFolders]);
 
   // R2: Per-trade simulated notes & telemetry so unwritten trade notes work across all trade views
   // without state leaking between trades or delayed saves overwriting a newly selected trade.
@@ -170,10 +211,26 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
 
   if (premium && view === "trade") {
     if (tradeParam) {
-      const matched = LAB_NOTEBOOK.trades.find((t) => t.id === tradeParam);
+      const matched = notebookData.trades.find((t) => t.id === tradeParam);
       if (matched) {
         activeTrade = matched;
-        baseTradeNote = matched.id === LAB_TRADE_16.id ? LAB_NB_NOTES[0]! : null;
+        const syntheticNote = notebookData.notes.find((n) => n.tradeId === matched.id);
+        baseTradeNote =
+          matched.id === LAB_TRADE_16.id
+            ? LAB_NB_NOTES[0]!
+            : syntheticNote
+              ? {
+                  id: syntheticNote.id,
+                  folderId: syntheticNote.folderId,
+                  tradeId: matched.id,
+                  sessionId: null,
+                  title: syntheticNote.title,
+                  body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: syntheticNote.text }] }] },
+                  favorite: syntheticNote.favorite,
+                  trashedAt: syntheticNote.trashedAt,
+                  rev: syntheticNote.rev,
+                }
+              : null;
         const slug = labTradeSlugOf(matched.id);
         const matchedLive = slug ? labLiveTrade(slug) : null;
         activeGradeState = matchedLive
@@ -323,20 +380,96 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
                 if (!match || !match.tradeId) return prev;
                 return { ...prev, [match.tradeId]: { ...match, favorite: fav, rev: nextRev } };
               });
+              setSimFavOverrides((prev) => ({ ...prev, [id]: fav }));
               setSimNotice(fav ? "Simulated: added to Favorites (lab only)." : "Simulated: removed from Favorites (lab only).");
               return { ok: true as const, rev: nextRev };
             },
             setTrashed: async (id, trashed, rev) => {
+              setSimTrashedOverrides((prev) => ({
+                ...prev,
+                [id]: trashed ? "2026-11-19T12:00:00Z" : null,
+              }));
               setSimNotice(trashed ? "Simulated: moved to Trash (lab only)." : "Simulated: restored from Trash (lab only).");
               return ok(id, rev);
             },
             deleteNote: async (id, rev) => {
+              setSimDeletedNoteIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
               setSimNotice("Simulated: deleted note for good (lab only).");
               return ok(id, rev);
             },
           }
         : DEFAULT_NOTE_ACTIONS,
     [premium, simulatedSaveNote, currentScopeKey],
+  );
+
+  const folderActions = useMemo<FolderActions>(
+    () =>
+      premium
+        ? {
+            createFolder: async (rawName) => {
+              const name = rawName.trim();
+              if (!name) return { ok: false as const, message: "Enter a folder name." };
+              simSeqRef.current += 1;
+              const newId = `00000000-0000-4000-a000-${String(simSeqRef.current).padStart(12, "0")}`;
+              setSimFolders((prev) => [
+                ...prev,
+                { id: newId, name, kind: "custom", sort: prev.length + 1, defaultTemplateId: null, rev: 1 },
+              ]);
+              setSimNotice(`Simulated: added folder “${name}” (lab only).`);
+              return { ok: true as const, id: newId };
+            },
+            createNote: async (folderId) => {
+              simSeqRef.current += 1;
+              const newId = `00000000-0000-4000-a000-${String(simSeqRef.current).padStart(12, "0")}`;
+              setSimExtraNotes((prev) => [
+                {
+                  id: newId,
+                  folderId,
+                  tradeId: null,
+                  sessionId: null,
+                  title: `New lab note #${simSeqRef.current - 100}`,
+                  text: "Simulated draft created in lab preview.",
+                  favorite: false,
+                  trashedAt: null,
+                  updatedAt: "2026-11-19T18:30:00Z",
+                  rev: 1,
+                },
+                ...prev,
+              ]);
+              setSimNotice("Simulated: created a new note (lab only).");
+              return { ok: true as const, id: newId };
+            },
+            saveFolder: async (id, rev, input) => {
+              const name = input.name.trim();
+              if (!name) return { ok: false as const, message: "Enter a folder name." };
+              setSimFolders((prev) =>
+                prev.map((f) => (f.id === id ? { ...f, name, rev: rev + 1 } : f)),
+              );
+              setSimNotice(`Simulated: renamed folder to “${name}” (lab only).`);
+              return { ok: true as const, rev: rev + 1 };
+            },
+            deleteFolder: async (id, rev) => {
+              const freeId = LAB_NB_FOLDERS.find((f) => f.kind === "free")!.id;
+              setSimFolders((prev) => prev.filter((f) => f.id !== id));
+              setSimMovedFolders((prev) => {
+                const next = { ...prev };
+                for (const n of [...baseNotebookData.notes, ...simExtraNotes]) {
+                  if ((next[n.id] ?? n.folderId) === id) next[n.id] = freeId;
+                }
+                return next;
+              });
+              setSimNotice("Simulated: deleted folder and moved its notes to My notes (lab only).");
+              return { ok: true as const, rev: rev + 1 };
+            },
+            emptyTrash: async () => {
+              const trashedIds = notebookData.notes.filter((n) => n.trashedAt).map((n) => n.id);
+              setSimDeletedNoteIds((prev) => [...new Set([...prev, ...trashedIds])]);
+              setSimNotice("Simulated: emptied Trash (lab only).");
+              return { ok: true as const, rev: 1 };
+            },
+          }
+        : FOLDER_ACTIONS,
+    [premium, baseNotebookData.notes, simExtraNotes, notebookData.notes],
   );
 
   const labLinks = useMemo<NotePaneLinks | undefined>(
@@ -360,7 +493,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
     [premium],
   );
 
-  const resolveHref = useCallback((liveHref: string) => resolveLabNotebookHref(liveHref, premium), [premium]);
+  const resolveHref = useCallback((liveHref: string) => resolveLabNotebookHref(liveHref, premium, datasetParam), [premium, datasetParam]);
 
   const options = [FTMO_ACCOUNT].map(toSelectorAccount);
   const selector = <AccountSelector accounts={options} value="all" placement="header" />;
@@ -463,7 +596,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       pane: (
         <OwnNotePane
           note={LAB_NB_NOTES[1]!}
-          folders={LAB_NOTEBOOK.folders}
+          folders={notebookData.folders}
           templates={LAB_NOTEBOOK.templates}
           actions={noteActions}
           premium={premium}
@@ -476,7 +609,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       pane: (
         <OwnNotePane
           note={LAB_NB_NOTES[3]!}
-          folders={LAB_NOTEBOOK.folders}
+          folders={notebookData.folders}
           templates={LAB_NOTEBOOK.templates}
           actions={noteActions}
           sessionHref={withPremiumQuery("/lab/app-shell/backtest/mar", premium)}
@@ -490,7 +623,7 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
       pane: (
         <OwnNotePane
           note={LAB_NB_NOTES[2]!}
-          folders={LAB_NOTEBOOK.folders}
+          folders={notebookData.folders}
           templates={LAB_NOTEBOOK.templates}
           actions={noteActions}
           premium={premium}
@@ -564,11 +697,12 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             </p>
           ) : null}
           <NotebookFrame
-            data={LAB_NOTEBOOK}
+            data={notebookData}
             view={f.view}
-            actions={FOLDER_ACTIONS}
+            actions={folderActions}
             templatesHref={withPremiumQuery("/lab/app-shell/notebook/templates", premium)}
             premiumDocument={premium}
+            unifiedNavigation={premium}
             resolveHref={premium ? resolveHref : undefined}
           >
             {f.pane}
