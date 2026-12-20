@@ -37,6 +37,8 @@ export interface LabNoteRecord {
 export interface LabFixtureStore {
   readonly folders: readonly NoteFolder[];
   readonly notesById: Readonly<Record<string, LabNoteRecord>>;
+  /** R2: Authoritative permanent-deletion tombstones so deleted baseline or synthetic notes never reappear. */
+  readonly deletedNoteIds: Readonly<Record<string, true>>;
   readonly seq: number;
 }
 
@@ -109,7 +111,43 @@ export function createInitialLabStore(
     };
   }
 
-  return { folders: initialFolders, notesById, seq: 100 };
+  return { folders: initialFolders, notesById, deletedNoteIds: {}, seq: 100 };
+}
+
+/**
+ * R2: Registers additional notes (such as opt-in synthetic dataset notes or variant trade notes)
+ * into the authoritative store while respecting permanent deletion tombstones and preserving
+ * any existing local mutations.
+ */
+export function registerLabNotes(
+  prev: LabFixtureStore,
+  extraMeta: readonly NotebookData["notes"][number][],
+): LabFixtureStore {
+  let nextNotes: Record<string, LabNoteRecord> | null = null;
+  for (const meta of extraMeta) {
+    if (meta.id in prev.deletedNoteIds || meta.id in (nextNotes ?? prev.notesById)) continue;
+    if (!nextNotes) nextNotes = { ...prev.notesById };
+    nextNotes[meta.id] = {
+      note: {
+        id: meta.id,
+        folderId: meta.folderId,
+        tradeId: meta.tradeId,
+        sessionId: meta.sessionId,
+        title: meta.title,
+        body: {
+          type: "doc",
+          content: meta.text
+            ? [{ type: "paragraph", content: [{ type: "text", text: meta.text }] }]
+            : [{ type: "paragraph" }],
+        },
+        favorite: meta.favorite,
+        trashedAt: meta.trashedAt,
+        rev: meta.rev,
+      },
+      updatedAt: meta.updatedAt,
+    };
+  }
+  return nextNotes ? { ...prev, notesById: nextNotes } : prev;
 }
 
 /**
@@ -145,7 +183,10 @@ export function findLabTradeNote(
   return null;
 }
 
-/** Upserts a saved note (trade or personal) into `notesById`, preserving independent identities. */
+/**
+ * Upserts a saved note (trade or personal) into `notesById`, preserving independent identities.
+ * R1: Refuses to silently reassign an existing note ID to a different trade.
+ */
 export function upsertLabNote(
   prev: Readonly<Record<string, LabNoteRecord>>,
   input: {
@@ -160,6 +201,9 @@ export function upsertLabNote(
   },
 ): Readonly<Record<string, LabNoteRecord>> {
   const existing = prev[input.id]?.note;
+  if (existing?.tradeId && input.tradeId && existing.tradeId !== input.tradeId) {
+    return prev;
+  }
   return {
     ...prev,
     [input.id]: {

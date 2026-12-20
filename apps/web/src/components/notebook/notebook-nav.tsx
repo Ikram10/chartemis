@@ -53,12 +53,14 @@ import type { NotebookData } from "@/lib/notebook/data";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
 import {
-  computeRestoredLimit,
+  computeRestoredWindow,
   computeVisibleWindow,
   filterFolderEntries,
   INITIAL_VISIBLE_ROWS,
+  INITIAL_WINDOW,
   LOAD_MORE_STEP,
   type FolderBrowseAnchor,
+  type WindowRange,
 } from "./notebook-nav-helpers";
 
 export interface NotebookNavEntry {
@@ -230,8 +232,9 @@ interface NavSurfaceProps {
   readonly onToggleFolder: (key: string) => void;
   readonly query: string;
   readonly onQueryChange: (next: string) => void;
-  readonly visibleLimit: number;
+  readonly visibleRange: WindowRange;
   readonly searchLimit: number;
+  readonly onShowEarlier: () => void;
   readonly onShowMore: () => void;
   readonly getBrowseAnchor: (folderKey: string) => FolderBrowseAnchor | undefined;
   readonly saveBrowseAnchor: (folderKey: string, anchor: FolderBrowseAnchor) => void;
@@ -261,8 +264,9 @@ function NotebookNavSurface({
   onToggleFolder,
   query,
   onQueryChange,
-  visibleLimit,
+  visibleRange,
   searchLimit,
+  onShowEarlier,
   onShowMore,
   getBrowseAnchor,
   saveBrowseAnchor,
@@ -329,9 +333,14 @@ function NotebookNavSurface({
     [expandedEntries, deferredQuery],
   );
 
-  const { visible, pinnedActive, activeIndex, remaining } = useMemo(
-    () => computeVisibleWindow(matched, deferredQuery.trim() ? searchLimit : visibleLimit, currentHref),
-    [matched, searchLimit, visibleLimit, currentHref, deferredQuery],
+  const { visible, pinnedActive, activeIndex, remainingBefore, remainingAfter, start, end } = useMemo(
+    () =>
+      computeVisibleWindow(
+        matched,
+        deferredQuery.trim() ? { start: 0, end: searchLimit } : visibleRange,
+        currentHref,
+      ),
+    [matched, deferredQuery, searchLimit, visibleRange, currentHref],
   );
 
   // F3: Restore entry-based scroll anchor after the folder's restored rows have mounted.
@@ -367,7 +376,7 @@ function NotebookNavSurface({
 
   // Progressive reveal via IntersectionObserver sentinel inside the expanded list scroll container.
   useEffect(() => {
-    if (remaining <= 0) return;
+    if (remainingAfter <= 0) return;
     const sentinel = sentinelRef.current;
     const root = listScrollRef.current;
     if (!sentinel || !root || typeof IntersectionObserver === "undefined") return;
@@ -381,7 +390,7 @@ function NotebookNavSurface({
     );
     io.observe(sentinel);
     return () => io.disconnect();
-  }, [remaining, onShowMore, expandedFolderKey, trimmedDeferred]);
+  }, [remainingAfter, onShowMore, expandedFolderKey, trimmedDeferred]);
 
   const handleCreateNote = () => {
     if (!newNoteTarget) return;
@@ -629,7 +638,8 @@ function NotebookNavSurface({
                       entryKey: anchorKey,
                       offsetTop,
                       scrollTop: container.scrollTop,
-                      loadedLimit: visibleLimit,
+                      windowStart: start,
+                      windowEnd: end,
                     });
                   }
                 }}
@@ -647,6 +657,20 @@ function NotebookNavSurface({
                       pinnedLabel={`Current note · #${(activeIndex + 1).toLocaleString()} of ${matched.length.toLocaleString()}`}
                       onSelectNote={onSelectNote}
                     />
+                  </div>
+                ) : null}
+
+                {remainingBefore > 0 ? (
+                  <div className="flex flex-col items-stretch pb-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={onShowEarlier}
+                      className="w-full max-sm:min-h-11 pointer-coarse:min-h-11"
+                    >
+                      Show earlier notes ({remainingBefore.toLocaleString()} above)
+                    </Button>
                   </div>
                 ) : null}
 
@@ -670,7 +694,7 @@ function NotebookNavSurface({
                   })}
                 </ul>
 
-                {remaining > 0 ? (
+                {remainingAfter > 0 ? (
                   <div className="flex flex-col items-stretch gap-1 pt-2 pb-1">
                     <div ref={sentinelRef} aria-hidden="true" className="h-1 shrink-0" />
                     <Button
@@ -680,7 +704,7 @@ function NotebookNavSurface({
                       onClick={onShowMore}
                       className="w-full max-sm:min-h-11 pointer-coarse:min-h-11"
                     >
-                      Show more notes ({remaining.toLocaleString()} remaining)
+                      Show more notes ({remainingAfter.toLocaleString()} remaining)
                     </Button>
                   </div>
                 ) : null}
@@ -924,7 +948,7 @@ export function NotebookNav({
   }
 
   const [query, setQuery] = useState("");
-  const [visibleLimitByFolder, setVisibleLimitByFolder] = useState<Readonly<Record<string, number>>>({});
+  const [windowByFolder, setWindowByFolder] = useState<Readonly<Record<string, WindowRange>>>({});
   const [searchLimit, setSearchLimit] = useState(INITIAL_VISIBLE_ROWS);
   const browseStateByFolderRef = useRef<Record<string, FolderBrowseAnchor>>({});
 
@@ -952,18 +976,19 @@ export function NotebookNav({
   const closingViaNavigateRef = useRef(false);
   const pendingFocusHrefRef = useRef<string | null>(null);
 
-  const activeVisibleLimit = expandedFolderKey
-    ? (visibleLimitByFolder[expandedFolderKey] ?? INITIAL_VISIBLE_ROWS)
-    : INITIAL_VISIBLE_ROWS;
+  const activeVisibleRange = expandedFolderKey
+    ? (windowByFolder[expandedFolderKey] ?? INITIAL_WINDOW)
+    : INITIAL_WINDOW;
 
-  const restoreFolderLimit = useCallback(
+  const restoreFolderWindow = useCallback(
     (folderKey: string) => {
       const anchor = browseStateByFolderRef.current[folderKey];
       const entries = entriesByFolder[folderKey] ?? [];
-      const needed = computeRestoredLimit(entries, anchor, INITIAL_VISIBLE_ROWS);
-      setVisibleLimitByFolder((prev) =>
-        (prev[folderKey] ?? INITIAL_VISIBLE_ROWS) === needed ? prev : { ...prev, [folderKey]: needed },
-      );
+      const next = computeRestoredWindow(entries, anchor);
+      setWindowByFolder((prev) => {
+        const cur = prev[folderKey] ?? INITIAL_WINDOW;
+        return cur.start === next.start && cur.end === next.end ? prev : { ...prev, [folderKey]: next };
+      });
     },
     [entriesByFolder],
   );
@@ -972,13 +997,13 @@ export function NotebookNav({
     (key: string) => {
       setExpandedFolderKey((prev) => {
         const next = prev === key ? null : key;
-        if (next) restoreFolderLimit(next);
+        if (next) restoreFolderWindow(next);
         return next;
       });
       setQuery("");
       setSearchLimit(INITIAL_VISIBLE_ROWS);
     },
-    [restoreFolderLimit],
+    [restoreFolderWindow],
   );
 
   const handleQueryChange = useCallback(
@@ -986,20 +1011,34 @@ export function NotebookNav({
       setQuery(next);
       setSearchLimit(INITIAL_VISIBLE_ROWS);
       if (!next.trim() && expandedFolderKey) {
-        restoreFolderLimit(expandedFolderKey);
+        restoreFolderWindow(expandedFolderKey);
       }
     },
-    [expandedFolderKey, restoreFolderLimit],
+    [expandedFolderKey, restoreFolderWindow],
   );
+
+  const handleShowEarlier = useCallback(() => {
+    if (!expandedFolderKey) return;
+    setWindowByFolder((prev) => {
+      const cur = prev[expandedFolderKey] ?? INITIAL_WINDOW;
+      return {
+        ...prev,
+        [expandedFolderKey]: { start: Math.max(0, cur.start - LOAD_MORE_STEP), end: cur.end },
+      };
+    });
+  }, [expandedFolderKey]);
 
   const handleShowMore = useCallback(() => {
     if (queryRef.current.trim().length > 0) {
       setSearchLimit((n) => n + LOAD_MORE_STEP);
     } else if (expandedFolderKey) {
-      setVisibleLimitByFolder((prev) => ({
-        ...prev,
-        [expandedFolderKey]: (prev[expandedFolderKey] ?? INITIAL_VISIBLE_ROWS) + LOAD_MORE_STEP,
-      }));
+      setWindowByFolder((prev) => {
+        const cur = prev[expandedFolderKey] ?? INITIAL_WINDOW;
+        return {
+          ...prev,
+          [expandedFolderKey]: { start: cur.start, end: cur.end + LOAD_MORE_STEP },
+        };
+      });
     }
   }, [expandedFolderKey]);
 
@@ -1205,8 +1244,9 @@ export function NotebookNav({
     onToggleFolder: handleToggleFolder,
     query,
     onQueryChange: handleQueryChange,
-    visibleLimit: activeVisibleLimit,
+    visibleRange: activeVisibleRange,
     searchLimit,
+    onShowEarlier: handleShowEarlier,
     onShowMore: handleShowMore,
     getBrowseAnchor,
     saveBrowseAnchor,

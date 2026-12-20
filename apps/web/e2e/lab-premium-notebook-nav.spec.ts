@@ -634,6 +634,131 @@ test("F6: synthetic benchmark trades show consistent Not graded in both navigati
   await expect(page.locator('[data-slot="premium-trade-summary"]')).not.toContainText("Rule break");
 });
 
+test("R1: editing & favoriting A+ trade variant leaves 16 Nov trade note completely independent", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/lab/app-shell/notebook/trade?design=premium&state=aplus");
+
+  const editor = page.getByRole("textbox", { name: "Trade note" });
+  await editor.click();
+  await page.keyboard.type(" APlusOnlyEdit");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
+  await page.getByRole("button", { name: "Favorite", exact: true }).click();
+
+  // Navigate to 16 Nov via Trade Notes list (SPA transition, no full reload) -> 16 Nov must NOT contain APlusOnlyEdit
+  const nav = page.locator('[data-slot="premium-notebook-nav"]');
+  await nav.getByRole("link", { name: /16 Nov 2026/ }).click();
+  await expect(page.getByRole("heading", { name: /16 Nov 2026/ })).toBeVisible();
+  await expect(editor).not.toContainText("APlusOnlyEdit");
+});
+
+test("R2: synthetic dataset note supports Favorite, edit, search sync, Trash, Restore & permanent deletion without reappearing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/lab/app-shell/notebook/trade?design=premium&dataset=1000");
+  const nav = page.locator('[data-slot="premium-notebook-nav"]');
+
+  // Locate synthetic note #950 and open it
+  const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
+  await search.fill("#950");
+  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await nav.getByRole("list", { name: "Trade Notes notes" }).getByRole("link").first().click();
+
+  // Favorite -> Favorites count increases to 2
+  const favBtn = page.getByRole("button", { name: "Favorite", exact: true });
+  await expect(favBtn).toBeVisible();
+  await favBtn.click();
+  await expect(nav.getByRole("button", { name: /^Favorites 2 notes/ })).toBeVisible();
+
+  // Edit & save -> searchable by new text
+  const editor = page.getByRole("textbox", { name: "Trade note" });
+  await editor.click();
+  await page.keyboard.type(" SyntheticR2Updated");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
+  await search.fill("SyntheticR2Updated");
+  await expect(nav.getByRole("status")).toContainText("1 note match");
+
+  // Move to Trash -> Restore -> Move to Trash -> Delete for good -> stays gone!
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Move to trash" }).click();
+  await expect(page.getByText("This note is in the trash.")).toBeVisible();
+  await expect(nav.getByRole("button", { name: /^Trash 2 notes/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(nav.getByRole("button", { name: /^Trash 1 note/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Move to trash" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  const confirmDialog = page.getByRole("dialog");
+  await confirmDialog.getByRole("button", { name: "Delete for good" }).click();
+
+  // Permanently deleted synthetic note must NOT reappear in search
+  await search.fill("SyntheticR2Updated");
+  await expect(nav).toContainText("No notes match");
+});
+
+test("R3: bounded anchor-aware restoration beyond 1,200 rows (row ~1,500 on 20,000 dataset) with earlier/later browsing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/lab/app-shell/notebook/trade?design=premium&dataset=20000");
+  const nav = page.locator('[data-slot="premium-notebook-nav"]');
+  const list = nav.getByRole("list", { name: "Trade Notes notes" });
+  const scroller = nav.locator('[data-slot="notebook-nav-list-scroll"]');
+
+  // Load past row 1,500 (15 clicks of +100)
+  for (let expected = 200; expected <= 1600; expected += 100) {
+    await nav.getByRole("button", { name: /Show more notes/ }).click();
+    await expect(list.locator("li")).toHaveCount(expected);
+  }
+
+  // Scroll to row #1,500 while 16 Nov remains the active open document
+  const anchor = await scroller.evaluate((el) => {
+    const target = el.querySelectorAll<HTMLElement>("li[data-entry-key]")[1499]!;
+    target.scrollIntoView({ block: "start" });
+    el.dispatchEvent(new Event("scroll"));
+    return {
+      key: target.dataset.entryKey!,
+      relTop: Math.round(target.getBoundingClientRect().top - el.getBoundingClientRect().top),
+    };
+  });
+
+  // Search -> clear -> row #1,500 restored inside a bounded <= 200-row window!
+  const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
+  await search.fill("#19500");
+  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await search.fill("");
+
+  await expect
+    .poll(
+      async () =>
+        scroller.evaluate((el, key) => {
+          const target = el.querySelector<HTMLElement>(`li[data-entry-key="${CSS.escape(key)}"]`);
+          if (!target) return null;
+          return Math.round(target.getBoundingClientRect().top - el.getBoundingClientRect().top);
+        }, anchor.key),
+      { timeout: 4000 },
+    )
+    .not.toBeNull();
+
+  // Mounted DOM rows stay strictly bounded (<= 200 rows, NOT 1,600 or 20,000!)
+  const restoredCount = await list.locator("li").count();
+  expect(restoredCount).toBeLessThanOrEqual(200);
+  // Active document (16 Nov) remains reachable via pinnedActive
+  await expect(nav.locator('[data-slot="notebook-nav-pinned-active"]')).toBeVisible();
+  // Both earlier and later progressive controls are available
+  const showEarlier = nav.getByRole("button", { name: /Show earlier notes/ });
+  await expect(showEarlier).toBeVisible();
+  await expect(nav.getByRole("button", { name: /Show more notes/ })).toBeVisible();
+
+  // Switch to Daily Journal and back -> row #1,500 still restored & bounded
+  await nav.getByRole("button", { name: /^Daily Journal/ }).click();
+  await nav.getByRole("button", { name: /^Trade Notes/ }).click();
+  await expect(scroller.locator(`li[data-entry-key="${anchor.key}"]`)).toBeVisible();
+  expect(await list.locator("li").count()).toBeLessThanOrEqual(200);
+
+  // Clicking Show earlier notes loads +100 earlier entries
+  await showEarlier.click();
+  await expect(list.locator("li")).toHaveCount(restoredCount + 100);
+});
+
 test("S3B-7: navigation scroll position preserved across search clear and collapse/restore", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/lab/app-shell/notebook/trade?design=premium&dataset=1000");

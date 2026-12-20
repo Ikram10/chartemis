@@ -1,11 +1,27 @@
 /**
- * Pure helpers for S3B Unified Notebook Navigation (scoped search and bounded progressive rendering).
+ * Pure helpers for S3B Unified Notebook Navigation (scoped search and bounded anchor-aware progressive rendering).
  */
 
 export const INITIAL_VISIBLE_ROWS = 100;
 export const LOAD_MORE_STEP = 100;
-/** Upper bound on rows auto-mounted when restoring a saved deep scroll anchor (F3). */
-export const MAX_RESTORE_WINDOW = 1200;
+/** Rows rendered before the saved anchor when restoring a deep browsing position (R3). */
+export const RESTORE_LOOKBEHIND = 40;
+/** Rows rendered from the saved anchor onward when restoring a deep browsing position (R3). */
+export const RESTORE_LOOKAHEAD = 160;
+
+export interface SearchableEntry {
+  readonly key: string;
+  readonly href: string;
+  readonly title: string;
+  readonly preview: string;
+}
+
+export interface WindowRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+export const INITIAL_WINDOW: WindowRange = { start: 0, end: INITIAL_VISIBLE_ROWS };
 
 export interface FolderBrowseAnchor {
   /** Key of the first visible entry in the unfiltered list viewport. */
@@ -14,33 +30,10 @@ export interface FolderBrowseAnchor {
   readonly offsetTop: number;
   /** Fallback scrollTop if the anchored entry was deleted or moved. */
   readonly scrollTop: number;
-  /** Progressive rendering limit active when the anchor was recorded. */
-  readonly loadedLimit: number;
-}
-
-/**
- * Computes the bounded progressive-rendering limit needed to restore a folder's saved
- * browsing position without mounting thousands of rows on 20,000-entry datasets (F3).
- */
-export function computeRestoredLimit<T extends SearchableEntry>(
-  entries: readonly T[],
-  anchor: FolderBrowseAnchor | undefined,
-  fallbackLimit = INITIAL_VISIBLE_ROWS,
-): number {
-  if (!anchor) return fallbackLimit;
-  const boundedSaved = Math.min(Math.max(anchor.loadedLimit, fallbackLimit), MAX_RESTORE_WINDOW);
-  const idx = entries.findIndex((e) => e.key === anchor.entryKey);
-  if (idx < 0) return Math.min(entries.length || fallbackLimit, boundedSaved);
-  if (idx >= MAX_RESTORE_WINDOW) return MAX_RESTORE_WINDOW;
-  const needed = Math.min(entries.length, Math.max(boundedSaved, idx + 20));
-  return Math.min(needed, MAX_RESTORE_WINDOW);
-}
-
-export interface SearchableEntry {
-  readonly key: string;
-  readonly href: string;
-  readonly title: string;
-  readonly preview: string;
+  /** Active window start index when the anchor was recorded. */
+  readonly windowStart: number;
+  /** Active window end index when the anchor was recorded. */
+  readonly windowEnd: number;
 }
 
 /**
@@ -53,32 +46,69 @@ export function filterFolderEntries<T extends SearchableEntry>(entries: readonly
   return entries.filter((e) => e.title.toLowerCase().includes(q) || e.preview.toLowerCase().includes(q));
 }
 
+/**
+ * R3: Computes a bounded, anchor-aware window `[start, end)` capable of restoring a saved
+ * browsing anchor at ANY depth (row 350, 950, 1,500, or 19,500 of 20,000) while keeping
+ * mounted DOM rows strictly bounded (<= 200 rows on restore).
+ */
+export function computeRestoredWindow<T extends SearchableEntry>(
+  entries: readonly T[],
+  anchor: FolderBrowseAnchor | undefined,
+): WindowRange {
+  if (!anchor || entries.length === 0) {
+    return { start: 0, end: Math.min(entries.length, INITIAL_VISIBLE_ROWS) };
+  }
+  const idx = entries.findIndex((e) => e.key === anchor.entryKey);
+  if (idx >= 0) {
+    if (idx < INITIAL_VISIBLE_ROWS) {
+      return { start: 0, end: Math.min(entries.length, INITIAL_VISIBLE_ROWS) };
+    }
+    const start = Math.max(0, idx - RESTORE_LOOKBEHIND);
+    const end = Math.min(entries.length, idx + RESTORE_LOOKAHEAD);
+    return { start, end };
+  }
+  // Anchor was deleted or moved: fall back safely to a bounded window near its prior start.
+  const maxStart = Math.max(0, entries.length - INITIAL_VISIBLE_ROWS);
+  const start = Math.max(0, Math.min(anchor.windowStart, maxStart));
+  const end = Math.min(entries.length, start + INITIAL_VISIBLE_ROWS);
+  return { start, end };
+}
+
 export interface VisibleWindow<T extends SearchableEntry> {
-  /** Progressively rendered slice of entries, bounded to `limit`. */
+  /** Progressively rendered slice `entries.slice(start, end)`. */
   readonly visible: readonly T[];
   /**
-   * When the active note (`currentHref`) exists in `entries` at an index >= `limit`, it is returned
-   * here so the UI can keep it immediately reachable without mounting thousands of preceding rows.
+   * When the active note (`currentHref`) exists in `entries` outside `[start, end)`,
+   * it is returned here so the UI keeps it immediately reachable without mounting thousands of rows.
    */
   readonly pinnedActive: T | null;
   /** 0-based index of `currentHref` in `entries`, or -1 if absent. */
   readonly activeIndex: number;
-  /** Number of entries in `entries` not yet mounted in `visible`. */
-  readonly remaining: number;
+  /** Number of entries before `start` not currently mounted. */
+  readonly remainingBefore: number;
+  /** Number of entries after `end` not currently mounted. */
+  readonly remainingAfter: number;
+  readonly start: number;
+  readonly end: number;
 }
 
 /**
- * Computes the bounded progressive-rendering window for a folder's entries (N-3).
+ * Computes the bounded progressive-rendering window `[start, end)` for a folder's entries (N-3 / R3).
  */
 export function computeVisibleWindow<T extends SearchableEntry>(
   entries: readonly T[],
-  limit: number,
+  range: WindowRange,
   currentHref: string | null,
 ): VisibleWindow<T> {
-  const safeLimit = Math.max(1, limit);
-  const visible = entries.length > safeLimit ? entries.slice(0, safeLimit) : entries;
+  const start = Math.max(0, Math.min(range.start, entries.length));
+  const end = Math.min(entries.length, Math.max(start, range.end));
+  const visible = entries.slice(start, end);
   const activeIndex = currentHref ? entries.findIndex((e) => e.href === currentHref) : -1;
-  const pinnedActive = activeIndex >= safeLimit ? (entries[activeIndex] ?? null) : null;
-  const remaining = Math.max(0, entries.length - visible.length);
-  return { visible, pinnedActive, activeIndex, remaining };
+  const pinnedActive =
+    activeIndex >= 0 && (activeIndex < start || activeIndex >= end)
+      ? (entries[activeIndex] ?? null)
+      : null;
+  const remainingBefore = start;
+  const remainingAfter = Math.max(0, entries.length - end);
+  return { visible, pinnedActive, activeIndex, remainingBefore, remainingAfter, start, end };
 }
