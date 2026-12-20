@@ -2,10 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LabRouteProvider } from "./lab-route";
-import { isLabPremiumPreview, LiveShellProvider, useLabPremiumPreview, usePremiumDesign } from "./use-premium-design";
+import { isLabPremiumPreview, LiveShellProvider, useLabPremiumPreview, usePremiumDashboard, usePremiumDesign } from "./use-premium-design";
 
 function Probe() {
-  return createElement("span", null, `premium=${String(usePremiumDesign())};labPreview=${String(useLabPremiumPreview())}`);
+  return createElement("span", null, `dashboard=${String(usePremiumDashboard())};premium=${String(usePremiumDesign())};labPreview=${String(useLabPremiumPreview())}`);
 }
 
 describe("useLabPremiumPreview isolation", () => {
@@ -23,13 +23,13 @@ describe("useLabPremiumPreview isolation", () => {
 
   it("stays false on SSR in signed-in LiveShell while usePremiumDesign activates", () => {
     const html = renderToStaticMarkup(createElement(LiveShellProvider, { value: true }, createElement(Probe)));
-    expect(html).toContain("premium=true");
+    expect(html).toContain("dashboard=true;premium=true");
     expect(html).toContain("labPreview=false");
   });
 
   it("stays false on SSR inside LabRouteProvider until the client premium switch activates", () => {
     const html = renderToStaticMarkup(createElement(LabRouteProvider, null, createElement(Probe)));
-    expect(html).toContain("premium=false");
+    expect(html).toContain("dashboard=false;premium=false");
     expect(html).toContain("labPreview=false");
   });
 });

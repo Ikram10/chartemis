@@ -38,3 +38,10 @@ export function useLabPremiumPreview(): boolean {
   const preview = useSyncExternalStore(subscribe, readPremium, () => false);
   return isLabPremiumPreview(isLab, live, preview);
 }
+
+/** Signed-in Dashboard and explicitly selected lab previews only. */
+export function usePremiumDashboard(): boolean {
+  const live = useLiveShell();
+  const preview = useLabPremiumPreview();
+  return live || preview;
+}

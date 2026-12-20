@@ -512,24 +512,31 @@ test("signed-in navigation retains compact labels, responsive rows and header sc
   await expect(trigger).toHaveCount(0);
 });
 
-test("signed-in Dashboard never activates lab-only V4A/V4B preview even when data-design=premium is forced", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("theme", "midnight"));
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
-  await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
-  await expect(page.locator('[data-dashboard-shell="v4b"]')).toHaveCount(0);
-  await expect(page.locator('[data-grid-layout="v4b"]')).toHaveCount(0);
-  await expect(page.locator('[data-chart-style="v4b"]')).toHaveCount(0);
+for (const theme of ["midnight", "marble"]) {
+  test(`signed-in Dashboard renders V4 from live trades in ${theme}`, async ({ page }, info) => {
+    await page.addInitScript(value => localStorage.setItem("theme", value), theme);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const shell = page.locator('[data-dashboard-shell="v4b"]');
+    await expect(shell.locator('[data-today-strip="v4a"] a[href="/today"]').first()).toBeVisible();
+    await expect(shell.locator('[data-kpi-grid="v4a"]')).toContainText("+1.95R");
+    const grid = shell.locator('[data-grid-layout="v4b"]');
+    await expect(grid.locator('[data-chart-style="v4b"]').first()).toBeVisible();
+    await expect(grid.locator('[data-calendar-compact="true"]')).toBeVisible();
+    await expect(grid.locator('section[aria-labelledby="recent"] a').first()).toHaveAttribute("href", `/trades/${trade}`);
+    await expect(shell.locator('a[href^="/lab/"]')).toHaveCount(0);
 
-  await page.evaluate(() => {
-    document.documentElement.dataset.design = "premium";
+    await page.screenshot({ path: info.outputPath("dashboard.png"), fullPage: true, animations: "disabled" });
+    await page.getByRole("button", { name: /Hide amounts|Privacy/i }).click();
+    await expect(grid.locator('section[aria-labelledby="balance"] [role="img"]')).toHaveAttribute("aria-label", /•••/);
+
+    for (const [width, columns] of [[3600, 4], [1440, 3], [820, 2], [375, 1]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(columns);
+      if (width === 3600) await expect(shell).toHaveCSS("width", "2880px");
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.screenshot({ path: info.outputPath("dashboard-phone.png"), fullPage: true, animations: "disabled" });
   });
-  await page.waitForTimeout(100);
-  await expect(page.locator('[data-today-strip="v4a"]')).toHaveCount(0);
-  await expect(page.locator('[data-kpi-grid="v4a"]')).toHaveCount(0);
-  await expect(page.locator('[data-dashboard-shell="v4b"]')).toHaveCount(0);
-  await expect(page.locator('[data-grid-layout="v4b"]')).toHaveCount(0);
-  await expect(page.locator('[data-chart-style="v4b"]')).toHaveCount(0);
-});
+}

@@ -23,7 +23,7 @@ import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RULE_COST_DEFINITION, RuleCostList, type RuleCostProps } from "./rule-cost-card";
 import { pairLabel } from "@/lib/format";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const MINUS = "−";
@@ -124,7 +124,7 @@ export interface DashboardGridProps {
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
  */
 export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, progressAside, calendar, tradeHrefBase, openPositions = false, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
-  const labPremium = useLabPremiumPreview();
+  const premiumDashboard = usePremiumDashboard();
   const mode = useViewMode((s) => s.mode);
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
@@ -174,15 +174,15 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   const cumulativeCard = (
     <DashboardCard
       id="cumulative"
-      className={labPremium ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-1" : "xl:col-span-2"}
+      className={premiumDashboard ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-1" : "xl:col-span-2"}
       title={`Cumulative ${unit.netName}`}
       definition="Running total of each trade's result, trade by trade, over the period shown."
     >
       <CumulativeRChart
         data={cumulative}
         unit={unit}
-        premium={labPremium}
-        className={labPremium ? "min-h-[300px] flex-1" : "min-h-[320px] flex-1"}
+        premium={premiumDashboard}
+        className={premiumDashboard ? "min-h-[300px] flex-1" : "min-h-[320px] flex-1"}
       />
     </DashboardCard>
   );
@@ -191,7 +191,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="scores"
       className={
-        labPremium
+        premiumDashboard
           ? cn(
               progress ? "@[760px]:col-span-1" : "@[760px]:col-span-2",
               "@[760px]:col-start-1 @[760px]:row-start-2 @[1080px]:col-span-1 @[1080px]:col-start-3 @[1080px]:row-start-1",
@@ -202,22 +202,22 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
       definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
     >
       <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
-        <TabsList className={labPremium ? "w-full justify-between" : undefined}>
+        <TabsList className={premiumDashboard ? "w-full justify-between" : undefined}>
           <TabsTrigger
             value="discipline"
-            className={labPremium ? "flex-auto px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+            className={premiumDashboard ? "flex-auto px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
           >
             Discipline
           </TabsTrigger>
           <TabsTrigger
             value="rules-vs-results"
-            className={labPremium ? "flex-auto whitespace-nowrap px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+            className={premiumDashboard ? "flex-auto whitespace-nowrap px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
           >
             Rules vs results
           </TabsTrigger>
           <TabsTrigger
             value="health"
-            className={labPremium ? "flex-auto px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
+            className={premiumDashboard ? "flex-auto px-2.5 text-xs @[400px]:text-[13px] max-sm:min-h-11 pointer-coarse:min-h-11" : undefined}
           >
             Health
           </TabsTrigger>
@@ -234,7 +234,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
                   : "No graded trades in this period."}
             </p>
           )}
-          <div className={cn("flex w-full items-end justify-between", labPremium ? "gap-4" : "gap-6")}>
+          <div className={cn("flex w-full items-end justify-between", premiumDashboard ? "gap-4" : "gap-6")}>
             <div className="flex flex-col gap-1">
               <p className="type-label whitespace-nowrap text-muted-foreground">Discipline score</p>
               <p className={cn("type-kpi tabular-nums", (d.score === null || disciplineGreyed) && "text-muted-foreground")}>{d.score === null ? "—" : Math.round(d.score)}</p>
@@ -273,7 +273,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
               </div>
             ))}
           </dl>
-          <div className={cn("flex w-full items-end justify-between", labPremium ? "gap-4" : "gap-6")}>
+          <div className={cn("flex w-full items-end justify-between", premiumDashboard ? "gap-4" : "gap-6")}>
             <div className="flex flex-col gap-1">
               <p className="type-label whitespace-nowrap text-muted-foreground">Health score</p>
               <p className={cn("type-kpi tabular-nums", (h.score === null || healthGreyed) && "text-muted-foreground")}>{h.score === null ? "—" : Math.round(h.score)}</p>
@@ -303,7 +303,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="calendar"
       className={
-        labPremium
+        premiumDashboard
           ? "max-sm:px-2.5 @[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-4 @[1080px]:col-span-2 @[1080px]:col-start-1 @[1080px]:row-start-3 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1"
           : undefined
       }
@@ -325,8 +325,8 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
       }
     >
       <MonthCalendar
-        compact={!labPremium}
-        responsive={labPremium}
+        compact={!premiumDashboard}
+        responsive={premiumDashboard}
         className="flex-1"
         year={calendar.month.year}
         month={calendar.month.month}
@@ -343,7 +343,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="daily"
       className={
-        labPremium
+        premiumDashboard
           ? cn(
               "@[760px]:col-span-1 @[760px]:col-start-1 @[760px]:row-start-3 @[1080px]:col-start-1 @[1080px]:row-start-2",
               progress ? "@[1080px]:col-span-1" : "@[1080px]:col-span-2",
@@ -355,7 +355,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
       title={`Daily ${unit.netName}`}
       definition={shown === "pips" ? `Each trading day's price move in ${step ?? "pip"}s, before costs.` : "Each trading day's net result, after costs."}
     >
-      <DailyRBars data={daily} unit={unit} premium={labPremium} className={labPremium ? "min-h-[240px] flex-1" : "min-h-[260px] flex-1"} />
+      <DailyRBars data={daily} unit={unit} premium={premiumDashboard} className={premiumDashboard ? "min-h-[240px] flex-1" : "min-h-[260px] flex-1"} />
     </DashboardCard>
   );
 
@@ -363,7 +363,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="progress"
       className={
-        labPremium
+        premiumDashboard
           ? "@[760px]:col-span-1 @[760px]:col-start-2 @[760px]:row-start-2 @[1080px]:col-span-1 @[1080px]:col-start-2 @[1080px]:row-start-2"
           : undefined
       }
@@ -379,10 +379,10 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className={labPremium ? "px-1.5 first:pl-0" : undefined}>Close</TableHead>
-          <TableHead className={labPremium ? "px-1.5" : undefined}>Symbol</TableHead>
-          <TableHead className={labPremium ? "px-1.5" : undefined}>Grade</TableHead>
-          <TableHead className={cn("text-right", labPremium && "px-1.5 last:pr-0")}>{recentShownMode}</TableHead>
+          <TableHead className={premiumDashboard ? "px-1.5 first:pl-0" : undefined}>Close</TableHead>
+          <TableHead className={premiumDashboard ? "px-1.5" : undefined}>Symbol</TableHead>
+          <TableHead className={premiumDashboard ? "px-1.5" : undefined}>Grade</TableHead>
+          <TableHead className={cn("text-right", premiumDashboard && "px-1.5 last:pr-0")}>{recentShownMode}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -391,14 +391,14 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           return (
             // Six rows: the card sits beside Drawdown and Balance.
             <TableRow key={t.id} className={i >= 6 ? "hidden" : undefined}>
-              <TableCell className={cn("tabular-nums", labPremium && "px-1.5 text-xs first:pl-0")}>{t.closed}</TableCell>
-              <TableCell className={labPremium ? "whitespace-nowrap px-1.5 text-xs" : undefined}>
+              <TableCell className={cn("tabular-nums", premiumDashboard && "px-1.5 text-xs first:pl-0")}>{t.closed}</TableCell>
+              <TableCell className={premiumDashboard ? "whitespace-nowrap px-1.5 text-xs" : undefined}>
                 {tradeHrefBase ? (
                   <Link
                     href={`${tradeHrefBase}${t.id}` as Route}
                     className={cn(
                       "underline decoration-border underline-offset-4 hover:decoration-current",
-                      labPremium && "inline-flex items-center max-sm:min-h-11 pointer-coarse:min-h-11",
+                      premiumDashboard && "inline-flex items-center max-sm:min-h-11 pointer-coarse:min-h-11",
                     )}
                   >
                     {pairLabel(t.symbol)}
@@ -407,7 +407,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
                   pairLabel(t.symbol)
                 )}
               </TableCell>
-              <TableCell className={labPremium ? "whitespace-nowrap px-1.5" : undefined}>
+              <TableCell className={premiumDashboard ? "whitespace-nowrap px-1.5" : undefined}>
                 {t.graded ? (
                   <GradeMark letter={t.letter} score={t.score} discretionary={t.discretionary} size="sm" align />
                 ) : (
@@ -416,7 +416,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
                   </span>
                 )}
               </TableCell>
-              <TableCell className={cn("text-right font-medium tabular-nums", labPremium && "whitespace-nowrap px-1.5 text-xs last:pr-0", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
+              <TableCell className={cn("text-right font-medium tabular-nums", premiumDashboard && "whitespace-nowrap px-1.5 text-xs last:pr-0", t.result && v !== null ? TONE[t.result] : "text-muted-foreground")}>
                 {v === null ? "—" : unit.full(v)}
               </TableCell>
             </TableRow>
@@ -430,7 +430,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="recent"
       className={
-        labPremium
+        premiumDashboard
           ? "@[760px]:col-span-1 @[760px]:col-start-2 @[760px]:row-start-3 @[1080px]:col-span-1 @[1080px]:col-start-3 @[1080px]:row-start-2"
           : undefined
       }
@@ -458,7 +458,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="drawdown"
       className={
-        labPremium
+        premiumDashboard
           ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-5 @[1080px]:col-span-1 @[1080px]:col-start-3 @[1080px]:row-start-3 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-2"
           : "3xl:col-span-2"
       }
@@ -490,7 +490,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
         </div>
       }
     >
-      <DrawdownChart data={drawdown} unit={unit} premium={labPremium} />
+      <DrawdownChart data={drawdown} unit={unit} premium={premiumDashboard} />
     </DashboardCard>
   );
 
@@ -498,7 +498,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     <DashboardCard
       id="balance"
       className={
-        labPremium
+        premiumDashboard
           ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-6 @[1080px]:col-span-3 @[1080px]:col-start-1 @[1080px]:row-start-4 @[1600px]:col-span-4 @[1600px]:col-start-1 @[1600px]:row-start-3"
           : "3xl:col-span-2"
       }
@@ -519,8 +519,8 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
             data={balance.points}
             start={balance.start}
             unit={balanceUnit}
-            premium={labPremium}
-            className={labPremium ? "min-h-[240px] flex-1" : "min-h-[230px] flex-1"}
+            premium={premiumDashboard}
+            className={premiumDashboard ? "min-h-[240px] flex-1" : "min-h-[230px] flex-1"}
           />
         </>
       ) : (
@@ -532,13 +532,13 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   );
 
   return (
-    <div data-dashboard-grid className={cn("flex flex-col gap-3", labPremium && "@container")}>
+    <div data-dashboard-grid className={cn("flex flex-col gap-3", premiumDashboard && "@container")}>
       {notes.map((n) => (
         <p key={n} className="type-label text-muted-foreground" role="status">
           {n}
         </p>
       ))}
-      {labPremium ? (
+      {premiumDashboard ? (
         <div
           data-grid-layout="v4b"
           className="grid grid-cols-1 gap-3 @[760px]:grid-cols-2 @[760px]:gap-5 @[1080px]:grid-cols-3 @[1600px]:grid-cols-4"
