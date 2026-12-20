@@ -1588,4 +1588,62 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "S2A 5K ultrawide layout centred at 2880px maximum analytical content width.",
     width: 5120,
   },
+  {
+    path: "/lab/app-shell/trades/day?design=premium" as Route,
+    title: "S2B · Premium Trades Day (1440px)",
+    description: "Lab-only S2B Trades Day preview: 160px intraday chart, daily stats, original underlined Calendar, expanded trade records.",
+  },
+  {
+    path: "/lab/app-shell/trades/day-states?design=premium" as Route,
+    title: "S2B · Premium Trades Day multi-trade & edge states",
+    description: "Lab-only S2B multi-trade intraday curves (drawdown recovery, positive-to-negative, overnight, missing R, breakeven, mixed steps, open).",
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=375" as Route,
+    title: "S2B · Premium Trades Day at 375px",
+    description: "S2B mobile floor: 16px outer gutters, 12px gaps, 44px touch targets, stacked labelled records, original responsive Calendar.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=820" as Route,
+    title: "S2B · Premium Trades Day at 820px",
+    description: "S2B tablet layout: Calendar rail reflows cleanly above daily cards.",
+    width: 820,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=1024" as Route,
+    title: "S2B · Premium Trades Day at 1024px",
+    description: "S2B compact desktop layout with 68px rail and 280px Calendar rail.",
+    width: 1024,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=1920" as Route,
+    title: "S2B · Premium Trades Day at 1920px",
+    description: "S2B large desktop layout with 160px intraday chart, 4-column daily stats, and 280px Calendar rail.",
+    width: 1920,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=2560" as Route,
+    title: "S2B · Premium Trades Day at 2560px (32px gutters)",
+    description: "S2B 2560px layout with 32px outer gutters and balanced chart/statistics composition.",
+    width: 2560,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=3440" as Route,
+    title: "S2B · Premium Trades Day at 3440px (2880px cap)",
+    description: "S2B 21:9 ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 3440,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=3600" as Route,
+    title: "S2B · Premium Trades Day at 3600px (2880px cap)",
+    description: "S2B 3600px ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 3600,
+  },
+  {
+    path: "/lab/app-shell/trades/day?design=premium&w=5120" as Route,
+    title: "S2B · Premium Trades Day at 5120px (2880px cap)",
+    description: "S2B 5K ultrawide layout centred at 2880px maximum analytical content width.",
+    width: 5120,
+  },
 ];

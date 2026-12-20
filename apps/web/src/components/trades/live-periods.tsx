@@ -129,7 +129,7 @@ export function PeriodStatsGrid({ f, premium = false }: { f: PeriodFigures; prem
         </Stat>
       ) : (
         <Stat label="Gross P&L">
-          {f.grossMoney === null || !symbol ? "—" : mode === "privacy" ? MASK : <span className={shownTone(f.grossMoney, 2)}>{formatMoney(f.grossMoney, symbol)}</span>}
+          {f.grossMoney === null || !symbol ? "—" : mode === "privacy" ? MASK : <span className={cn("whitespace-nowrap", shownTone(f.grossMoney, 2))}>{formatMoney(f.grossMoney, symbol)}</span>}
         </Stat>
       )}
       <Stat label="Winners / losers" note={f.breakevens ? `${f.breakevens} BE` : undefined}>
@@ -203,21 +203,55 @@ interface TableProps {
 }
 
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
-export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: { day: LiveDay; defaultOpen?: boolean; table: TableProps; insights?: readonly Insight[] }) {
+export function LiveDayCard({
+  day,
+  defaultOpen = false,
+  table,
+  insights = [],
+  premium = false,
+  focusRequest = null,
+  onHashSelect,
+}: {
+  day: LiveDay;
+  defaultOpen?: boolean;
+  table: TableProps;
+  insights?: readonly Insight[];
+  /** Opt-in S2B premium Trades Day presentation (strictly lab-only). */
+  premium?: boolean;
+  /** Bumped when the user clicks the same day repeatedly in the Calendar so it re-expands, scrolls and focuses. */
+  focusRequest?: { readonly key: string; readonly seq: number } | null;
+  /** Notifies the parent when a direct hash or browser Back/Forward lands on this day. */
+  onHashSelect?: (key: string) => void;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
+  const articleRef = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   // A calendar jump (#day-…) opens this card and moves focus to it.
   useEffect(() => {
     const go = () => {
       if (window.location.hash !== `#day-${day.key}`) return;
       setOpen(true);
+      onHashSelect?.(day.key);
       toggle.current?.focus();
     };
     go();
     window.addEventListener("hashchange", go);
     return () => window.removeEventListener("hashchange", go);
-  }, [day.key]);
+  }, [day.key, onHashSelect]);
+
+  // Handle repeated Calendar clicks on the already-active hash (browsers don't fire hashchange).
+  const [prevFocusSeq, setPrevFocusSeq] = useState(0);
+  if (premium && focusRequest && focusRequest.key === day.key && focusRequest.seq !== prevFocusSeq) {
+    setPrevFocusSeq(focusRequest.seq);
+    setOpen(true);
+  }
+  useEffect(() => {
+    if (!premium || !focusRequest || focusRequest.key !== day.key) return;
+    articleRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+    toggle.current?.focus();
+  }, [premium, focusRequest, day.key]);
+
   const mode = useMode();
   const symbol = day.figures.currency ? CURRENCY_SYMBOL[day.figures.currency] : "";
   // The curve follows the mode; R needs trades with R, so without them it is shown in money.
@@ -229,6 +263,79 @@ export function LiveDayCard({ day, defaultOpen = false, table, insights = [] }: 
     label: p.label,
     value: mode === "pips" ? p.pips : inR ? (p.r ?? 0) : mode === "percent" ? (p.money / day.figures.startBalance) * 100 : p.money,
   }));
+
+  if (premium) {
+    return (
+      <article
+        ref={articleRef}
+        id={`day-${day.key}`}
+        aria-labelledby={`${id}-title`}
+        data-day-card="s2b"
+        data-expanded={open ? "true" : "false"}
+        className="card-surface @container flex scroll-mt-20 flex-col gap-4 p-4 sm:gap-5 sm:p-5"
+      >
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hairline pb-3.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 id={`${id}-title`} className="contents">
+              <Disclosure
+                ref={toggle}
+                open={open}
+                onToggle={() => setOpen((o) => !o)}
+                controls={`${id}-trades`}
+                className="type-card-title max-sm:min-h-11 pointer-coarse:min-h-11"
+              >
+                {day.dateLabel}
+              </Disclosure>
+            </h2>
+            <span className="type-label text-muted-foreground tabular-nums">
+              {plural(day.figures.trades, "trade")}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="flex items-baseline gap-2">
+              <span className="type-label text-muted-foreground">Net</span>
+              <Net f={day.figures} byResult className="type-figure font-semibold" />
+            </p>
+            <DayInsightsButton insights={insights} dayLabel={day.dateLabel} premium />
+          </div>
+        </header>
+
+        <div
+          data-day-summary="s2b"
+          className="grid grid-cols-1 gap-5 @[720px]:grid-cols-[minmax(280px,1fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(440px,680px)_minmax(0,1fr)] @[720px]:items-center @[720px]:gap-6"
+        >
+          <figure data-day-chart="s2b" className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
+            {noPct ? (
+              <div className="type-label flex h-[160px] items-center text-muted-foreground">No % with accounts in different currencies</div>
+            ) : curve.length > 1 ? (
+              <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
+            ) : (
+              <div className="type-label flex h-[160px] items-center text-muted-foreground">No closed trades</div>
+            )}
+            <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
+          </figure>
+          <div className="min-w-0 max-w-[960px]">
+            <PeriodStatsGrid f={day.figures} premium />
+          </div>
+        </div>
+
+        <div id={`${id}-trades`} hidden={!open} className="border-t border-hairline pt-4">
+          <LiveTradeTable
+            rows={day.rows}
+            timeZone={table.timeZone}
+            currencyOf={table.currencyOf}
+            startBalanceOf={table.startBalanceOf}
+            tradeHref={table.tradeHref}
+            gradeHref={table.gradeHref}
+            opened="time"
+            bare
+            premiumPeriod="s2b"
+          />
+        </div>
+      </article>
+    );
+  }
+
   return (
     <article id={`day-${day.key}`} aria-labelledby={`${id}-title`} className="card-surface flex scroll-mt-4 flex-col gap-4 p-5">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -547,17 +654,22 @@ const UNDERLINE = { win: "decoration-solid", loss: "decoration-dashed", breakeve
 export function LiveMiniCalendar({
   days,
   dayHref,
+  dayQuery = "",
   today,
   selectedDay = null,
   onSelectDay,
   premium = false,
+  variant = "s2a",
 }: {
   days: readonly LiveDay[];
   dayHref: string;
+  /** Optional query string (e.g. `design=premium` and active URL filters) preserved on premium Calendar links. */
+  dayQuery?: string;
   today?: string;
   selectedDay?: string | null;
   onSelectDay?: (key: string) => void;
   premium?: boolean;
+  variant?: "s2a" | "s2b";
 }) {
   const mode = useMode();
   const months = useMemo(() => {
@@ -613,7 +725,7 @@ export function LiveMiniCalendar({
     return (
       <section
         aria-labelledby="mini-calendar"
-        data-trades-calendar="s2a"
+        data-trades-calendar={variant}
         onMouseLeave={() => setHoveredKey(null)}
         className="card-surface flex flex-col gap-3 p-4 max-sm:px-2.5 pointer-coarse:px-2.5"
       >
@@ -672,7 +784,7 @@ export function LiveMiniCalendar({
                           <TooltipTrigger
                             render={
                               <Link
-                                href={`${dayHref}#day-${day.key}` as Route}
+                                href={`${dayHref}${dayQuery ? `?${dayQuery}` : ""}#day-${day.key}` as Route}
                                 data-calendar-day-link={day.key}
                                 data-selected={isSelected ? "true" : undefined}
                                 onFocus={() => setFocusedKey(day.key)}
@@ -725,7 +837,7 @@ export function LiveMiniCalendar({
         ) : null}
         <p
           aria-live="polite"
-          data-trades-calendar-readout="s2a"
+          data-trades-calendar-readout={variant}
           className={cn(
             "type-micro text-muted-foreground tabular-nums",
             inspectedSummary ? "border-t border-hairline pt-2" : "sr-only",
@@ -820,13 +932,26 @@ export function LiveMiniCalendar({
 }
 
 /** The one hero of the Day and Week views: net over the trades shown (all time, newest 500). */
-export function AllTimeHero({ f, capped, scope, premium = false }: { f: PeriodFigures; capped: boolean; scope?: string; premium?: boolean }) {
+export function AllTimeHero({
+  f,
+  capped,
+  scope,
+  premium = false,
+  variant = "s2a",
+}: {
+  f: PeriodFigures;
+  capped: boolean;
+  scope?: string;
+  premium?: boolean;
+  variant?: "s2a" | "s2b";
+}) {
   const mode = useMode();
   const n = netOf(f, mode);
   return (
     <section
       aria-labelledby="period-net"
-      data-trades-week-hero={premium ? "s2a" : undefined}
+      data-trades-week-hero={premium && variant === "s2a" ? "s2a" : undefined}
+      data-trades-day-hero={premium && variant === "s2b" ? "s2b" : undefined}
       className={cn("card-surface flex flex-col p-5", premium ? "gap-2" : "gap-1")}
     >
       <h2 id="period-net" className="type-label text-muted-foreground">
@@ -863,7 +988,7 @@ function LiveViewTabsNav({
   return (
     <nav
       aria-label="Trades view"
-      data-trades-view-switch={premium ? "s2a" : undefined}
+      data-trades-view-switch={premium ? (view === "day" ? "s2b" : "s2a") : undefined}
       className={cn(
         "inline-flex items-center gap-0.5 self-start rounded-md bg-raised p-0.5",
         premium ? "h-9 border border-hairline max-sm:h-auto max-sm:min-h-11 pointer-coarse:h-auto pointer-coarse:min-h-11" : "h-8",
@@ -922,6 +1047,11 @@ export function LiveViewTabs({
   );
 }
 
+function LiveMiniCalendarWithParams(props: Omit<Parameters<typeof LiveMiniCalendar>[0], "dayQuery">) {
+  const searchParams = useSearchParams();
+  return <LiveMiniCalendar {...props} dayQuery={searchParams.toString()} />;
+}
+
 /** The Day or Week view's body: the cards, with the hero and calendar beside them. */
 export function LivePeriodsView({
   view,
@@ -948,46 +1078,86 @@ export function LivePeriodsView({
   dayHref: string;
   /** The day cards' insights by close day (5E-ii); absent when they couldn't be worked out. */
   insights?: Readonly<Record<string, readonly Insight[]>>;
-  /** Opt-in S2A premium Trades Week presentation (strictly lab-only, week view only). */
+  /** Opt-in S2A/S2B premium Trades Week & Day presentation (strictly lab-only). */
   premium?: boolean;
 }) {
-  const premiumWeek = premium && view === "week";
+  const premiumPeriod = premium && (view === "week" || view === "day");
+  const variant: "s2a" | "s2b" = view === "day" ? "s2b" : "s2a";
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ readonly key: string; readonly seq: number } | null>(null);
   const toggleSelectedDay = (key: string) => setSelectedDay((prev) => (prev === key ? null : key));
+  const selectDayOnDayView = (key: string) => {
+    setSelectedDay(key);
+    setFocusRequest((prev) => ({ key, seq: (prev?.seq ?? 0) + 1 }));
+  };
+  const syncHashSelectedDay = useMemo(() => (key: string) => setSelectedDay(key), []);
 
-  if (premiumWeek) {
+  if (premiumPeriod) {
     return (
       <Mixed.Provider value={total.currency === null}>
-        <div data-trades-week-layout="s2a" className="@container min-w-0">
+        <div
+          data-trades-week-layout={view === "week" ? "s2a" : undefined}
+          data-trades-day-layout={view === "day" ? "s2b" : undefined}
+          className="@container min-w-0"
+        >
           {/* Below 900px usable content width (or on coarse pointers so 7×44px calendar targets fit cleanly), the rail reflows above the cards. */}
           <div className="grid grid-cols-1 items-start gap-3 sm:gap-5 @[900px]:pointer-fine:grid-cols-[minmax(0,1fr)_280px]">
             <aside
-              data-trades-week-rail="s2a"
+              data-trades-week-rail={view === "week" ? "s2a" : undefined}
+              data-trades-day-rail={view === "day" ? "s2b" : undefined}
               className="grid grid-cols-1 gap-3 sm:gap-5 @[720px]:grid-cols-2 @[900px]:pointer-fine:sticky @[900px]:pointer-fine:top-20 @[900px]:pointer-fine:col-start-2 @[900px]:pointer-fine:row-start-1 @[900px]:pointer-fine:grid-cols-1"
             >
-              <AllTimeHero f={total} capped={capped} scope={scope} premium />
-              <LiveMiniCalendar
-                days={days}
-                dayHref={dayHref}
-                today={today}
-                selectedDay={selectedDay}
-                onSelectDay={toggleSelectedDay}
-                premium
-              />
+              <AllTimeHero f={total} capped={capped} scope={scope} premium variant={variant} />
+              <Suspense
+                fallback={
+                  <LiveMiniCalendar
+                    days={days}
+                    dayHref={dayHref}
+                    today={today}
+                    selectedDay={selectedDay}
+                    onSelectDay={view === "day" ? selectDayOnDayView : toggleSelectedDay}
+                    premium
+                    variant={variant}
+                  />
+                }
+              >
+                <LiveMiniCalendarWithParams
+                  days={days}
+                  dayHref={dayHref}
+                  today={today}
+                  selectedDay={selectedDay}
+                  onSelectDay={view === "day" ? selectDayOnDayView : toggleSelectedDay}
+                  premium
+                  variant={variant}
+                />
+              </Suspense>
             </aside>
             <div className="flex min-w-0 flex-col gap-3 sm:gap-5 @[900px]:pointer-fine:col-start-1 @[900px]:pointer-fine:row-start-1">
-              {weeks.map((w, i) => (
-                <LiveWeekCard
-                  key={w.key}
-                  week={w}
-                  defaultOpen={i === 0}
-                  today={today}
-                  table={table}
-                  premium
-                  selectedDay={selectedDay}
-                  onSelectDay={toggleSelectedDay}
-                />
-              ))}
+              {view === "day"
+                ? days.map((d, i) => (
+                    <LiveDayCard
+                      key={d.key}
+                      day={d}
+                      defaultOpen={i === 0}
+                      table={table}
+                      insights={insights?.[d.key]}
+                      premium
+                      focusRequest={focusRequest}
+                      onHashSelect={syncHashSelectedDay}
+                    />
+                  ))
+                : weeks.map((w, i) => (
+                    <LiveWeekCard
+                      key={w.key}
+                      week={w}
+                      defaultOpen={i === 0}
+                      today={today}
+                      table={table}
+                      premium
+                      selectedDay={selectedDay}
+                      onSelectDay={toggleSelectedDay}
+                    />
+                  ))}
             </div>
           </div>
         </div>

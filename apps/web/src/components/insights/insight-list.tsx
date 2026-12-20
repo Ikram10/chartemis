@@ -44,16 +44,35 @@ export function InsightList({ insights, empty = "No insights." }: { insights: re
  * with the warnings ("1 to watch", ochre) so a warning never hides among good days; with none, the
  * total is muted. Nothing with no insights.
  */
-export function DayInsightsButton({ insights, dayLabel }: { insights: readonly Insight[]; dayLabel: string }) {
+export function DayInsightsButton({
+  insights,
+  dayLabel,
+  premium = false,
+}: {
+  insights: readonly Insight[];
+  dayLabel: string;
+  /** Opt-in S2B premium Trades Day styling: >=44x44px touch targets on mobile/coarse pointers. */
+  premium?: boolean;
+}) {
   if (!insights.length) return null;
   const watch = insights.filter((i) => i.tone === "warning").length;
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Insights for ${dayLabel}: ${insights.length}${watch ? `, ${watch} to watch` : ""}`} />}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            data-day-insights={premium ? "s2b" : undefined}
+            className={cn(premium && "max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+            aria-label={`Insights for ${dayLabel}: ${insights.length}${watch ? `, ${watch} to watch` : ""}`}
+          />
+        }
+      >
         <InsightMark size={16} className={watch ? "text-ochre" : "text-bronze"} />
         {watch ? <span className="tabular-nums text-foreground">{watch} to watch</span> : <span className="tabular-nums text-muted-foreground">{insights.length}</span>}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 p-4">
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-4">
         <p className="type-label text-muted-foreground">Insights · {dayLabel}</p>
         <InsightList insights={insights} />
       </PopoverContent>

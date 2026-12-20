@@ -135,6 +135,7 @@ export function LiveTradeTable({
   tradeHref,
   gradeHref,
   premiumWeek = false,
+  premiumPeriod,
 }: {
   rows: readonly TradeListRow[];
   timeZone: string;
@@ -155,6 +156,8 @@ export function LiveTradeTable({
   gradeHref?: (row: TradeListRow) => string | null;
   /** Opt-in S2A premium Trades Week embedded records styling (lab preview only). */
   premiumWeek?: boolean;
+  /** Opt-in S2A/S2B shared premium embedded records styling (lab preview only). */
+  premiumPeriod?: "s2a" | "s2b";
 }) {
   const router = useRouter();
   const mode = useShownMode(false);
@@ -187,7 +190,10 @@ export function LiveTradeTable({
     router.push(href as Route);
   };
 
-  if (premiumWeek) {
+  const premiumVariant = premiumPeriod ?? (premiumWeek ? "s2a" : null);
+
+  if (premiumVariant) {
+    const isDay = premiumVariant === "s2b";
     const resolveTradeHref = (t: TradeListRow) => (tradeHref ? tradeHref(t) : `${tradeBasePath}/${t.id}`);
     const resolveGradeHref = (t: TradeListRow) => (gradeHref ? gradeHref(t) : `${gradeBasePath}/${t.id}`);
 
@@ -205,9 +211,18 @@ export function LiveTradeTable({
       );
 
     return (
-      <div data-trades-week-records="s2a" className="min-w-0">
+      <div
+        data-trades-week-records={isDay ? undefined : "s2a"}
+        data-trades-day-records={isDay ? "s2b" : undefined}
+        className="min-w-0"
+      >
         {/* Container-width < 800px (phones, tablets, 1024px, 1280px expanded): labelled records keep ALL 9 fields visible with zero internal horizontal scroll. */}
-        <ul data-trades-week-cards="s2a" className="flex flex-col gap-2.5 @[800px]:hidden" aria-label={`Your trades. Times in ${timeZone}.`}>
+        <ul
+          data-trades-week-cards={isDay ? undefined : "s2a"}
+          data-trades-day-cards={isDay ? "s2b" : undefined}
+          className="flex flex-col gap-2.5 @[800px]:hidden"
+          aria-label={`Your trades. Times in ${timeZone}.`}
+        >
           {rows.map((t) => {
             const { netText, netTone } = formatTradeNet(t, mode, currencyOf, startBalanceOf, pageSteps.step);
             const href = resolveTradeHref(t);
@@ -287,7 +302,11 @@ export function LiveTradeTable({
         </ul>
 
         {/* Container-width >= 800px (1440px–5120px desktop): full 9-column table with 36px raised header, 44px rows, and zero hidden columns or horizontal scroll. */}
-        <div data-trades-week-table="s2a" className="hidden overflow-x-auto rounded-md border border-hairline @[800px]:block">
+        <div
+          data-trades-week-table={isDay ? undefined : "s2a"}
+          data-trades-day-table={isDay ? "s2b" : undefined}
+          className="hidden overflow-x-auto rounded-md border border-hairline @[800px]:block"
+        >
           <Table className="text-[13px]">
             <caption className="sr-only">Your trades. Times in {timeZone}.</caption>
             <TableHeader className="bg-raised/80 [&_tr]:border-b [&_tr]:border-hairline">
