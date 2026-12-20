@@ -132,9 +132,9 @@ test("financial regression: exact fixture weekly totals, unit switching, privacy
   const outlineWidth = await tile.evaluate((el) => parseFloat(getComputedStyle(el).outlineWidth));
   expect(outlineWidth).toBeCloseTo(2, 0.5);
 
-  // Calendar day link preserves Day jump href & updates inspection readout
+  // Calendar day link preserves Day jump href (with ?design=premium for S2A->S2B) & updates inspection readout
   const calLink = page.locator('[data-trades-calendar="s2a"] [data-calendar-day-link="2026-11-17"]');
-  await expect(calLink).toHaveAttribute("href", /\/lab\/app-shell\/trades\/day#day-2026-11-17$/);
+  await expect(calLink).toHaveAttribute("href", /\/lab\/app-shell\/trades\/day\?design=premium#day-2026-11-17$/);
   await calLink.focus();
   await expect(page.locator('[data-trades-calendar-readout="s2a"]')).toContainText("17 Nov 2026");
 
@@ -345,10 +345,12 @@ test("isolation: S2A does not leak to non-premium Week, Day, Table, Dashboard, o
   await expect(page.locator('[data-week-card="s2a"]')).toHaveCount(0);
   await expect(page.locator('[data-trades-calendar="s2a"]')).toHaveCount(0);
 
-  // 2. Premium lab Trades Day
+  // 2. Premium lab Trades Day (S2B active on Day, Week-only S2A markers stay isolated)
   await openWeek(page, "/lab/app-shell/trades/day?design=premium", "midnight", { width: 1440, height: 900 });
   await expect(page.locator('[data-trades-week-shell="s2a"]')).toHaveCount(0);
-  await expect(page.locator('[data-trades-view-switch="s2a"]')).toHaveCount(0);
+  await expect(page.locator('[data-week-card="s2a"]')).toHaveCount(0);
+  await expect(page.locator('[data-trades-week-records="s2a"]')).toHaveCount(0);
+  await expect(page.locator('[data-trades-day-shell="s2b"]')).toHaveCount(1);
 
   // 3. Premium lab Trades Table
   await openWeek(page, "/lab/app-shell/trades/table?design=premium", "midnight", { width: 1440, height: 900 });
@@ -447,6 +449,8 @@ test("Codex P2: coarse-pointer Calendar targets >= 44x44px with zero overlap acr
   // Multi-month fixture verifies enabled Previous/Next month buttons are also >= 44x44px on coarse pointer
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/lab/app-shell/trades/week-states?design=premium");
+  await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+  await expect(page.locator('[data-trades-calendar="s2a"]')).toBeVisible();
   await settled(page);
   await assertTouchTargets(
     page.locator('[data-trades-calendar="s2a"] button:not([disabled])'),

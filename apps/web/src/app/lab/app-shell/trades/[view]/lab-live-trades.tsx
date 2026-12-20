@@ -180,6 +180,332 @@ function buildWeekStateRows(mixedCurrencies: boolean): { rows: readonly TradeLis
   };
 }
 
+/**
+ * S2B multi-trade and edge-state Day fixture rows exercised through the real `tradingDays` &
+ * `periodFigures` pipeline: drawdown->recovery, positive->negative, consistently profitable,
+ * overnight crossing day boundary, mixed R + missing-R, no valid R, breakeven + mixed steps/units,
+ * open position only, discretionary, ungraded, rule breaks, large values, long symbols, prior month,
+ * and optional mixed currencies (USD + GBP).
+ */
+function buildDayStateRows(mixedCurrencies: boolean): { rows: readonly TradeListRow[]; accounts: readonly PeriodAccount[] } {
+  const baseRow = LAB_LIST_ROWS[0]!;
+  const ruleBreakRow = LAB_LIST_ROWS.find((r) => r.rating?.automaticFail) ?? LAB_LIST_ROWS[1]!;
+  const aPlusRow = LAB_LIST_ROWS.find((r) => r.rating?.stored?.aPlus) ?? LAB_LIST_ROWS[0]!;
+  const rows: TradeListRow[] = [
+    // Day 1 (29 Nov 2026): Multi-trade drawdown -> recovery (4 closed trades: -0.95R -> -1.60R -> +0.80R -> +2.65R) + 1 missed
+    {
+      ...ruleBreakRow,
+      id: "00000000-0000-4000-9200-000000000001",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      direction: "short",
+      openedAt: "2026-11-29T08:15:00.000Z",
+      closedAt: "2026-11-29T09:05:00.000Z",
+      net: -2375,
+      gross: -2325,
+      commission: 50,
+      r: -0.95,
+      result: "loss",
+    },
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000002",
+      symbol: "GBPUSD",
+      instrumentId: "GBPUSD",
+      direction: "long",
+      openedAt: "2026-11-29T09:30:00.000Z",
+      closedAt: "2026-11-29T10:40:00.000Z",
+      net: -1625,
+      gross: -1580,
+      commission: 45,
+      r: -0.65,
+      result: "loss",
+    },
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000003",
+      symbol: "US100.CASH",
+      instrumentId: "US100.CASH",
+      direction: "long",
+      openedAt: "2026-11-29T11:15:00.000Z",
+      closedAt: "2026-11-29T13:00:00.000Z",
+      net: 12480.5,
+      gross: 12560,
+      commission: 79.5,
+      r: 2.4,
+      result: "win",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000004",
+      symbol: "XAUUSD.PRO",
+      instrumentId: "XAUUSD.PRO",
+      direction: "short",
+      openedAt: "2026-11-29T14:10:00.000Z",
+      closedAt: "2026-11-29T15:45:00.000Z",
+      net: 4625,
+      gross: 4685,
+      commission: 60,
+      r: 1.85,
+      result: "win",
+      discretionary: true,
+      graded: true,
+      rating: null,
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000005",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      tradeType: "missed",
+      openedAt: "2026-11-29T16:15:00.000Z",
+      closedAt: null,
+      net: null,
+      gross: null,
+      commission: 0,
+      r: null,
+      rStatus: "missed",
+      result: null,
+      graded: false,
+      rating: null,
+    },
+    // Day 2 (28 Nov 2026): Positive start followed by negative close (3 closed trades: +1.40R -> -0.50R -> -1.85R)
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000006",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-28T08:00:00.000Z",
+      closedAt: "2026-11-28T09:15:00.000Z",
+      net: 3500,
+      gross: 3550,
+      commission: 50,
+      r: 1.4,
+      result: "win",
+    },
+    {
+      ...ruleBreakRow,
+      id: "00000000-0000-4000-9200-000000000007",
+      symbol: "XAUUSD.PRO",
+      instrumentId: "XAUUSD.PRO",
+      openedAt: "2026-11-28T10:20:00.000Z",
+      closedAt: "2026-11-28T11:45:00.000Z",
+      net: -9840.25,
+      gross: -9780,
+      commission: 60.25,
+      r: -1.9,
+      result: "loss",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000008",
+      symbol: "USDCAD",
+      instrumentId: "USDCAD",
+      openedAt: "2026-11-28T13:30:00.000Z",
+      closedAt: "2026-11-28T14:50:00.000Z",
+      net: -3375,
+      gross: -3325,
+      commission: 50,
+      r: -1.35,
+      result: "loss",
+      graded: false,
+      rating: null,
+    },
+    // Day 3 (27 Nov 2026): Consistently profitable multi-trade day (3 closed trades: +0.85R -> +2.10R -> +3.60R)
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000009",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-27T07:45:00.000Z",
+      closedAt: "2026-11-27T08:50:00.000Z",
+      net: 850,
+      gross: 890,
+      commission: 40,
+      r: 0.85,
+      result: "win",
+    },
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000010",
+      accountId: mixedCurrencies ? GBP_EDGE_ACCOUNT.id : LAB_LIST_ACCOUNT.id,
+      symbol: "GBPUSD",
+      instrumentId: "GBPUSD",
+      openedAt: "2026-11-27T10:00:00.000Z",
+      closedAt: "2026-11-27T11:30:00.000Z",
+      net: 1250,
+      gross: 1290,
+      commission: 40,
+      r: 1.25,
+      result: "win",
+    },
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000011",
+      symbol: "USDCAD",
+      instrumentId: "USDCAD",
+      openedAt: "2026-11-27T13:15:00.000Z",
+      closedAt: "2026-11-27T15:00:00.000Z",
+      net: 1500,
+      gross: 1545,
+      commission: 45,
+      r: 1.5,
+      result: "win",
+    },
+    // Day 4 (26 Nov 2026): Overnight trade crossing day boundary (opened 25 Nov 21:30 -> closed 26 Nov 08:45) + intraday trade
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000012",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-25T21:30:00.000Z",
+      closedAt: "2026-11-26T08:45:00.000Z",
+      net: 1420,
+      gross: 1475,
+      commission: 40,
+      swap: -15,
+      r: 1.42,
+      result: "win",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000013",
+      symbol: "GBPUSD",
+      instrumentId: "GBPUSD",
+      openedAt: "2026-11-26T10:15:00.000Z",
+      closedAt: "2026-11-26T11:30:00.000Z",
+      net: -420,
+      gross: -380,
+      commission: 40,
+      r: -0.42,
+      result: "loss",
+      graded: false,
+      rating: null,
+    },
+    // Day 5 (25 Nov 2026): Day containing BOTH R and missing-R (no-stop) trades
+    {
+      ...aPlusRow,
+      id: "00000000-0000-4000-9200-000000000014",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-25T08:10:00.000Z",
+      closedAt: "2026-11-25T09:20:00.000Z",
+      net: 1200,
+      gross: 1240,
+      commission: 40,
+      r: 1.2,
+      result: "win",
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000015",
+      symbol: "USDCAD",
+      instrumentId: "USDCAD",
+      openedAt: "2026-11-25T11:00:00.000Z",
+      closedAt: "2026-11-25T12:30:00.000Z",
+      net: 640,
+      gross: 680,
+      commission: 40,
+      r: null,
+      rStatus: "no-stop",
+      stop: null,
+      result: null,
+      graded: false,
+      rating: null,
+    },
+    // Day 6 (24 Nov 2026): Day with NO valid R figures (missing-stop trade only -> money curve fallback)
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000016",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-24T09:00:00.000Z",
+      closedAt: "2026-11-24T10:30:00.000Z",
+      net: 850,
+      gross: 890,
+      commission: 40,
+      r: null,
+      rStatus: "no-stop",
+      stop: null,
+      result: null,
+      graded: false,
+      rating: null,
+    },
+    // Day 7 (23 Nov 2026): Breakeven day + mixed instruments & price steps (lots/pips + contracts/ticks)
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000017",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-23T08:30:00.000Z",
+      closedAt: "2026-11-23T09:45:00.000Z",
+      net: 25,
+      gross: 55,
+      commission: 30,
+      r: 0.02,
+      result: "breakeven",
+      sizeUnit: "lot",
+      stepName: "pip",
+      graded: false,
+      rating: null,
+    },
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000018",
+      symbol: "ESZ26",
+      instrumentId: "ESZ26",
+      openedAt: "2026-11-23T14:00:00.000Z",
+      closedAt: "2026-11-23T15:10:00.000Z",
+      net: 20,
+      gross: 45,
+      commission: 25,
+      r: 0.02,
+      result: "breakeven",
+      sizeUnit: "contract",
+      stepName: "tick",
+      graded: false,
+      rating: null,
+    },
+    // Day 8 (22 Nov 2026): Open position only (no closed trades -> "No closed trades" chart state)
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000019",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-11-22T09:00:00.000Z",
+      closedAt: null,
+      net: null,
+      gross: null,
+      commission: 0,
+      r: null,
+      rStatus: "no-stop",
+      result: null,
+      graded: false,
+      rating: null,
+    },
+    // Day 9 (29 Oct 2026): Prior month trade so Calendar Previous/Next month navigation is exercised
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9200-000000000020",
+      symbol: "EURUSD",
+      instrumentId: "EURUSD",
+      openedAt: "2026-10-29T09:00:00.000Z",
+      closedAt: "2026-10-29T10:30:00.000Z",
+      net: -500,
+      gross: -460,
+      commission: 40,
+      r: -0.5,
+      result: "loss",
+      graded: false,
+      rating: null,
+    },
+  ];
+  return {
+    rows,
+    accounts: mixedCurrencies ? [LAB_LIST_ACCOUNT, GBP_EDGE_ACCOUNT] : [LAB_LIST_ACCOUNT],
+  };
+}
+
 export function LabLiveTrades({
   view,
   mixed = false,
@@ -190,9 +516,9 @@ export function LabLiveTrades({
 }: {
   view: "day" | "week" | "table";
   mixed?: boolean;
-  /** S2A edge-state fixture (losing, breakeven, missing R, 7-day, discretionary, ungraded, large values). */
+  /** S2A/S2B edge-state fixture (multi-trade intraday curves, losing, breakeven, missing R, 7-day, discretionary, ungraded, large values). */
   states?: boolean;
-  /** S2A mixed-currency fixture (USD + GBP accounts). */
+  /** S2A/S2B mixed-currency fixture (USD + GBP accounts). */
   mixedCurrencies?: boolean;
   /** Lab trade ids the URL's filters leave (N05); absent: every trade. */
   only?: readonly string[];
@@ -201,7 +527,9 @@ export function LabLiveTrades({
 }) {
   const labPremium = useLabPremiumPreview();
   const premiumWeek = labPremium && view === "week";
-  const edgeData = states ? buildWeekStateRows(mixedCurrencies) : null;
+  const premiumDay = labPremium && view === "day";
+  const premiumPeriod = premiumWeek || premiumDay;
+  const edgeData = states ? (view === "day" ? buildDayStateRows(mixedCurrencies) : buildWeekStateRows(mixedCurrencies)) : null;
   // `mixed` (V1.2 P0-2): the 18 Nov trade reads as a future (contracts, ticks), so its week mixes units and steps.
   const all = edgeData
     ? edgeData.rows
@@ -226,24 +554,32 @@ export function LabLiveTrades({
     [FTMO_ACCOUNT.id]: LAB_LIST_ACCOUNT.startBalance,
     ...(mixedCurrencies ? { [GBP_EDGE_ACCOUNT.id]: GBP_EDGE_ACCOUNT.startBalance } : {}),
   };
+  const calendarDayHref =
+    view === "day" && states
+      ? mixedCurrencies
+        ? "/lab/app-shell/trades/day-mixed-currencies"
+        : "/lab/app-shell/trades/day-states"
+      : HREFS.day;
   return (
     <AppShell active="trades" variant="app" now={LAB_NOW} headerAccount={selector}>
       <div
         data-trades-week-gutter={premiumWeek ? "s2a" : undefined}
-        className={cn(premiumWeek && "min-[2560px]:px-2")}
+        data-trades-day-gutter={premiumDay ? "s2b" : undefined}
+        className={cn(premiumPeriod && "min-[2560px]:px-2")}
       >
         <div
           data-trades-week-shell={premiumWeek ? "s2a" : undefined}
-          className={cn("flex flex-col", premiumWeek ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+          data-trades-day-shell={premiumDay ? "s2b" : undefined}
+          className={cn("flex flex-col", premiumPeriod ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
         >
           <PageHeader
             title="Trades"
-            icon={premiumWeek ? <CalendarDays /> : undefined}
+            icon={premiumPeriod ? <CalendarDays /> : undefined}
             soon
             dateRange=""
             account={selector}
             viewMode={<ViewModeSwitch currency={mixedCurrencies ? "mixed" : "USD"} percentOff={mixedCurrencies} steps={steps} />}
-            actions={<LiveViewTabs view={view} hrefs={HREFS} premium={premiumWeek} />}
+            actions={<LiveViewTabs view={view} hrefs={HREFS} premium={premiumPeriod} />}
             chips={
               only ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -287,7 +623,7 @@ export function LabLiveTrades({
                   timeZone: TZ,
                   currencyOf,
                   startBalanceOf,
-                  ...(premiumWeek
+                  ...(premiumPeriod
                     ? {
                         tradeHref: (row) => {
                           const slug = LAB_LIST_SLUG.get(row.id);
@@ -300,9 +636,9 @@ export function LabLiveTrades({
                       }
                     : {}),
                 }}
-                dayHref={HREFS.day}
+                dayHref={calendarDayHref}
                 insights={LAB_LIVE_INSIGHTS_BY_DAY}
-                premium={premiumWeek}
+                premium={premiumPeriod}
               />
             )}
           </StepsProvider>

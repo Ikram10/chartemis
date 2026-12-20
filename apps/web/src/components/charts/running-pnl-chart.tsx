@@ -8,6 +8,7 @@ import { axisFor } from "./series-charts";
 
 const { colors, axis } = chartTheme;
 const tick = { fill: colors.axis, fontSize: axis.fontSize };
+const premiumTick = { fill: colors.axis, fontSize: 12 };
 
 export interface RunningPnlPoint {
   /** "HH:MM" or "HH:MM:SS", UK. */
@@ -42,7 +43,20 @@ function Tip({ active, payload, unit }: { active?: boolean; payload?: readonly {
  * close (the net). They are joined by a dashed line, never a drawn minute path. Terracotta below
  * zero, laurel above, on one area split at the zero line.
  */
-export function RunningPnlChart({ points, unit, className, result }: { points: readonly RunningPnlPoint[]; unit: Unit; className?: string; result?: "win" | "loss" | "breakeven" | null }) {
+export function RunningPnlChart({
+  points,
+  unit,
+  className,
+  result,
+  premium = false,
+}: {
+  points: readonly RunningPnlPoint[];
+  unit: Unit;
+  className?: string;
+  result?: "win" | "loss" | "breakeven" | null;
+  /** Opt-in S2B premium Trades Day styling: 12px ticks, restrained gridlines, crisp zero baseline, non-overlapping timestamps. */
+  premium?: boolean;
+}) {
   const id = useId();
   const data = points.map((p) => ({ ...p, x: seconds(p.time) }));
   const yAxis = axisFor(unit, [0, ...data.map((p) => p.value)]);
@@ -77,7 +91,7 @@ export function RunningPnlChart({ points, unit, className, result }: { points: r
               <stop offset={1} stopColor={colors.loss} stopOpacity={chartTheme.area.topOpacity} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} stroke={colors.grid} />
+          <CartesianGrid vertical={false} stroke={colors.grid} strokeOpacity={premium ? 0.6 : 1} />
           <XAxis
             type="number"
             dataKey="x"
@@ -87,19 +101,22 @@ export function RunningPnlChart({ points, unit, className, result }: { points: r
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={tick}
+            tick={premium ? premiumTick : tick}
+            interval={premium ? "preserveStartEnd" : undefined}
+            minTickGap={premium ? 32 : undefined}
+            padding={premium ? { left: 8, right: 8 } : undefined}
           />
           <YAxis
             width={60}
             tickLine={false}
             axisLine={false}
             tickMargin={axis.tickMargin}
-            tick={tick}
+            tick={premium ? premiumTick : tick}
             tickFormatter={(v: number) => unit.tick(v, stepOf(yAxis.ticks))}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
           />
-          <ReferenceLine y={0} stroke={colors.cursor} />
+          <ReferenceLine y={0} stroke={colors.cursor} strokeWidth={premium ? 1.25 : 1} />
           <Tooltip content={<Tip unit={unit} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
           <Area
             type="linear"
