@@ -41,6 +41,35 @@ const para = (...lines: string[]): NoteDoc => ({ type: "doc", content: lines.map
 /** 16 Nov: the trade note with sample text (the review itself is the stored grade, shown on Strategy). */
 export const LAB_TRADE_16 = LAB_LIST_ROWS[FIXTURE_TRADES.findIndex((t) => t.day.startsWith("16 "))]!;
 export const LAB_TRADE_19 = LAB_LIST_ROWS[FIXTURE_TRADES.findIndex((t) => t.day.startsWith("19 "))]!;
+/** 17 Nov: textbook A+ trade in the fixture month. */
+export const LAB_TRADE_17 = LAB_LIST_ROWS[FIXTURE_TRADES.findIndex((t) => t.day.startsWith("17 "))]!;
+/** First breakeven trade in the fixture month (within ±0.1R). */
+export const LAB_TRADE_BE = LAB_LIST_ROWS.find((t) => t.result === "breakeven") ?? LAB_TRADE_16;
+
+/** S3A fixture edge states derived from existing fixture rows (no invented maths or rules). */
+export const LAB_TRADE_MISSED = { ...LAB_TRADE_19, tradeType: "missed" as const, net: null, r: null, rStatus: "missed" as const, result: null, lots: null, pips: null, rating: null, graded: false };
+export const LAB_TRADE_NO_R = { ...LAB_TRADE_16, r: null, rStatus: "no-stop" as const, result: null, rating: null, graded: false };
+export const LAB_TRADE_DISCRETIONARY = { ...LAB_TRADE_16, discretionary: true };
+export const LAB_TRADE_SAMPLE = { ...LAB_TRADE_16, tradeType: "sample" as const, r: null, rStatus: "ok" as const, result: null, rating: null, graded: false };
+
+export const LAB_LONG_TRADE_BODY: NoteDoc = {
+  type: "doc",
+  content: [
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Pre-session context and structure" }] },
+    { type: "paragraph", content: [{ type: "text", text: "Lab sample long document for testing 74ch prose readability, sticky formatting toolbar clearance under PageHeader and TopBar, heading hierarchy (H2 20/28 and H3 17/24), and clean wrapping of long unspaced links such as https://www.tradingview.com/chart/EURUSD/sample-long-unspaced-reference-url-for-overflow-verification-2026-11-16." }] },
+    { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "Execution window notes" }] },
+    { type: "bulletList", content: [
+      { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "London open sweep formed clean displacement above Asian session highs." }] }] },
+      { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Entry triggered after two-minute delay; review rule breakdown in expanded trade summary." }] }] },
+    ] },
+    { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "Execution is graded separately from outcome — keep notes factual and concise." }] }] },
+    { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Post-trade reflection" }] },
+    ...Array.from({ length: 8 }, (_, i) => ({
+      type: "paragraph" as const,
+      content: [{ type: "text" as const, text: `Sample paragraph ${i + 1}: Reviewing fill timing, stop placement and session discipline across the trade lifecycle so scrolling through a multi-section review keeps the sticky toolbar clear of the active header.` }],
+    })),
+  ],
+};
 
 const SAMPLE_TRADE_BODY: NoteDoc = {
   type: "doc",

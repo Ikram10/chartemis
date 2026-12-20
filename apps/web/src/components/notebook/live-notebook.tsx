@@ -145,12 +145,14 @@ function FolderTree({
   value,
   actions,
   templatesHref,
+  resolveHref,
   className,
 }: {
   items: readonly TreeItem[];
   value: string;
   actions: FolderActions;
   templatesHref: string;
+  resolveHref?: (href: string) => string;
   className?: string;
 }) {
   const router = useRouter();
@@ -160,7 +162,8 @@ function FolderTree({
   const [error, setError] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
   const nameId = useId();
-  const open = (i: number) => router.push((items[i]!.key === "all" ? "/notebook" : `/notebook/folder/${items[i]!.key}`) as Route);
+  const mapHref = (h: string) => (resolveHref ? resolveHref(h) : h) as Route;
+  const open = (i: number) => router.push(mapHref(items[i]!.key === "all" ? "/notebook" : `/notebook/folder/${items[i]!.key}`));
   const move = (i: number) => {
     const next = (i + items.length) % items.length;
     setFocus(next);
@@ -220,7 +223,7 @@ function FolderTree({
               if (!res.ok) return setError(res.message);
               setAdding(false);
               setError(null);
-              router.push(`/notebook/folder/${res.id}` as Route);
+              router.push(mapHref(`/notebook/folder/${res.id}`));
             });
           }}
         >
@@ -288,8 +291,9 @@ function ConfirmDialog({ open, onOpenChange, title, description, action, onConfi
   );
 }
 
-function ListHeader({ name, folder, data, actions, count }: { name: string; folder: string; data: NotebookData; actions: FolderActions; count: number }) {
+function ListHeader({ name, folder, data, actions, count, resolveHref }: { name: string; folder: string; data: NotebookData; actions: FolderActions; count: number; resolveHref?: (href: string) => string }) {
   const router = useRouter();
+  const mapHref = (h: string) => (resolveHref ? resolveHref(h) : h) as Route;
   const f = data.folders.find((x) => x.id === folder);
   const [confirm, setConfirm] = useState<"delete" | "empty" | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -342,7 +346,7 @@ function ListHeader({ name, folder, data, actions, count }: { name: string; fold
                 startBusy(async () => {
                   const res = await actions.createNote(target.id);
                   if (!res.ok) return setError(res.message);
-                  router.push(`/notebook/note/${res.id}` as Route);
+                  router.push(mapHref(`/notebook/note/${res.id}`));
                 })
               }
             >
@@ -382,7 +386,7 @@ function ListHeader({ name, folder, data, actions, count }: { name: string; fold
           description="Its notes move to My notes. The folder itself can't be brought back."
           action="Delete folder"
           busy={busy}
-          onConfirm={() => run(() => actions.deleteFolder(f.id, f.rev), () => router.push(`/notebook/folder/${free.id}` as Route))}
+          onConfirm={() => run(() => actions.deleteFolder(f.id, f.rev), () => router.push(mapHref(`/notebook/folder/${free.id}`)))}
         />
       ) : null}
       <ConfirmDialog
@@ -398,7 +402,7 @@ function ListHeader({ name, folder, data, actions, count }: { name: string; fold
   );
 }
 
-function NoteList({ entries, name, folder, data, actions, currentHref, className }: { entries: readonly Entry[]; name: string; folder: string; data: NotebookData; actions: FolderActions; currentHref: string | null; className?: string }) {
+function NoteList({ entries, name, folder, data, actions, currentHref, resolveHref, className }: { entries: readonly Entry[]; name: string; folder: string; data: NotebookData; actions: FolderActions; currentHref: string | null; resolveHref?: (href: string) => string; className?: string }) {
   const [query, setQuery] = useState("");
   const searchId = useId();
   const q = query.trim().toLowerCase();
@@ -413,7 +417,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref, className
       <span id={`${searchId}-title`} className="sr-only">
         {name}
       </span>
-      <ListHeader name={name} folder={folder} data={data} actions={actions} count={entries.length} />
+      <ListHeader name={name} folder={folder} data={data} actions={actions} count={entries.length} resolveHref={resolveHref} />
       <div className="relative">
         <label htmlFor={searchId} className="sr-only">
           Search notes
@@ -431,10 +435,11 @@ function NoteList({ entries, name, folder, data, actions, currentHref, className
         <ul ref={listRef} role="list" aria-label={`${name} notes`} className="flex max-h-[calc(100dvh-16rem)] flex-col gap-0.5 overflow-y-auto pb-2">
           {shown.map((e) => {
             const current = e.href === currentHref;
+            const linkHref = (resolveHref ? resolveHref(e.href) : e.href) as Route;
             return (
               <li key={e.key}>
                 <Link
-                  href={e.href}
+                  href={linkHref}
                   aria-current={current ? "page" : undefined}
                   className={cn("flex flex-col gap-1 rounded-md px-2.5 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring", current ? "bg-raised" : "hover:bg-raised")}
                 >
@@ -468,14 +473,52 @@ export function NotebookFrame({
   view,
   actions,
   templatesHref = "/notebook/templates",
+  premiumDocument = false,
+  resolveHref,
   children,
 }: {
   data: NotebookData;
   view: NotebookView;
   actions: FolderActions;
   templatesHref?: string;
+  /** S3A default-off premium document canvas & dynamic sticky header offset (F4). */
+  premiumDocument?: boolean;
+  /** Optional fixture-only href resolver to keep S3A lab navigation inside `/lab/*` (F7). */
+  resolveHref?: (liveHref: string) => string;
   children: ReactNode;
 }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!premiumDocument) return;
+    const frame = frameRef.current;
+    if (!frame) return;
+    const updateStickyTop = () => {
+      const isMd = window.matchMedia("(min-width: 768px)").matches;
+      if (isMd) {
+        // At >=768px TopBar is static and PageHeader is sticky at top: 0 (F4).
+        const pageHeader = frame.parentElement?.querySelector<HTMLElement>("[data-stuck], .md\\:sticky");
+        const h = pageHeader ? Math.ceil(pageHeader.getBoundingClientRect().height) : 80;
+        frame.style.setProperty("--notebook-sticky-top", `${h}px`);
+      } else {
+        // Below 768px TopBar is sticky (h-14 = 56px) and PageHeader is static (F4).
+        const topBar = document.querySelector<HTMLElement>('[data-slot="top-bar"]');
+        const h = topBar ? Math.ceil(topBar.getBoundingClientRect().height) : 56;
+        frame.style.setProperty("--notebook-sticky-top", `${h}px`);
+      }
+    };
+    updateStickyTop();
+    const ro = new ResizeObserver(updateStickyTop);
+    const pageHeader = frame.parentElement?.querySelector<HTMLElement>("[data-stuck], .md\\:sticky");
+    if (pageHeader) ro.observe(pageHeader);
+    const topBar = document.querySelector<HTMLElement>('[data-slot="top-bar"]');
+    if (topBar) ro.observe(topBar);
+    window.addEventListener("resize", updateStickyTop);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateStickyTop);
+    };
+  }, [premiumDocument]);
+
   const entries = useMemo(() => buildEntries(data), [data]);
   const folder = folderKeyOf(view, data);
   const current = view.kind === "folder" ? null : view.kind === "note" ? (data.notes.find((n) => n.id === view.id)?.tradeId ? `/notebook/trade/${data.notes.find((n) => n.id === view.id)!.tradeId}` : `/notebook/note/${view.id}`) : `/notebook/${view.kind}/${view.kind === "trade" ? view.id : view.day}`;
@@ -491,13 +534,15 @@ export function NotebookFrame({
   ];
   const name = items.find((i) => i.key === folder)?.label ?? "Notes";
   const hasOpenNote = view.kind !== "folder";
-  const folderHref = (folder === "all" ? "/notebook" : `/notebook/folder/${folder}`) as Route;
+  const rawFolderHref = folder === "all" ? "/notebook" : `/notebook/folder/${folder}`;
+  const folderHref = (resolveHref ? resolveHref(rawFolderHref) : rawFolderHref) as Route;
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
+    <div ref={frameRef} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
       {/* Between lg and xl (1024–1279px) folders sit in a compact bar so the note list and TipTap editor get two full columns. */}
       <nav aria-label="Notebook folders" className="card-surface hidden flex-wrap items-center gap-1 p-2 lg:col-span-2 lg:flex xl:hidden">
         {items.map((f) => {
-          const href = (f.key === "all" ? "/notebook" : `/notebook/folder/${f.key}`) as Route;
+          const rawHref = f.key === "all" ? "/notebook" : `/notebook/folder/${f.key}`;
+          const href = (resolveHref ? resolveHref(rawHref) : rawHref) as Route;
           const active = f.key === folder;
           return (
             <Link
@@ -523,13 +568,21 @@ export function NotebookFrame({
           <span>Templates</span>
         </Link>
       </nav>
-      <FolderTree key={folder} items={items} value={folder} actions={actions} templatesHref={templatesHref} className={cn("lg:max-xl:hidden", hasOpenNote && "max-lg:hidden")} />
-      <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} className={cn(hasOpenNote && "max-lg:hidden")} />
-      <article aria-labelledby="note-title" className={cn("card-surface flex min-w-0 flex-col gap-5 p-5", !hasOpenNote && "max-lg:hidden")}>
+      <FolderTree key={folder} items={items} value={folder} actions={actions} templatesHref={templatesHref} resolveHref={resolveHref} className={cn("lg:max-xl:hidden", hasOpenNote && "max-lg:hidden")} />
+      <NoteList entries={entries[folder] ?? []} name={name} folder={folder} data={data} actions={actions} currentHref={current} resolveHref={resolveHref} className={cn(hasOpenNote && "max-lg:hidden")} />
+      <article
+        aria-labelledby="note-title"
+        data-slot={premiumDocument ? "premium-notebook-document" : undefined}
+        className={cn(
+          "card-surface flex min-w-0 flex-col",
+          premiumDocument ? "gap-4 rounded-[12px] px-6 py-5 max-sm:px-4 max-sm:py-4" : "gap-5 p-5",
+          !hasOpenNote && "max-lg:hidden",
+        )}
+      >
         {hasOpenNote ? (
           <Link
             href={folderHref}
-            className="type-label inline-flex min-h-10 items-center gap-1.5 self-start rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            className="type-label inline-flex min-h-10 items-center gap-1.5 self-start rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11 lg:hidden"
           >
             <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
             Back to {name}

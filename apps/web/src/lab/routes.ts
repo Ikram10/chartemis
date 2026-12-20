@@ -1709,4 +1709,58 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "S2C 5K ultrawide layout centred at 2880px maximum analytical content width.",
     width: 5120,
   },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium&summary=open" as Route,
+    title: "S3A · Premium Notebook Trade Note expanded summary (1440px)",
+    description: "Lab-only S3A Notebook trade note with unified trade summary expanded to show units and saved RuleSections.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium&state=unavailable" as Route,
+    title: "S3A · Premium Notebook Trade Note grade unavailable (1440px)",
+    description: "Lab-only S3A F1 verification: previously graded trade whose grade details failed to load shows Grade unavailable and keeps the editor usable.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trade-empty?design=premium" as Route,
+    title: "S3A · Premium Notebook unwritten trade note (1440px)",
+    description: "Lab-only S3A unwritten and confirmed-ungraded trade note with Use a template primary action and no premature Favorite/Trash menu.",
+  },
+  {
+    path: "/lab/app-shell/notebook/note?design=premium" as Route,
+    title: "S3A · Premium Notebook own note (1440px)",
+    description: "Lab-only S3A freeform note with editable title, contextual toolbar, 74ch prose and N-2 consistent header controls.",
+  },
+  {
+    path: "/lab/app-shell/notebook/day?design=premium" as Route,
+    title: "S3A · Premium Notebook Daily Journal (1440px)",
+    description: "Lab-only S3A Daily Journal with compact day summary, 74ch plain-text plan and full-width screenshot gallery.",
+  },
+  {
+    path: "/lab/app-shell/notebook/recap?design=premium" as Route,
+    title: "S3A · Premium Notebook Sessions Recap (1440px)",
+    description: "Lab-only S3A Sessions Recap with compact day summary and read-only session review.",
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium&w=375" as Route,
+    title: "S3A · Premium Notebook Trade Note at 375px",
+    description: "S3A mobile floor: 16px document padding, compact trade summary, 44px touch targets, width-aware More menu, zero horizontal overflow.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium&w=1024" as Route,
+    title: "S3A · Premium Notebook Trade Note at 1024px",
+    description: "S3A tablet layout with 68px rail, compact trade summary and contextual toolbar.",
+    width: 1024,
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium&w=1920" as Route,
+    title: "S3A · Premium Notebook Trade Note at 1920px",
+    description: "S3A large desktop layout with 74ch prose and full-width screenshot gallery.",
+    width: 1920,
+  },
+  {
+    path: "/lab/app-shell/notebook/trade?design=premium&w=2560" as Route,
+    title: "S3A · Premium Notebook Trade Note at 2560px",
+    description: "S3A ultrawide layout with 74ch prose measure and full-width screenshot gallery.",
+    width: 2560,
+  },
 ];
