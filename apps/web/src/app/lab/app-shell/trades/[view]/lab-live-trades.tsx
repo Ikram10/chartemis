@@ -159,6 +159,20 @@ function buildWeekStateRows(mixedCurrencies: boolean): { rows: readonly TradeLis
       graded: false,
       rating: null,
     },
+    // Week 4 (26 – 30 Oct 2026): Prior month trade so Calendar Previous/Next month navigation is exercised
+    {
+      ...baseRow,
+      id: "00000000-0000-4000-9100-000000000009",
+      openedAt: "2026-10-29T09:00:00.000Z",
+      closedAt: "2026-10-29T10:30:00.000Z",
+      net: -500,
+      gross: -460,
+      commission: 40,
+      r: -0.5,
+      result: "loss",
+      graded: false,
+      rating: null,
+    },
   ];
   return {
     rows,
@@ -269,7 +283,17 @@ export function LabLiveTrades({
                 total={periodFigures(rows, accounts)}
                 capped={false}
                 today={states ? "2026-11-29" : "2026-11-19"}
-                table={{ timeZone: TZ, currencyOf, startBalanceOf }}
+                table={{
+                  timeZone: TZ,
+                  currencyOf,
+                  startBalanceOf,
+                  ...(premiumWeek
+                    ? {
+                        tradeHref: (row) => `/lab/app-shell/trade/${LAB_LIST_SLUG.get(row.id) ?? (row.rStatus === "no-stop" ? "12-oct" : "19-nov")}`,
+                        gradeHref: (row) => `/lab/grade/${LAB_LIST_SLUG.get(row.id) ?? (row.rStatus === "no-stop" ? "12-oct" : "19-nov")}`,
+                      }
+                    : {}),
+                }}
                 dayHref={HREFS.day}
                 insights={LAB_LIVE_INSIGHTS_BY_DAY}
                 premium={premiumWeek}

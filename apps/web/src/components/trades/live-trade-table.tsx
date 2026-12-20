@@ -27,7 +27,7 @@ import {
   type TradeSortColumn,
 } from "@/lib/trades/table-view";
 import { cn } from "@/lib/utils";
-import { formatMoney, grossStepsLabel, MASK, stepsUnit, unitFor, useShownMode } from "@/lib/view-mode";
+import { formatMoney, grossStepsLabel, MASK, stepsUnit, unitFor, useShownMode, type ViewMode } from "@/lib/view-mode";
 import { ExecutionStarsDisplay } from "@/components/grade-mark";
 import { ExportCsvButton } from "./export-csv";
 import { RatingCell } from "./rating-cell";
@@ -83,6 +83,44 @@ function SortHeader({
   );
 }
 
+/** Shared trade-row net formatter (currency, %, gross pips/ticks, privacy mask) used by both default and S2A tables. */
+function formatTradeNet(
+  t: TradeListRow,
+  mode: ViewMode,
+  currencyOf: Readonly<Record<string, string>>,
+  startBalanceOf: Readonly<Record<string, number>> | undefined,
+  pageStep: Instrument["stepName"] | null,
+): { netText: string; netTone: string } {
+  const symbol = CURRENCY_SYMBOL[(currencyOf[t.accountId] ?? "USD") as keyof typeof CURRENCY_SYMBOL] ?? "";
+  const base = startBalanceOf?.[t.accountId];
+  if (mode === "privacy") {
+    return { netText: t.net === null ? "—" : MASK, netTone: "" };
+  }
+  if (mode === "pips") {
+    if (t.pips === null) return { netText: "—", netTone: "" };
+    const rowSteps = t.stepName
+      ? instrumentWords({ stepName: t.stepName as Instrument["stepName"] }).steps
+      : (pageStep ?? "pips");
+    const rounded = roundTo(t.pips, 1);
+    return {
+      netText: stepsUnit(rowSteps).full(t.pips),
+      netTone: rounded > 0 ? "text-laurel" : rounded < 0 ? "text-terracotta" : "",
+    };
+  }
+  if (mode === "percent") {
+    if (t.net === null || !base || base <= 0) return { netText: "—", netTone: "" };
+    const pct = (t.net / base) * 100;
+    return {
+      netText: unitFor("percent").full(pct),
+      netTone: t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "",
+    };
+  }
+  return {
+    netText: t.net === null ? "—" : formatMoney(t.net, symbol),
+    netTone: t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "",
+  };
+}
+
 export function LiveTradeTable({
   rows,
   timeZone,
@@ -94,6 +132,8 @@ export function LiveTradeTable({
   onSort,
   tradeBasePath = "/trades",
   gradeBasePath = "/grade",
+  tradeHref,
+  gradeHref,
   premiumWeek = false,
 }: {
   rows: readonly TradeListRow[];
@@ -109,6 +149,10 @@ export function LiveTradeTable({
   onSort?: (column: TradeSortColumn) => void;
   tradeBasePath?: string;
   gradeBasePath?: string;
+  /** Optional per-row trade detail destination resolver (e.g. lab fixture slugs). */
+  tradeHref?: (row: TradeListRow) => string;
+  /** Optional per-row grading destination resolver (e.g. lab fixture slugs). */
+  gradeHref?: (row: TradeListRow) => string;
   /** Opt-in S2A premium Trades Week embedded records styling (lab preview only). */
   premiumWeek?: boolean;
 }) {
@@ -144,41 +188,8 @@ export function LiveTradeTable({
   };
 
   if (premiumWeek) {
-    const formatRow = (t: TradeListRow) => {
-      const symbol = CURRENCY_SYMBOL[(currencyOf[t.accountId] ?? "USD") as keyof typeof CURRENCY_SYMBOL] ?? "";
-      const base = startBalanceOf?.[t.accountId];
-      const href = `${tradeBasePath}/${t.id}`;
-      let netText: string;
-      let netTone = "";
-      if (mode === "privacy") {
-        netText = t.net === null ? "—" : MASK;
-      } else if (mode === "pips") {
-        if (t.pips === null) {
-          netText = "—";
-        } else {
-          const rowSteps = t.stepName
-            ? instrumentWords({ stepName: t.stepName as Instrument["stepName"] }).steps
-            : (pageSteps.step ?? "pips");
-          netText = stepsUnit(rowSteps).full(t.pips);
-          const rounded = roundTo(t.pips, 1);
-          netTone = rounded > 0 ? "text-laurel" : rounded < 0 ? "text-terracotta" : "";
-        }
-      } else if (mode === "percent") {
-        if (t.net === null || !base || base <= 0) {
-          netText = "—";
-        } else {
-          const pct = (t.net / base) * 100;
-          netText = unitFor("percent").full(pct);
-          netTone = t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "";
-        }
-      } else {
-        netText = t.net === null ? "—" : formatMoney(t.net, symbol);
-        netTone = t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "";
-      }
-      const openedText = when.format(new Date(t.openedAt));
-      const execStars = t.rating?.executionStars ?? null;
-      return { href, netText, netTone, openedText, execStars };
-    };
+    const resolveTradeHref = (t: TradeListRow) => (tradeHref ? tradeHref(t) : `${tradeBasePath}/${t.id}`);
+    const resolveGradeHref = (t: TradeListRow) => (gradeHref ? gradeHref(t) : `${gradeBasePath}/${t.id}`);
 
     const renderR = (t: TradeListRow) =>
       t.r !== null ? (
@@ -195,10 +206,14 @@ export function LiveTradeTable({
 
     return (
       <div data-trades-week-records="s2a" className="min-w-0">
-        {/* Mobile (< 640px): stacked labelled records with zero horizontal scrolling and >=44px touch targets. */}
-        <ul className="flex flex-col gap-2.5 sm:hidden" aria-label={`Your trades. Times in ${timeZone}.`}>
+        {/* Container-width < 800px (phones, tablets, 1024px, 1280px expanded): labelled records keep ALL 9 fields visible with zero internal horizontal scroll. */}
+        <ul data-trades-week-cards="s2a" className="flex flex-col gap-2.5 @[800px]:hidden" aria-label={`Your trades. Times in ${timeZone}.`}>
           {rows.map((t) => {
-            const { href, netText, netTone, openedText, execStars } = formatRow(t);
+            const { netText, netTone } = formatTradeNet(t, mode, currencyOf, startBalanceOf, pageSteps.step);
+            const href = resolveTradeHref(t);
+            const gHref = resolveGradeHref(t);
+            const openedText = when.format(new Date(t.openedAt));
+            const execStars = t.rating?.executionStars ?? null;
             return (
               <li key={t.id} className="rounded-md border border-hairline bg-raised/40 p-3">
                 <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
@@ -215,14 +230,18 @@ export function LiveTradeTable({
                   </div>
                   <div className="text-right text-sm tabular-nums">{renderR(t)}</div>
                 </div>
-                <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs @[520px]:grid-cols-3">
                   <div className="flex flex-col gap-0.5">
                     <dt className="type-micro text-muted-foreground">Opened</dt>
                     <dd className="tabular-nums text-foreground">{openedText}</dd>
                   </div>
-                  <div className="flex flex-col gap-0.5 text-right">
+                  <div className="flex flex-col gap-0.5 max-@[519.98px]:text-right">
                     <dt className="type-micro text-muted-foreground">{netHeader}</dt>
                     <dd className={cn("font-medium tabular-nums", netTone || "text-foreground")}>{netText}</dd>
+                  </div>
+                  <div className="flex flex-col gap-0.5 @[520px]:text-right">
+                    <dt className="type-micro text-muted-foreground">Window</dt>
+                    <dd className="text-muted-foreground">{t.window ? rangeLabel(t.window) : "—"}</dd>
                   </div>
                   <div className="flex flex-col gap-0.5">
                     <dt className="type-micro text-muted-foreground">Model</dt>
@@ -232,17 +251,19 @@ export function LiveTradeTable({
                       {t.tradeType === "missed" ? <span className="text-muted-foreground"> · Missed</span> : null}
                     </dd>
                   </div>
-                  <div className="flex flex-col gap-0.5 text-right">
-                    <dt className="type-micro text-muted-foreground">Window</dt>
-                    <dd className="text-muted-foreground">{t.window ? rangeLabel(t.window) : "—"}</dd>
-                  </div>
                   <div className="flex flex-col gap-0.5">
                     <dt className="type-micro text-muted-foreground">Rules kept</dt>
                     <dd className="flex min-h-11 items-center">
-                      <RatingCell t={t} hideExecutionStars gradeBasePath={gradeBasePath} />
+                      <RatingCell
+                        t={t}
+                        hideExecutionStars
+                        gradeBasePath={gradeBasePath}
+                        gradeHref={gHref}
+                        gradeLinkClassName="min-h-11 min-w-11 justify-center px-2 -ml-2"
+                      />
                     </dd>
                   </div>
-                  <div className="flex flex-col items-end gap-0.5 text-right">
+                  <div className="flex flex-col gap-0.5 max-@[519.98px]:items-end max-@[519.98px]:text-right @[520px]:items-end @[520px]:text-right">
                     <dt className="type-micro text-muted-foreground">Execution</dt>
                     <dd className="flex min-h-11 items-center justify-end">
                       {typeof execStars === "number" ? (
@@ -258,26 +279,30 @@ export function LiveTradeTable({
           })}
         </ul>
 
-        {/* Desktop (>= 640px): 36px raised header with hairline base, 44px rows, separated Rules kept and Execution columns. */}
-        <div className="hidden overflow-x-auto rounded-md border border-hairline sm:block">
+        {/* Container-width >= 800px (1440px–5120px desktop): full 9-column table with 36px raised header, 44px rows, and zero hidden columns or horizontal scroll. */}
+        <div data-trades-week-table="s2a" className="hidden overflow-x-auto rounded-md border border-hairline @[800px]:block">
           <Table className="text-[13px]">
             <caption className="sr-only">Your trades. Times in {timeZone}.</caption>
             <TableHeader className="bg-raised/80 [&_tr]:border-b [&_tr]:border-hairline">
               <TableRow className="h-9 hover:bg-transparent">
                 <TableHead className="type-label h-9 px-2.5 text-muted-foreground first:pl-3">Opened</TableHead>
                 <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Pair</TableHead>
-                <TableHead className="type-label hidden h-9 px-2.5 text-muted-foreground @[600px]:table-cell">Side</TableHead>
+                <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Side</TableHead>
                 <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Model</TableHead>
-                <TableHead className="type-label hidden h-9 px-2.5 text-muted-foreground @[760px]:table-cell">Window</TableHead>
+                <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Window</TableHead>
                 <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Rules kept</TableHead>
-                <TableHead className="type-label hidden h-9 px-2.5 text-muted-foreground @[680px]:table-cell">Execution</TableHead>
+                <TableHead className="type-label h-9 px-2.5 text-muted-foreground">Execution</TableHead>
                 <TableHead className="type-label h-9 px-2.5 text-right text-muted-foreground">{netHeader}</TableHead>
                 <TableHead className="type-label h-9 px-2.5 text-right text-muted-foreground last:pr-3">Net R</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="[&_tr]:border-hairline">
               {rows.map((t) => {
-                const { href, netText, netTone, openedText, execStars } = formatRow(t);
+                const { netText, netTone } = formatTradeNet(t, mode, currencyOf, startBalanceOf, pageSteps.step);
+                const href = resolveTradeHref(t);
+                const gHref = resolveGradeHref(t);
+                const openedText = when.format(new Date(t.openedAt));
+                const execStars = t.rating?.executionStars ?? null;
                 return (
                   <TableRow
                     key={t.id}
@@ -295,17 +320,23 @@ export function LiveTradeTable({
                         {pairLabel(t.symbol)}
                       </Link>
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap px-2.5 @[600px]:table-cell">{t.direction === "long" ? "Long" : "Short"}</TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5">{t.direction === "long" ? "Long" : "Short"}</TableCell>
                     <TableCell className="whitespace-nowrap px-2.5">
                       {t.modelName ?? <span className="text-muted-foreground">No model</span>}
                       {t.discretionary ? <span className="type-label ml-1.5 text-muted-foreground">· Discretionary</span> : null}
                       {t.tradeType === "missed" ? <span className="type-label ml-1.5 text-muted-foreground">· Missed</span> : null}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap px-2.5 text-muted-foreground @[760px]:table-cell">{t.window ? rangeLabel(t.window) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap px-2.5 text-muted-foreground">{t.window ? rangeLabel(t.window) : "—"}</TableCell>
                     <TableCell className="whitespace-nowrap px-2.5">
-                      <RatingCell t={t} hideExecutionStars gradeBasePath={gradeBasePath} />
+                      <RatingCell
+                        t={t}
+                        hideExecutionStars
+                        gradeBasePath={gradeBasePath}
+                        gradeHref={gHref}
+                        gradeLinkClassName="pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
+                      />
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap px-2.5 @[680px]:table-cell">
+                    <TableCell className="whitespace-nowrap px-2.5">
                       {typeof execStars === "number" ? (
                         <ExecutionStarsDisplay stars={execStars} size="sm" />
                       ) : (
@@ -342,37 +373,9 @@ export function LiveTradeTable({
         </TableHeader>
         <TableBody>
           {rows.map((t) => {
-            const symbol = CURRENCY_SYMBOL[(currencyOf[t.accountId] ?? "USD") as keyof typeof CURRENCY_SYMBOL] ?? "";
-            const base = startBalanceOf?.[t.accountId];
-            const href = `${tradeBasePath}/${t.id}`;
-
-            let netText: string;
-            let netTone = "";
-            if (mode === "privacy") {
-              netText = t.net === null ? "—" : MASK;
-            } else if (mode === "pips") {
-              if (t.pips === null) {
-                netText = "—";
-              } else {
-                const rowSteps = t.stepName
-                  ? instrumentWords({ stepName: t.stepName as Instrument["stepName"] }).steps
-                  : (pageSteps.step ?? "pips");
-                netText = stepsUnit(rowSteps).full(t.pips);
-                const rounded = roundTo(t.pips, 1);
-                netTone = rounded > 0 ? "text-laurel" : rounded < 0 ? "text-terracotta" : "";
-              }
-            } else if (mode === "percent") {
-              if (t.net === null || !base || base <= 0) {
-                netText = "—";
-              } else {
-                const pct = (t.net / base) * 100;
-                netText = unitFor("percent").full(pct);
-                netTone = t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "";
-              }
-            } else {
-              netText = t.net === null ? "—" : formatMoney(t.net, symbol);
-              netTone = t.result === "win" ? "text-laurel" : t.result === "loss" ? "text-terracotta" : "";
-            }
+            const href = tradeHref ? tradeHref(t) : `${tradeBasePath}/${t.id}`;
+            const gHref = gradeHref ? gradeHref(t) : `${gradeBasePath}/${t.id}`;
+            const { netText, netTone } = formatTradeNet(t, mode, currencyOf, startBalanceOf, pageSteps.step);
 
             return (
               <TableRow
@@ -399,7 +402,7 @@ export function LiveTradeTable({
                 </TableCell>
                 <TableCell className={cn("text-muted-foreground", ph)}>{t.window ? rangeLabel(t.window) : "—"}</TableCell>
                 <TableCell>
-                  <RatingCell t={t} gradeBasePath={gradeBasePath} />
+                  <RatingCell t={t} gradeBasePath={gradeBasePath} gradeHref={gHref} />
                 </TableCell>
                 <TableCell className={cn("text-right tabular-nums", ph, netTone)}>{netText}</TableCell>
                 <TableCell className="text-right">

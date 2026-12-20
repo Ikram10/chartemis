@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
 import type { LiveDay, LiveWeek, PeriodFigures } from "@/lib/trades/periods";
+import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";
 import { listWords } from "@/lib/steps";
 import { formatMoney, MASK, MONEY_HIDDEN, stepsUnit, unitFor, useShownMode, type Unit, type ViewMode } from "@/lib/view-mode";
@@ -198,6 +199,8 @@ interface TableProps {
   readonly timeZone: string;
   readonly currencyOf: Readonly<Record<string, string>>;
   readonly startBalanceOf?: Readonly<Record<string, number>>;
+  readonly tradeHref?: (row: TradeListRow) => string;
+  readonly gradeHref?: (row: TradeListRow) => string;
 }
 
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
@@ -465,6 +468,8 @@ export function LiveWeekCard({
             timeZone={table.timeZone}
             currencyOf={table.currencyOf}
             startBalanceOf={table.startBalanceOf}
+            tradeHref={table.tradeHref}
+            gradeHref={table.gradeHref}
             opened="day-time"
             bare
             premiumWeek
@@ -572,7 +577,14 @@ export function LiveMiniCalendar({
     return out;
   }, [days]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [inspectedKey, setInspectedKey] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [prevSelectedDay, setPrevSelectedDay] = useState<string | null>(selectedDay);
+  if (selectedDay !== prevSelectedDay) {
+    setPrevSelectedDay(selectedDay);
+    setHoveredKey(null);
+    setFocusedKey(null);
+  }
   if (!months.length) return null;
   const idx = selected && months.includes(selected) ? months.indexOf(selected) : 0;
   const month = months[idx]!;
@@ -590,16 +602,24 @@ export function LiveMiniCalendar({
 
   if (premium) {
     const maxAbs = Math.max(CALENDAR_SCALE_FLOOR_R, ...monthDays.map((d) => (d.figures.netR === null ? 0 : Math.abs(d.figures.netR))));
-    const activeInspectKey = inspectedKey ?? selectedDay;
-    const inspectedDay = activeInspectKey ? days.find((d) => d.key === activeInspectKey) ?? null : null;
+    const selectedInMonth = selectedDay && selectedDay.startsWith(month) ? selectedDay : null;
+    const activeInspectKey = hoveredKey ?? focusedKey ?? selectedInMonth;
+    const inspectedDay = activeInspectKey ? monthDays.find((d) => d.key === activeInspectKey) ?? null : null;
     const inspectedSummary = inspectedDay
       ? `${inspectedDay.dateLabel}: ${netOf(inspectedDay.figures, mode, true).text} · ${plural(inspectedDay.figures.trades, "trade")}`
       : null;
+
+    const navigateMonth = (nextMonth: string) => {
+      setSelected(nextMonth);
+      setHoveredKey(null);
+      setFocusedKey(null);
+    };
 
     return (
       <section
         aria-labelledby="mini-calendar"
         data-trades-calendar="s2a"
+        onMouseLeave={() => setHoveredKey(null)}
         className="card-surface flex flex-col gap-3 p-4 max-sm:px-2.5 pointer-coarse:px-2.5"
       >
         <div className="flex items-center justify-between gap-2">
@@ -610,7 +630,7 @@ export function LiveMiniCalendar({
             disabled={!hasPrev}
             aria-label="Previous month"
             className="max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            onClick={() => hasPrev && setSelected(months[idx + 1]!)}
+            onClick={() => hasPrev && navigateMonth(months[idx + 1]!)}
           >
             <ChevronLeft aria-hidden strokeWidth={1.5} />
           </Button>
@@ -624,7 +644,7 @@ export function LiveMiniCalendar({
             disabled={!hasNext}
             aria-label="Next month"
             className="max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            onClick={() => hasNext && setSelected(months[idx - 1]!)}
+            onClick={() => hasNext && navigateMonth(months[idx - 1]!)}
           >
             <ChevronRight aria-hidden strokeWidth={1.5} />
           </Button>
@@ -676,9 +696,14 @@ export function LiveMiniCalendar({
                               <Link
                                 href={`${dayHref}#day-${day.key}` as Route}
                                 data-calendar-day-link={day.key}
-                                onFocus={() => setInspectedKey(day.key)}
-                                onMouseEnter={() => setInspectedKey(day.key)}
-                                onClick={() => onSelectDay?.(day.key)}
+                                onFocus={() => setFocusedKey(day.key)}
+                                onBlur={() => setFocusedKey((k) => (k === day.key ? null : k))}
+                                onMouseEnter={() => setHoveredKey(day.key)}
+                                onMouseLeave={() => setHoveredKey((k) => (k === day.key ? null : k))}
+                                onClick={() => {
+                                  setHoveredKey(null);
+                                  onSelectDay?.(day.key);
+                                }}
                               />
                             }
                             aria-label={`${day.dateLabel}: ${result ?? "no R"}, ${plural(day.figures.trades, "trade")}`}
@@ -972,7 +997,7 @@ export function LivePeriodsView({
           <div className="grid grid-cols-1 items-start gap-3 sm:gap-5 @[900px]:pointer-fine:grid-cols-[minmax(0,1fr)_280px]">
             <aside
               data-trades-week-rail="s2a"
-              className="grid grid-cols-1 gap-3 sm:gap-5 @[600px]:grid-cols-2 @[900px]:pointer-fine:sticky @[900px]:pointer-fine:top-20 @[900px]:pointer-fine:col-start-2 @[900px]:pointer-fine:row-start-1 @[900px]:pointer-fine:grid-cols-1"
+              className="grid grid-cols-1 gap-3 sm:gap-5 @[720px]:grid-cols-2 @[900px]:pointer-fine:sticky @[900px]:pointer-fine:top-20 @[900px]:pointer-fine:col-start-2 @[900px]:pointer-fine:row-start-1 @[900px]:pointer-fine:grid-cols-1"
             >
               <AllTimeHero f={total} capped={capped} scope={scope} premium />
               <LiveMiniCalendar

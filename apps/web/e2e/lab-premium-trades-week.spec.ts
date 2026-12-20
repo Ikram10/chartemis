@@ -162,7 +162,7 @@ test("mixed-market fallback and edge states (losing, breakeven, missing R, 7-day
   // Edge states fixture
   await openWeek(page, "/lab/app-shell/trades/week-states?design=premium", "midnight", { width: 1440, height: 900 });
   const weeks = page.locator('article[data-week-card="s2a"]');
-  await expect(weeks).toHaveCount(3);
+  await expect(weeks).toHaveCount(4);
   // 7-day week renders 7 day tiles
   await expect(weeks.nth(0).locator("[data-week-day-tile]")).toHaveCount(7);
   // Missing R trade shows No stop flag (never 0R)
@@ -365,4 +365,167 @@ test("isolation: S2A does not leak to non-premium Week, Day, Table, Dashboard, o
   await page.goto("/lab/app-shell/reports/overview?design=premium");
   await settled(page);
   await expect(page.locator('[data-trades-week-shell="s2a"]')).toHaveCount(0);
+});
+
+/* -------------------------- Codex review regression coverage -------------------------- */
+
+test("Codex P1: Calendar inspection synchronises with explicit day selection, hover/focus departure and month navigation", async ({ page }) => {
+  await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
+  const readout = page.locator('[data-trades-calendar-readout="s2a"]');
+  const cal17 = page.locator('[data-trades-calendar="s2a"] [data-calendar-day-link="2026-11-17"]');
+  const tile18 = page.locator('[data-week-day-tile="2026-11-18"]');
+  const tile19 = page.locator('[data-week-day-tile="2026-11-19"]');
+
+  // 1. Hover 17 Nov (+3.94R), move away and select 18 Nov (−1.06R)
+  await cal17.hover();
+  await expect(readout).toContainText("17 Nov 2026");
+  await expect(readout).toContainText("+3.94R");
+  await expect(readout).toContainText("1 trade");
+
+  await tile18.click();
+  await expect(tile18).toHaveAttribute("aria-pressed", "true");
+  await expect(readout).toContainText("18 Nov 2026");
+  await expect(readout).toContainText("−1.06R");
+  await expect(readout).toContainText("1 trade");
+
+  // 2. Hover 17 Nov temporarily while 18 Nov is selected, then depart pointer -> restores 18 Nov
+  await cal17.hover();
+  await expect(readout).toContainText("17 Nov 2026");
+  await expect(readout).toContainText("+3.94R");
+  await page.mouse.move(10, 10);
+  await expect(readout).toContainText("18 Nov 2026");
+  await expect(readout).toContainText("−1.06R");
+
+  // 3. Keyboard focus 17 Nov, then select 19 Nov (+1.95R)
+  await cal17.focus();
+  await expect(readout).toContainText("17 Nov 2026");
+  await tile19.click();
+  await expect(readout).toContainText("19 Nov 2026");
+  await expect(readout).toContainText("+1.95R");
+
+  // 4. Deselecting 19 Nov clears readout back to idle prompt
+  await tile19.click();
+  await expect(tile19).toHaveAttribute("aria-pressed", "false");
+  await expect(readout).toContainText("Select a traded day to inspect its result.");
+
+  // 5. Month navigation clears incompatible out-of-month readout (multi-month fixture)
+  await openWeek(page, "/lab/app-shell/trades/week-states?design=premium", "midnight", { width: 1440, height: 900 });
+  const stateReadout = page.locator('[data-trades-calendar-readout="s2a"]');
+  await page.locator('[data-week-day-tile="2026-11-23"]').click();
+  await expect(stateReadout).toContainText("23 Nov 2026");
+  await expect(stateReadout).toContainText("+4.12R");
+
+  await page.locator('[data-trades-calendar="s2a"]').getByRole("button", { name: "Previous month" }).click();
+  await expect(page.locator("#mini-calendar")).toContainText("October 2026");
+  await expect(stateReadout).not.toContainText("23 Nov 2026");
+  await expect(stateReadout).toContainText("Select a traded day to inspect its result.");
+});
+
+test("Codex P2: coarse-pointer Calendar targets >= 44x44px with zero overlap across 375–820px and exact 719/720px rail transition", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: false });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("theme", "midnight"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  // Measure across all reported problem widths + exact 719px / 720px container transition (751px / 752px viewport with 32px gutters)
+  for (const width of [375, 632, 640, 675, 700, 720, 751, 752, 820] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/lab/app-shell/trades/week?design=premium");
+    await expect(page.locator("html")).toHaveAttribute("data-design", "premium");
+    await settled(page);
+    await assertNoHorizontalOverflow(page, `coarse ${width}px`);
+
+    const cal = page.locator('[data-trades-calendar="s2a"]');
+    await assertTouchTargets(cal.locator("[data-calendar-day-link]"), `coarse ${width}px calendar days`);
+    await assertTouchTargets(cal.getByRole("button"), `coarse ${width}px calendar nav buttons`);
+  }
+
+  await context.close();
+});
+
+test("Codex P2: lab trade-detail and Grade links navigate to working lab destinations (never /sign-in)", async ({ page }) => {
+  await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
+  const table = page.locator('[data-trades-week-table="s2a"]').first();
+  await expect(table).toBeVisible();
+
+  // Verify fixture trade link destination and navigation
+  const firstTradeLink = table.locator("a[data-row-link]").first();
+  await expect(firstTradeLink).toHaveAttribute("href", "/lab/app-shell/trade/16-nov");
+  await firstTradeLink.click();
+  await expect(page).toHaveURL(/\/lab\/app-shell\/trade\/16-nov$/);
+  await expect(page).not.toHaveURL(/\/sign-in/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("EUR/USD");
+
+  // Return to S2A Trades Week and verify Grade link destination and navigation
+  await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
+  const gradeLink = page.locator('[data-trades-week-table="s2a"]').first().getByRole("link", { name: "Grade" });
+  await expect(gradeLink).toHaveAttribute("href", "/lab/grade/19-nov");
+  await gradeLink.click();
+  await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
+  await expect(page).not.toHaveURL(/\/sign-in/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("Codex P2: intermediate widths retain all fields (including Side, Window, Execution) with zero internal table overflow", async ({ page }) => {
+  for (const [width, expectTable] of [
+    [640, false],
+    [675, false],
+    [820, false],
+    [1024, false],
+    [1440, true],
+  ] as const) {
+    await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width, height: 900 });
+    await assertNoHorizontalOverflow(page, `records ${width}px`);
+
+    const records = page.locator('[data-trades-week-records="s2a"]').first();
+    if (expectTable) {
+      const tableWrap = records.locator('[data-trades-week-table="s2a"]');
+      await expect(tableWrap).toBeVisible();
+      // Every single column header is visible (none dropped)
+      for (const col of ["Opened", "Pair", "Side", "Model", "Window", "Rules kept", "Execution", "Net", "Net R"]) {
+        await expect(tableWrap.getByRole("columnheader", { name: col, exact: true })).toBeVisible();
+      }
+      // Zero internal horizontal scroll on table container
+      const innerOverflow = await tableWrap.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(
+        innerOverflow.scrollWidth,
+        `${width}px internal table scrollWidth (${innerOverflow.scrollWidth}) > clientWidth (${innerOverflow.clientWidth})`,
+      ).toBeLessThanOrEqual(innerOverflow.clientWidth + 1);
+    } else {
+      const cards = records.locator('[data-trades-week-cards="s2a"]');
+      await expect(cards).toBeVisible();
+      // All fields including Side, Window, and Execution stars remain visible and accessible
+      await expect(cards).toContainText("Long");
+      await expect(cards).toContainText("12–1pm");
+      await expect(cards).toContainText("Rules kept");
+      await expect(cards).toContainText("Execution");
+      await expect(cards.getByRole("img", { name: /stars, your execution rating/i }).first()).toBeVisible();
+      // Zero internal horizontal overflow
+      const cardOverflow = await cards.evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+      expect(cardOverflow.scrollWidth).toBeLessThanOrEqual(cardOverflow.clientWidth + 1);
+    }
+  }
+});
+
+test("Codex P2: mobile 375px Grade anchor itself measures >= 44x44px alongside all record links", async ({ page }) => {
+  await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 375, height: 812 });
+  const cards = page.locator('[data-trades-week-cards="s2a"]').first();
+  await expect(cards).toBeVisible();
+
+  // Check Grade anchor directly
+  const gradeAnchor = cards.getByRole("link", { name: "Grade" });
+  await expect(gradeAnchor).toBeVisible();
+  await expect(gradeAnchor).toHaveAttribute("href", "/lab/grade/19-nov");
+  const gradeBox = await gradeAnchor.boundingBox();
+  expect(gradeBox?.width, `Grade anchor width ${gradeBox?.width}`).toBeGreaterThanOrEqual(44);
+  expect(gradeBox?.height, `Grade anchor height ${gradeBox?.height}`).toBeGreaterThanOrEqual(44);
+
+  // Check all trade links in the mobile cards
+  await assertTouchTargets(cards.locator("a[data-row-link]"), "mobile 375px trade links");
 });
