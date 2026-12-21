@@ -40,7 +40,11 @@ export interface NotePaneLinks {
   readonly dayJournal?: (day: string) => string;
   readonly dayRecap?: (day: string) => string;
   readonly afterDelete?: () => void;
+  /** Map a signed-in Notebook link (the didn't-save notice's "Open") into the lab. */
+  readonly resolve?: (liveHref: string) => string;
 }
+
+const linkOf = (links: NotePaneLinks | undefined, href: string) => (links?.resolve ? links.resolve(href) : href);
 
 export interface NoteActions {
   readonly saveNote: SaveNoteAction;
@@ -300,7 +304,7 @@ export function OwnNotePane({
         rev={note.rev}
         folderId={folderId}
         tradeId={null}
-        href={`/notebook/note/${note.id}`}
+        href={linkOf(links, `/notebook/note/${note.id}`)}
         docLabel={note.title.trim() ? `“${note.title.trim()}”` : "your untitled note"}
         sessionId={note.sessionId}
         title={note.title}
@@ -436,7 +440,7 @@ export function TradeNotePane({
         actions={actions}
         premium={premium}
         afterDelete={links?.afterDelete}
-        href={`/notebook/trade/${trade.id}`}
+        href={linkOf(links, `/notebook/trade/${trade.id}`)}
         docLabel={`the note for ${tradeTitle(trade, timeZone)}`}
       />
       {/* The trade's screenshots, the same ones as on its trade page. */}
@@ -621,7 +625,7 @@ export function DayPane({
     { id: entry.day, rev: entry.rev },
     {
       send: (ack, text) => saveDay(entry.day, ack.rev, { plan: text.trim() ? text : null, mood: entry.mood, sleep: entry.sleep, confidence: entry.confidence, note: entry.note }),
-      href: links?.dayJournal ? links.dayJournal(entry.day) : `/notebook/day/${entry.day}`,
+      href: links?.dayJournal ? links.dayJournal(entry.day) : linkOf(links, `/notebook/day/${entry.day}`),
       label: `the plan for ${dayLabel(entry.day)}`,
     },
   );

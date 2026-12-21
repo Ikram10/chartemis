@@ -2,7 +2,9 @@ import "server-only";
 import { NotebookPen } from "lucide-react";
 import type { Route } from "next";
 import { notFound, redirect, unstable_rethrow } from "next/navigation";
-import { GradeSummaryBar } from "@/components/trade/grade-summary";
+import { SaveIdentity } from "@/components/notebook/use-saved-doc";
+import type { TradeGradeState } from "@/components/notebook/trade-summary";
+import { requireUser } from "@/lib/auth/user";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { Suspense, type ReactNode } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
@@ -42,10 +44,10 @@ export function NotebookShell({ pathname, children }: { pathname: string; childr
 
 function NotebookSkeleton() {
   return (
-    <div aria-hidden className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)]">
-      <div className="card-surface h-80 lg:max-xl:hidden" />
-      <div className="card-surface h-96" />
-      <div className="card-surface h-[32rem]" />
+    // The S3B shape: the 312px Notes pane beside the document from 960px, the document alone below.
+    <div aria-hidden className="grid grid-cols-1 items-start gap-4 min-[960px]:grid-cols-[312px_minmax(0,1fr)]">
+      <div className="card-surface h-[32rem] max-[959px]:hidden" />
+      <div className="card-surface h-[32rem] rounded-[12px]" />
     </div>
   );
 }
@@ -57,7 +59,7 @@ const tradesOfDay = (data: NotebookData, day: string) => data.dayTrades.filter((
 
 /** One Notebook page: the frame with the open note (or none) for this view. */
 export async function NotebookBody({ pathname, view }: { pathname: string; view: NotebookView }) {
-  const data = await loadNotebook(pathname);
+  const [user, data] = await Promise.all([requireUser(pathname), loadNotebook(pathname)]);
   let pane: ReactNode;
   if (view.kind === "folder") {
     const known = view.key === "all" || view.key === "favorites" || view.key === "trash" || view.key === WEEKLY_FOLDER || data.folders.some((f) => f.id === view.key);
@@ -69,7 +71,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
     const note = await loadNote(view.id);
     if (!note) notFound();
     if (note.tradeId) redirect(`/notebook/trade/${note.tradeId}` as Route);
-    pane = <OwnNotePane note={note} folders={data.folders} templates={data.templates} actions={NOTE_ACTIONS} />;
+    pane = <OwnNotePane key={note.id} note={note} folders={data.folders} templates={data.templates} actions={NOTE_ACTIONS} premium />;
   } else if (view.kind === "trade") {
     // A backtest trade's note opens here too, from All notes (V1.2 P0-1, decision 3).
     const trade = data.trades.find((t) => t.id === view.id) ?? data.noteTrades.find((t) => t.id === view.id);
@@ -79,23 +81,34 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
           <h2 id="note-title" className="sr-only">
             Trade note
           </h2>
-          <EmptyState title="This trade isn't listed" description="It may be in an account you haven't selected, or older than your newest 500 trades. Open it from its account's trades, or from Backtesting for a backtest trade." />
+          <EmptyState
+            title="This trade isn't listed"
+            description={`Trade Notes lists the trades in the accounts selected in the header${data.tradesCapped ? " (your newest 20,000)" : ""}, and every trade that has a note. Select its account in the header, or open a backtest trade from Backtesting.`}
+          />
         </>
       );
     } else {
       const folder = tradeFolder(data);
-      // The stored grade, as the trade page's Strategy tab draws it; the note still opens without it.
+      // The stored grade, as the trade page's Strategy tab draws it. A failed read says "Grade
+      // unavailable" (never "not graded"), and the note still opens.
       const [live, note] = await Promise.all([
         loadLiveTrade(trade.id).catch((e: unknown) => {
           unstable_rethrow(e);
-          return null;
+          return undefined;
         }),
         loadTradeNoteRow(trade.id),
       ]);
+      const gradeState: TradeGradeState =
+        trade.tradeType === "missed"
+          ? { kind: "missed" }
+          : !live
+            ? { kind: "unavailable" }
+            : { kind: "loaded", trade: live, gradeHref: live.backtestSessionId ? `/backtest/${live.backtestSessionId}/grade/${live.id}` : `/grade/${live.id}`, modelHref: live.modelSlug ? `/models/${live.modelSlug}` : null };
       pane = (
         <TradeNotePane
           key={trade.id}
-          grade={live && live.tradeType !== "missed" ? <GradeSummaryBar trade={live} gradeHref={live.backtestSessionId ? `/backtest/${live.backtestSessionId}/grade/${live.id}` : `/grade/${live.id}`} modelHref={live.modelSlug ? `/models/${live.modelSlug}` : null} /> : undefined}
+          premium
+          gradeState={gradeState}
           trade={trade}
           currency={data.currencies[trade.accountId] ?? "USD"}
           timeZone={data.timeZone}
@@ -114,7 +127,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
     const entry = await loadJournalDay(view.day);
     if (view.kind === "recap") {
       if (!entry.closedAt) redirect(`/notebook/day/${view.day}` as Route);
-      pane = <RecapPane entry={entry} today={data.today} trades={tradesOfDay(data, view.day)} breakevenR={data.dayBreakevenR} />;
+      pane = <RecapPane entry={entry} today={data.today} trades={tradesOfDay(data, view.day)} breakevenR={data.dayBreakevenR} premium />;
     } else {
       pane = (
         <DayPane
@@ -128,12 +141,15 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
           noSettings={!data.timeZone}
           breakevenR={data.dayBreakevenR}
           timeZone={data.timeZone}
+          premium
         />
       );
     }
   }
   return (
-    <NotebookFrame data={data} view={view} actions={FOLDER_ACTIONS}>
+    // S3 Live: the approved S3A document and S3B navigation (Ikram, 21 Dec 2026), on your own data.
+    <NotebookFrame data={data} view={view} actions={FOLDER_ACTIONS} premiumDocument unifiedNavigation>
+      <SaveIdentity userId={user.id} />
       {pane}
     </NotebookFrame>
   );
