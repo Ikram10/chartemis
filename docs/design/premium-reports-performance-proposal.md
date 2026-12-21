@@ -15,7 +15,7 @@ Approve **S5A, a fixture-only visual pass on Performance**. Keep the existing Pe
 | S5C | Average R by session as the second default, Discipline and Rules vs results sections, same-date discipline series | Separate analytical specification and approval before implementation. Split independent analytical functions into their own tickets |
 | Live | Promote only accepted previews against real account scope, permissions, loading and error states | Separate Codex PR after visual acceptance |
 
-Planning can run in parallel. Keep fixture previews in the approved order, with Risk before Performance. It does not change other Reports pages, filters, shell navigation, URLs, storage, exports, core maths or account selection. Existing chart comparisons remain usable. Do not display unavailable sections, dummy charts or placeholders for future features.
+Planning can run in parallel. Keep fixture previews in the approved order, with Risk before Performance. S5A does not change other Reports pages, filters, shell navigation, URLs, storage, exports, core maths or account selection. Existing chart comparisons remain usable. Do not display unavailable sections, dummy charts or placeholders for future features.
 
 ## Proposed fixture layout
 
