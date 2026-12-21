@@ -15,11 +15,11 @@ Approve **S5A, a fixture-only visual pass on Performance**. Keep the existing Pe
 | S5C | Average R by session as the second default, Discipline and Rules vs results sections, same-date discipline series | Separate analytical specification and approval before implementation. Split independent analytical functions into their own tickets |
 | Live | Promote only accepted previews against real account scope, permissions, loading and error states | Separate Codex PR after visual acceptance |
 
-S5A does not depend on the S3 or S4 merges. It does not change other Reports pages, filters, shell navigation, URLs, storage, exports, core maths or account selection. Existing chart comparisons remain usable. Do not display unavailable sections, dummy charts or placeholders for future features.
+Planning can run in parallel. Keep fixture previews in the approved order, with Risk before Performance. It does not change other Reports pages, filters, shell navigation, URLs, storage, exports, core maths or account selection. Existing chart comparisons remain usable. Do not display unavailable sections, dummy charts or placeholders for future features.
 
 ## Proposed fixture layout
 
-Start at `/lab/app-shell/reports/performance?design=premium`. Keep the existing report header, period, filter controls, account context, view mode and Reports navigation. The component below occupies only the report body.
+Start at `/lab/app-shell/reports/performance?design=premium`. The benchmark names the Reports Overview route for navigation. This preview targets Performance only and leaves Overview intact. Keep the existing report header, period, filter controls, account context, view mode and Reports navigation. The component below occupies only the report body.
 
 ```text
 Net result · [period]                          [trades] · [W / BE / L]
@@ -34,8 +34,8 @@ Net result · [period]                          [trades] · [W / BE / L]
 [selected section's existing figures, definitions, units and links]
 ```
 
-- Preserve the net result lead card and its mode-aware label. Retain all figures in each existing section. Keep the internal values `summary`, `trades`, `days`. Rename Days to Trading days only in the gated preview. Summary opens by default. Do not duplicate metrics from Overview.
-- Use a container query on the chart pair. With **1,000px of report content** or more, show two equal columns separated by 24px. Each panel is 340px tall at normal density, including controls and legend. Below 1,000px stack in reading order. Measure after both navigation areas and gutters. At high zoom or with wrapped controls, allow the panel to grow rather than clipping the plot or creating an inner scrollbar.
+- Preserve the net result lead card and its mode-aware label. Retain all figures in each existing section. Keep the internal values `summary`, `trades`, `days`. Move Trades ahead of Days and rename Days to Trading days only in the gated preview. S5A shows three sections. Discipline and Rules vs results require later approval under P6. Summary opens by default. Do not duplicate metrics from Overview.
+- Replace the current xl viewport breakpoint with a container query on the gated chart pair. With **1,000px of report content** or more, show two equal columns separated by 24px. Target a 340px overall panel at normal density including controls and legend. The existing plot alone is 280px. Size the plot to the space left by the controls and validate readability. Below 1,000px stack in reading order. Measure after both navigation areas and gutters. At high zoom or with wrapped controls, allow the panel to grow rather than clipping the plot or creating an inner scrollbar.
 - Use Variant C tokens, 12px panel radii, 20px desktop padding, Inter 16px headings, 12px chart axes and tabular figures. Use 44px section tabs. Under 640px, replace the section strip with one labelled picker controlling the same selected panel. Keep mobile and coarse-pointer targets at least 44×44px and input text at least 16px. Preserve chart choices, grouping, secondary metrics and selected section across resizes without duplicate mounted charts.
 - At 375px put controls on separate lines as needed. Keep both charts, full labels, range and sample counts available. Collapse the figures to one column when necessary. Preserve the current muted treatment and explanation for small samples. Keep labels and values together and allow long units and unavailable reasons to wrap.
 
@@ -64,15 +64,15 @@ For Discipline, establish the existing saved-grade population, decided-section d
 
 ## Implementation boundary after approval
 
-1. Use a dedicated UI branch. Inspect `apps/web/src/app/lab/app-shell/reports/lab-live-reports.tsx` and `components/reports/live-reports-view.tsx`. Gate the presentation only on the Performance lab route through an explicit default-off client option using `useLabPremiumPreview()`. Do not use the general signed-in premium flag as the gate.
+1. Use a dedicated UI branch. Inspect `apps/web/src/app/lab/app-shell/reports/lab-live-reports.tsx` and `components/reports/live-reports-view.tsx`. Pass an explicit default-off `performancePreview` prop from `lab-live-reports.tsx` only for the Performance tab, through LiveReportsView to PerformanceTab. In the client, call `useLabPremiumPreview()` unconditionally and require both the prop and hook result. Forward that combined value to MetricChart. Neither the legacy lab nor signed-in callers pass the prop. The lab hook alone would also activate on the legacy premium URL.
 2. Restrict presentation work to `apps/web/src/components/reports/performance-tab.tsx`, `metric-chart.tsx` and small local components where necessary. Keep shared defaults, legacy `/lab/reports/performance`, unflagged shell, signed-in `/reports/performance` and other report bodies unchanged. No global chart-theme or analytics edits.
 3. Reuse the registered premium capture in `apps/web/src/lab/routes.ts`. Add targeted phone and filtered cases. Use existing November fixtures, including the EUR/USD short selection from 2–13 November 2026, with the original encoded symbol. Use actual fixture outputs for small, empty and unavailable cases. Any missing coverage must be called out before promotion.
-4. Add a focused `apps/web/e2e/lab-premium-reports-performance.spec.ts`. Run existing `app-shell-reports.spec.ts`, `lab-reports.spec.ts`, `lab-reports-2.spec.ts`, mobile and shell checks. Compare both premium and legacy output with the same filters. Keep existing statistical assertions intact.
+4. Add a focused `apps/web/e2e/lab-premium-reports-performance.spec.ts`. Run existing `app-shell-reports.spec.ts`, `lab-reports.spec.ts`, `lab-reports-2.spec.ts`, mobile and shell checks. Verify both flag states on both lab routes, including `/lab/reports/performance?design=premium` in `lab-premium-header.spec.ts`. Compare both premium and legacy output with the same filters. Keep existing statistical assertions intact.
 
 ## Acceptance and handoff
 
 - Verify Midnight, Marble, privacy, colour-blind mode and reduced motion. Capture at 375, 768, 1024, 1440 and 1920px. Measure the actual report body at 999 and 1,000px with expanded and collapsed navigation. Test real 200% zoom separately from viewport simulations.
-- Verify both independent chart selectors, grouping, add/remove comparison, keyboard and touch inspection, empty and one-point charts, missing R, zero and negative values, mixed currency, sample counts below and at ten and unavailable ratios. Check all section values and day links against the unchanged fixture.
+- Verify both independent chart selectors, grouping, add/remove comparison, keyboard and touch inspection, empty and one-point charts, missing R, zero and negative values, mixed currency, sample counts below and at ten and unavailable ratios. Check all section values, Best day, Worst day, Largest win and Largest loss links against the unchanged fixture.
 - Assert no sideways overflow, clipped axes or overlapping controls. Preserve focus and selection across the phone picker boundary. Run axe and verify human-readable chart alternatives. Capture console errors and confirm fixture links never reach signed-in pages.
 - Run typecheck, lint, unit tests, production build, affected browser tests and both-theme captures. Reconcile any unrelated changes. Include screenshots, fixture URLs, counts, exceptions and the exact independent review SHA. No live promotion without Ikram’s visual acceptance.
 
