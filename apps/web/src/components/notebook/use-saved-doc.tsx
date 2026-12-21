@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { Fragment, createContext, useContext, useEffect, useLayoutEffect, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { SaveCoordinator, noteSaves, type Ack, type DocConfig, type DocView } from "./save-coordinator";
 
@@ -14,46 +15,103 @@ function useCoordinator(): SaveCoordinator {
   return c;
 }
 
+const SignOutNotice = createContext<() => void>(() => {});
+const SIGN_OUT_CHANNEL = "chartemis-notebook-sign-out";
+
+function LockedNotes({ coordinator }: { coordinator: SaveCoordinator }) {
+  const [checking, setChecking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const verify = async () => {
+    const version = coordinator.lockVersion;
+    setChecking(true);
+    setFailed(false);
+    try {
+      const response = await fetch("/auth/notebook-session", { cache: "no-store", redirect: "error" });
+      if (!response.ok) throw new Error();
+      const { id } = await response.json();
+      if (typeof id !== "string" || !id) throw new Error();
+      if (!coordinator.resumeVerified(id, version)) {
+        if (coordinator.owner === null) window.location.reload();
+        else setFailed(true);
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-5">
+      <h1 className="type-page-title">Session locked</h1>
+      <p className="type-body">Keep this tab open. Sign in to the same account in a new tab, then return here to recover your unsaved notes.</p>
+      <p className="type-label text-muted-foreground">Closing or reloading this tab, or switching accounts, discards unsaved text.</p>
+      <a className="type-body inline-flex min-h-11 items-center underline underline-offset-4" href="/sign-in" target="_blank" rel="noopener noreferrer">Open sign-in in a new tab</a>
+      <Button disabled={checking} onClick={verify}>{checking ? "Checking account…" : "Check account and resume"}</Button>
+      {failed ? <p role="alert" className="type-body">Couldn’t verify your account. Your notes are still locked.</p> : null}
+    </main>
+  );
+}
+
 export function LiveNoteSaves({ children }: { children: ReactNode }) {
   const [c] = useState(() => new SaveCoordinator());
+  const [signOutBlocked, setSignOutBlocked] = useState(false);
+  const locked = useSyncExternalStore((listen) => c.subscribeAll(listen), () => c.locked, () => false);
   useEffect(() => {
     const client = createClient();
-    const checkOwner = (id: string | undefined) => {
-      if (c.owner && c.owner !== id) {
+    const checkOwner = (id?: string) => {
+      if (!c.owner || c.owner === id) return;
+      c.lock();
+      if (id || !c.hasOutstanding()) {
         c.setIdentity(null);
         window.location.reload();
       }
     };
     const { data } = client.auth.onAuthStateChange((_event, session) => checkOwner(session?.user.id));
-    // Server-side sign-in in a different tab can change cookies without a browser auth event.
-    // This is an invalidation signal only. Server actions still verify the bound owner.
+    // Server-side sign-out in another tab can change cookies without a browser auth event.
+    // These signals can lock the shell. Only the server verification above can unlock it.
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SIGN_OUT_CHANNEL);
+    if (channel) channel.onmessage = () => {
+      if (c.owner && (c.hasOutstanding() || c.locked)) c.lock();
+    };
     const onFocus = async () => {
       const owner = c.owner;
       if (!owner) return;
       const { data: { session }, error } = await client.auth.getSession();
-      if (!error && owner === c.owner) checkOwner(session?.user.id);
+      if (owner === c.owner) checkOwner(error ? undefined : session?.user.id);
     };
     window.addEventListener("focus", onFocus);
     return () => {
       data.subscription.unsubscribe();
+      channel?.close();
       window.removeEventListener("focus", onFocus);
     };
   }, [c]);
   return (
     <LiveSaves.Provider value={c}>
-      {children}
-      <SavedNotesHost />
+      <SignOutNotice.Provider value={() => setSignOutBlocked(true)}>
+        {locked ? <LockedNotes coordinator={c} /> : children}
+        <SavedNotesHost signOutBlocked={signOutBlocked} dismiss={() => setSignOutBlocked(false)} />
+      </SignOutNotice.Provider>
     </LiveSaves.Provider>
   );
 }
 
+export function notifyNotebookSignOut() {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
+  channel.postMessage("sign-out");
+  channel.close();
+}
+
 export function useCanSignOut() {
   const c = useContext(LiveSaves);
+  const showNotice = useContext(SignOutNotice);
   return () => {
-    if (!c?.hasOutstanding()) return true;
-    c.flushAll();
-    window.alert("Wait for your notes to save or resolve unsaved changes before signing out.");
-    return false;
+    if (c?.hasOutstanding()) {
+      showNotice();
+      return false;
+    }
+    return true;
   };
 }
 
@@ -184,7 +242,7 @@ export function SaveIdentity({ userId, children }: { userId: string; children: R
  * The signed-in shell's notice for a note that didn't save after its editor went away (the trader
  * opened another page), and the leave-page warning while anything is still on its way.
  */
-export function SavedNotesHost() {
+export function SavedNotesHost({ signOutBlocked = false, dismiss }: { signOutBlocked?: boolean; dismiss?: () => void }) {
   const c = useCoordinator();
   const [, rerender] = useState(0);
   useEffect(() => c.subscribeAll(() => rerender((n) => n + 1)), [c]);
@@ -195,14 +253,19 @@ export function SavedNotesHost() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [c]);
-  const orphaned = typeof window === "undefined" ? [] : c.attention().filter((v) => v.mounted === 0 && (v.phase === "retry" || v.phase === "conflict" || v.phase === "refused"));
-  if (!orphaned.length) return null;
+  const orphaned = typeof window === "undefined" ? [] : c.attention().filter((v) =>
+    signOutBlocked ? v.outstanding : v.mounted === 0 && (v.phase === "retry" || v.phase === "conflict" || v.phase === "refused"),
+  );
+  if (c.locked || (!signOutBlocked && !orphaned.length)) return null;
   return (
     <div role="alert" className="fixed right-4 bottom-4 z-50 flex max-w-sm flex-col gap-2 rounded-[12px] border border-hairline bg-surface p-4 shadow-lg max-sm:inset-x-4 max-sm:max-w-none">
       <p className="type-body text-warn font-medium">
-        {orphaned.length === 1 ? "A note didn't save" : `${orphaned.length} notes didn't save`}
+        {signOutBlocked
+          ? orphaned.length ? "Finish saving before signing out" : "You can sign out now"
+          : orphaned.length === 1 ? "A note didn't save" : `${orphaned.length} notes didn't save`}
       </p>
-      <p className="type-label text-muted-foreground">Your text is kept in this tab. Open the note to save it or choose a version.</p>
+      {orphaned.length ? <p className="type-label text-muted-foreground">Wait for saves to finish or open the note to resolve any changes.</p> : null}
+      {signOutBlocked ? <Button variant="outline" size="sm" onClick={dismiss}>Dismiss</Button> : null}
       <ul className="flex flex-col gap-1">
         {orphaned.map((v) => (
           <li key={v.key} className="flex flex-wrap items-center gap-2">

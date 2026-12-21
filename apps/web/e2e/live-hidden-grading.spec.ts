@@ -626,3 +626,40 @@ test.describe("signed-in Trades touch controls", () => {
     await expect(page).toHaveURL(`/trades/${trade}`);
   });
 });
+
+test("an expired session locks unsaved trade notes until the same account returns", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("unsent draft");
+  await expect(editor).toContainText("unsent draft");
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("heading", { name: "Session locked" })).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("unsent draft");
+  await expect(page.getByRole("button", { name: "Copy my text" })).toHaveCount(0);
+  const resume = page.getByRole("button", { name: "Check account and resume" });
+  await resume.click();
+  await expect(page.getByRole("alert").filter({ hasText: "still locked" })).toBeVisible();
+  await context.addCookies([sessionCookie(baseURL!)]);
+  await resume.click();
+  await expect(editor).toContainText("unsent draft");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("sign-out with a refused note save shows the in-app notice and stays on the trade", async ({ page }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("unsaved text");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const notice = page.getByRole("alert").filter({ hasText: "Finish saving before signing out" });
+  await expect(notice.getByRole("link", { name: /Open the trade note/ })).toBeVisible();
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toBeHidden();
+  await expect(editor).toContainText("unsaved text");
+});

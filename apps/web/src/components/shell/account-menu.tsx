@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { useCanSignOut } from "@/components/notebook/use-saved-doc";
+import { notifyNotebookSignOut, useCanSignOut } from "@/components/notebook/use-saved-doc";
 import { signOut } from "@/lib/auth/actions";
 import { setColourBlindPnl, useColourBlindPnl } from "@/lib/pnl-palette";
 import type { ShellVariant } from "./app-shell";
@@ -23,6 +23,18 @@ export function AccountMenuItems({
   readonly onNavigate?: () => void;
 }) {
   const canSignOut = useCanSignOut();
+  const requestSignOut = () => {
+    if (!canSignOut()) return;
+    notifyNotebookSignOut();
+    startTransition(async () => {
+      try {
+        await signOut();
+      } finally {
+        // A check made before the server cleared the cookie is no longer valid.
+        notifyNotebookSignOut();
+      }
+    });
+  };
   const colourBlind = useColourBlindPnl();
   const isLabRoute = useIsLabRoute();
   // Never allow `/lab/*` routes (including `/lab/app-shell/*` with variant="app") to trigger real auth or live settings.
@@ -38,7 +50,7 @@ export function AccountMenuItems({
         Colour-blind gains and losses
       </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={isLiveApp ? () => { if (canSignOut()) startTransition(() => signOut()); } : undefined}>
+      <DropdownMenuItem onClick={isLiveApp ? requestSignOut : undefined}>
         <LogOut aria-hidden strokeWidth={1.5} /> Sign out
       </DropdownMenuItem>
     </>

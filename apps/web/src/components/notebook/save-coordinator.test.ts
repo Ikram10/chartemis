@@ -233,6 +233,94 @@ describe("SaveCoordinator: navigation scenarios (proposal §10.3)", () => {
     expect(calls[1]).toMatchObject({ rev: 1, draft: "short" });
   });
 
+  it("hides drafts and cancels sends until the verified owner returns", async () => {
+    const { c, calls, cfg } = harness();
+    c.setIdentity("A");
+    c.open("a", { id: "a", rev: 2 }, cfg);
+    c.edit("a", "private");
+    c.lock();
+    c.flushAll();
+    c.retry("a");
+    c.setIdentity("A");
+    expect(c.locked).toBe(true);
+    expect(c.hasOutstanding()).toBe(true);
+    expect(c.attention()).toEqual([]);
+    expect(c.view("a")).toBeNull();
+    const action = vi.fn(async () => ({ ok: true as const, rev: 3 }));
+    expect((await c.mutate("a", action)).ok).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toHaveLength(0);
+    expect(c.resumeVerified("A", c.lockVersion)).toBe(true);
+    expect(c.view("a")).toMatchObject({ phase: "retry", local: "private" });
+    c.retry("a");
+    expect(calls[0]).toMatchObject({ draft: "private", rev: 2 });
+  });
+
+  it("rejects a same-user check completed after a second sign-out", () => {
+    const { c, cfg } = harness();
+    c.setIdentity("A");
+    c.open("a", { id: "a", rev: 1 }, cfg);
+    c.edit("a", "private");
+    c.lock();
+    const first = c.lockVersion;
+    c.lock();
+    expect(c.resumeVerified("A", first)).toBe(false);
+    expect(c.locked).toBe(true);
+    expect(c.view("a")).toBeNull();
+    expect(c.resumeVerified("A", c.lockVersion)).toBe(true);
+    expect(c.view("a")?.local).toBe("private");
+  });
+
+  it("drops a locked draft on a different verified owner, ignoring the first owner's late reply", async () => {
+    const { c, calls, cfg } = harness();
+    c.setIdentity("A");
+    c.open("a", { id: "a", rev: 2 }, cfg);
+    c.edit("a", "private");
+    c.flush("a");
+    c.lock();
+    expect(c.resumeVerified("B", c.lockVersion)).toBe(false);
+    calls[0]!.resolve({ ok: true, rev: 3 });
+    await settle();
+    expect(c.hasOutstanding()).toBe(false);
+    expect(c.resumeVerified("A", c.lockVersion)).toBe(false);
+    expect(c.view("a")).toBeNull();
+  });
+
+  it("does not drain the next edit or a queued menu action during a lock", async () => {
+    const { c, calls, cfg } = harness();
+    c.setIdentity("A");
+    c.open("a", { id: "a", rev: 1 }, cfg);
+    c.edit("a", "one");
+    c.flush("a");
+    c.edit("a", "two");
+    const action = vi.fn(async () => ({ ok: true as const, rev: 3 }));
+    const queued = c.mutate("a", action);
+    c.lock();
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect((await queued).ok).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    c.resumeVerified("A", c.lockVersion);
+    expect(c.view("a")).toMatchObject({ local: "two", ack: { rev: 2 }, phase: "retry" });
+  });
+
+  it.each(["Restore", "Delete"])("%s on a changed trashed row refreshes without replay or deadlock", async () => {
+    const { c, cfg } = harness();
+    c.open("a", { id: "a", rev: 5, trashed: true }, cfg);
+    const seen: number[] = [];
+    const run = async ({ rev }: { rev: number }) => {
+      seen.push(rev);
+      return rev === 5 ? { ok: false as const, conflict: true, message: "Changed" } : { ok: true as const, rev: 8 };
+    };
+    expect((await c.mutate("a", run)).ok).toBe(false);
+    c.hydrate("a", { id: "a", rev: 7, trashed: true });
+    expect(seen).toEqual([5]);
+    expect((await c.mutate("a", run)).ok).toBe(true);
+    expect(seen).toEqual([5, 7]);
+  });
+
   it("discard drops the local text and takes the next load", async () => {
     const { c, calls, cfg } = harness();
     c.open("note:a", { id: "a", rev: 1 }, cfg);
@@ -241,7 +329,10 @@ describe("SaveCoordinator: navigation scenarios (proposal §10.3)", () => {
     await settle();
     calls[0]!.resolve({ ok: false, message: "x", conflict: true });
     await settle();
-    c.discard("note:a", { id: "a", rev: 5 }, "saved");
+    expect(c.discard("note:a", { id: "a", rev: 1 }, "old")).toBe(false);
+    expect(c.view("note:a")).toMatchObject({ phase: "conflict", local: "mine" });
+    c.hydrate("note:a", { id: "a", rev: 5 }, "saved");
+    expect(c.discard("note:a", { id: "a", rev: 5 }, "saved")).toBe(true);
     expect(c.view("note:a")).toMatchObject({ phase: "idle", ack: { rev: 5 }, local: null, remote: 1 });
   });
 });

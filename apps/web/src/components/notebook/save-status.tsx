@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DocView } from "./save-coordinator";
@@ -53,7 +53,7 @@ export function ConflictPanel({
   view: DocView<unknown>;
   copyText: () => string;
   /** Take the saved version (the local text is dropped). */
-  onUseSaved: () => void;
+  onUseSaved: (() => void) | null;
   /** Load the saved version to compare (a reload). */
   onLoadSaved: (() => void) | null;
   /** The note already there is in the trash: restore it first. */
@@ -62,6 +62,7 @@ export function ConflictPanel({
   saved?: ReactNode;
   noun?: string;
 }) {
+  const [loading, startLoading] = useTransition();
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   if (view.phase !== "conflict") return null;
   return (
@@ -89,11 +90,11 @@ export function ConflictPanel({
           </Button>
         ) : null}
         {onLoadSaved ? (
-          <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onLoadSaved}>
-            Show the saved version
+          <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" disabled={loading} onClick={() => startLoading(onLoadSaved)}>
+            {loading ? "Loading saved version…" : "Show the saved version"}
           </Button>
         ) : null}
-        <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onUseSaved}>
+        <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" disabled={!onUseSaved || loading} onClick={onUseSaved ?? undefined}>
           Use the saved version
         </Button>
       </div>

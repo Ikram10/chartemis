@@ -147,7 +147,13 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
   const run = (work: (rev: number) => Promise<NotebookResult>, done: () => void) =>
     start(async () => {
       const res = await doc.mutate((ack) => work(ack.rev));
-      if (!res.ok) return setError(res.message);
+      if (!res.ok) {
+        if (res.conflict) {
+          setConfirm(false);
+          router.refresh();
+        }
+        return setError(res.message);
+      }
       setConfirm(false);
       done();
       router.refresh();
@@ -157,10 +163,9 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
       <ConflictPanel
         view={doc.view}
         copyText={() => [conflict.title.trim(), noteText(conflict.body)].filter(Boolean).join("\n\n")}
-        onUseSaved={() => {
-          doc.discard({ title: note.title, body: note.body, folderId: note.folderId });
-          router.refresh();
-        }}
+        onUseSaved={doc.view.existing?.id === note.id && doc.view.existing.rev <= note.rev ? () => {
+          if (!doc.discard({ title: note.title, body: note.body, folderId: note.folderId })) router.refresh();
+        } : null}
         onLoadSaved={null}
         onRestore={doc.view.existing?.trashed ? async () => {
           await doc.restore((row) => actions.setTrashed(row.id, false, row.rev, note.tradeId));
@@ -225,6 +230,7 @@ function NoteMenu({
       const res = await doc.mutate((ack) => work(ack.rev), opts);
       if (!res.ok) {
         onError?.();
+        if (res.conflict) router.refresh();
         return setError(res.message);
       }
       setError(null);
@@ -725,10 +731,10 @@ export function DayPane({
               view={view}
               noun="plan"
               copyText={() => plan}
-              onUseSaved={() => {
+              onUseSaved={view.serverRev !== null && entry.rev >= view.serverRev ? () => {
                 if (discard()) setPlan(loadedPlan);
-                router.refresh();
-              }}
+                else router.refresh();
+              } : null}
               onLoadSaved={view.serverRev === null || entry.rev < view.serverRev ? () => router.refresh() : null}
               onRestore={null}
               saved={

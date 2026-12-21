@@ -148,10 +148,7 @@ export function NoteEditor({
     <ConflictPanel
       view={view}
       copyText={() => [title.trim(), noteText(current.current)].filter(Boolean).join("\n\n")}
-      onUseSaved={() => {
-        discard();
-        router.refresh();
-      }}
+      onUseSaved={savedLoaded ? () => { if (!discard()) router.refresh(); } : null}
       onLoadSaved={!savedLoaded && !existing?.trashed ? () => router.refresh() : null}
       onRestore={
         existing?.trashed && restoreNote

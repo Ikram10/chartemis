@@ -120,6 +120,8 @@ export class SaveCoordinator {
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly anyListeners = new Set<Listener>();
   private identity: string | null = null;
+  private paused = false;
+  private lockGeneration = 0;
   /** Bumped on an identity change: answers for an older generation are ignored. */
   private gen = 0;
   private readonly delay: number;
@@ -132,9 +134,38 @@ export class SaveCoordinator {
 
   get owner() { return this.identity; }
 
+  get locked() { return this.paused; }
+  get lockVersion() { return this.lockGeneration; }
+
+  /** Session loss hides the entire workspace. Never replay queued menu actions on return. */
+  lock(): void {
+    // Even a second sign-out invalidates any verification already in flight.
+    this.lockGeneration++;
+    if (!this.identity || this.paused) return;
+    this.paused = true;
+    for (const d of this.docs.values()) {
+      this.clearTimer(d);
+      for (const m of d.mutations.splice(0)) m.resolve({ ok: false, message: WAITING });
+      if (d.pending !== null && !d.blocked) this.block(d, "retry", TRANSIENT);
+    }
+    for (const listener of this.anyListeners) listener();
+  }
+
+  /** Called only with the identity from the authenticated, uncached recovery endpoint. */
+  resumeVerified(id: string, version: number): boolean {
+    if (!this.paused || !id || version !== this.lockGeneration) return false;
+    if (this.identity !== id) {
+      this.setIdentity(null);
+      return false;
+    }
+    this.paused = false;
+    for (const listener of this.anyListeners) listener();
+    return true;
+  }
+
   /** Bind to the signed-in user. Another user drops every queue, unsent text included, unseen. */
   setIdentity(id: string | null): void {
-    if (id === this.identity) return;
+    if (id === this.identity || (this.paused && id !== null)) return;
     const changed = this.identity !== null;
     this.identity = id;
     if (!changed) {
@@ -196,7 +227,7 @@ export class SaveCoordinator {
    */
   hydrate(key: string, loaded: Ack, snapshot?: unknown): void {
     const d = this.docs.get(key);
-    if (!d || loaded.id === null || loaded.rev <= d.ack.rev) return;
+    if (this.paused || !d || loaded.id === null || loaded.rev <= d.ack.rev) return;
     // The page may bring our own save's result before its answer is in (a create or a move refreshes
     // the list): wait for the answer, then judge.
     if (d.busy) {
@@ -226,7 +257,7 @@ export class SaveCoordinator {
   /** A newer local snapshot of the document: saved after the delay, or with the next flush. */
   edit<D>(key: string, draft: D): void {
     const d = this.docs.get(key) as Doc<D> | undefined;
-    if (!d) return;
+    if (this.paused || !d) return;
     d.pending = d.pending !== null && d.cfg.merge ? d.cfg.merge(d.pending, draft) : draft;
     // A plain refusal waits for the next edit (the text may now be valid); a conflict waits for a choice.
     if (d.blocked && d.phase === "refused") d.blocked = false;
@@ -251,7 +282,7 @@ export class SaveCoordinator {
   /** Try again after a dropped connection, or a refusal. Never after a conflict. */
   retry(key: string): void {
     const d = this.docs.get(key);
-    if (!d || d.phase === "conflict") return;
+    if (this.paused || !d || d.phase === "conflict") return;
     d.blocked = false;
     void this.pump(d);
   }
@@ -263,7 +294,7 @@ export class SaveCoordinator {
   mutate(key: string, run: Mutation["run"], opts: { dropsDraft?: boolean } = {}): Promise<SendResult> {
     const d = this.docs.get(key);
     if (!d) return Promise.resolve({ ok: false, message: "This note isn't open." });
-    if (d.blocked && d.phase === "conflict") return Promise.resolve({ ok: false, message: WAITING });
+    if (this.paused || (d.blocked && d.phase === "conflict")) return Promise.resolve({ ok: false, message: WAITING, conflict: !this.paused });
     return new Promise<SendResult>((resolve) => {
       d.mutations.push({ run, dropsDraft: opts.dropsDraft ?? false, resolve });
       d.blocked = false;
@@ -275,8 +306,8 @@ export class SaveCoordinator {
   /** Pair the displayed version with its body before accepting any more edits. */
   discard(key: string, loaded: Ack, snapshot: unknown): boolean {
     const d = this.docs.get(key);
-    if (!d || d.running || d.phase !== "conflict" || !loaded.id) return false;
-    if (loaded.rev < (d.serverRev ?? d.existing?.rev ?? d.ack.rev)) return false;
+    if (this.paused || !d || d.running || d.phase !== "conflict" || !loaded.id) return false;
+    if (loaded.rev < (d.serverRev ?? d.existing?.rev ?? d.ack.rev + 1)) return false;
     if (loaded.id !== (d.existing?.id ?? d.ack.id)) return false;
     this.clearTimer(d);
     d.pending = null;
@@ -298,7 +329,7 @@ export class SaveCoordinator {
   async restore(key: string, run: Mutation["run"]): Promise<SendResult> {
     const d = this.docs.get(key);
     const row = d?.existing;
-    if (!d || d.running || d.phase !== "conflict" || !row?.trashed) return { ok: false, message: WAITING };
+    if (this.paused || !d || d.running || d.phase !== "conflict" || !row?.trashed) return { ok: false, message: WAITING };
     const gen = this.gen;
     d.running = d.busy = true;
     this.emit(key);
@@ -344,11 +375,13 @@ export class SaveCoordinator {
   }
 
   view<D>(key: string): DocView<D> | null {
+    if (this.paused) return null;
     return (this.views.get(key) as DocView<D> | undefined) ?? null;
   }
 
   /** Every document with work outstanding or needing a choice. */
   attention(): DocView<unknown>[] {
+    if (this.paused) return [];
     return [...this.views.values()].filter((v) => v.outstanding || v.phase === "retry" || v.phase === "conflict" || v.phase === "refused");
   }
 
@@ -410,11 +443,11 @@ export class SaveCoordinator {
   }
 
   private async pump(d: Doc<unknown>): Promise<void> {
-    if (d.running || d.blocked) return;
+    if (this.paused || d.running || d.blocked) return;
     const gen = this.gen;
     d.running = true;
     try {
-      while (!d.blocked && gen === this.gen) {
+      while (!this.paused && !d.blocked && gen === this.gen) {
         if (d.pending !== null) {
           if (d.ack.rev === 0 && d.uncertain && d.cfg.reconcile) {
             if (!(await this.reconcileCreate(d, gen))) return;
@@ -463,6 +496,11 @@ export class SaveCoordinator {
             return;
           }
           if (ack.rev === 0 && d.cfg.reconcile) {
+            if (this.paused) {
+              d.uncertain = true;
+              this.block(d, "retry", TRANSIENT);
+              return;
+            }
             // A refused create: never retried blindly. Is there already a note for this trade?
             d.uncertain = true;
             let found: ExistingNote | null;
@@ -512,7 +550,14 @@ export class SaveCoordinator {
           this.settle(d);
         } else if (res.conflict) {
           m.resolve(res);
-          this.block(d, "conflict", CONFLICT);
+          if (d.pending !== null) {
+            this.block(d, "conflict", CONFLICT);
+          } else {
+            // No draft to compare. Refresh the row and require a new click, even for Delete.
+            for (const queued of d.mutations.splice(0)) queued.resolve({ ok: false, message: res.message, conflict: true });
+            d.phase = "idle";
+            d.message = null;
+          }
           return;
         } else {
           this.settle(d);
@@ -526,6 +571,7 @@ export class SaveCoordinator {
         d.running = false;
         d.busy = false;
         if (!d.blocked && d.phase === "saving" && d.pending === null && !d.mutations.length) d.phase = "saved";
+        if (this.paused && d.pending !== null && !d.blocked) this.block(d, "retry", TRANSIENT);
         this.applyDeferred(d);
         this.emit(d.key);
       }
