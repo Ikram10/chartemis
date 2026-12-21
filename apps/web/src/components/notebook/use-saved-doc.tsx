@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { Fragment, createContext, useContext, useEffect, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, createContext, useContext, useEffect, useLayoutEffect, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { SaveCoordinator, noteSaves, type Ack, type DocConfig, type DocView } from "./save-coordinator";
 
@@ -169,10 +169,12 @@ export function SaveIdentity({ userId, children }: { userId: string; children: R
   const c = useCoordinator();
   const ready = useSyncExternalStore(
     (listener) => c.subscribeAll(listener),
-    () => c.owner === userId,
+    // A fresh layout has no private state. Mount immediately so the trade page can
+    // measure and scroll to its evidence section on the first commit.
+    () => c.owner === null || c.owner === userId,
     () => true,
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     c.setIdentity(userId);
   }, [c, userId]);
   return ready ? <Fragment key={userId}>{children}</Fragment> : null;
