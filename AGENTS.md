@@ -9,7 +9,7 @@ This file is the source of truth for agent roles, review routing and handovers. 
 
 ## 1. Who does what
 
-Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktrees and handback.
+Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktrees and handovers.
 
 | Agent | Role | Model | Branch prefix | Dev port |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Follow [the agent workflow](docs/agent-workflow.md) for ticket routing, worktree
 
 **One backend owner at a time.** Codex normally owns migrations, `supabase/**`, RLS, server actions, live loaders, core trading maths, live wiring and `docs/00-handoff.md`. Only the active backend owner edits these areas.
 
-**Active rotation.** All three agents can work concurrently on separately scoped tickets. Claude Code can review, audit, debug, implement a parallel ticket or take over interrupted work regardless of other agents’ quota. Use Sonnet for routine reviews, documentation audits, regression testing and small implementations. Use Opus for architecture reviews, database security, trading maths, complex debugging and takeovers. Follow Ikram’s explicit model choice.
+**Active rotation.** All three agents can work concurrently on separately scoped tickets. Claude Code can review, audit, debug and implement separately scoped tickets regardless of other agents’ quota. Taking over interrupted implementation requires Ikram’s assignment under Ownership transfer. Use Sonnet for routine reviews, documentation audits, regression testing and small implementations. Use Opus for architecture reviews, database security, trading maths, complex debugging and takeovers. Follow Ikram’s explicit model choice.
 
 **Ownership transfer.** Before taking over unfinished implementation, record Ikram’s explicit assignment, scope and handover on the issue or PR. Preserve the prior author’s work and branch. Record any backend transfer before the incoming owner edits backend files. A quota reset does not transfer ownership. Follow the [handover steps](docs/agent-workflow.md#hand-over-unfinished-work) when returning work.
 
@@ -47,7 +47,7 @@ Only Ikram merges GitHub PRs and approves and runs each database deployment. Age
 ## 2. The flows
 
 - **Design.** Antigravity normally opens a docs proposal PR. After Ikram approves, build only in `/lab/*` with fixtures. List what the backend owner must wire live. After Ikram approves the preview, the owner implements live wiring on a separate branch.
-- **Codex.** Require a written ticket from Ikram or an authorised GitHub issue with files, acceptance criteria and tests. Ask about missing scope before building.
+- **Implementation by Codex or Claude Code.** Require a written ticket from Ikram or an authorised GitHub issue with files, acceptance criteria and tests. Ask about missing scope before building.
 - **Logic and data.** The active owner opens a PR. Route independent review through §1. Record staging results before asking Ikram for separate production approval. Flag any schema-before-code dependency before release.
 
 

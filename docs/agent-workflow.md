@@ -13,7 +13,7 @@
 
 Follow [AGENTS.md §1](../AGENTS.md#1-who-does-what) for ownership, independent review and handovers. Review the changed paths, relevant routes and acceptance tests at checkpoints. Use the applicable specialist checklists in [CLAUDE.md](../CLAUDE.md#working-style).
 
-For a review, record the actual base and head SHAs and identify every implementation contributor, including preserved edits. Choose an uninvolved reviewer using the routing table. For example, Claude Code can review a Codex correction that carries Antigravity’s work. If Claude Code implements a fix, reassess independence. Keep the PR in draft if no eligible reviewer remains.
+For a review, record the actual base and head SHAs and identify every implementation contributor, including preserved edits. Choose an uninvolved reviewer using the routing table. For example, Claude Code can review a Codex correction that carries Antigravity’s work. If any reviewer contributes implementation, choose a different uninvolved reviewer. Keep the PR in draft if no eligible reviewer remains.
 
 Use an isolated checkout for checks and captures. Report findings with locations, reproduction steps, checks and gaps. Leave edits to the owner. After a correction merges into its target, verify the combined diff against the final base and recheck CI.
 
@@ -25,7 +25,7 @@ Use an isolated checkout for checks and captures. Report findings with locations
 
 ## Trader review sequence
 
-This table preserves the original ticket sequence. Apply the current routing table to every wave. In Wave 5, an uninvolved reviewer must assess B01 if Codex implemented the live wiring.
+This table preserves the original ticket sequence. Apply the current routing table to remaining work, including any new B01 changes. Completed reviews stand.
 
 | Wave | Codex | Neon | Active backend owner |
 |---|---|---|---|
