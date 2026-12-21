@@ -67,6 +67,20 @@ export async function saveNote(id: unknown, rev: unknown, input: unknown): Promi
   return { ok: true, rev: data };
 }
 
+/**
+ * What you hold for a trade's note (S3 Live): its id, rev and whether it is in the trash, or none. Read
+ * only. The Notebook checks it before sending a trade note's first save again after a refusal or a lost
+ * answer, so a second create is never sent blindly. Row-level security limits it to your own notes.
+ */
+export async function findTradeNote(tradeId: unknown): Promise<{ ok: true; note: { id: string; rev: number; trashed: boolean } | null } | { ok: false; message: string }> {
+  await requireUser("/notebook");
+  if (!isUuid(tradeId)) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("notes").select("id, rev, trashed_at").eq("trade_id", tradeId).maybeSingle();
+  if (error) return { ok: false, message: "We couldn't check this trade's note. Try again." };
+  return { ok: true, note: data ? { id: data.id, rev: data.rev, trashed: data.trashed_at !== null } : null };
+}
+
 /** A new, empty note of your own in this folder (My notes or one of yours); returns its id. */
 export async function createNote(folderId: unknown): Promise<CreatedResult> {
   await requireUser("/notebook");

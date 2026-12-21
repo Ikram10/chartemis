@@ -12,12 +12,12 @@ import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/states";
 import { saveDailyEntry } from "@/lib/journal/actions";
-import { createFolder, createNote, deleteFolder, deleteNote, emptyNoteTrash, saveFolder, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
+import { createFolder, createNote, deleteFolder, deleteNote, emptyNoteTrash, findTradeNote, saveFolder, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadJournalDay, loadNote, loadNotebook, loadTradeNoteRow, type NotebookData } from "@/lib/notebook/data";
 import { isUuid } from "@/lib/notebook/input";
 
 const FOLDER_ACTIONS = { createFolder, createNote, saveFolder, deleteFolder, emptyTrash: emptyNoteTrash };
-const NOTE_ACTIONS: NoteActions = { saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote };
+const NOTE_ACTIONS: NoteActions = { saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote, findTradeNote };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

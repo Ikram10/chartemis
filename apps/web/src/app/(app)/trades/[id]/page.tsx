@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { TradeNoteBody } from "@/components/notebook/note-panes";
 import { LiveTradeBody, LiveTradeSkeleton } from "@/components/trade/live-trade-page";
-import { deleteNote, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
+import { deleteNote, findTradeNote, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadTradeNote } from "@/lib/notebook/data";
 import { isUuid } from "@/lib/notebook/input";
 import { saveExcursion, setTradeRemoved } from "@/lib/trades/actions";
@@ -83,7 +83,7 @@ async function Trade({ params, searchParams }: PageProps<"/trades/[id]">) {
             folderId={note.folderId}
             templates={note.templates}
             defaultTemplateId={note.defaultTemplateId}
-            actions={{ saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote }}
+            actions={{ saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote, findTradeNote }}
           />
         ) : undefined
       }
