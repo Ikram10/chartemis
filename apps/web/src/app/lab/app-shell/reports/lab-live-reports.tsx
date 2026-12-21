@@ -69,7 +69,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
             <NoMatches />
           ) : (
             <EvidenceLinks mistakeIds={LAB_MISTAKE_IDS}>
-              <LiveReportsView value={live.value} body={live.body} scope={live.scope} />
+              <LiveReportsView value={live.value} body={live.body} scope={live.scope} performancePreview={tab === "performance"} />
               {tab === "models" || (tab === "tags" && category === "mistakes") ? <EvidenceSheet view={labEvidenceView(params)} /> : null}
             </EvidenceLinks>
           )}

@@ -1387,6 +1387,17 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Review the premium palette on fixture data.",
   },
   {
+    path: "/lab/app-shell/reports/performance?design=premium&w=375" as Route,
+    title: "S5A · Reports performance at 375px",
+    description: "Both charts stacked, the Section picker in place of the tab strip.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/reports/performance?design=premium&symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13" as Route,
+    title: "S5A · Reports performance, EUR/USD shorts 2–13 Nov",
+    description: "The filtered fixture: a small sample, the same filters as the legacy twin.",
+  },
+  {
     path: "/lab/system/controls?design=premium" as Route,
     title: "Variant C · Typography & controls",
     description: "PR 4 specimen for Variant C §B typography, 12px panel radius and control sizing.",
