@@ -45,8 +45,9 @@ const pathsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 /** Save a note: its folder, trade (a trade note only), title and body. rev 0 creates it with this id. */
-export async function saveNote(id: unknown, rev: unknown, input: unknown): Promise<NotebookResult> {
-  await requireUser("/notebook");
+export async function saveNote(owner: string, id: unknown, rev: unknown, input: unknown): Promise<NotebookResult> {
+  const user = await requireUser("/notebook");
+  if (owner !== user.id) return { ok: false, message: "Your signed-in account changed. Reload the page." };
   const o = obj(input);
   if (!isUuid(id) || !isRev(rev) || !o || !isUuid(o.folderId) || !(o.tradeId === null || isUuid(o.tradeId)) || !(o.sessionId === undefined || o.sessionId === null || isUuid(o.sessionId)) || typeof o.title !== "string") return { ok: false, message: UNREADABLE };
   const titleProblem = noteTitleProblem(o.title);

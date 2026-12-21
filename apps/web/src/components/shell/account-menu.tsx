@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { useCanSignOut } from "@/components/notebook/use-saved-doc";
 import { signOut } from "@/lib/auth/actions";
 import { setColourBlindPnl, useColourBlindPnl } from "@/lib/pnl-palette";
 import type { ShellVariant } from "./app-shell";
@@ -21,6 +22,7 @@ export function AccountMenuItems({
   readonly variant?: ShellVariant;
   readonly onNavigate?: () => void;
 }) {
+  const canSignOut = useCanSignOut();
   const colourBlind = useColourBlindPnl();
   const isLabRoute = useIsLabRoute();
   // Never allow `/lab/*` routes (including `/lab/app-shell/*` with variant="app") to trigger real auth or live settings.
@@ -36,7 +38,7 @@ export function AccountMenuItems({
         Colour-blind gains and losses
       </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={isLiveApp ? () => startTransition(() => signOut()) : undefined}>
+      <DropdownMenuItem onClick={isLiveApp ? () => { if (canSignOut()) startTransition(() => signOut()); } : undefined}>
         <LogOut aria-hidden strokeWidth={1.5} /> Sign out
       </DropdownMenuItem>
     </>

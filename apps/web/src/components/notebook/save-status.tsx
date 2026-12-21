@@ -45,7 +45,6 @@ export function ConflictPanel({
   view,
   copyText,
   onUseSaved,
-  onKeepMine,
   onLoadSaved,
   onRestore,
   saved,
@@ -55,8 +54,6 @@ export function ConflictPanel({
   copyText: () => string;
   /** Take the saved version (the local text is dropped). */
   onUseSaved: () => void;
-  /** Save the local text over the saved version, deliberately. Null: the saved version isn't loaded yet. */
-  onKeepMine: (() => void) | null;
   /** Load the saved version to compare (a reload). */
   onLoadSaved: (() => void) | null;
   /** The note already there is in the trash: restore it first. */
@@ -91,11 +88,6 @@ export function ConflictPanel({
             Restore the saved {noun}
           </Button>
         ) : null}
-        {onKeepMine ? (
-          <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onKeepMine}>
-            Keep mine
-          </Button>
-        ) : null}
         {onLoadSaved ? (
           <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onLoadSaved}>
             Show the saved version
@@ -110,7 +102,7 @@ export function ConflictPanel({
           {copied === "yes" ? "Copied. Paste it anywhere to keep it." : "Couldn't copy: select the text in the editor and copy it."}
         </p>
       ) : null}
-      <p className="type-label text-muted-foreground">Keep mine replaces the saved version with your text. Use the saved version drops your text from this tab.</p>
+      <p className="type-label text-muted-foreground">Choosing the saved version discards your text from this tab.</p>
       {saved}
     </section>
   );

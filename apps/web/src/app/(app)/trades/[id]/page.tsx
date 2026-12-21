@@ -80,17 +80,16 @@ async function Trade({ params, searchParams }: PageProps<"/trades/[id]">) {
       }
       notes={
         note ? (
-          <>
-            <SaveIdentity userId={user.id} />
+          <SaveIdentity userId={user.id}>
             <TradeNoteBody
-            tradeId={trade.id}
-            note={note.note}
-            folderId={note.folderId}
-            templates={note.templates}
-            defaultTemplateId={note.defaultTemplateId}
-            actions={{ saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote, findTradeNote }}
+              tradeId={trade.id}
+              note={note.note}
+              folderId={note.folderId}
+              templates={note.templates}
+              defaultTemplateId={note.defaultTemplateId}
+              actions={{ saveNote: saveNote.bind(null, user.id), setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote, findTradeNote }}
             />
-          </>
+          </SaveIdentity>
         ) : undefined
       }
     />

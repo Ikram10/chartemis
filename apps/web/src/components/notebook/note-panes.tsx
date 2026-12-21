@@ -1,6 +1,6 @@
 "use client";
 
-import { dayResult, instrumentWords, templateToDoc, type Instrument, type NoteDoc } from "@chartemis/core";
+import { dayResult, instrumentWords, noteText, templateToDoc, type Instrument, type NoteDoc } from "@chartemis/core";
 import { ArrowUpRight, Ellipsis, FolderInput, RotateCcw, Star, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -29,7 +29,7 @@ import { TemplateDialog } from "./template-dialog";
 import { TradeSummary, type TradeGradeState } from "./trade-summary";
 import { dayKey, noteKeyOf, tradeNoteKey } from "./save-coordinator";
 import { ConflictPanel, SaveStatusLine } from "./save-status";
-import type { FindTradeNoteAction, SaveNoteAction } from "./use-note-save";
+import type { FindTradeNoteAction, NoteDraft, SaveNoteAction } from "./use-note-save";
 import { useDocActions, useDocView, useSavedDoc } from "./use-saved-doc";
 
 /** Optional document-level destination overrides for fixture-only isolation (S3A / F7). */
@@ -139,7 +139,11 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Restore and Delete wait behind anything still saving for this note, on the rev it returned.
-  const doc = useDocActions(noteKeyOf(note), { id: note.id, rev: note.rev });
+  const key = noteKeyOf(note);
+  const doc = useDocActions(key, { id: note.id, rev: note.rev, trashed: true });
+  const pending = doc.view?.local as NoteDraft | null;
+  const conflict = doc.view?.phase === "conflict" && pending;
+
   const run = (work: (rev: number) => Promise<NotebookResult>, done: () => void) =>
     start(async () => {
       const res = await doc.mutate((ack) => work(ack.rev));
@@ -148,6 +152,31 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
       done();
       router.refresh();
     });
+  if (doc.view && conflict) {
+    return (
+      <ConflictPanel
+        view={doc.view}
+        copyText={() => [conflict.title.trim(), noteText(conflict.body)].filter(Boolean).join("\n\n")}
+        onUseSaved={() => {
+          doc.discard({ title: note.title, body: note.body, folderId: note.folderId });
+          router.refresh();
+        }}
+        onLoadSaved={null}
+        onRestore={doc.view.existing?.trashed ? async () => {
+          await doc.restore((row) => actions.setTrashed(row.id, false, row.rev, note.tradeId));
+          router.refresh();
+        } : null}
+        saved={
+          <>
+            <p className="type-body">Your unsaved text</p>
+            <p className="whitespace-pre-wrap wrap-anywhere">{conflict.title} {noteText(conflict.body)}</p>
+            <p className="type-body">Saved version in the trash</p>
+            <RichEditor initial={note.body} readOnly premium={premium} label="Saved version in the trash" />
+          </>
+        }
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-3">
       <div className={cn("flex flex-wrap items-center gap-2 rounded-md bg-raised px-4 py-3", premium && "rounded-[12px] border border-hairline")}>
@@ -269,7 +298,8 @@ export function OwnNotePane({
   const router = useRouter();
   const doc = useDocView(noteKeyOf(note));
   // A move not yet saved (you left the note mid-save) keeps its folder when you come back.
-  const [folderId, setFolderId] = useState(() => (doc?.local as { folderId?: string } | null)?.folderId ?? note.folderId);
+  const draft = (doc?.local ?? (doc && doc.ack.rev > note.rev ? doc.saved : null)) as NoteDraft | null;
+  const [folderId, setFolderId] = useState(() => draft?.folderId ?? note.folderId);
   const folder = folders.find((f) => f.id === folderId);
   if (note.trashedAt) {
     return (
@@ -620,28 +650,32 @@ export function DayPane({
   const closed = entry.closedAt !== null;
   // The day's plan saves through the tab's coordinator, keyed by its date: one save at a time, each on
   // the rev the last one returned, and text not yet saved is still here when you come back to the day.
-  const { view, edit, flush, retry, discard, keepLocal } = useSavedDoc<string>(
+  type DayDraft = Parameters<SaveDayAction>[2];
+  const snapshot: DayDraft = { plan: entry.plan, mood: entry.mood, sleep: entry.sleep, confidence: entry.confidence, note: entry.note };
+  const { view, edit, flush, retry, discard } = useSavedDoc<DayDraft>(
     dayKey(entry.day),
     { id: entry.day, rev: entry.rev },
     {
-      send: (ack, text) => saveDay(entry.day, ack.rev, { plan: text.trim() ? text : null, mood: entry.mood, sleep: entry.sleep, confidence: entry.confidence, note: entry.note }),
+      snapshot,
+      send: (ack, day) => saveDay(entry.day, ack.rev, day),
       href: links?.dayJournal ? links.dayJournal(entry.day) : linkOf(links, `/notebook/day/${entry.day}`),
       label: `the plan for ${dayLabel(entry.day)}`,
     },
   );
-  const [plan, setPlan] = useState(() => view.local ?? entry.plan ?? "");
+  const current = view.local ?? (view.ack.rev > entry.rev ? view.saved : null) ?? snapshot;
+  const [plan, setPlan] = useState(() => current.plan ?? "");
   const [picking, setPicking] = useState(false);
   const loadedPlan = entry.plan ?? "";
   const [seenRemote, setSeenRemote] = useState(view.remote);
   if (view.remote !== seenRemote) {
     // A newer plan adopted from the server (nothing local outstanding): show it.
     setSeenRemote(view.remote);
-    setPlan(loadedPlan);
+    setPlan(current.plan ?? "");
   }
   const dayTemplates = choices(templates.filter((t) => t.kind === "day"));
   const change = (v: string) => {
     setPlan(v);
-    edit(v);
+    edit({ ...current, plan: v.trim() ? v : null });
   };
   const firstSaved = entry.planFirstSavedAt
     ? new Date(entry.planFirstSavedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
@@ -692,11 +726,9 @@ export function DayPane({
               noun="plan"
               copyText={() => plan}
               onUseSaved={() => {
-                discard();
-                setPlan(loadedPlan);
+                if (discard()) setPlan(loadedPlan);
                 router.refresh();
               }}
-              onKeepMine={view.serverRev !== null ? () => keepLocal() : null}
               onLoadSaved={view.serverRev === null || entry.rev < view.serverRev ? () => router.refresh() : null}
               onRestore={null}
               saved={

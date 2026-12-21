@@ -24,12 +24,14 @@ export interface ExistingNote {
 }
 
 export interface Ack {
+  readonly trashed?: boolean;
   /** Null until a first save allocates one (a trade note before its row exists). */
   readonly id: string | null;
   readonly rev: number;
 }
 
 export interface DocConfig<D> {
+  readonly snapshot?: D;
   /** Save the draft on the acknowledged id and rev. */
   readonly send: (ack: { readonly id: string; readonly rev: number }, draft: D) => Promise<SendResult>;
   /** A trade note: what the server holds for this trade now. Throws when that can't be read. */
@@ -53,6 +55,7 @@ export interface DocView<D> {
   readonly persisted: boolean;
   /** The newest text not yet acknowledged: a waiting draft, else the one being sent. */
   readonly local: D | null;
+  readonly saved: D | null;
   /** A conflict on create: the note the server already has for this trade. */
   readonly existing: ExistingNote | null;
   /** A newer server rev seen while local text was outstanding (a save from another device). */
@@ -83,6 +86,7 @@ interface Doc<D> {
   cfg: DocConfig<D>;
   ack: Ack;
   persisted: boolean;
+  saved: D | null;
   pending: D | null;
   inFlight: D | null;
   mutations: Mutation[];
@@ -100,7 +104,7 @@ interface Doc<D> {
   /** A request is out. */
   busy: boolean;
   /** What the page loaded while a request was out: judged once its answer is in. */
-  deferred: Ack | null;
+  deferred: { ack: Ack; snapshot?: D } | null;
 }
 
 type Listener = () => void;
@@ -126,18 +130,27 @@ export class SaveCoordinator {
     this.newId = opts.newId ?? (() => crypto.randomUUID());
   }
 
+  get owner() { return this.identity; }
+
   /** Bind to the signed-in user. Another user drops every queue, unsent text included, unseen. */
   setIdentity(id: string | null): void {
     if (id === this.identity) return;
     const changed = this.identity !== null;
     this.identity = id;
-    if (!changed) return;
+    if (!changed) {
+      for (const l of this.anyListeners) l();
+      return;
+    }
     this.gen++;
     const keys = [...this.docs.keys()];
-    for (const d of this.docs.values()) if (d.timer) clearTimeout(d.timer);
+    for (const d of this.docs.values()) {
+      this.clearTimer(d);
+      for (const m of d.mutations) m.resolve({ ok: false, message: WAITING });
+    }
     this.docs.clear();
     this.views.clear();
     for (const k of keys) this.emit(k);
+    if (!keys.length) for (const l of this.anyListeners) l();
   }
 
   /** Open (or re-open) a document with what the page loaded for it, and its latest config. */
@@ -149,6 +162,7 @@ export class SaveCoordinator {
         cfg,
         ack: loaded,
         persisted: loaded.id !== null && loaded.rev > 0,
+        saved: cfg.snapshot ?? null,
         pending: null,
         inFlight: null,
         mutations: [],
@@ -170,7 +184,8 @@ export class SaveCoordinator {
       this.emit(key, !opts.silent);
     } else {
       d.cfg = cfg;
-      this.hydrate(key, loaded);
+      if (d.saved === null && loaded.id === d.ack.id && loaded.rev === d.ack.rev) d.saved = cfg.snapshot ?? null;
+      this.hydrate(key, loaded, cfg.snapshot);
     }
     return this.view<D>(key)!;
   }
@@ -179,21 +194,23 @@ export class SaveCoordinator {
    * The page brought this document again. An older or equal rev is a stale response and is ignored; a
    * newer one is adopted only when nothing local is outstanding, otherwise it is a conflict.
    */
-  hydrate(key: string, loaded: Ack): void {
+  hydrate(key: string, loaded: Ack, snapshot?: unknown): void {
     const d = this.docs.get(key);
     if (!d || loaded.id === null || loaded.rev <= d.ack.rev) return;
     // The page may bring our own save's result before its answer is in (a create or a move refreshes
     // the list): wait for the answer, then judge.
     if (d.busy) {
-      if (!d.deferred || loaded.rev > d.deferred.rev) d.deferred = loaded;
+      if (!d.deferred || loaded.rev > d.deferred.ack.rev) d.deferred = { ack: loaded, snapshot };
       return;
     }
+    if (loaded.rev < (d.serverRev ?? 0)) return;
     if (this.isOutstanding(d)) {
       d.serverRev = loaded.rev;
-      if (d.ack.rev === 0) d.existing = { id: loaded.id, rev: loaded.rev, trashed: false };
+      d.existing = { id: loaded.id, rev: loaded.rev, trashed: !!loaded.trashed };
       this.block(d, "conflict", d.ack.rev === 0 ? CREATE_CONFLICT : CONFLICT);
       return;
     }
+    d.saved = snapshot ?? null;
     d.ack = loaded;
     d.persisted = true;
     d.uncertain = false;
@@ -255,44 +272,51 @@ export class SaveCoordinator {
     });
   }
 
-  /** Give up the local text and take the server's version (the page reloads it). */
-  discard(key: string): void {
+  /** Pair the displayed version with its body before accepting any more edits. */
+  discard(key: string, loaded: Ack, snapshot: unknown): boolean {
     const d = this.docs.get(key);
-    if (!d) return;
+    if (!d || d.running || d.phase !== "conflict" || !loaded.id) return false;
+    if (loaded.rev < (d.serverRev ?? d.existing?.rev ?? d.ack.rev)) return false;
+    if (loaded.id !== (d.existing?.id ?? d.ack.id)) return false;
     this.clearTimer(d);
     d.pending = null;
-    for (const m of d.mutations.splice(0)) m.resolve({ ok: false, message: WAITING });
-    if (!d.persisted && d.ack.rev === 0) d.ack = { id: null, rev: 0 };
+    d.ack = loaded;
+    d.saved = snapshot;
+    d.persisted = loaded.rev > 0;
     d.blocked = false;
     d.uncertain = false;
     d.existing = null;
     d.serverRev = null;
     d.phase = "idle";
     d.message = null;
+    d.remote++;
     this.emit(key);
+    return true;
   }
 
-  /**
-   * Keep the local text over the newer server version, deliberately: sent on the server's rev. Needs
-   * that rev (a reload after a conflict, or the existing note on create).
-   */
-  keepLocal(key: string): boolean {
+  /** Restore only the confirmed trashed row. The local draft stays blocked for comparison. */
+  async restore(key: string, run: Mutation["run"]): Promise<SendResult> {
     const d = this.docs.get(key);
-    if (!d || d.phase !== "conflict") return false;
-    const target = d.existing ?? (d.serverRev !== null && d.ack.id ? { id: d.ack.id, rev: d.serverRev, trashed: false } : null);
-    if (!target || target.trashed) return false;
-    if (d.inFlight !== null) return false;
-    d.ack = { id: target.id, rev: target.rev };
-    d.persisted = true;
-    d.existing = null;
-    d.serverRev = null;
-    d.uncertain = false;
-    d.blocked = false;
-    d.phase = "pending";
-    d.message = null;
+    const row = d?.existing;
+    if (!d || d.running || d.phase !== "conflict" || !row?.trashed) return { ok: false, message: WAITING };
+    const gen = this.gen;
+    d.running = d.busy = true;
     this.emit(key);
-    void this.pump(d);
-    return true;
+    let result: SendResult;
+    try {
+      result = await run(row);
+    } catch {
+      result = { ok: false, message: TRANSIENT };
+    }
+    if (gen !== this.gen) return { ok: false, message: WAITING };
+    d.running = d.busy = false;
+    if (result.ok) {
+      d.existing = { id: row.id, rev: result.rev, trashed: false };
+      d.serverRev = result.rev;
+    } else d.message = result.message;
+    this.applyDeferred(d);
+    this.emit(key);
+    return result;
   }
 
   /** Forget a document (deleted for good). */
@@ -348,7 +372,7 @@ export class SaveCoordinator {
   // ———————————————————————————————————————————————————————————————————————————————
 
   private isOutstanding(d: Doc<unknown>): boolean {
-    return d.pending !== null || d.inFlight !== null || d.mutations.length > 0;
+    return d.busy || d.pending !== null || d.inFlight !== null || d.mutations.length > 0;
   }
 
   private arm(d: Doc<unknown>): void {
@@ -377,6 +401,12 @@ export class SaveCoordinator {
     if (d.blocked || d.phase === "retry") return;
     d.phase = d.pending !== null ? (d.timer ? "pending" : "saving") : d.mutations.length ? "saving" : "saved";
     d.message = null;
+  }
+
+  private applyDeferred(d: Doc<unknown>) {
+    const later = d.deferred;
+    d.deferred = null;
+    if (later) this.hydrate(d.key, later.ack, later.snapshot);
   }
 
   private async pump(d: Doc<unknown>): Promise<void> {
@@ -419,8 +449,10 @@ export class SaveCoordinator {
           d.inFlight = null;
           if (res.ok) {
             d.ack = { id: ack.id, rev: res.rev };
+            d.saved = draft;
             d.persisted = true;
             d.uncertain = false;
+            this.applyDeferred(d);
             this.settle(d);
             this.emit(d.key);
             continue;
@@ -437,12 +469,12 @@ export class SaveCoordinator {
             try {
               found = await d.cfg.reconcile();
             } catch {
-              if (gen !== this.gen) return;
-              this.block(d, "refused", UNCHECKED);
+              if (gen !== this.gen || d.blocked) return;
+              this.block(d, "retry", UNCHECKED);
               return;
             }
-            if (gen !== this.gen) return;
-            if (found && found.id !== ack.id) {
+            if (gen !== this.gen || d.blocked) return;
+            if (found) {
               d.existing = found;
               this.block(d, "conflict", CREATE_CONFLICT);
               return;
@@ -458,15 +490,18 @@ export class SaveCoordinator {
           continue;
         }
         d.phase = "saving";
+        d.busy = true;
         this.emit(d.key);
         let res: SendResult;
-        d.busy = true;
         try {
           res = await m.run({ id: d.ack.id, rev: d.ack.rev });
         } catch {
           res = { ok: false, message: TRANSIENT };
         }
-        if (gen !== this.gen) return;
+        if (gen !== this.gen) {
+          m.resolve({ ok: false, message: WAITING });
+          return;
+        }
         d.busy = false;
         if (res.ok) {
           d.ack = { id: d.ack.id, rev: res.rev };
@@ -482,6 +517,7 @@ export class SaveCoordinator {
         } else {
           this.settle(d);
         }
+        this.applyDeferred(d);
         m.resolve(res);
         this.emit(d.key);
       }
@@ -490,10 +526,8 @@ export class SaveCoordinator {
         d.running = false;
         d.busy = false;
         if (!d.blocked && d.phase === "saving" && d.pending === null && !d.mutations.length) d.phase = "saved";
-        const later = d.deferred;
-        d.deferred = null;
+        this.applyDeferred(d);
         this.emit(d.key);
-        if (later) this.hydrate(d.key, later);
       }
     }
   }
@@ -504,14 +538,14 @@ export class SaveCoordinator {
     try {
       found = await d.cfg.reconcile!();
     } catch {
-      if (gen !== this.gen) return false;
+      if (gen !== this.gen || d.blocked) return false;
       this.block(d, "retry", UNCHECKED);
       return false;
     }
-    if (gen !== this.gen) return false;
+    if (gen !== this.gen || d.blocked) return false;
     d.uncertain = false;
     if (!found) return true;
-    if (found.id === d.ack.id && !found.trashed) {
+    if (found.id === d.ack.id && found.rev === 1 && !found.trashed) {
       // Our create landed; its answer was lost. Carry on from its rev.
       d.ack = { id: found.id, rev: found.rev };
       d.persisted = true;
@@ -533,6 +567,7 @@ export class SaveCoordinator {
         ack: d.ack,
         persisted: d.persisted,
         local: d.pending ?? d.inFlight,
+        saved: d.saved,
         existing: d.existing,
         serverRev: d.serverRev,
         remote: d.remote,

@@ -2,13 +2,59 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, createContext, useContext, useEffect, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { SaveCoordinator, noteSaves, type Ack, type DocConfig, type DocView } from "./save-coordinator";
 
-/** The tab's coordinator in the browser; a throwaway one while rendering on the server. */
+// A signed-in layout owns its queues. Fixture editors use a separate tab-local instance.
+const LiveSaves = createContext<SaveCoordinator | null>(null);
 function useCoordinator(): SaveCoordinator {
-  const [c] = useState(() => (typeof window === "undefined" ? new SaveCoordinator() : noteSaves()));
+  const live = useContext(LiveSaves);
+  const [c] = useState(() => live ?? (typeof window === "undefined" ? new SaveCoordinator() : noteSaves()));
   return c;
+}
+
+export function LiveNoteSaves({ children }: { children: ReactNode }) {
+  const [c] = useState(() => new SaveCoordinator());
+  useEffect(() => {
+    const client = createClient();
+    const checkOwner = (id: string | undefined) => {
+      if (c.owner && c.owner !== id) {
+        c.setIdentity(null);
+        window.location.reload();
+      }
+    };
+    const { data } = client.auth.onAuthStateChange((_event, session) => checkOwner(session?.user.id));
+    // Server-side sign-in in a different tab can change cookies without a browser auth event.
+    // This is an invalidation signal only. Server actions still verify the bound owner.
+    const onFocus = async () => {
+      const owner = c.owner;
+      if (!owner) return;
+      const { data: { session }, error } = await client.auth.getSession();
+      if (!error && owner === c.owner) checkOwner(session?.user.id);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      data.subscription.unsubscribe();
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [c]);
+  return (
+    <LiveSaves.Provider value={c}>
+      {children}
+      <SavedNotesHost />
+    </LiveSaves.Provider>
+  );
+}
+
+export function useCanSignOut() {
+  const c = useContext(LiveSaves);
+  return () => {
+    if (!c?.hasOutstanding()) return true;
+    c.flushAll();
+    window.alert("Wait for your notes to save or resolve unsaved changes before signing out.");
+    return false;
+  };
 }
 
 /**
@@ -34,6 +80,7 @@ export function useSavedDoc<D>(key: string, loaded: Ack, cfg: DocConfig<D>) {
     ack: loaded,
     persisted: loaded.id !== null && loaded.rev > 0,
     local: null,
+    saved: null,
     existing: null,
     serverRev: null,
     remote: 0,
@@ -49,6 +96,7 @@ export function useSavedDoc<D>(key: string, loaded: Ack, cfg: DocConfig<D>) {
   );
   useEffect(() => {
     const stable: DocConfig<D> = {
+      snapshot: latest.current.snapshot,
       send: (ack, draft) => latest.current.send(ack, draft),
       ...(reconciles ? { reconcile: () => latest.current.reconcile!() } : {}),
       ...(merges ? { merge: (x: D, y: D) => latest.current.merge!(x, y) } : {}),
@@ -71,8 +119,8 @@ export function useSavedDoc<D>(key: string, loaded: Ack, cfg: DocConfig<D>) {
     edit: (draft: D) => c.edit(key, draft),
     flush: () => c.flush(key),
     retry: () => c.retry(key),
-    discard: () => c.discard(key),
-    keepLocal: () => c.keepLocal(key),
+    discard: () => c.discard(key, loaded, cfg.snapshot),
+    restore: c.restore.bind(c, key),
     mutate: c.mutate.bind(c, key),
     forget: () => c.forget(key),
   };
@@ -86,18 +134,21 @@ export function useDocActions(key: string, loaded: Ack) {
   const c = useCoordinator();
   useEffect(() => {
     if (!c.view(key)) c.open(key, loaded, { send: async () => ({ ok: false, message: "This note can't be edited here." }) });
-    else c.hydrate(key, loaded);
-  }, [c, key, loaded.id, loaded.rev]); // eslint-disable-line react-hooks/exhaustive-deps -- loaded by value
+    else if (loaded.trashed) c.hydrate(key, loaded);
+  }, [c, key, loaded.id, loaded.rev, loaded.trashed]); // eslint-disable-line react-hooks/exhaustive-deps -- loaded by value
   const view = useSyncExternalStore(
     (l) => c.subscribe(key, l),
     () => c.view(key),
     () => null,
   );
+  useEffect(() => loaded.trashed ? c.attach(key) : undefined, [c, key, loaded.trashed]);
   const ensure = () => {
     if (!c.view(key)) c.open(key, loaded, { send: async () => ({ ok: false, message: "This note can't be edited here." }) });
   };
   return {
     view,
+    discard: (snapshot: unknown) => c.discard(key, loaded, snapshot),
+    restore: c.restore.bind(c, key),
     mutate: (run: Parameters<SaveCoordinator["mutate"]>[1], opts?: Parameters<SaveCoordinator["mutate"]>[2]) => (ensure(), c.mutate(key, run, opts)),
     forget: () => c.forget(key),
   };
@@ -114,11 +165,17 @@ export function useDocView(key: string) {
 }
 
 /** Bind the tab's saves to the signed-in user: another user's arrival drops them unseen. */
-export function SaveIdentity({ userId }: { userId: string }) {
+export function SaveIdentity({ userId, children }: { userId: string; children: ReactNode }) {
+  const c = useCoordinator();
+  const ready = useSyncExternalStore(
+    (listener) => c.subscribeAll(listener),
+    () => c.owner === userId,
+    () => true,
+  );
   useEffect(() => {
-    noteSaves().setIdentity(userId);
-  }, [userId]);
-  return null;
+    c.setIdentity(userId);
+  }, [c, userId]);
+  return ready ? <Fragment key={userId}>{children}</Fragment> : null;
 }
 
 /**

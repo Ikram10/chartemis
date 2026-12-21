@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { RichEditor } from "./rich-editor";
 
 const LINE_BREAKS = new RegExp(LINE_BREAK.source, "g");
-import { ownNoteKey, tradeNoteKey } from "./save-coordinator";
+import { ownNoteKey, tradeNoteKey, type SendResult } from "./save-coordinator";
 import { ConflictPanel, SaveStatusLine } from "./save-status";
 import { TemplateDialog, type TemplateChoice } from "./template-dialog";
 import { mergeNoteDrafts, type FindTradeNoteAction, type NoteDraft, type SaveNoteAction } from "./use-note-save";
@@ -70,17 +70,18 @@ export function NoteEditor({
   /** A trade note: what the server holds now, checked before a refused or unanswered first save is sent again. */
   findTradeNote?: FindTradeNoteAction;
   /** Restore a note found in the trash on a first-save conflict. */
-  restoreNote?: (id: string, rev: number) => Promise<{ ok: boolean }>;
+  restoreNote?: (id: string, rev: number) => Promise<SendResult>;
   /** Where this note opens, for the notice when it didn't save after you left it. */
   href?: string;
   docLabel?: string;
 }) {
   const router = useRouter();
   const key = tradeId ? tradeNoteKey(tradeId) : ownNoteKey(id!);
-  const { view, edit, flush, retry, discard, keepLocal } = useSavedDoc<NoteDraft>(
+  const { view, edit, flush, retry, discard, restore } = useSavedDoc<NoteDraft>(
     key,
     { id, rev },
     {
+      snapshot: body ? { folderId, title: initialTitle, body } : undefined,
       send: (ack, d) => save(ack.id, ack.rev, { folderId: d.folderId, tradeId, ...(sessionId ? { sessionId } : {}), title: d.title, body: d.body, ...(d.moved ? { moved: true } : {}) }),
       ...(findTradeNote && tradeId
         ? {
@@ -98,16 +99,17 @@ export function NoteEditor({
   );
   const defaultTemplate = templates.find((t) => t.id === defaultTemplateId) ?? null;
   // Coming back to a note: the text not yet saved wins over what the page loaded.
-  const [initial, setInitial] = useState<NoteDoc>(() => view.local?.body ?? body ?? (defaultTemplate ? templateToDoc(defaultTemplate.body) : { type: "doc", content: [{ type: "paragraph" }] }));
+  const draft = view.local ?? (view.ack.rev > rev ? view.saved : null);
+  const [initial, setInitial] = useState<NoteDoc>(() => draft?.body ?? body ?? (defaultTemplate ? templateToDoc(defaultTemplate.body) : { type: "doc", content: [{ type: "paragraph" }] }));
   const [version, setVersion] = useState(0);
-  const [title, setTitle] = useState(view.local?.title ?? initialTitle);
+  const [title, setTitle] = useState(draft?.title ?? initialTitle);
   const current = useRef<NoteDoc>(initial);
   const [empty, setEmpty] = useState(() => isNoteEmpty(initial));
   const [picking, setPicking] = useState(false);
   // A newer version adopted from the server (nothing local outstanding): show it.
   const loaded = useRef({ body, title: initialTitle });
   useEffect(() => {
-    loaded.current = { body, title: initialTitle };
+    loaded.current = view.saved && view.ack.rev > rev ? view.saved : { body, title: initialTitle };
   });
   const seenRemote = useRef(view.remote);
   const showLoaded = () => {
@@ -148,15 +150,13 @@ export function NoteEditor({
       copyText={() => [title.trim(), noteText(current.current)].filter(Boolean).join("\n\n")}
       onUseSaved={() => {
         discard();
-        showLoaded();
         router.refresh();
       }}
-      onKeepMine={(existing && !existing.trashed) || view.serverRev !== null ? () => keepLocal() : null}
       onLoadSaved={!savedLoaded && !existing?.trashed ? () => router.refresh() : null}
       onRestore={
         existing?.trashed && restoreNote
           ? async () => {
-              const res = await restoreNote(existing.id, existing.rev);
+              const res = await restore((row) => restoreNote(row.id, row.rev));
               if (res.ok) router.refresh();
             }
           : null

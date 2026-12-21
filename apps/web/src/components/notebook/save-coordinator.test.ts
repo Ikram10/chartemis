@@ -88,12 +88,13 @@ describe("SaveCoordinator: navigation scenarios (proposal §10.3)", () => {
     expect(c.view("note:a")).toMatchObject({ local: "mine, more" });
     const fav = await c.mutate("note:a", async () => ({ ok: true, rev: 9 }));
     expect(fav.ok).toBe(false);
-    // The reload brings the other device's rev 3: keeping mine is a deliberate save on rev 3.
-    c.hydrate("note:a", { id: "a", rev: 3 });
-    expect(c.view("note:a")).toMatchObject({ phase: "conflict", serverRev: 3 });
-    expect(c.keepLocal("note:a")).toBe(true);
+    c.hydrate("note:a", { id: "a", rev: 3 }, "theirs");
+    c.retry("note:a");
     await settle();
-    expect(calls[1]).toMatchObject({ id: "a", rev: 3, draft: "mine, more" });
+    expect(calls).toHaveLength(1);
+    expect(c.discard("note:a", { id: "a", rev: 2 }, "old")).toBe(false);
+    expect(c.discard("note:a", { id: "a", rev: 3 }, "theirs")).toBe(true);
+    expect(c.view("note:a")).toMatchObject({ ack: { rev: 3 }, saved: "theirs", local: null });
   });
 
   it("E: an edit during a save goes in the next save, in rev order, after the trader leaves", async () => {
@@ -240,8 +241,7 @@ describe("SaveCoordinator: navigation scenarios (proposal §10.3)", () => {
     await settle();
     calls[0]!.resolve({ ok: false, message: "x", conflict: true });
     await settle();
-    c.discard("note:a");
-    c.hydrate("note:a", { id: "a", rev: 5 });
+    c.discard("note:a", { id: "a", rev: 5 }, "saved");
     expect(c.view("note:a")).toMatchObject({ phase: "idle", ack: { rev: 5 }, local: null, remote: 1 });
   });
 });
@@ -306,13 +306,18 @@ describe("SaveCoordinator: first save of a trade note (proposal §10.4)", () => 
     calls[0]!.resolve({ ok: false, message: "Refused" });
     await settle();
     expect(c.view("trade:t1")).toMatchObject({ phase: "conflict", message: CREATE_CONFLICT, existing: { id: "other", trashed: true }, local: "mine", persisted: false });
-    expect(c.keepLocal("trade:t1")).toBe(false); // a trashed note is restored first
+    const restored = await c.restore("trade:t1", async (row) => {
+      expect(row).toMatchObject({ id: "other", rev: 4 });
+      return { ok: true, rev: 5 };
+    });
+    expect(restored.ok).toBe(true);
+    expect(c.view("trade:t1")).toMatchObject({ local: "mine", phase: "conflict", serverRev: 5 });
     c.edit("trade:t1", "mine 2");
     await vi.advanceTimersByTimeAsync(2000);
     expect(calls).toHaveLength(1);
   });
 
-  it("the other device's note, once kept over, is saved on its id and rev", async () => {
+  it("discard adopts the conflicting trade note without a second create", async () => {
     const reconcile = async (): Promise<ExistingNote> => ({ id: "other", rev: 2, trashed: false });
     const { c, calls, cfg } = harness({ reconcile });
     c.open("trade:t1", { id: null, rev: 0 }, cfg);
@@ -321,9 +326,52 @@ describe("SaveCoordinator: first save of a trade note (proposal §10.4)", () => 
     await settle();
     calls[0]!.resolve({ ok: false, message: "Refused" });
     await settle();
-    expect(c.keepLocal("trade:t1")).toBe(true);
+    expect(c.discard("trade:t1", { id: "other", rev: 2 }, "other body")).toBe(true);
+    c.edit("trade:t1", "other body plus edit");
+    c.flush("trade:t1");
     await settle();
-    expect(calls[1]).toMatchObject({ id: "other", rev: 2, draft: "mine" });
+    expect(calls[1]).toMatchObject({ id: "other", rev: 2, draft: "other body plus edit" });
+  });
+
+  it("never resends a lost create over another device's later edit", async () => {
+    const { c, calls, cfg } = harness({ reconcile: async () => ({ id: "id-1", rev: 2, trashed: false }) });
+    c.open("trade:t", { id: null, rev: 0 }, cfg);
+    c.edit("trade:t", "old");
+    c.flush("trade:t");
+    calls[0]!.reject();
+    await settle();
+    c.retry("trade:t");
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(c.view("trade:t")).toMatchObject({ phase: "conflict", local: "old", existing: { rev: 2 } });
+  });
+
+  it("keeps the acknowledged snapshot across stale navigation and protects in-flight menu work", async () => {
+    const { c, calls, cfg } = harness();
+    const loaded = { id: "a", rev: 1 };
+    c.open("a", loaded, cfg);
+    c.edit("a", "new");
+    c.flush("a");
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect(c.open("a", loaded, { ...cfg, snapshot: "old" })).toMatchObject({ saved: "new", ack: { rev: 2 } });
+    const fav = c.mutate("a", async () => ({ ok: true, rev: 3 }));
+    expect(c.hasOutstanding()).toBe(true);
+    await fav;
+    expect(c.hasOutstanding()).toBe(false);
+  });
+
+  it("checks a deferred trashed row before pumping another draft", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("a", { id: "a", rev: 1 }, cfg);
+    c.edit("a", "one");
+    c.flush("a");
+    c.edit("a", "two");
+    c.hydrate("a", { id: "a", rev: 3, trashed: true });
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(c.view("a")).toMatchObject({ phase: "conflict", local: "two", existing: { trashed: true } });
   });
 
   it("Favorite is refused until the note exists", async () => {

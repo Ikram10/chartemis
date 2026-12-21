@@ -36,6 +36,13 @@ const refresh = () => {
   for (const path of ["/today", "/today/close", "/progress", "/progress/edit", "/"]) revalidatePath(path);
 };
 
+/** A queued Notebook retry may arrive after a different user signs in. */
+export async function saveNotebookDay(owner: string, day: unknown, rev: unknown, input: unknown): Promise<JournalResult> {
+  const user = await requireUser("/notebook");
+  if (owner !== user.id) return { ok: false, message: "Your signed-in account changed. Reload the page." };
+  return saveDailyEntry(day, rev, input);
+}
+
 /** Save a day's plan, mood, sleep, confidence, note and (optionally) its line for tomorrow. The plan's first-saved time is kept by 0022 (Q72). */
 export async function saveDailyEntry(day: unknown, rev: unknown, input: unknown): Promise<JournalResult> {
   await requireUser("/today");
