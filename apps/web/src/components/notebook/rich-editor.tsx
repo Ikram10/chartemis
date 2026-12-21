@@ -313,7 +313,7 @@ function PremiumToolbar({
     <div
       data-slot="premium-editor-toolbar"
       data-editing={showFormatting ? "true" : "false"}
-      className="sticky top-[var(--notebook-sticky-top,56px)] z-20 flex flex-col gap-1.5 bg-surface py-1 md:top-[var(--notebook-sticky-top,80px)]"
+      className="sticky transition-none top-[var(--notebook-sticky-top,56px)] z-20 flex flex-col gap-1.5 bg-surface py-1 md:top-[var(--notebook-sticky-top,80px)]"
     >
       {/* Single stable primary row across idle/editing & mobile/desktop (F1 + F5 zero vertical jump) */}
       <div
