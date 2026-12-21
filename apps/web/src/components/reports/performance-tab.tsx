@@ -3,7 +3,7 @@
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { usePageSize } from "@/components/steps-context";
 import { useLots } from "@/lib/view-mode";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,35 @@ export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) 
   const labPremium = useLabPremiumPreview();
   const premium = preview && labPremium;
   const [section, setSection] = useState<Section>("summary");
+  const picker = useRef<HTMLSelectElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!premium) return;
+    const desktop = window.matchMedia("(min-width: 40rem)");
+    // Some browsers blur a hidden control before dispatching the media change.
+    let focused: Element | null = document.activeElement;
+    const remember = (e: FocusEvent) => {
+      if (e.target instanceof Element) focused = e.target;
+    };
+    const clear = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement && e.target.getClientRects().length) focused = null;
+    };
+    const transfer = () => {
+      if (desktop.matches && focused === picker.current) {
+        tabs.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+      } else if (!desktop.matches && tabs.current?.contains(focused)) {
+        picker.current?.focus();
+      }
+    };
+    document.addEventListener("focusin", remember);
+    document.addEventListener("focusout", clear);
+    desktop.addEventListener("change", transfer);
+    return () => {
+      document.removeEventListener("focusin", remember);
+      document.removeEventListener("focusout", clear);
+      desktop.removeEventListener("change", transfer);
+    };
+  }, [premium]);
   const reports = useReports();
   const { stats: s, days: d, drawdown: dd } = reports.figures;
   const netLabel = useNetLabel();
@@ -161,6 +190,7 @@ export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) 
             <label className="type-label flex flex-col gap-1 text-muted-foreground sm:hidden">
               Section
               <select
+                ref={picker}
                 value={section}
                 onChange={(e) => setSection(e.target.value as Section)}
                 className="h-11 rounded-md border border-input bg-surface px-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -170,7 +200,7 @@ export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) 
                 <option value="days">Trading days</option>
               </select>
             </label>
-            <TabsList variant="line" className="h-11 max-sm:hidden">
+            <TabsList ref={tabs} variant="line" className="h-11 max-sm:hidden">
               <TabsTrigger value="summary" className="h-11 min-h-11">
                 Summary
               </TabsTrigger>

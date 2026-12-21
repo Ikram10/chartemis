@@ -46,6 +46,11 @@ for (const route of LAB_ROUTES) {
       await page.addInitScript((value) => window.localStorage.setItem("theme", value), theme);
       await page.goto(route.path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      // The streamed shell can resolve before Performance or its charts have mounted.
+      if (route.path.startsWith("/lab/app-shell/reports/performance?design=premium")) {
+        await expect(page.locator("[data-perf-preview=s5a]")).toBeVisible();
+        await expect(page.locator("[data-perf-chart] .recharts-responsive-container svg.recharts-surface")).toHaveCount(2);
+      }
       await page.evaluate(() => document.fonts.ready);
       // Charts size themselves after layout; wait until every chart has drawn.
       await expect
