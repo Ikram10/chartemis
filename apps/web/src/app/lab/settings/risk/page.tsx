@@ -26,7 +26,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 /** Risk on the lab's shared settings store. */
 export default function LabSettingsRisk({ searchParams }: { searchParams: Search }) {
   return (
-    <SettingsShell active="risk" title="Risk" description="Your risk rules for every account. A rule that is off is never applied." hideViewMode wide>
+    <SettingsShell active="risk" title="Risk" description="Your risk rules for every account. A rule that is off is never applied." labLinks={{ sessions: "/lab/settings/sessions?design=premium&scenario=elsewhere" }} hideViewMode wide>
       <Suspense fallback={<div aria-busy className="card-surface h-[480px]"><span className="sr-only">Loading your risk rules</span></div>}>
         <Body searchParams={searchParams} />
       </Suspense>

@@ -144,6 +144,21 @@ test.describe("S4 premium Risk preview", () => {
     await expect(status(page)).toContainText("Saved");
   });
 
+  test("Settings navigation preserves the overlap and Risk edit in both directions only for the recovery fixture", async ({ page }) => {
+    await open(page, PREMIUM);
+    const nav = page.getByRole("navigation", { name: "Settings" });
+    const sessions = nav.getByRole("link", { name: "Sessions & windows", exact: true });
+    await expect(sessions).toHaveAttribute("href", "/lab/settings/sessions");
+    await open(page, PREMIUM + "&scenario=elsewhere");
+    await commit(page, "Open risk, %", "1.5");
+    await expect(sessions).toHaveAttribute("href", "/lab/settings/sessions?design=premium&scenario=elsewhere");
+    await sessions.click();
+    await expect(page.getByText("London and Early London overlap.").first()).toBeVisible();
+    await nav.getByRole("link", { name: "Risk", exact: true }).click();
+    await expect(page.getByRole("spinbutton", { name: "Open risk, %" })).toHaveValue("1.5");
+    await expect(status(page)).toContainText("Not saved");
+  });
+
   test("the In money picker changes only the illustration", async ({ page }) => {
     await open(page, PREMIUM + "&scenario=accounts");
     const picker = page.getByRole("combobox", { name: "On" });
