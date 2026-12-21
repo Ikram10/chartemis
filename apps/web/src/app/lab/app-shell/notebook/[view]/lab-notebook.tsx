@@ -592,9 +592,10 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             dayRecap: (d) =>
               withPremiumQuery(d === "2026-11-18" ? "/lab/app-shell/notebook/recap" : `/lab/app-shell/notebook/recap?day=${encodeURIComponent(d)}`, true),
             afterDelete: () => setSimNotice("Simulated: note removed from Trash (stayed in lab preview)."),
+            resolve: (liveHref) => resolveLabNotebookHref(liveHref, true, datasetParam),
           }
         : undefined,
-    [premium],
+    [premium, datasetParam],
   );
 
   const resolveHref = useCallback((liveHref: string) => resolveLabNotebookHref(liveHref, premium, datasetParam), [premium, datasetParam]);
