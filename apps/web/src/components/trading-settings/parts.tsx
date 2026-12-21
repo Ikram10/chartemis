@@ -85,10 +85,10 @@ export function SaveBar({
 
   return (
     <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-background/95 px-1 py-2 backdrop-blur md:top-0">
-      <div className="flex min-w-0 items-center gap-2">
-        <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 type-label text-muted-foreground">
+      <div className={cn("flex min-w-0 items-center gap-2", premium && failing && "flex-wrap")}>
+        <p role="status" aria-live="polite" className={cn("flex min-w-0 items-center gap-2 type-label text-muted-foreground", premium && failing && "flex-wrap")}>
           {failing ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" /> : null}
-          <span className={cn("truncate", failing && "text-foreground")}>{text}</span>
+          <span className={cn(premium && failing ? "min-w-0 flex-1 basis-48 wrap-anywhere" : "truncate", failing && "text-foreground")}>{text}</span>
           {local ? (
             <>
               <span aria-hidden>·</span>
@@ -98,7 +98,7 @@ export function SaveBar({
           <span className="sr-only">{announcement}</span>
         </p>
         {elsewhere ? (
-          <Link href={`${basePath}/${elsewhere}${linkQuery}` as Route} className="type-label shrink-0 text-foreground underline underline-offset-4">
+          <Link href={`${basePath}/${elsewhere}${linkQuery}` as Route} className={cn("type-label shrink-0 text-foreground underline underline-offset-4", premium && "inline-flex items-center max-sm:min-h-11 pointer-coarse:min-h-11")}>
             Go to {PAGE_LABELS[elsewhere]}
           </Link>
         ) : null}

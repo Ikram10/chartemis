@@ -125,11 +125,13 @@ function SettingsMenu({
   collapsed,
   variant,
   inDrawer = false,
+  labLinks,
 }: {
   active: SettingsId;
   collapsed: boolean;
   variant: ShellVariant;
   inDrawer?: boolean;
+  labLinks?: Partial<Record<SettingsId, Route>>;
 }) {
   const premium = usePremiumDesign();
   const backLink = (
@@ -180,7 +182,7 @@ function SettingsMenu({
             <ul className={cn("flex w-full flex-col gap-1", premium && collapsed && "items-center")}>
               {group.map((item) => (
                 <li key={item.id} className={premium && !collapsed ? "w-full" : undefined}>
-                  <MenuItem item={item} href={variant === "app" ? item.appHref : item.labHref} active={item.id === active} collapsed={collapsed} premium={premium} />
+                  <MenuItem item={item} href={variant === "app" ? item.appHref : labLinks?.[item.id] ?? item.labHref} active={item.id === active} collapsed={collapsed} premium={premium} />
                 </li>
               ))}
             </ul>
@@ -200,6 +202,7 @@ export function SettingsFrame({
   actions,
   variant,
   now,
+  labLinks,
   children,
 }: {
   active: SettingsId;
@@ -213,6 +216,7 @@ export function SettingsFrame({
   variant: ShellVariant;
   /** The lab's fixed clock. Real pages use the live UK time. */
   now?: SessionNow;
+  labLinks?: Partial<Record<SettingsId, Route>>;
   children: ReactNode;
 }) {
   return (
@@ -220,7 +224,7 @@ export function SettingsFrame({
       active={null}
       now={now}
       variant={variant}
-      nav={(collapsed, options) => <SettingsMenu active={active} collapsed={collapsed} variant={variant} inDrawer={options?.inDrawer} />}
+      nav={(collapsed, options) => <SettingsMenu labLinks={labLinks} active={active} collapsed={collapsed} variant={variant} inDrawer={options?.inDrawer} />}
     >
       <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-5xl" : "max-w-[44rem]")}>
         <header className="flex flex-wrap items-start justify-between gap-4">

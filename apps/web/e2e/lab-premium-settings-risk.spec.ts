@@ -127,9 +127,21 @@ test.describe("S4 premium Risk preview", () => {
   });
 
   test("a problem on another page is named, and its link keeps the scenario", async ({ page }) => {
-    await open(page, PREMIUM + "&scenario=elsewhere");
+    await open(page, PREMIUM + "&scenario=elsewhere", { width: 375, height: 812 });
+    await commit(page, "Open risk, %", "1.5");
     await expect(status(page)).toContainText("Not saved: a problem on Sessions & windows.");
     await expect(page.getByRole("link", { name: "Go to Sessions & windows" })).toHaveAttribute("href", "/lab/settings/sessions?design=premium&scenario=elsewhere");
+    const link = page.getByRole("link", { name: "Go to Sessions & windows" });
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await status(page).locator("span").first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await link.click();
+    await page.getByRole("button", { name: "Remove Early London" }).click();
+    await expect(page.getByText("London and Early London overlap.")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to Risk" })).toHaveAttribute("href", PREMIUM + "&scenario=elsewhere");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Risk", exact: true }).click();
+    await expect(page.getByRole("spinbutton", { name: "Open risk, %" })).toHaveValue("1.5");
+    await expect(status(page)).toContainText("Saved");
   });
 
   test("the In money picker changes only the illustration", async ({ page }) => {
