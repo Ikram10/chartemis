@@ -821,11 +821,27 @@ for (const width of [1440, 375]) {
     await assertPosition();
     expect(await list.locator("li").count()).toBeLessThanOrEqual(200);
 
-    // Clicking Show earlier notes loads +100 earlier entries
+    // A real activation must preserve the first previously visible link and keyboard position.
+    await scroller.evaluate((el) => { el.scrollTop = 0; });
+    const firstLink = list.locator("li a").first();
+    const href = await firstLink.getAttribute("href");
+    const previous = list.locator(`a[href="${href}"]`);
+    const offset = () => previous.evaluate((link) => {
+      const scroll = link.closest('[data-slot="notebook-nav-list-scroll"]')!;
+      return Math.round(link.getBoundingClientRect().top - scroll.getBoundingClientRect().top);
+    });
+    const before = await offset();
+    await showEarlier.focus();
     await showEarlier.click();
     await expect(list.locator("li")).toHaveCount(restoredCount + 100);
-    await nav.getByRole("button", { name: /Show more notes/ }).dispatchEvent("click");
+    await expect(previous).toBeFocused();
+    await expect.poll(offset).toBe(before);
+    const later = nav.getByRole("button", { name: /Show more notes/ });
+    await later.dispatchEvent("click");
     await expect(list.locator("li")).toHaveCount(restoredCount + 200);
+    // A pointer click may also bring the automatic loader into view.
+    await later.click();
+    await expect.poll(() => list.locator("li").count()).toBeGreaterThanOrEqual(restoredCount + 300);
   });
 }
 

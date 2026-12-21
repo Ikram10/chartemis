@@ -343,6 +343,32 @@ function NotebookNavSurface({
     [matched, deferredQuery, searchLimit, visibleRange, currentHref],
   );
 
+  // Keep the first existing link in place when prepending rows. The browser may
+  // anchor the focused button instead, or already have compensated for the shift.
+  const prependAnchor = useRef<{ link: HTMLAnchorElement; offset: number; moveFocus: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const anchor = prependAnchor.current;
+    prependAnchor.current = null;
+    const scroller = listScrollRef.current;
+    if (!anchor || !scroller || !scroller.contains(anchor.link)) return;
+    const offset = anchor.link.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    scroller.scrollTop += offset - anchor.offset;
+    if (anchor.moveFocus) anchor.link.focus({ preventScroll: true });
+  }, [start]);
+
+  function handlePrepend(event: React.MouseEvent<HTMLButtonElement>) {
+    const scroller = listScrollRef.current;
+    const link = scroller?.querySelector<HTMLAnchorElement>("li[data-entry-key] a");
+    if (scroller && link) {
+      prependAnchor.current = {
+        link,
+        offset: link.getBoundingClientRect().top - scroller.getBoundingClientRect().top,
+        moveFocus: document.activeElement === event.currentTarget,
+      };
+    }
+    onShowEarlier();
+  }
+
   // F3: Restore entry-based scroll anchor after the folder's restored rows have mounted.
   // Guards against transient clamped scroll events overwriting the saved anchor.
   const trimmedDeferred = deferredQuery.trim();
@@ -666,7 +692,7 @@ function NotebookNavSurface({
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={onShowEarlier}
+                      onClick={handlePrepend}
                       className="w-full max-sm:min-h-11 pointer-coarse:min-h-11"
                     >
                       Show earlier notes ({remainingBefore.toLocaleString()} above)
@@ -682,7 +708,7 @@ function NotebookNavSurface({
                   {visible.map((entry) => {
                     const isCurrent = entry.href === currentHref;
                     return (
-                      <li key={entry.key} data-entry-key={entry.key} className="py-0.5 first:pt-0 last:pb-0">
+                      <li key={entry.key} data-entry-key={entry.key} className="py-0.5 transition-none first:pt-0 last:pb-0">
                         <NoteRowLink
                           entry={entry}
                           linkHref={mapHref(entry.href)}
