@@ -1,0 +1,335 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONFLICT, CREATE_CONFLICT, SaveCoordinator, TRANSIENT, type ExistingNote, type SendResult } from "./save-coordinator";
+
+/** A save the test resolves by hand, in the order it chooses. */
+interface Call<D> {
+  readonly id: string;
+  readonly rev: number;
+  readonly draft: D;
+  resolve(r: SendResult): void;
+  reject(e?: unknown): void;
+}
+
+function harness<D = string>(opts: { reconcile?: () => Promise<ExistingNote | null> } = {}) {
+  const calls: Call<D>[] = [];
+  let n = 0;
+  const c = new SaveCoordinator({ delay: 800, newId: () => `id-${++n}` });
+  const send = (ack: { id: string; rev: number }, draft: D) =>
+    new Promise<SendResult>((resolve, reject) => calls.push({ id: ack.id, rev: ack.rev, draft, resolve, reject }));
+  return { c, calls, cfg: { send, ...(opts.reconcile ? { reconcile: opts.reconcile } : {}) } };
+}
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+describe("SaveCoordinator: navigation scenarios (proposal §10.3)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("A: an edit within the delay is sent when its editor goes away, not dropped", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 3 }, cfg);
+    const detach = c.attach("note:a");
+    c.edit("note:a", "hello");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(calls).toHaveLength(0);
+    detach(); // the trader opens another note
+    await settle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ id: "a", rev: 3, draft: "hello" });
+    calls[0]!.resolve({ ok: true, rev: 4 });
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ phase: "saved", ack: { id: "a", rev: 4 }, outstanding: false });
+  });
+
+  it("B: a save in flight when the trader leaves completes and is acknowledged", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    const detach = c.attach("note:a");
+    c.edit("note:a", "x");
+    c.flush("note:a");
+    await settle();
+    detach();
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ phase: "saved", ack: { rev: 2 }, mounted: 0 });
+  });
+
+  it("C: a failure after leaving keeps the newest text, tells the trader, and retries on the same rev", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 5 }, cfg);
+    const detach = c.attach("note:a");
+    c.edit("note:a", "draft 1");
+    c.flush("note:a");
+    await settle();
+    detach();
+    calls[0]!.reject(new Error("offline"));
+    await settle();
+    const v = c.view<string>("note:a")!;
+    expect(v).toMatchObject({ phase: "retry", message: TRANSIENT, local: "draft 1", outstanding: true, mounted: 0 });
+    expect(c.attention().map((a) => a.key)).toEqual(["note:a"]);
+    expect(c.hasOutstanding()).toBe(true);
+    c.retry("note:a");
+    await settle();
+    expect(calls[1]).toMatchObject({ id: "a", rev: 5, draft: "draft 1" });
+  });
+
+  it("D: a conflict keeps the text, never overwrites, and refuses later saves until a choice", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 2 }, cfg);
+    c.edit("note:a", "mine");
+    c.flush("note:a");
+    await settle();
+    calls[0]!.resolve({ ok: false, message: "Changed elsewhere", conflict: true });
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ phase: "conflict", message: CONFLICT, local: "mine" });
+    c.edit("note:a", "mine, more");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toHaveLength(1);
+    expect(c.view("note:a")).toMatchObject({ local: "mine, more" });
+    const fav = await c.mutate("note:a", async () => ({ ok: true, rev: 9 }));
+    expect(fav.ok).toBe(false);
+    // The reload brings the other device's rev 3: keeping mine is a deliberate save on rev 3.
+    c.hydrate("note:a", { id: "a", rev: 3 });
+    expect(c.view("note:a")).toMatchObject({ phase: "conflict", serverRev: 3 });
+    expect(c.keepLocal("note:a")).toBe(true);
+    await settle();
+    expect(calls[1]).toMatchObject({ id: "a", rev: 3, draft: "mine, more" });
+  });
+
+  it("E: an edit during a save goes in the next save, in rev order, after the trader leaves", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    const detach = c.attach("note:a");
+    c.edit("note:a", "one");
+    c.flush("note:a");
+    await settle();
+    c.edit("note:a", "one two");
+    detach();
+    await settle();
+    expect(calls).toHaveLength(1); // one request per note at a time
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect(calls[1]).toMatchObject({ rev: 2, draft: "one two" });
+    calls[1]!.resolve({ ok: true, rev: 3 });
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ phase: "saved", ack: { rev: 3 }, outstanding: false });
+  });
+
+  it("F: returning to the note shows the local text; a stale page load never replaces it", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 4 }, cfg);
+    c.edit("note:a", "unsent");
+    c.flush("note:a");
+    await settle();
+    calls[0]!.reject();
+    await settle();
+    // The page comes back with the rev it had: older than nothing, so it's ignored.
+    const back = c.open<string>("note:a", { id: "a", rev: 4 }, cfg);
+    expect(back).toMatchObject({ local: "unsent", phase: "retry", remote: 0 });
+    c.hydrate("note:a", { id: "a", rev: 2 });
+    expect(c.view("note:a")).toMatchObject({ ack: { rev: 4 }, local: "unsent" });
+  });
+
+  it("a newer server version is adopted only with nothing outstanding", async () => {
+    const { c, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.hydrate("note:a", { id: "a", rev: 2 });
+    expect(c.view("note:a")).toMatchObject({ ack: { rev: 2 }, remote: 1, phase: "idle" });
+    c.edit("note:a", "typing");
+    c.hydrate("note:a", { id: "a", rev: 3 });
+    expect(c.view("note:a")).toMatchObject({ ack: { rev: 2 }, phase: "conflict", serverRev: 3, local: "typing" });
+  });
+
+  it("a reload arriving before our own save's answer is judged after it (no false conflict)", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.edit("note:a", "move");
+    c.flush("note:a");
+    await settle();
+    c.hydrate("note:a", { id: "a", rev: 2 }); // the list refreshed with our own save
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ phase: "saved", ack: { rev: 2 }, remote: 0 });
+  });
+
+  it("Favorite and Trash wait behind an edit, use the rev it returned, and Trash drops a later edit", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.edit("note:a", "text");
+    const seen: number[] = [];
+    const fav = c.mutate("note:a", async (ack) => (seen.push(ack.rev), { ok: true, rev: ack.rev + 1 }));
+    await settle();
+    expect(calls).toHaveLength(1);
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    expect((await fav).ok).toBe(true);
+    expect(seen).toEqual([2]);
+    const trash = c.mutate("note:a", async (ack) => ({ ok: true, rev: ack.rev + 1 }), { dropsDraft: true });
+    c.edit("note:a", "typed after trash was asked for"); // waits behind the trash
+    expect((await trash).ok).toBe(true);
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ ack: { rev: 4 }, outstanding: false });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("two documents save independently", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.open("note:b", { id: "b", rev: 7 }, cfg);
+    c.edit("note:a", "A");
+    c.edit("note:b", "B");
+    c.flushAll();
+    await settle();
+    expect(calls.map((x) => [x.id, x.rev])).toEqual([
+      ["a", 1],
+      ["b", 7],
+    ]);
+    calls[1]!.resolve({ ok: true, rev: 8 });
+    calls[0]!.reject();
+    await settle();
+    expect(c.view("note:a")!.phase).toBe("retry");
+    expect(c.view("note:b")!.phase).toBe("saved");
+  });
+
+  it("a journal day carries the rev each save returns into the next", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("day:2026-12-21", { id: "2026-12-21", rev: 0 }, cfg);
+    c.edit("day:2026-12-21", "plan 1");
+    c.flush("day:2026-12-21");
+    await settle();
+    c.edit("day:2026-12-21", "plan 2");
+    calls[0]!.resolve({ ok: true, rev: 1 });
+    await settle();
+    expect(calls[1]).toMatchObject({ rev: 1, draft: "plan 2" });
+  });
+
+  it("another signed-in user drops every queue and ignores the old answers", async () => {
+    const { c, calls, cfg } = harness();
+    c.setIdentity("user-1");
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.edit("note:a", "private");
+    c.flush("note:a");
+    await settle();
+    c.setIdentity("user-2");
+    expect(c.view("note:a")).toBeNull();
+    expect(c.hasOutstanding()).toBe(false);
+    calls[0]!.resolve({ ok: true, rev: 2 });
+    await settle();
+    expect(c.view("note:a")).toBeNull();
+    expect(c.attention()).toEqual([]);
+  });
+
+  it("a refusal waits for the next edit, then saves again", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.edit("note:a", "x".repeat(10));
+    c.flush("note:a");
+    await settle();
+    calls[0]!.resolve({ ok: false, message: "Too long" });
+    await settle();
+    expect(c.view("note:a")).toMatchObject({ phase: "refused", message: "Too long", local: "xxxxxxxxxx" });
+    c.edit("note:a", "short");
+    await vi.advanceTimersByTimeAsync(800);
+    expect(calls[1]).toMatchObject({ rev: 1, draft: "short" });
+  });
+
+  it("discard drops the local text and takes the next load", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("note:a", { id: "a", rev: 1 }, cfg);
+    c.edit("note:a", "mine");
+    c.flush("note:a");
+    await settle();
+    calls[0]!.resolve({ ok: false, message: "x", conflict: true });
+    await settle();
+    c.discard("note:a");
+    c.hydrate("note:a", { id: "a", rev: 5 });
+    expect(c.view("note:a")).toMatchObject({ phase: "idle", ack: { rev: 5 }, local: null, remote: 1 });
+  });
+});
+
+describe("SaveCoordinator: first save of a trade note (proposal §10.4)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("allocates one id on the first edit and publishes it with the rev", async () => {
+    const { c, calls, cfg } = harness();
+    c.open("trade:t1", { id: null, rev: 0 }, cfg);
+    expect(c.view("trade:t1")).toMatchObject({ persisted: false, ack: { id: null } });
+    c.edit("trade:t1", "first");
+    await vi.advanceTimersByTimeAsync(800);
+    expect(calls[0]).toMatchObject({ id: "id-1", rev: 0 });
+    expect(c.view("trade:t1")!.persisted).toBe(false);
+    c.edit("trade:t1", "first, more"); // typed during creation
+    calls[0]!.resolve({ ok: true, rev: 1 });
+    await settle();
+    expect(c.view("trade:t1")).toMatchObject({ persisted: true, ack: { id: "id-1", rev: 1 } });
+    expect(calls[1]).toMatchObject({ id: "id-1", rev: 1, draft: "first, more" });
+  });
+
+  it("a dropped connection keeps the same id, and checks the server before creating again", async () => {
+    const reconcile = vi.fn(async () => null);
+    const { c, calls, cfg } = harness({ reconcile });
+    c.open("trade:t1", { id: null, rev: 0 }, cfg);
+    c.edit("trade:t1", "first");
+    c.flush("trade:t1");
+    await settle();
+    calls[0]!.reject();
+    await settle();
+    expect(c.view("trade:t1")).toMatchObject({ phase: "retry", persisted: false, ack: { id: "id-1", rev: 0 } });
+    c.retry("trade:t1");
+    await settle();
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    expect(calls[1]).toMatchObject({ id: "id-1", rev: 0 });
+  });
+
+  it("a lost answer whose create landed carries on from that rev (exactly one row)", async () => {
+    const reconcile = vi.fn(async (): Promise<ExistingNote> => ({ id: "id-1", rev: 1, trashed: false }));
+    const { c, calls, cfg } = harness({ reconcile });
+    c.open("trade:t1", { id: null, rev: 0 }, cfg);
+    c.edit("trade:t1", "first");
+    c.flush("trade:t1");
+    await settle();
+    calls[0]!.reject();
+    await settle();
+    c.edit("trade:t1", "first and second");
+    await vi.advanceTimersByTimeAsync(800);
+    expect(calls[1]).toMatchObject({ id: "id-1", rev: 1, draft: "first and second" });
+    expect(c.view("trade:t1")!.persisted).toBe(true);
+  });
+
+  it("a refused create finds the other device's note: no blind retry, the text is kept, Restore is offered for a trashed one", async () => {
+    const reconcile = vi.fn(async (): Promise<ExistingNote> => ({ id: "other", rev: 4, trashed: true }));
+    const { c, calls, cfg } = harness({ reconcile });
+    c.open("trade:t1", { id: null, rev: 0 }, cfg);
+    c.edit("trade:t1", "mine");
+    c.flush("trade:t1");
+    await settle();
+    calls[0]!.resolve({ ok: false, message: "Refused" });
+    await settle();
+    expect(c.view("trade:t1")).toMatchObject({ phase: "conflict", message: CREATE_CONFLICT, existing: { id: "other", trashed: true }, local: "mine", persisted: false });
+    expect(c.keepLocal("trade:t1")).toBe(false); // a trashed note is restored first
+    c.edit("trade:t1", "mine 2");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("the other device's note, once kept over, is saved on its id and rev", async () => {
+    const reconcile = async (): Promise<ExistingNote> => ({ id: "other", rev: 2, trashed: false });
+    const { c, calls, cfg } = harness({ reconcile });
+    c.open("trade:t1", { id: null, rev: 0 }, cfg);
+    c.edit("trade:t1", "mine");
+    c.flush("trade:t1");
+    await settle();
+    calls[0]!.resolve({ ok: false, message: "Refused" });
+    await settle();
+    expect(c.keepLocal("trade:t1")).toBe(true);
+    await settle();
+    expect(calls[1]).toMatchObject({ id: "other", rev: 2, draft: "mine" });
+  });
+
+  it("Favorite is refused until the note exists", async () => {
+    const { c, cfg } = harness();
+    c.open("trade:t1", { id: null, rev: 0 }, cfg);
+    const r = await c.mutate("trade:t1", async () => ({ ok: true, rev: 1 }));
+    expect(r.ok).toBe(false);
+  });
+});

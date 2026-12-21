@@ -5,7 +5,7 @@ import { ArrowUpRight, Ellipsis, FolderInput, RotateCcw, Star, Trash2 } from "lu
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type MutableRefObject, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { EmptyState } from "@/components/states";
 import { TemplateText } from "@/components/start-my-day/plan-tab";
@@ -27,7 +27,10 @@ import { NoteEditor } from "./note-editor";
 import { RichEditor } from "./rich-editor";
 import { TemplateDialog } from "./template-dialog";
 import { TradeSummary, type TradeGradeState } from "./trade-summary";
-import type { SaveNoteAction } from "./use-note-save";
+import { dayKey, noteKeyOf, tradeNoteKey } from "./save-coordinator";
+import { ConflictPanel, SaveStatusLine } from "./save-status";
+import type { FindTradeNoteAction, SaveNoteAction } from "./use-note-save";
+import { useDocActions, useDocView, useSavedDoc } from "./use-saved-doc";
 
 /** Optional document-level destination overrides for fixture-only isolation (S3A / F7). */
 export interface NotePaneLinks {
@@ -44,6 +47,8 @@ export interface NoteActions {
   readonly setFavorite: (id: string, favorite: boolean, rev: number) => Promise<NotebookResult>;
   readonly setTrashed: (id: string, trashed: boolean, rev: number, tradeId: string | null) => Promise<NotebookResult>;
   readonly deleteNote: (id: string, rev: number, tradeId: string | null) => Promise<NotebookResult>;
+  /** What the server holds for a trade's note: checked before a refused or unanswered first save is sent again. */
+  readonly findTradeNote?: FindTradeNoteAction;
 }
 
 export type SaveDayAction = (
@@ -53,15 +58,6 @@ export type SaveDayAction = (
 ) => Promise<{ ok: true; rev: number } | { ok: false; message: string; conflict?: boolean }>;
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
-
-/** A note's latest rev: what saves return, and a newer one when the page brings it. */
-function useLatestRev(rev: number): MutableRefObject<number> {
-  const ref = useRef(rev);
-  useEffect(() => {
-    if (rev > ref.current) ref.current = rev;
-  }, [rev]);
-  return ref;
-}
 
 const choices = (templates: readonly NoteTemplate[]) => templates.map((t) => ({ id: t.id, name: t.name, body: t.body }));
 
@@ -138,9 +134,11 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
   const [busy, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = (work: () => Promise<NotebookResult>, done: () => void) =>
+  // Restore and Delete wait behind anything still saving for this note, on the rev it returned.
+  const doc = useDocActions(noteKeyOf(note), { id: note.id, rev: note.rev });
+  const run = (work: (rev: number) => Promise<NotebookResult>, done: () => void) =>
     start(async () => {
-      const res = await work();
+      const res = await doc.mutate((ack) => work(ack.rev));
       if (!res.ok) return setError(res.message);
       setConfirm(false);
       done();
@@ -150,7 +148,7 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
     <div className="flex flex-col gap-3">
       <div className={cn("flex flex-wrap items-center gap-2 rounded-md bg-raised px-4 py-3", premium && "rounded-[12px] border border-hairline")}>
         <p className="type-body flex-1">This note is in the trash.</p>
-        <Button size="sm" variant="outline" className={cn("bg-surface", premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} disabled={busy} onClick={() => run(() => actions.setTrashed(note.id, false, note.rev, note.tradeId), () => {})}>
+        <Button size="sm" variant="outline" className={cn("bg-surface", premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} disabled={busy} onClick={() => run((rev) => actions.setTrashed(note.id, false, rev, note.tradeId), () => {})}>
           <RotateCcw aria-hidden strokeWidth={1.5} /> Restore
         </Button>
         <Button size="sm" variant="outline" className={cn(premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} disabled={busy} onClick={() => setConfirm(true)}>
@@ -163,7 +161,7 @@ function Trashed({ note, actions, after, premium = false }: { note: OpenNote; ac
         </p>
       ) : null}
       <RichEditor initial={note.body} readOnly premium={premium} label="Note (in the trash, read only)" />
-      <ConfirmDelete open={confirm} onOpenChange={setConfirm} busy={busy} onConfirm={() => run(() => actions.deleteNote(note.id, note.rev, note.tradeId), after)} />
+      <ConfirmDelete open={confirm} onOpenChange={setConfirm} busy={busy} onConfirm={() => run((rev) => actions.deleteNote(note.id, rev, note.tradeId), () => (doc.forget(), after()))} />
     </div>
   );
 }
@@ -174,7 +172,6 @@ function NoteMenu({
   actions,
   onMove,
   folderId = note.folderId,
-  revRef,
 }: {
   note: OpenNote;
   folders: readonly NoteFolder[];
@@ -182,22 +179,21 @@ function NoteMenu({
   onMove?: (folderId: string) => void;
   /** The folder it is in now (a move updates it before the list refreshes). */
   folderId?: string;
-  /** The note's latest rev, shared with its editor. */
-  revRef: MutableRefObject<number>;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [favorite, setFavorite] = useState(note.favorite);
   const targets = folders.filter((f) => (f.kind === "free" || f.kind === "custom") && f.id !== folderId);
-  const run = (work: (rev: number) => Promise<NotebookResult>, onError?: () => void) =>
+  // Favorite and Trash wait behind the note's own saves and use the rev the last one returned.
+  const doc = useDocActions(noteKeyOf(note), { id: note.id, rev: note.rev });
+  const run = (work: (rev: number) => Promise<NotebookResult>, opts: { dropsDraft?: boolean } = {}, onError?: () => void) =>
     start(async () => {
-      const res = await work(revRef.current);
+      const res = await doc.mutate((ack) => work(ack.rev), opts);
       if (!res.ok) {
         onError?.();
         return setError(res.message);
       }
-      revRef.current = res.rev;
       setError(null);
       router.refresh();
     });
@@ -217,7 +213,7 @@ function NoteMenu({
         onClick={() => {
           const prev = favorite;
           setFavorite(!prev);
-          run((rev) => actions.setFavorite(note.id, !prev, rev), () => setFavorite(prev));
+          run((rev) => actions.setFavorite(note.id, !prev, rev), {}, () => setFavorite(prev));
         }}
       >
         <Star aria-hidden strokeWidth={1.5} className={cn(favorite && "fill-current")} />
@@ -234,7 +230,7 @@ function NoteMenu({
                 </DropdownMenuItem>
               ))
             : null}
-          <DropdownMenuItem onClick={() => run((rev) => actions.setTrashed(note.id, true, rev, note.tradeId))}>
+          <DropdownMenuItem onClick={() => run((rev) => actions.setTrashed(note.id, true, rev, note.tradeId), { dropsDraft: true })}>
             <Trash2 aria-hidden strokeWidth={1.5} /> Move to trash
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -267,9 +263,10 @@ export function OwnNotePane({
   links?: NotePaneLinks;
 }) {
   const router = useRouter();
-  const [folderId, setFolderId] = useState(note.folderId);
+  const doc = useDocView(noteKeyOf(note));
+  // A move not yet saved (you left the note mid-save) keeps its folder when you come back.
+  const [folderId, setFolderId] = useState(() => (doc?.local as { folderId?: string } | null)?.folderId ?? note.folderId);
   const folder = folders.find((f) => f.id === folderId);
-  const revRef = useLatestRev(note.rev);
   if (note.trashedAt) {
     return (
       <>
@@ -295,15 +292,16 @@ export function OwnNotePane({
                 Open the session
               </Link>
             ) : null}
-            <NoteMenu note={note} folders={folders} actions={actions} folderId={folderId} revRef={revRef} onMove={note.sessionId ? undefined : setFolderId} />
+            <NoteMenu note={note} folders={folders} actions={actions} folderId={folderId} onMove={note.sessionId ? undefined : setFolderId} />
           </>
         }
         key={note.id}
         id={note.id}
         rev={note.rev}
-        revRef={revRef}
         folderId={folderId}
         tradeId={null}
+        href={`/notebook/note/${note.id}`}
+        docLabel={note.title.trim() ? `“${note.title.trim()}”` : "your untitled note"}
         sessionId={note.sessionId}
         title={note.title}
         body={note.body}
@@ -384,12 +382,16 @@ export function TradeNotePane({
   initialSummaryExpanded?: boolean;
 }) {
   const { hero, figures } = useTradeFigures(trade, currency);
-  const revRef = useLatestRev(note?.rev ?? 0);
+  // A note created in this tab (its first save) gets its menu as soon as the save succeeds.
+  const doc = useDocView(tradeNoteKey(trade.id));
+  const created = !note && doc?.persisted && doc.ack.id ? doc.ack.id : null;
+  const menuNote: OpenNote | null =
+    note ?? (created ? { id: created, folderId, tradeId: trade.id, sessionId: null, title: "", body: { type: "doc", content: [{ type: "paragraph" }] }, favorite: false, trashedAt: null, rev: doc!.ack.rev } : null);
   const tradeHref = links?.tradeDetails ? links.tradeDetails(trade.id) : `/trades/${trade.id}`;
   return (
     <>
-      <Header title={tradeTitle(trade, timeZone)} meta={note?.trashedAt ? "Trade note · In the trash" : note ? "Trade note" : "Trade note · Not written yet"}>
-        {note && !note.trashedAt ? <NoteMenu note={note} folders={[]} actions={actions} revRef={revRef} /> : null}
+      <Header title={tradeTitle(trade, timeZone)} meta={note?.trashedAt ? "Trade note · In the trash" : menuNote ? "Trade note" : "Trade note · Not written yet"}>
+        {menuNote && !menuNote.trashedAt ? <NoteMenu key={menuNote.id} note={menuNote} folders={[]} actions={actions} /> : null}
       </Header>
       {premium ? (
         <TradeSummary
@@ -432,9 +434,10 @@ export function TradeNotePane({
         templates={templates}
         defaultTemplateId={defaultTemplateId}
         actions={actions}
-        revRef={revRef}
         premium={premium}
         afterDelete={links?.afterDelete}
+        href={`/notebook/trade/${trade.id}`}
+        docLabel={`the note for ${tradeTitle(trade, timeZone)}`}
       />
       {/* The trade's screenshots, the same ones as on its trade page. */}
       <AttachmentGallery owner={{ kind: "trade", id: trade.id }} label="Trade screenshots" className={premium ? "w-full" : "max-w-[80ch]"} />
@@ -450,9 +453,10 @@ export function TradeNoteBody({
   templates,
   defaultTemplateId,
   actions,
-  revRef: sharedRev,
   premium = false,
   afterDelete,
+  href,
+  docLabel = "the trade note",
 }: {
   tradeId: string;
   note: OpenNote | null;
@@ -460,14 +464,14 @@ export function TradeNoteBody({
   templates: readonly NoteTemplate[];
   defaultTemplateId: string | null;
   actions: NoteActions;
-  revRef?: MutableRefObject<number>;
   /** S3A default-off premium editor (never passed by Trade detail Notes tab). */
   premium?: boolean;
   afterDelete?: () => void;
+  /** Where this note opens again (the notice when it didn't save after you left). */
+  href?: string;
+  docLabel?: string;
 }) {
   const router = useRouter();
-  const ownRev = useLatestRev(note?.rev ?? 0);
-  const revRef = sharedRev ?? ownRev;
   if (note?.trashedAt) return <Trashed note={note} actions={actions} premium={premium} after={() => (afterDelete ? afterDelete() : router.refresh())} />;
   return (
     <NoteEditor
@@ -476,9 +480,12 @@ export function TradeNoteBody({
       // A trade note with no row yet gets its id at its first save (rev 0 creates it).
       id={note?.id ?? null}
       rev={note?.rev ?? 0}
-      revRef={revRef}
       folderId={folderId}
       tradeId={tradeId}
+      findTradeNote={actions.findTradeNote}
+      restoreNote={(id, rev) => actions.setTrashed(id, false, rev, tradeId)}
+      href={href ?? `/trades/${tradeId}?tab=notes`}
+      docLabel={docLabel}
       title={note?.title ?? ""}
       body={note?.body ?? null}
       templates={choices(templates.filter((t) => t.kind === "note"))}
@@ -607,36 +614,30 @@ export function DayPane({
   const planId = useId();
   const isToday = entry.day === today;
   const closed = entry.closedAt !== null;
-  const [plan, setPlan] = useState(entry.plan ?? "");
-  const [rev, setRev] = useState(entry.rev);
-  const [status, setStatus] = useState<{ kind: "idle" | "pending" | "saving" | "saved" } | { kind: "error"; message: string }>({ kind: "idle" });
+  // The day's plan saves through the tab's coordinator, keyed by its date: one save at a time, each on
+  // the rev the last one returned, and text not yet saved is still here when you come back to the day.
+  const { view, edit, flush, retry, discard, keepLocal } = useSavedDoc<string>(
+    dayKey(entry.day),
+    { id: entry.day, rev: entry.rev },
+    {
+      send: (ack, text) => saveDay(entry.day, ack.rev, { plan: text.trim() ? text : null, mood: entry.mood, sleep: entry.sleep, confidence: entry.confidence, note: entry.note }),
+      href: links?.dayJournal ? links.dayJournal(entry.day) : `/notebook/day/${entry.day}`,
+      label: `the plan for ${dayLabel(entry.day)}`,
+    },
+  );
+  const [plan, setPlan] = useState(() => view.local ?? entry.plan ?? "");
   const [picking, setPicking] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef(plan);
-  const busy = useRef(false);
-  const stopped = useRef(false);
+  const loadedPlan = entry.plan ?? "";
+  const [seenRemote, setSeenRemote] = useState(view.remote);
+  if (view.remote !== seenRemote) {
+    // A newer plan adopted from the server (nothing local outstanding): show it.
+    setSeenRemote(view.remote);
+    setPlan(loadedPlan);
+  }
   const dayTemplates = choices(templates.filter((t) => t.kind === "day"));
-  const save = async () => {
-    if (busy.current || stopped.current) return;
-    busy.current = true;
-    const text = latest.current;
-    setStatus({ kind: "saving" });
-    const res = await saveDay(entry.day, rev, { plan: text.trim() ? text : null, mood: entry.mood, sleep: entry.sleep, confidence: entry.confidence, note: entry.note });
-    busy.current = false;
-    if (!res.ok) {
-      stopped.current = true;
-      return setStatus({ kind: "error", message: res.message });
-    }
-    setRev(res.rev);
-    if (latest.current !== text) void save();
-    else setStatus({ kind: "saved" });
-  };
   const change = (v: string) => {
     setPlan(v);
-    latest.current = v;
-    setStatus({ kind: "pending" });
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(), 800);
+    edit(v);
   };
   const firstSaved = entry.planFirstSavedAt
     ? new Date(entry.planFirstSavedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
@@ -676,22 +677,33 @@ export function DayPane({
               aria-label="Plan"
               value={plan}
               onChange={(e) => change(e.target.value)}
-              onBlur={() => timer.current && (clearTimeout(timer.current), void save())}
+              onBlur={flush}
               rows={18}
               maxLength={20_000}
               className={cn("font-sans [field-sizing:content]", premium && "text-base leading-[26px]")}
             />
-            <p role="status" aria-live="polite" className={cn("type-label", status.kind === "error" ? "text-warn" : "text-muted-foreground")}>
-              {status.kind === "pending" ? "Unsaved changes" : status.kind === "saving" ? "Saving…" : status.kind === "saved" ? "Saved" : status.kind === "error" ? status.message : ""}
-              {status.kind === "error" ? (
-                <>
-                  {" "}
-                  <button type="button" onClick={() => router.refresh()} className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    Reload
-                  </button>
-                </>
-              ) : null}
-            </p>
+            <SaveStatusLine view={view} onRetry={retry} />
+            <ConflictPanel
+              view={view}
+              noun="plan"
+              copyText={() => plan}
+              onUseSaved={() => {
+                discard();
+                setPlan(loadedPlan);
+                router.refresh();
+              }}
+              onKeepMine={view.serverRev !== null ? () => keepLocal() : null}
+              onLoadSaved={view.serverRev === null || entry.rev < view.serverRev ? () => router.refresh() : null}
+              onRestore={null}
+              saved={
+                view.serverRev !== null && entry.rev >= view.serverRev ? (
+                  <details className="rounded-md border border-hairline bg-surface px-3 py-2">
+                    <summary className="type-label cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">The saved plan</summary>
+                    <div className="pt-2">{loadedPlan.trim() ? <TemplateText body={loadedPlan} /> : <p className="type-body text-muted-foreground">No plan.</p>}</div>
+                  </details>
+                ) : null
+              }
+            />
           </>
         )}
       </section>

@@ -286,7 +286,11 @@ test("F3: toolbar and save-error / conflict layout never overlap or overflow acr
       const errorRow = page.locator('[data-slot="premium-editor-error-row"]');
       await expect(errorRow).toBeVisible({ timeout: 3000 });
       if (saveMode === "conflict") {
-        await expect(errorRow.getByRole("button", { name: "Reload" })).toBeVisible();
+        // S3 Live: a conflict keeps the text and asks; nothing reloads it away (no plain Reload).
+        const choose = page.getByRole("region", { name: "Choose a version" });
+        await expect(choose.getByRole("button", { name: "Use the saved version" })).toBeVisible();
+        await expect(choose.getByRole("button", { name: "Copy my text" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
       }
 
       const metrics = await page.evaluate(() => {
