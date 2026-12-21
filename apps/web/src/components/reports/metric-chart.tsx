@@ -123,6 +123,7 @@ export function MetricChart({
   const kind = metricOf(metric, pips).kind;
   const fa = formatterFor(metric, unit);
   const fb = second ? formatterFor(second, unit) : null;
+  const countHeader = <th scope="col" className="px-3 py-2 text-right font-medium">Trades with R for expectancy</th>;
   const aValues = data.flatMap((d) => (d.a === null ? [] : [d.a]));
   const aAxis = kind === "amount" ? axisFor(unit, aValues) : niceAxis(aValues);
   const bValues = data.flatMap((d) => (d.b === null ? [] : [d.b]));
@@ -301,12 +302,13 @@ export function MetricChart({
                     <th scope="col" className="px-3 py-2 text-right font-medium">
                       {metricOf(metric, pips).label}
                     </th>
+                    {metric === "expectancy" ? countHeader : null}
                     {second ? (
                       <th scope="col" className="px-3 py-2 text-right font-medium">
                         {metricOf(second, pips).label}
                       </th>
                     ) : null}
-                    {showExpectancyCount ? <th scope="col" className="px-3 py-2 text-right font-medium">Trades with R for expectancy</th> : null}
+                    {second === "expectancy" ? countHeader : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -317,8 +319,9 @@ export function MetricChart({
                       </th>
                       <td className="px-3 py-1.5 text-right">{d.trades}</td>
                       <td className="px-3 py-1.5 text-right">{d.a === null ? "—" : fa.full(d.a)}</td>
+                      {metric === "expectancy" ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
                       {second ? <td className="px-3 py-1.5 text-right">{d.b === null ? "—" : fb!.full(d.b)}</td> : null}
-                      {showExpectancyCount ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
+                      {second === "expectancy" ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
                     </tr>
                   ))}
                 </tbody>

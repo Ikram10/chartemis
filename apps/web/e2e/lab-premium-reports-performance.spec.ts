@@ -127,20 +127,24 @@ test.describe("S5A premium Performance preview", () => {
     await expect(chart.getByRole("button", { name: "Hide the data" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  for (const secondary of [false, true]) {
-    test(`expectancy sample matches the tooltip (secondary: ${secondary})`, async ({ page }) => {
+  for (const position of ["alone", "first", "second"]) {
+    test(`expectancy sample follows the metric and matches the tooltip (${position})`, async ({ page }) => {
+      const secondary = position === "second";
       await open(page, PREMIUM, { width: 1920, height: 1080 });
       const chart = charts(page).nth(1);
       if (secondary) await chart.getByRole("button", { name: "Add metric" }).click();
       await chart.getByRole("combobox", { name: secondary ? "Second chart: second metric" : "Second chart: metric" }).click();
       await page.getByRole("option", { name: "Expectancy (R)" }).click();
+      if (position === "first") await chart.getByRole("button", { name: "Add metric" }).click();
       await chart.getByRole("button", { name: "Show the data" }).click();
       const table = chart.getByRole("table");
       const headers = table.getByRole("columnheader");
-      await expect(headers.last()).toHaveText("Trades with R for expectancy");
-      await expect(headers.nth(-2)).toHaveText("Expectancy (R)");
+      const index = secondary ? 3 : 2;
+      await expect(headers).toHaveCount(position === "alone" ? 4 : 5);
+      await expect(headers.nth(index)).toHaveText("Expectancy (R)");
+      await expect(headers.nth(index + 1)).toHaveText("Trades with R for expectancy");
       await chart.locator(".recharts-bar-rectangle").first().hover();
-      const count = await table.locator("tbody tr").first().getByRole("cell").last().innerText();
+      const count = await table.locator("tbody tr").first().getByRole("cell").nth(index).innerText();
       await expect(chart.locator(".recharts-tooltip-wrapper")).toContainText("expectancy of " + count);
     });
   }
