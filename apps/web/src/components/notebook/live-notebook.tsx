@@ -491,6 +491,8 @@ export function NotebookFrame({
   resolveHref?: (liveHref: string) => string;
   children: ReactNode;
 }) {
+  // Switch offsets with the header CSS before the resize callback measures it.
+  const stickyOffsets = "[--notebook-sticky-top:var(--notebook-mobile-top,56px)] md:[--notebook-sticky-top:var(--notebook-desktop-top,80px)]";
   const frameRef = useRef<HTMLDivElement>(null);
   const [desktopNavCollapsed, setDesktopNavCollapsed] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -508,12 +510,12 @@ export function NotebookFrame({
         // At >=768px TopBar is static and PageHeader is sticky at top: 0 (F4).
         const pageHeader = frame.parentElement?.querySelector<HTMLElement>("[data-stuck], .md\\:sticky");
         const h = pageHeader ? Math.ceil(pageHeader.getBoundingClientRect().height) : 80;
-        frame.style.setProperty("--notebook-sticky-top", `${h}px`);
+        frame.style.setProperty("--notebook-desktop-top", `${h}px`);
       } else {
         // Below 768px TopBar is sticky (h-14 = 56px) and PageHeader is static (F4).
         const topBar = document.querySelector<HTMLElement>('[data-slot="top-bar"]');
         const h = topBar ? Math.ceil(topBar.getBoundingClientRect().height) : 56;
-        frame.style.setProperty("--notebook-sticky-top", `${h}px`);
+        frame.style.setProperty("--notebook-mobile-top", `${h}px`);
       }
     };
     updateStickyTop();
@@ -556,6 +558,7 @@ export function NotebookFrame({
         data-slot="premium-notebook-workspace"
         data-nav-collapsed={desktopNavCollapsed ? "true" : "false"}
         className={cn(
+          stickyOffsets,
           "grid grid-cols-1 items-start gap-4",
           !desktopNavCollapsed && "min-[960px]:grid-cols-[312px_minmax(0,1fr)]",
         )}
@@ -638,7 +641,7 @@ export function NotebookFrame({
   }
 
   return (
-    <div ref={frameRef} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]">
+    <div ref={frameRef} className={cn(stickyOffsets, "grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)] 2xl:grid-cols-[250px_340px_minmax(0,1fr)]")}>
       {/* Between lg and xl (1024–1279px) folders sit in a compact bar so the note list and TipTap editor get two full columns. */}
       <nav aria-label="Notebook folders" className="card-surface hidden flex-wrap items-center gap-1 p-2 lg:col-span-2 lg:flex xl:hidden">
         {items.map((f) => {

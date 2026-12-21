@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeRestoredLimit,
+  computeRestoredWindow,
   computeVisibleWindow,
   filterFolderEntries,
   INITIAL_VISIBLE_ROWS,
+  INITIAL_WINDOW,
   LOAD_MORE_STEP,
-  MAX_RESTORE_WINDOW,
   type SearchableEntry,
 } from "./notebook-nav-helpers";
 
@@ -36,10 +36,11 @@ describe("notebook-nav-helpers", () => {
   it("caps mounted rows at the progressive limit and keeps a late active note reachable via pinnedActive", () => {
     const entries = makeEntries(20_000);
     const lateHref = "/notebook/trade/id-19500";
-    const win = computeVisibleWindow(entries, INITIAL_VISIBLE_ROWS, lateHref);
+    const win = computeVisibleWindow(entries, INITIAL_WINDOW, lateHref);
 
     expect(win.visible).toHaveLength(INITIAL_VISIBLE_ROWS);
-    expect(win.remaining).toBe(20_000 - INITIAL_VISIBLE_ROWS);
+    expect(win.remainingBefore).toBe(0);
+    expect(win.remainingAfter).toBe(20_000 - INITIAL_VISIBLE_ROWS);
     expect(win.activeIndex).toBe(19_499);
     expect(win.pinnedActive?.href).toBe(lateHref);
   });
@@ -47,49 +48,60 @@ describe("notebook-nav-helpers", () => {
   it("does not duplicate the active note in pinnedActive when it is already inside the visible window", () => {
     const entries = makeEntries(250);
     const earlyHref = "/notebook/trade/id-42";
-    const win = computeVisibleWindow(entries, INITIAL_VISIBLE_ROWS, earlyHref);
+    const win = computeVisibleWindow(entries, INITIAL_WINDOW, earlyHref);
 
     expect(win.visible).toHaveLength(100);
     expect(win.activeIndex).toBe(41);
     expect(win.pinnedActive).toBeNull();
-    expect(win.remaining).toBe(150);
+    expect(win.remainingAfter).toBe(150);
   });
 
   it("grows the window by LOAD_MORE_STEP and drops pinnedActive once the active row enters the window", () => {
     const entries = makeEntries(250);
     const midHref = "/notebook/trade/id-150";
 
-    const first = computeVisibleWindow(entries, INITIAL_VISIBLE_ROWS, midHref);
+    const first = computeVisibleWindow(entries, INITIAL_WINDOW, midHref);
     expect(first.pinnedActive?.href).toBe(midHref);
-    expect(first.remaining).toBe(150);
+    expect(first.remainingAfter).toBe(150);
 
-    const second = computeVisibleWindow(entries, INITIAL_VISIBLE_ROWS + LOAD_MORE_STEP, midHref);
+    const second = computeVisibleWindow(entries, { start: 0, end: INITIAL_VISIBLE_ROWS + LOAD_MORE_STEP }, midHref);
     expect(second.visible).toHaveLength(200);
     expect(second.pinnedActive).toBeNull();
-    expect(second.remaining).toBe(50);
+    expect(second.remainingAfter).toBe(50);
 
-    const third = computeVisibleWindow(entries, INITIAL_VISIBLE_ROWS + LOAD_MORE_STEP * 2, midHref);
+    const third = computeVisibleWindow(entries, { start: 0, end: INITIAL_VISIBLE_ROWS + LOAD_MORE_STEP * 2 }, midHref);
     expect(third.visible).toHaveLength(250);
-    expect(third.remaining).toBe(0);
+    expect(third.remainingAfter).toBe(0);
   });
 
-  it("F3: restores sufficient bounded rows for deep anchors (350, 950), caps huge offsets, and handles deleted anchors", () => {
-    const entries1k = makeEntries(1000);
-    expect(
-      computeRestoredLimit(entries1k, { entryKey: "trade-350", offsetTop: -12, scrollTop: 18000, loadedLimit: 400 }),
-    ).toBe(400);
-    expect(
-      computeRestoredLimit(entries1k, { entryKey: "trade-950", offsetTop: -4, scrollTop: 52000, loadedLimit: 1000 }),
-    ).toBe(1000);
-    // Deleted anchor falls back safely to bounded loadedLimit
-    expect(
-      computeRestoredLimit(entries1k, { entryKey: "deleted-key", offsetTop: 0, scrollTop: 15000, loadedLimit: 400 }),
-    ).toBe(400);
-
-    // 20,000-row dataset never exceeds MAX_RESTORE_WINDOW
+  it("R3: restores bounded anchor-aware windows at rows 350, 950, 1,500, and 19,500 (<= 200 rows) and handles deleted anchors", () => {
     const entries20k = makeEntries(20_000);
-    expect(
-      computeRestoredLimit(entries20k, { entryKey: "trade-19500", offsetTop: 0, scrollTop: 900000, loadedLimit: 20000 }),
-    ).toBe(MAX_RESTORE_WINDOW);
+
+    for (const row of [350, 950, 1500, 19500]) {
+      const range = computeRestoredWindow(entries20k, {
+        entryKey: `trade-${row}`,
+        offsetTop: -8,
+        scrollTop: row * 56,
+        windowStart: 0,
+        windowEnd: row + 50,
+      });
+      const win = computeVisibleWindow(entries20k, range, "/notebook/trade/id-1");
+      expect(win.visible.length).toBeLessThanOrEqual(200);
+      expect(win.visible.some((e) => e.key === `trade-${row}`)).toBe(true);
+      expect(win.remainingBefore).toBeGreaterThan(0);
+      // Active document (#1) remains reachable via pinnedActive even when browsing row 19,500
+      expect(win.pinnedActive?.href).toBe("/notebook/trade/id-1");
+    }
+
+    // Deleted/moved anchor falls back gracefully without crashing
+    const fallback = computeRestoredWindow(entries20k, {
+      entryKey: "deleted-key",
+      offsetTop: 0,
+      scrollTop: 90000,
+      windowStart: 1460,
+      windowEnd: 1660,
+    });
+    expect(fallback.end - fallback.start).toBe(INITIAL_VISIBLE_ROWS);
+    expect(fallback.start).toBe(1460);
   });
 });

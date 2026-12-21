@@ -49,10 +49,12 @@ export const LAB_TRADE_17 = LAB_LIST_ROWS[FIXTURE_TRADES.findIndex((t) => t.day.
 export const LAB_TRADE_BE = LAB_LIST_ROWS.find((t) => t.result === "breakeven") ?? LAB_TRADE_16;
 
 /** S3A fixture edge states derived from existing fixture rows (no invented maths or rules). */
-export const LAB_TRADE_MISSED = { ...LAB_TRADE_19, tradeType: "missed" as const, net: null, r: null, rStatus: "missed" as const, result: null, lots: null, pips: null, rating: null, graded: false };
-export const LAB_TRADE_NO_R = { ...LAB_TRADE_16, r: null, rStatus: "no-stop" as const, result: null, rating: null, graded: false };
-export const LAB_TRADE_DISCRETIONARY = { ...LAB_TRADE_16, discretionary: true };
-export const LAB_TRADE_SAMPLE = { ...LAB_TRADE_16, tradeType: "sample" as const, r: null, rStatus: "ok" as const, result: null, rating: null, graded: false };
+export const LAB_TRADE_MISSED = { ...LAB_TRADE_19, id: id(91), tradeType: "missed" as const, net: null, r: null, rStatus: "missed" as const, result: null, lots: null, pips: null, rating: null, graded: false };
+export const LAB_TRADE_NO_R = { ...LAB_TRADE_16, id: id(92), r: null, rStatus: "no-stop" as const, result: null, rating: null, graded: false };
+export const LAB_TRADE_DISCRETIONARY = { ...LAB_TRADE_16, id: id(93), discretionary: true };
+export const LAB_TRADE_SAMPLE = { ...LAB_TRADE_16, id: id(94), tradeType: "sample" as const, r: null, rStatus: "ok" as const, result: null, rating: null, graded: false };
+
+export const LAB_TRADE_LONG = { ...LAB_TRADE_16, id: id(95) };
 
 export const LAB_LONG_TRADE_BODY: NoteDoc = {
   type: "doc",
@@ -88,6 +90,17 @@ export const LAB_NB_NOTES: readonly OpenNote[] = [
   { id: id(33), folderId: id(4), tradeId: null, sessionId: null, title: "Sample: an old draft", body: para("Lab sample text in the trash."), favorite: false, trashedAt: "2026-11-18T17:00:00Z", rev: 4 },
   { id: id(34), folderId: id(6), tradeId: null, sessionId: LAB_SESSION_ID, sessionMeta: "SLQ · 2–20 Mar 2026", title: "SLQ London · Mar 2026", body: para("Lab sample text: what this replay is testing, and what you notice as you go.", "", "One note per session, in Backtesting."), favorite: false, trashedAt: null, rev: 2 },
 ];
+
+/**
+ * R1: Unique, independent note identities for special-state trade fixture views (`?state=aplus`,
+ * `missed`, `breakeven`, `long`) so mutating any variant never affects 16 Nov's note (`id(31)`).
+ */
+export const LAB_VARIANT_TRADE_NOTES: Readonly<Record<"aplus" | "missed" | "breakeven" | "long", OpenNote>> = {
+  aplus: { id: id(35), folderId: id(1), tradeId: LAB_TRADE_17.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
+  missed: { id: id(36), folderId: id(1), tradeId: LAB_TRADE_MISSED.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
+  breakeven: { id: id(37), folderId: id(1), tradeId: LAB_TRADE_BE.id, sessionId: null, title: "", body: SAMPLE_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
+  long: { id: id(38), folderId: id(1), tradeId: LAB_TRADE_LONG.id, sessionId: null, title: "", body: LAB_LONG_TRADE_BODY, favorite: false, trashedAt: null, rev: 1 },
+};
 
 const plainText = (d: NoteDoc) => (d.content ?? []).map((b) => (b.content ?? []).map((c) => c.text ?? (c.content ?? []).map((x) => (x.content ?? []).map((y) => y.text ?? "").join("")).join(" ")).join("")).join("\n");
 

@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { buildLargeLabNotebook, LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NOTEBOOK, LAB_TRADE_19 } from "./app-shell-notebook";
+import {
+  buildLargeLabNotebook,
+  LAB_NB_FOLDERS,
+  LAB_NB_NOTES,
+  LAB_NOTEBOOK,
+  LAB_TRADE_16,
+  LAB_TRADE_19,
+  LAB_VARIANT_TRADE_NOTES,
+} from "./app-shell-notebook";
 import {
   createInitialLabStore,
   deriveNotebookDataNotes,
   extractNotePlainText,
   findLabTradeNote,
+  registerLabNotes,
   upsertLabNote,
 } from "./lab-notebook-state";
 
@@ -80,5 +89,51 @@ describe("lab-notebook-state (F1, F2, F6)", () => {
         expect(row.rating).toBeNull();
       }
     }
+  });
+
+  it("R1: variant trade fixtures have unique note IDs and upsertLabNote refuses conflicting tradeId reassignment", () => {
+    const ids = new Set([
+      LAB_NB_NOTES[0]!.id,
+      LAB_VARIANT_TRADE_NOTES.aplus.id,
+      LAB_VARIANT_TRADE_NOTES.missed.id,
+      LAB_VARIANT_TRADE_NOTES.breakeven.id,
+      LAB_VARIANT_TRADE_NOTES.long.id,
+    ]);
+    expect(ids.size).toBe(5);
+
+    const store = createInitialLabStore(LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NOTEBOOK.notes);
+    // Attempting to save 16 Nov's note ID under a different tradeId must be refused
+    const attempted = upsertLabNote(store.notesById, {
+      id: LAB_NB_NOTES[0]!.id,
+      folderId: LAB_NB_FOLDERS[0]!.id,
+      tradeId: LAB_TRADE_19.id,
+      title: "",
+      body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hijacked" }] }] },
+      rev: 4,
+      updatedAt: "2026-11-19T20:00:00Z",
+    });
+    expect(attempted[LAB_NB_NOTES[0]!.id]?.note.tradeId).toBe(LAB_TRADE_16.id);
+    expect(extractNotePlainText(attempted[LAB_NB_NOTES[0]!.id]?.note.body)).not.toContain("Hijacked");
+  });
+
+  it("R2: registerLabNotes respects permanent deletion tombstones so deleted synthetic notes never reappear", () => {
+    const baseStore = createInitialLabStore(LAB_NB_FOLDERS, LAB_NB_NOTES, LAB_NOTEBOOK.notes);
+    const large = buildLargeLabNotebook(1000);
+    const withSynthetic = registerLabNotes(baseStore, large.notes);
+    const syntheticNote = large.notes.find((n) => n.id.includes("-c000-"))!;
+    expect(withSynthetic.notesById[syntheticNote.id]).toBeDefined();
+
+    // Permanently delete the synthetic note (remove + tombstone)
+    const nextNotes = { ...withSynthetic.notesById };
+    delete nextNotes[syntheticNote.id];
+    const afterDelete = {
+      ...withSynthetic,
+      notesById: nextNotes,
+      deletedNoteIds: { ...withSynthetic.deletedNoteIds, [syntheticNote.id]: true as const },
+    };
+
+    // Re-registering the dataset must NOT resurrect the deleted synthetic note
+    const afterReRegister = registerLabNotes(afterDelete, large.notes);
+    expect(afterReRegister.notesById[syntheticNote.id]).toBeUndefined();
   });
 });
