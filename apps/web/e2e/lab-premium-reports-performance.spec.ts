@@ -136,9 +136,11 @@ test.describe("S5A premium Performance preview", () => {
       await page.getByRole("option", { name: "Expectancy (R)" }).click();
       await chart.getByRole("button", { name: "Show the data" }).click();
       const table = chart.getByRole("table");
-      await expect(table.getByRole("columnheader", { name: "Trades with R for expectancy" })).toBeVisible();
+      const headers = table.getByRole("columnheader");
+      await expect(headers.last()).toHaveText("Trades with R for expectancy");
+      await expect(headers.nth(-2)).toHaveText("Expectancy (R)");
       await chart.locator(".recharts-bar-rectangle").first().hover();
-      const count = await table.locator("tbody tr").first().getByRole("cell").nth(2).innerText();
+      const count = await table.locator("tbody tr").first().getByRole("cell").last().innerText();
       await expect(chart.locator(".recharts-tooltip-wrapper")).toContainText("expectancy of " + count);
     });
   }
@@ -157,7 +159,9 @@ test.describe("S5A premium Performance preview", () => {
     // Keep the pointer on the bar while activating the privacy control.
     await page.getByRole("button", { name: /Privacy/ }).evaluate((el: HTMLElement) => el.click());
     await expect(tooltip).toBeVisible();
-    await expect(tooltip).toContainText("R");
+    const value = table.locator("tbody tr").first().getByRole("cell").last();
+    await expect(value).toHaveText(/^[+−-]?\d+(?:\.\d+)?R$/);
+    await expect(tooltip).toContainText(await value.innerText());
     await expect(table).not.toContainText("$");
     const numeric = amount.replace(/[^0-9.]/g, "");
     for (const content of [await chart.innerHTML(), await chart.ariaSnapshot()]) {

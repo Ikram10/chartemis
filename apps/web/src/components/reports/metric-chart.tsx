@@ -301,12 +301,12 @@ export function MetricChart({
                     <th scope="col" className="px-3 py-2 text-right font-medium">
                       {metricOf(metric, pips).label}
                     </th>
-                    {showExpectancyCount ? <th scope="col" className="px-3 py-2 text-right font-medium">Trades with R for expectancy</th> : null}
                     {second ? (
                       <th scope="col" className="px-3 py-2 text-right font-medium">
                         {metricOf(second, pips).label}
                       </th>
                     ) : null}
+                    {showExpectancyCount ? <th scope="col" className="px-3 py-2 text-right font-medium">Trades with R for expectancy</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -317,8 +317,8 @@ export function MetricChart({
                       </th>
                       <td className="px-3 py-1.5 text-right">{d.trades}</td>
                       <td className="px-3 py-1.5 text-right">{d.a === null ? "—" : fa.full(d.a)}</td>
-                      {showExpectancyCount ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
                       {second ? <td className="px-3 py-1.5 text-right">{d.b === null ? "—" : fb!.full(d.b)}</td> : null}
+                      {showExpectancyCount ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
                     </tr>
                   ))}
                 </tbody>
