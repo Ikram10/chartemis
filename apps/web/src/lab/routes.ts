@@ -1420,6 +1420,21 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     width: 375,
   },
   {
+    path: "/lab/settings/risk/empty?design=premium" as Route,
+    title: "S4 · Settings risk, new user",
+    description: "Every rule off; one Start from London/NY FX action; wide like the populated page.",
+  },
+  {
+    path: "/lab/settings/risk?design=premium&scenario=elsewhere" as Route,
+    title: "S4 · Settings risk, problem on another page",
+    description: "Not saved: a problem on Sessions & windows, with its link (the scenario's own fixture store).",
+  },
+  {
+    path: "/lab/settings/risk?design=premium&scenario=accounts" as Route,
+    title: "S4 · Settings risk, two balances",
+    description: "The In money picker; changing it changes only the illustration.",
+  },
+  {
     path: "/lab/collapsed?design=premium" as Route,
     title: "V3A · Collapsed 68px rail",
     description: "Premium app shell collapsed rail (68px) with 64px header, 32px Add trade and pending Grade badge.",

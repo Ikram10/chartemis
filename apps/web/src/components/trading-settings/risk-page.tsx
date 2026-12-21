@@ -4,9 +4,11 @@ import { type RiskSettings } from "@chartemis/core";
 import { LayoutTemplate } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import type { SummaryBalance } from "@/lib/settings/risk-summary";
 import { focusSoon } from "@/components/editing/editing";
 import { NumberInput, RuleRow, SaveBar } from "./parts";
+import { PremiumRiskForm } from "./risk-premium";
 import { RiskSummary } from "./risk-summary";
 import { issueFor, useIssues, useSettings } from "./store";
 
@@ -62,6 +64,15 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
   const nothingOn = Object.values(risk).every((v) => v === null || v === "any" || v === false);
   const dd = risk.drawdown;
   const field = (f: string) => issueFor(issues, f);
+  // S4: a lab-only preview (`?design=premium` on /lab/settings/risk); signed-in Risk never sees it.
+  const premium = useLabPremiumPreview();
+
+  if (premium)
+    return (
+      <PremiumRiskForm risk={risk} set={set} toggle={toggle} field={field} nothingOn={nothingOn} balances={balances}>
+        {children}
+      </PremiumRiskForm>
+    );
 
   return (
     // V1.1 P1-2: the form at a readable width, with what it means in money beside it from `xl`.
