@@ -2,12 +2,14 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { Fragment, createContext, useContext, useEffect, useLayoutEffect, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { Fragment, Suspense, createContext, useContext, useEffect, useLayoutEffect, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
-import { SaveCoordinator, noteSaves, type Ack, type DocConfig, type DocView } from "./save-coordinator";
+import { DELETED, SaveCoordinator, noteSaves, type Ack, type DocConfig, type DocView } from "./save-coordinator";
 
-// A signed-in layout owns its queues. Fixture editors use a separate tab-local instance.
+// The root survives redirects. Only the signed-in layout connects its editors to these queues.
+const RootSaves = createContext<SaveCoordinator | null>(null);
 const LiveSaves = createContext<SaveCoordinator | null>(null);
 function useCoordinator(): SaveCoordinator {
   const live = useContext(LiveSaves);
@@ -19,6 +21,7 @@ const SignOutNotice = createContext<() => void>(() => {});
 const SIGN_OUT_CHANNEL = "chartemis-notebook-sign-out";
 
 function LockedNotes({ coordinator }: { coordinator: SaveCoordinator }) {
+  const router = useRouter();
   const [checking, setChecking] = useState(false);
   const [failed, setFailed] = useState(false);
   const verify = async () => {
@@ -33,6 +36,9 @@ function LockedNotes({ coordinator }: { coordinator: SaveCoordinator }) {
       if (!coordinator.resumeVerified(id, version)) {
         if (coordinator.owner === null) window.location.reload();
         else setFailed(true);
+      } else if (window.location.pathname === "/sign-in") {
+        const href = coordinator.attention().find((v) => v.href)?.href;
+        router.replace((href ?? "/notebook") as Route);
       }
     } catch {
       setFailed(true);
@@ -42,7 +48,7 @@ function LockedNotes({ coordinator }: { coordinator: SaveCoordinator }) {
   };
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-5">
-      <h1 className="type-page-title">Session locked</h1>
+      <h1 aria-live="assertive" className="type-page-title">Session locked</h1>
       <p className="type-body">Keep this tab open. Sign in to the same account in a new tab, then return here to recover your unsaved notes.</p>
       <p className="type-label text-muted-foreground">Closing or reloading this tab, or switching accounts, discards unsaved text.</p>
       <a className="type-body inline-flex min-h-11 items-center underline underline-offset-4" href="/sign-in" target="_blank" rel="noopener noreferrer">Open sign-in in a new tab</a>
@@ -53,15 +59,31 @@ function LockedNotes({ coordinator }: { coordinator: SaveCoordinator }) {
 }
 
 export function LiveNoteSaves({ children }: { children: ReactNode }) {
+  const c = useContext(RootSaves);
+  return <LiveSaves.Provider value={c}>{children}</LiveSaves.Provider>;
+}
+
+// Keep the dynamic route read outside the static shell, and mounted even while locked.
+function RedirectGuard({ coordinator }: { coordinator: SaveCoordinator }) {
+  const pathname = usePathname();
+  useLayoutEffect(() => {
+    if (pathname === "/sign-in" && coordinator.hasOutstanding()) coordinator.lock();
+  }, [coordinator, pathname]);
+  return null;
+}
+
+export function NotebookSession({ children }: { children: ReactNode }) {
   const [c] = useState(() => new SaveCoordinator());
   const [signOutBlocked, setSignOutBlocked] = useState(false);
   const locked = useSyncExternalStore((listen) => c.subscribeAll(listen), () => c.locked, () => false);
+  const ownerId = useSyncExternalStore((listen) => c.subscribeAll(listen), () => c.owner, () => null);
   useEffect(() => {
+    if (!ownerId) return;
     const client = createClient();
     const checkOwner = (id?: string) => {
       if (!c.owner || c.owner === id) return;
-      c.lock();
-      if (id || !c.hasOutstanding()) {
+      if (id || c.hasOutstanding()) c.lock();
+      if (id) {
         c.setIdentity(null);
         window.location.reload();
       }
@@ -77,22 +99,58 @@ export function LiveNoteSaves({ children }: { children: ReactNode }) {
       const owner = c.owner;
       if (!owner) return;
       const { data: { session }, error } = await client.auth.getSession();
-      if (owner === c.owner) checkOwner(error ? undefined : session?.user.id);
+      if (!error && owner === c.owner) checkOwner(session?.user.id);
     };
+    const onNavigate = () => {
+      if (c.hasOutstanding() && !c.locked) void onFocus();
+    };
+    // A proxy redirect can turn a client transition into a full document load.
+    // Hold ordinary same-tab links until the session check finishes, then let the
+    // original Link handle its own routing, scroll options and click handlers.
+    let replaying = false;
+    let attempt = 0;
+    const onClick = async (event: MouseEvent) => {
+      if (replaying || c.locked || !c.hasOutstanding() || event.defaultPrevented ||
+          event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin ||
+          (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const current = ++attempt;
+      const { data: { session }, error } = await client.auth.getSession();
+      if (current !== attempt || c.locked || c.owner !== ownerId || !link.isConnected) return;
+      if (error) {
+        if (c.hasOutstanding()) c.lock();
+        return;
+      }
+      checkOwner(session?.user.id);
+      if (c.locked || c.owner !== ownerId) return;
+      replaying = true;
+      try { link.click(); } finally { replaying = false; }
+    };
+    const unsubscribeFailure = c.subscribeFailure(onNavigate);
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onNavigate);
     window.addEventListener("focus", onFocus);
     return () => {
+      attempt++;
+      unsubscribeFailure();
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onNavigate);
       data.subscription.unsubscribe();
       channel?.close();
       window.removeEventListener("focus", onFocus);
     };
-  }, [c]);
+  }, [c, ownerId]);
   return (
-    <LiveSaves.Provider value={c}>
+    <RootSaves.Provider value={c}>
+      <Suspense fallback={null}><RedirectGuard coordinator={c} /></Suspense>
       <SignOutNotice.Provider value={() => setSignOutBlocked(true)}>
         {locked ? <LockedNotes coordinator={c} /> : children}
-        <SavedNotesHost signOutBlocked={signOutBlocked} dismiss={() => setSignOutBlocked(false)} />
+        <LiveSaves.Provider value={c}><SavedNotesHost signOutBlocked={signOutBlocked} dismiss={() => setSignOutBlocked(false)} /></LiveSaves.Provider>
       </SignOutNotice.Provider>
-    </LiveSaves.Provider>
+    </RootSaves.Provider>
   );
 }
 
@@ -101,6 +159,13 @@ export function notifyNotebookSignOut() {
   const channel = new BroadcastChannel(SIGN_OUT_CHANNEL);
   channel.postMessage("sign-out");
   channel.close();
+}
+
+export function useForgetDeletedNotes() {
+  const c = useCoordinator();
+  return (notes: readonly { id: string; trashedAt: string | null }[]) => {
+    c.forgetDeleted(new Set(notes.filter((note) => note.trashedAt).map((note) => note.id)));
+  };
 }
 
 export function useCanSignOut() {
@@ -278,7 +343,7 @@ export function SavedNotesHost({ signOutBlocked = false, dismiss }: { signOutBlo
             )}
             {v.phase === "retry" ? (
               <button type="button" onClick={() => c.retry(v.key)} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11">
-                Try again
+                {v.message === DELETED ? "Save as a new note" : "Try again"}
               </button>
             ) : null}
           </li>

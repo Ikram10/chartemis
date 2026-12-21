@@ -25,6 +25,73 @@ describe("SaveCoordinator: navigation scenarios (proposal §10.3)", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it("starts a fresh trade note after permanent deletion, but ignores a stale empty page", async () => {
+    const reconcile = vi.fn(async (): Promise<ExistingNote | null> => ({ id: "old", rev: 4, trashed: false }));
+    const { c, calls, cfg } = harness({ reconcile });
+    c.open("trade:t", { id: "old", rev: 4 }, { ...cfg, snapshot: "old text" });
+    c.open("trade:t", { id: null, rev: 0 }, cfg);
+    await settle();
+    expect(c.view("trade:t")?.saved).toBe("old text");
+    reconcile.mockResolvedValue(null);
+    c.open("trade:t", { id: null, rev: 0 }, cfg);
+    await settle();
+    expect(c.view("trade:t")).toMatchObject({ persisted: false, saved: null });
+    c.edit("trade:t", "new text");
+    c.flush("trade:t");
+    expect(calls[0]).toMatchObject({ id: "id-1", rev: 0, draft: "new text" });
+    calls[0]!.resolve({ ok: true, rev: 1 });
+    await settle();
+    c.hydrate("trade:t", { id: "old", rev: 4 }, "cached");
+    expect(c.view("trade:t")).toMatchObject({ ack: { id: "id-1", rev: 1 }, saved: "new text" });
+  });
+
+  it("keeps edits after a deleted trade note conflicts and requires explicit retry to recreate", async () => {
+    const { c, calls, cfg } = harness({ reconcile: async () => null });
+    c.open("trade:t", { id: "old", rev: 4 }, cfg);
+    c.edit("trade:t", "keep me");
+    c.flush("trade:t");
+    calls[0]!.resolve({ ok: false, conflict: true, message: "missing" });
+    await settle();
+    expect(c.view("trade:t")).toMatchObject({ phase: "retry", local: "keep me" });
+    c.flush("trade:t");
+    expect(calls).toHaveLength(1);
+    c.retry("trade:t");
+    expect(calls[1]).toMatchObject({ id: "id-1", rev: 0, draft: "keep me" });
+  });
+
+  it("Empty trash forgets deleted queues without clearing newer notes or drafts", () => {
+    const { c, cfg } = harness();
+    c.open("trade:t", { id: "trash", rev: 4 }, cfg);
+    c.open("trade:u", { id: "replacement", rev: 1 }, cfg);
+    c.open("note:n", { id: "n", rev: 3 }, cfg);
+    c.edit("note:n", "still here");
+    c.forgetDeleted(new Set(["trash", "previous", "n"]));
+    expect(c.view("trade:t")).toBeNull();
+    expect(c.view("trade:u")?.ack.id).toBe("replacement");
+    expect(c.view("note:n")?.local).toBe("still here");
+  });
+
+  it("refreshes a trashed first-save conflict before a second Restore click", async () => {
+    let rev = 2;
+    const { c, calls, cfg } = harness({ reconcile: async () => ({ id: "old", rev, trashed: true }) });
+    c.open("trade:t", { id: null, rev: 0 }, cfg);
+    c.edit("trade:t", "mine");
+    c.flush("trade:t");
+    calls[0]!.resolve({ ok: false, message: "duplicate" });
+    await settle();
+    rev = 4;
+    const attempts: number[] = [];
+    const run = async (row: { rev: number }) => {
+      attempts.push(row.rev);
+      return { ok: false as const, conflict: true, message: "changed" };
+    };
+    await c.restore("trade:t", run);
+    expect(attempts).toEqual([2]);
+    await c.restore("trade:t", run);
+    expect(attempts).toEqual([2, 4]);
+    expect(c.view("trade:t")?.local).toBe("mine");
+  });
+
   it("A: an edit within the delay is sent when its editor goes away, not dropped", async () => {
     const { c, calls, cfg } = harness();
     c.open("note:a", { id: "a", rev: 3 }, cfg);

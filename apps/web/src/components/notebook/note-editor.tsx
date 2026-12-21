@@ -99,7 +99,8 @@ export function NoteEditor({
   );
   const defaultTemplate = templates.find((t) => t.id === defaultTemplateId) ?? null;
   // Coming back to a note: the text not yet saved wins over what the page loaded.
-  const draft = view.local ?? (view.ack.rev > rev ? view.saved : null);
+  const preferSaved = view.ack.id !== id || view.ack.rev > rev;
+  const draft = view.local ?? (preferSaved ? view.saved : null);
   const [initial, setInitial] = useState<NoteDoc>(() => draft?.body ?? body ?? (defaultTemplate ? templateToDoc(defaultTemplate.body) : { type: "doc", content: [{ type: "paragraph" }] }));
   const [version, setVersion] = useState(0);
   const [title, setTitle] = useState(draft?.title ?? initialTitle);
@@ -109,7 +110,7 @@ export function NoteEditor({
   // A newer version adopted from the server (nothing local outstanding): show it.
   const loaded = useRef({ body, title: initialTitle });
   useEffect(() => {
-    loaded.current = view.saved && view.ack.rev > rev ? view.saved : { body, title: initialTitle };
+    loaded.current = preferSaved ? view.saved ?? { body: null, title: "" } : { body, title: initialTitle };
   });
   const seenRemote = useRef(view.remote);
   const showLoaded = () => {
@@ -136,6 +137,9 @@ export function NoteEditor({
 
   const change = (next: { title?: string; body?: NoteDoc }) => {
     if (next.body) {
+      // Next can preserve this component while recreating the rich editor on return.
+      // Its next mount must start with the last edit, even after a refused save.
+      setInitial(next.body);
       current.current = next.body;
       setEmpty(isNoteEmpty(next.body));
     }
@@ -154,7 +158,7 @@ export function NoteEditor({
         existing?.trashed && restoreNote
           ? async () => {
               const res = await restore((row) => restoreNote(row.id, row.rev));
-              if (res.ok) router.refresh();
+              if (res.ok || res.conflict) router.refresh();
             }
           : null
       }

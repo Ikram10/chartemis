@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { DocView } from "./save-coordinator";
+import { DELETED, type DocView } from "./save-coordinator";
 
 const LINE = "type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11";
 
@@ -29,7 +29,7 @@ export function SaveStatusLine({ view, onRetry, className }: { view: DocView<unk
         <>
           {" "}
           <button type="button" onClick={onRetry} className={LINE}>
-            Try again
+            {view.message === DELETED ? "Save as a new note" : "Try again"}
           </button>
         </>
       ) : null}

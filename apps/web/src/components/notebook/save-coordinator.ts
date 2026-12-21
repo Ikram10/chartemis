@@ -69,6 +69,7 @@ export interface DocView<D> {
 }
 
 export const DELAY = 800;
+export const DELETED = "This note was deleted. Your text is still here.";
 export const TRANSIENT = "That didn't save. Check your connection, then try again. Your text is kept here.";
 export const CONFLICT = "This note changed on another device or tab. Your text is kept here: choose which version to keep.";
 export const CREATE_CONFLICT = "A note for this trade already exists. Your text is kept here: choose which version to keep.";
@@ -115,6 +116,8 @@ export interface CoordinatorOptions {
 }
 
 export class SaveCoordinator {
+  private readonly failureListeners = new Set<Listener>();
+  private readonly deletedIds = new Set<string>();
   private readonly docs = new Map<string, Doc<unknown>>();
   private readonly views = new Map<string, DocView<unknown>>();
   private readonly listeners = new Map<string, Set<Listener>>();
@@ -178,6 +181,7 @@ export class SaveCoordinator {
       this.clearTimer(d);
       for (const m of d.mutations) m.resolve({ ok: false, message: WAITING });
     }
+    this.deletedIds.clear();
     this.docs.clear();
     this.views.clear();
     for (const k of keys) this.emit(k);
@@ -186,6 +190,11 @@ export class SaveCoordinator {
 
   /** Open (or re-open) a document with what the page loaded for it, and its latest config. */
   open<D>(key: string, loaded: Ack, cfg: DocConfig<D>, opts: { silent?: boolean } = {}): DocView<D> {
+    const deleted = loaded.id && this.deletedIds.has(loaded.id) && cfg.reconcile;
+    if (deleted) {
+      loaded = { id: null, rev: 0 };
+      cfg = { ...cfg, snapshot: undefined };
+    }
     let d = this.docs.get(key) as Doc<D> | undefined;
     if (!d) {
       d = {
@@ -205,7 +214,7 @@ export class SaveCoordinator {
         uncertain: false,
         existing: null,
         serverRev: null,
-        remote: 0,
+        remote: deleted ? 1 : 0,
         mounted: 0,
         busy: false,
         deferred: null,
@@ -216,7 +225,11 @@ export class SaveCoordinator {
     } else {
       d.cfg = cfg;
       if (d.saved === null && loaded.id === d.ack.id && loaded.rev === d.ack.rev) d.saved = cfg.snapshot ?? null;
-      this.hydrate(key, loaded, cfg.snapshot);
+      if (loaded.id === null && d.persisted && cfg.reconcile && !d.running) {
+        void this.checkTradeRow(d as Doc<unknown>);
+      } else {
+        this.hydrate(key, loaded, cfg.snapshot);
+      }
     }
     return this.view<D>(key)!;
   }
@@ -227,7 +240,7 @@ export class SaveCoordinator {
    */
   hydrate(key: string, loaded: Ack, snapshot?: unknown): void {
     const d = this.docs.get(key);
-    if (this.paused || !d || loaded.id === null || loaded.rev <= d.ack.rev) return;
+    if (this.paused || !d || loaded.id === null || this.deletedIds.has(loaded.id) || loaded.rev <= d.ack.rev) return;
     // The page may bring our own save's result before its answer is in (a create or a move refreshes
     // the list): wait for the answer, then judge.
     if (d.busy) {
@@ -284,6 +297,7 @@ export class SaveCoordinator {
     const d = this.docs.get(key);
     if (this.paused || !d || d.phase === "conflict") return;
     d.blocked = false;
+    d.message = null;
     void this.pump(d);
   }
 
@@ -294,6 +308,7 @@ export class SaveCoordinator {
   mutate(key: string, run: Mutation["run"], opts: { dropsDraft?: boolean } = {}): Promise<SendResult> {
     const d = this.docs.get(key);
     if (!d) return Promise.resolve({ ok: false, message: "This note isn't open." });
+    if (d.blocked && d.phase === "retry") return Promise.resolve({ ok: false, message: DELETED });
     if (this.paused || (d.blocked && d.phase === "conflict")) return Promise.resolve({ ok: false, message: WAITING, conflict: !this.paused });
     return new Promise<SendResult>((resolve) => {
       d.mutations.push({ run, dropsDraft: opts.dropsDraft ?? false, resolve });
@@ -344,10 +359,65 @@ export class SaveCoordinator {
     if (result.ok) {
       d.existing = { id: row.id, rev: result.rev, trashed: false };
       d.serverRev = result.rev;
-    } else d.message = result.message;
+    } else {
+      d.message = result.message;
+      if (result.conflict) await this.checkTradeRow(d);
+    }
     this.applyDeferred(d);
     this.emit(key);
     return result;
+  }
+
+  /** A cached empty page is not evidence of deletion. Confirm against all rows, including trash. */
+  private async checkTradeRow(d: Doc<unknown>): Promise<void> {
+    if (this.paused || !d.cfg.reconcile) return;
+    const { ack, cfg, existing, phase } = d;
+    const version = this.lockVersion;
+    let row: ExistingNote | null;
+    try {
+      row = await d.cfg.reconcile();
+    } catch {
+      return; // A failed read never authorizes a fresh create.
+    }
+    if (this.docs.get(d.key) !== d || this.paused || this.lockVersion !== version ||
+        d.ack !== ack || d.cfg !== cfg || d.existing !== existing || d.phase !== phase || d.busy) return;
+    if (row) {
+      if (d.phase === "conflict") {
+        d.existing = row;
+        d.serverRev = row.rev;
+        this.emit(d.key);
+      }
+      return;
+    }
+    this.clearTimer(d);
+    if (ack.id && d.persisted) this.deletedIds.add(ack.id);
+    d.ack = { id: null, rev: 0 };
+    d.saved = null;
+    d.persisted = false;
+    d.uncertain = false;
+    d.existing = null;
+    d.serverRev = null;
+    if (d.pending !== null) {
+      d.phase = "retry";
+      d.message = DELETED;
+      d.blocked = true;
+    } else {
+      d.phase = "idle";
+      d.message = null;
+      d.blocked = false;
+      d.remote++;
+    }
+    this.emit(d.key);
+  }
+
+  /** Empty trash must not evict a replacement note or an outstanding edit. */
+  forgetDeleted(ids: ReadonlySet<string>): void {
+    for (const d of this.docs.values()) {
+      if (d.ack.id && ids.has(d.ack.id) && !this.isOutstanding(d)) {
+        this.deletedIds.add(d.ack.id);
+        this.forget(d.key);
+      }
+    }
   }
 
   /** Forget a document (deleted for good). */
@@ -397,6 +467,11 @@ export class SaveCoordinator {
     return () => set!.delete(l);
   }
 
+  subscribeFailure(l: Listener): () => void {
+    this.failureListeners.add(l);
+    return () => this.failureListeners.delete(l);
+  }
+
   subscribeAll(l: Listener): () => void {
     this.anyListeners.add(l);
     return () => this.anyListeners.delete(l);
@@ -428,6 +503,9 @@ export class SaveCoordinator {
     this.clearTimer(d);
     if (phase === "conflict") for (const m of d.mutations.splice(0)) m.resolve({ ok: false, message: WAITING });
     this.emit(d.key);
+    if (!this.paused && phase !== "conflict") {
+      for (const listener of this.failureListeners) listener();
+    }
   }
 
   private settle(d: Doc<unknown>): void {
@@ -493,6 +571,7 @@ export class SaveCoordinator {
           d.pending ??= draft;
           if (res.conflict) {
             this.block(d, "conflict", ack.rev === 0 ? CREATE_CONFLICT : CONFLICT);
+            if (ack.rev > 0 && d.cfg.reconcile) await this.checkTradeRow(d);
             return;
           }
           if (ack.rev === 0 && d.cfg.reconcile) {

@@ -663,3 +663,60 @@ test("sign-out with a refused note save shows the in-app notice and stays on the
   await expect(notice).toBeHidden();
   await expect(editor).toContainText("unsaved text");
 });
+
+test("session expiry on sidebar navigation preserves the refused draft without a focus event", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("redirect draft");
+  await expect(page.getByRole("status").filter({ hasText: "didn't save" })).toBeVisible();
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  await page.getByRole("link", { name: "Add trade" }).first().click();
+  await expect(page.getByRole("heading", { name: "Session locked" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("redirect draft");
+  await context.addCookies([sessionCookie(baseURL!)]);
+  await page.getByRole("button", { name: "Check account and resume" }).click();
+  await expect(editor).toContainText("redirect draft");
+});
+
+test("session expiry on focus leaves unrelated Add trade input intact", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  await expect(page.getByRole("textbox", { name: "Trade note", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Add trade" }).first().click();
+  const price = page.getByLabel("Fill 1 price");
+  await price.fill("1.1234");
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  const navigation = page.waitForEvent("framenavigated", { timeout: 1500 }).then(() => true, () => false);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect(await navigation).toBe(false);
+  await expect(price).toHaveValue("1.1234");
+});
+
+test("session expiry on autosave locks without focus or navigation", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("autosave draft");
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  await expect(page.getByRole("heading", { name: "Session locked" })).toBeVisible();
+  await context.addCookies([sessionCookie(baseURL!)]);
+  await page.getByRole("button", { name: "Check account and resume" }).click();
+  await expect(editor).toContainText("autosave draft");
+});
+
+test("a valid session lets the sidebar navigate with a refused note still recoverable", async ({ page }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("return draft");
+  await expect(editor).toContainText("return draft");
+  await expect(page.getByRole("status").filter({ hasText: "didn't save" })).toBeVisible();
+  await page.getByRole("link", { name: "Add trade" }).first().click();
+  await expect(page.getByLabel("Fill 1 price")).toBeVisible();
+  await page.getByRole("link", { name: "Open the trade note" }).click();
+  await expect(editor).toContainText("return draft");
+});
