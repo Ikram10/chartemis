@@ -14,6 +14,8 @@ async function open(page: Page, url: string, width = 1440, theme: (typeof THEMES
   await page.goto(url);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   if (url.includes("design=premium")) await expect(page.locator("[data-settings-preview]")).toBeVisible();
+  // A switch gets its label once the page is interactive: reading it sooner finds none on a slow machine.
+  await expect(page.locator('[role=switch]:not([aria-label], [aria-labelledby])')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 }
