@@ -29,6 +29,7 @@ import {
   type Share,
   type StatAmount,
 } from "@chartemis/core";
+import { pairLabel } from "@/lib/format";
 import type { RepAmount } from "./figures";
 
 const amount = (a: StatAmount, withR: number): RepAmount => ({ r: withR ? a.r : null, usd: a.money, pips: a.pips });
@@ -121,7 +122,7 @@ export function dayTimeSections(trades: readonly AnalyticsTrade[], breakevenR: n
 /* --------------------------------------------------------------------- Symbols -------------------------------------------------------------------- */
 
 export function symbolSections(trades: readonly AnalyticsTrade[], breakevenR: number): BucketSection[] {
-  return [{ id: "symbol", title: "Instruments", column: "Instrument", description: "Most traded first.", buckets: reps(symbolBuckets(trades, { breakevenR })) }];
+  return [{ id: "symbol", title: "Instruments", column: "Instrument", description: "Most traded first.", buckets: reps(symbolBuckets(trades, { breakevenR })).map((b) => ({ ...b, label: pairLabel(b.label) })) }];
 }
 
 /* ---------------------------------------------------------------------- Grades -------------------------------------------------------------------- */

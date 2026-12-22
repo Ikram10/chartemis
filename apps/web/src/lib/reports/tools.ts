@@ -6,6 +6,7 @@
  */
 import { matchSequence, pivot, reportStats, whatIf, type AnalyticsTrade, type PivotDimension, type PivotGrid, type PivotMetric, type ReportStats, type SequenceCondition } from "@chartemis/core";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
+import { pairLabel } from "@/lib/format";
 
 const toSearch = (input: ParamsInput): URLSearchParams => {
   if (input instanceof URLSearchParams) return input;
@@ -209,7 +210,9 @@ export function pivotView(
   const cols = pick("cols", rows === "weekday" ? "symbol" : "weekday");
   const m = p.get("metric");
   const metric = PIVOT_METRICS.find((x) => x.id === m)?.id ?? "netR";
-  return { dimensions, metrics: PIVOT_METRICS, rows, cols, metric, grid: pivot(trades, dimensionOf(rows), dimensionOf(cols), metric, { modelName: opts.modelName, breakevenR: opts.breakevenR }) };
+  const grid = pivot(trades, dimensionOf(rows), dimensionOf(cols), metric, { modelName: opts.modelName, breakevenR: opts.breakevenR });
+  const named = (id: string, keys: readonly string[]) => (id === "symbol" ? keys.map(pairLabel) : keys);
+  return { dimensions, metrics: PIVOT_METRICS, rows, cols, metric, grid: { ...grid, rows: named(rows, grid.rows), cols: named(cols, grid.cols) } };
 }
 
 /* ------------------------------------------------------------------ Custom stats ------------------------------------------------------------------ */

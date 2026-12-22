@@ -1,3 +1,4 @@
+import { pairLabel } from "@/lib/format";
 import "server-only";
 import { ratesOf, ratesOfTradeFx } from "@/lib/backtest/rates";
 import { checkExcursionFills, NOTIONAL_BALANCE, pipValueFor, zonedWallTimeToUtc, type RResult, type RiskSettings, type RuleResult, type TagLibrary, type TradingModel } from "@chartemis/core";
@@ -203,7 +204,7 @@ async function buildTrades(ctx: Context, rows: readonly TradeRow[], pool: readon
       : null;
     trades[t.id] = {
       slug: t.id,
-      chipLabel: `${chip(opened, tz)} · ${t.symbol}`,
+      chipLabel: `${chip(opened, tz)} · ${pairLabel(t.symbol)}`,
       pair: t.symbol,
       direction: t.direction === "short" ? "Short" : "Long",
       dateLabel: dateLabel(opened, tz),

@@ -55,7 +55,7 @@ import {
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
 import { resultLook } from "./result-style";
-import { formatR, rangeLabel } from "@/lib/format";
+import { formatR, rangeLabel, pairLabel } from "@/lib/format";
 import { formatPrice, priceDigitsOf } from "@/components/trade/price-format";
 import { cn } from "@/lib/utils";
 import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
@@ -1230,7 +1230,7 @@ export function GradePanel({
             </p>
           )}
           <h1 id="grade-title" className="type-page-title">
-            {t.dateLabel} · {t.pair} {t.direction.toLowerCase()}
+            {t.dateLabel} · {pairLabel(t.pair)} {t.direction.toLowerCase()}
           </h1>
           {t.previous ? (
             <p className="type-label text-muted-foreground">

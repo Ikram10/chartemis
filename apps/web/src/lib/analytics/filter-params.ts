@@ -6,6 +6,7 @@
  * reloaded and reached with Back. The spec built from the user's own data maps one to the other
  * (non-negotiable 1: no hard-coded list). Pure, shared by server pages and the client header.
  */
+import { pairLabel } from "@/lib/format";
 import { tagLabel } from "@/lib/tags/label";
 import { addDays, DAY_INSIGHT_KEYS, INSIGHTS, PROCESS_OUTCOME_LABELS, PROCESS_OUTCOME_ORDER, TRADE_INSIGHT_KEYS, type ProcessOutcome, type TradeFilter } from "@chartemis/core";
 
@@ -71,7 +72,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
       id: "general",
       label: "General",
       groups: [
-        g("symbol", "Symbol", { options: src.symbols.map((s) => ({ label: s, value: s })), note: "No instruments yet" }),
+        g("symbol", "Symbol", { options: src.symbols.map((s) => ({ label: pairLabel(s), value: s })), note: "No instruments yet" }),
         g("side", "Side", { options: [{ label: "Long", value: "long" }, { label: "Short", value: "short" }], single: true }),
         g("result", "Result", { options: [{ label: "Win", value: "win" }, { label: "Breakeven", value: "breakeven" }, { label: "Loss", value: "loss" }] }),
         g("has_r", "R", { options: yesNo("Has R", "No R (no stop)"), single: true }),

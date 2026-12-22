@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatR, roundTo } from "@/lib/format";
+import { formatR, roundTo, pairLabel } from "@/lib/format";
 import { CONDITIONS, type CustomStatsView, type PairPoint, type PivotView, type ToolFigures, type WhatIfView } from "@/lib/reports/tools";
 import { cn } from "@/lib/utils";
 import { pct, ratio, SignedRText } from "./stat-parts";
@@ -446,7 +446,7 @@ export function CustomStatsReport({ view }: { view: CustomStatsView }) {
             {view.trades.slice(0, 100).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
                 <Link href={t.href as Route} className="rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
-                  {t.day} · {t.symbol} {t.direction}
+                  {t.day} · {pairLabel(t.symbol)} {t.direction}
                 </Link>
                 <SignedRText value={t.r} />
               </li>

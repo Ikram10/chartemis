@@ -8,6 +8,7 @@
  * - A trade sits on the day it closed (Q126 applied); its day's mood, sleep and confidence are that
  *   day's (Q163 applied).
  */
+import { pairLabel } from "@/lib/format";
 import type { Insight } from "@chartemis/core";
 import { addDays, dueRecaps, isDayKey, meetsPassMark, MONTH_NAMES, recapFigures, type GroupLine, type TagLibrary } from "@chartemis/core";
 import type { Dataset, LiveTrade } from "@/lib/analytics/dataset";
@@ -218,7 +219,7 @@ function recapOf(
       trades: f.ruleBreaks.trades.map((t) => ({
         id: t.id,
         href: `${input.tradeHrefBase}${t.id}`,
-        title: `${dayLabel(t.day)} · ${t.symbol} ${t.direction} · ${t.discretionary ? "Discretionary" : (name(t.model) ?? "No model")}`,
+        title: `${dayLabel(t.day)} · ${pairLabel(t.symbol)} ${t.direction} · ${t.discretionary ? "Discretionary" : (name(t.model) ?? "No model")}`,
         r: t.r,
         reason: breakReason(input.grades.get(t.id)?.snapshot.groups, input.riskChecks?.get(t.id)),
       })),

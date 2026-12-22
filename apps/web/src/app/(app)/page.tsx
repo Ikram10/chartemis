@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
@@ -54,6 +55,8 @@ import type { Route } from "next";
 import { EvidenceLinks } from "@/components/evidence/cost-button";
 import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
 import { evidenceRefOf, liveEvidenceScope, liveEvidenceView, mistakesCategoryOf } from "@/lib/evidence/live";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at

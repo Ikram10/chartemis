@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CurrencyProvider } from "@/components/currency-context";
 import { Logo } from "@/components/glyphs/logo-mark";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SelectionValue } from "@/lib/accounts/selection";
 import { HeaderAccountSlotProvider, type ResolvedAccountMeta } from "./header-account-slot";
@@ -158,6 +158,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
   const open = narrow && drawer;
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -235,6 +236,22 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
       setResolved={setResolvedMeta}
     >
       <div className="flex min-h-screen flex-col">
+        <a
+          href="#content"
+          inert={open}
+          onClick={(event) => {
+            // Focus only: the address, and the way Back, stay as they were.
+            event.preventDefault();
+            const main = mainRef.current;
+            if (!main) return;
+            main.tabIndex = -1;
+            main.focus({ preventScroll: true });
+            main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+          }}
+          className={cn(buttonVariants({ variant: "outline" }), "sr-only bg-surface focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-60 focus-visible:inline-flex focus-visible:px-3 print:hidden")}
+        >
+          Skip to content
+        </a>
         <div className="contents print:hidden">
           <TopBar
             ref={menuButton}
@@ -310,8 +327,10 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             />
           ) : null}
           <main
+            ref={mainRef}
+            id="content"
             inert={open}
-            className={cn("relative min-w-0 flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
+            className={cn("relative min-w-0 outline-none flex-1", premium ? "px-4 py-4 min-[960px]:px-6 min-[960px]:py-6" : "px-4 py-4 md:px-6 md:py-6")}
           >
             {!live && hasHeaderSlot && resolvedMeta ? (
               <CurrencyProvider value={resolvedMeta.currency === "USD" || resolvedMeta.currency === "mixed" ? resolvedMeta.currency : null}>

@@ -63,7 +63,8 @@ export function runningPoints({ direction, entry, entryTime, lots, pipSize, pipV
     const move = (sign * (e.price - entry)) / pipSize;
     realisedMoney += move * e.lots * pipValuePerLot;
     realisedPipLots += move * e.lots;
-    remaining = cents(remaining - e.lots);
+    // Down to the smallest size any market trades (0.001 crypto and finer), clear of floating-point dust.
+    remaining = Math.round((remaining - e.lots) * 1e8) / 1e8;
     const last = i === exits.length - 1;
     points.push({
       time: e.time,

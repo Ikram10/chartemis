@@ -1,3 +1,4 @@
+import { pairLabel } from "@/lib/format";
 import { VERDICT_LABELS } from "@chartemis/core";
 import type { TradeListRow } from "./mapping";
 
@@ -53,7 +54,7 @@ export function tradesCsv(
     const cells: string[] = [
       csvField(time(t.openedAt)),
       csvField(time(t.closedAt)),
-      csvField(t.symbol, true),
+      csvField(pairLabel(t.symbol), true),
       csvField(t.direction === "long" ? "Long" : "Short"),
       csvField(t.tradeType === "live" ? "Live" : t.tradeType === "missed" ? "Missed" : "Sample"),
       csvField(t.modelName, true),

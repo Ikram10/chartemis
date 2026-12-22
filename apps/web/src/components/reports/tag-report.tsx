@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { usePageSize } from "@/components/steps-context";
 import { unitIn, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
-import { shownSign } from "@/lib/format";
+import { shownSign, pairLabel } from "@/lib/format";
 import { tagLabel } from "@/lib/tags/label";
 import { CostButton } from "@/components/evidence/cost-button";
 import { AmountText, pct, PlainText, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
@@ -498,7 +498,7 @@ export function TagReport({
                 <TableHead className="type-micro text-muted-foreground">Tag</TableHead>
                 {rep.symbols.map((p) => (
                   <TableHead key={p} className="type-micro pr-3 text-right text-muted-foreground">
-                    {p}
+                    {pairLabel(p)}
                   </TableHead>
                 ))}
               </TableRow>
