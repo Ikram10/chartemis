@@ -56,3 +56,25 @@ jobs:
           name: playwright-report-${{ matrix.shard }}
           path: apps/web/test-results
           retention-days: 7
+
+  # Signed-in journeys on the repo's real migrations, access rules on, in an in-memory Postgres.
+  e2e-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @chartemis/web exec playwright install --with-deps chromium
+      - run: pnpm e2e:db
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: playwright-report-db
+          path: apps/web/test-results
+          retention-days: 7

@@ -32,7 +32,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `docs/` — specs and rules · `design/` — references and captured screens
 
 ## Commands (create in Phase 1, keep this list current)
-- `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first)
+- `pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` (Vitest, all packages) · `pnpm e2e` (Playwright smoke; run `pnpm build` first) · `pnpm e2e:db` (signed-in journeys on the real migrations in an in-memory Postgres, no Supabase; same build)
 - `pnpm db:types` regenerates `apps/web/src/lib/supabase/database.types.ts` from the linked Supabase project. Only Ikram runs `pnpm exec supabase db push` on staging or production. Agents must never perform any remote write or DDL by any route (MCP, Supabase CLI, psql, dashboard) on either environment.
 
 **Remote RLS and verification tests (Ikram runs on staging/prod)**

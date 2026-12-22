@@ -5,6 +5,8 @@ const PORT = 3100;
 /** Smoke tests run against a production build with placeholder Supabase settings (no network). */
 export default defineConfig({
   testDir: "./e2e",
+  // Signed-in journeys on the real migrations have their own config and job.
+  testIgnore: "real-db/**",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
