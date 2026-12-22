@@ -1,3 +1,4 @@
+import { NotebookSession } from "@/components/notebook/use-saved-doc";
 import type { Metadata } from "next";
 import { Cinzel, Inter, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -26,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: PNL_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider><NotebookSession>{children}</NotebookSession></ThemeProvider>
       </body>
     </html>
   );

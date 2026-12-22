@@ -20,9 +20,8 @@ async function open(page: Page, url: string, viewport = { width: 1440, height: 9
 const status = (page: Page) => page.locator("[data-risk-form] [role=status]");
 
 async function noOverflow(page: Page, label: string) {
-  const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-  // A sub-pixel round-up (as on the legacy page) is not a sideways scroll.
-  expect(sw, `${label}: horizontal overflow`).toBeLessThanOrEqual(cw + 1);
+  // A sub-pixel round-up (as on the legacy page) is not a sideways scroll. Polled: a page still streaming in can be wider for a moment.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${label}: horizontal overflow`).toBeLessThanOrEqual(1);
 }
 
 async function commit(page: Page, name: string, value: string) {

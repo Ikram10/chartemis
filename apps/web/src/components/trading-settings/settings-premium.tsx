@@ -74,14 +74,15 @@ export function SettingRow({
         )}
       >
         <div className="flex min-w-0 flex-col gap-0.5 [grid-area:label]">
-          <label htmlFor={id} className={cn("type-body font-medium", on ? "text-foreground" : "text-muted-foreground")}>
+          <label id={`${id}-label`} htmlFor={id} className={cn("type-body font-medium", on ? "text-foreground" : "text-muted-foreground")}>
             {title}
           </label>
           {description ? <span className="type-label text-muted-foreground">{description}</span> : null}
         </div>
         {children ? <div className="min-w-0 [grid-area:field]">{children}</div> : null}
         <div className="flex size-11 items-center justify-end [grid-area:switch]">
-          <Switch id={id} checked={on} onCheckedChange={onToggle} disabled={disabled} />
+          {/* Named outright: while a streamed page briefly holds two copies, "htmlFor" can find the other one. */}
+          <Switch id={id} aria-labelledby={`${id}-label`} checked={on} onCheckedChange={onToggle} disabled={disabled} />
         </div>
       </div>
       <Issues id={issuesId ?? `${id}-issues`} messages={issues} />

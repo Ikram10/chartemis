@@ -123,10 +123,11 @@ export function PremiumSessions({
                       <span className="flex min-h-11 items-center gap-2">
                         <Switch
                           id={`entries-${x.id}`}
+                          aria-labelledby={`entries-${x.id}-label`}
                           checked={x.entriesAllowed}
                           onCheckedChange={(on) => updateSession(x.id, { entriesAllowed: on }, on ? `Entries allowed in ${x.label}.` : `No entries in ${x.label}.`)}
                         />
-                        <label htmlFor={`entries-${x.id}`} className="type-label text-muted-foreground">
+                        <label id={`entries-${x.id}-label`} htmlFor={`entries-${x.id}`} className="type-label text-muted-foreground">
                           Entries allowed
                         </label>
                       </span>
@@ -203,11 +204,12 @@ export function PremiumSessions({
           </div>
           <div className="flex flex-col gap-1.5 border-t border-hairline pt-2">
             <span className="flex min-h-11 items-center justify-between gap-3">
-              <label htmlFor="anchor" className="type-body">
+              <label id="anchor-label" htmlFor="anchor" className="type-body">
                 Follow another zone&apos;s clock
               </label>
               <Switch
                 id="anchor"
+                aria-labelledby="anchor-label"
                 checked={settings.anchorZone !== null}
                 disabled={settings.anchorZone === null && !fallbackAnchor}
                 onCheckedChange={(on) => {

@@ -33,7 +33,7 @@ test("Trade page: the header carries the side, the net result and the grade; Sta
 
 test("Trades: the bar adds up the list, and J / K move between rows", async ({ page }) => {
   await page.goto("/lab/app-shell/trades/table");
-  const bar = page.locator("[data-trades-bar]");
+  const bar = page.getByRole("main").locator("[data-trades-bar]");
   await expect(bar).toHaveCount(1); // a streamed page briefly holds two copies
   await expect(bar).toContainText("+10.57R");
   await expect(bar).toContainText("5 W · 3 BE · 4 L");

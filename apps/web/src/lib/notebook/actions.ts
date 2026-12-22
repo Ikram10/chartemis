@@ -45,8 +45,9 @@ const pathsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
 /** Save a note: its folder, trade (a trade note only), title and body. rev 0 creates it with this id. */
-export async function saveNote(id: unknown, rev: unknown, input: unknown): Promise<NotebookResult> {
-  await requireUser("/notebook");
+export async function saveNote(owner: string, id: unknown, rev: unknown, input: unknown): Promise<NotebookResult> {
+  const user = await requireUser("/notebook");
+  if (owner !== user.id) return { ok: false, message: "Your signed-in account changed. Reload the page." };
   const o = obj(input);
   if (!isUuid(id) || !isRev(rev) || !o || !isUuid(o.folderId) || !(o.tradeId === null || isUuid(o.tradeId)) || !(o.sessionId === undefined || o.sessionId === null || isUuid(o.sessionId)) || typeof o.title !== "string") return { ok: false, message: UNREADABLE };
   const titleProblem = noteTitleProblem(o.title);
@@ -65,6 +66,20 @@ export async function saveNote(id: unknown, rev: unknown, input: unknown): Promi
   // page. A new note (a trade note's first save) or a move refreshes the list.
   if (rev === 0 || o.moved === true) refresh(o.tradeId as string | null);
   return { ok: true, rev: data };
+}
+
+/**
+ * What you hold for a trade's note (S3 Live): its id, rev and whether it is in the trash, or none. Read
+ * only. The Notebook checks it before sending a trade note's first save again after a refusal or a lost
+ * answer, so a second create is never sent blindly. Row-level security limits it to your own notes.
+ */
+export async function findTradeNote(tradeId: unknown): Promise<{ ok: true; note: { id: string; rev: number; trashed: boolean } | null } | { ok: false; message: string }> {
+  await requireUser("/notebook");
+  if (!isUuid(tradeId)) return { ok: false, message: UNREADABLE };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("notes").select("id, rev, trashed_at").eq("trade_id", tradeId).maybeSingle();
+  if (error) return { ok: false, message: "We couldn't check this trade's note. Try again." };
+  return { ok: true, note: data ? { id: data.id, rev: data.rev, trashed: data.trashed_at !== null } : null };
 }
 
 /** A new, empty note of your own in this folder (My notes or one of yours); returns its id. */

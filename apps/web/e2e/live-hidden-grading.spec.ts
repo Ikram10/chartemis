@@ -746,7 +746,7 @@ test("signed-in Notebook: a day with trades opens in the Daily Journal", async (
   await page.goto("/notebook/day/2026-11-19");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: /19 Nov/ }).first()).toBeVisible();
-  await expect(main.getByRole("region", { name: "Note summary" })).toContainText("+1.95R");
+  await expect(main.getByRole("region", { name: "Day summary" })).toContainText("+1.95R");
 });
 
 test("signed-in Notebook: the Weekly reviews folder opens", async ({ page }) => {
@@ -816,4 +816,98 @@ test("live Check stops types a missing initial stop with its R shown first", asy
   await none.getByRole("button", { name: "Save stop" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "initial stop saved" })).toBeFocused();
   expect(db.calls.stops[0]).toMatchObject({ name: "set_trade_stop", args: { p: { tradeId: stopTrades.none, stop: 1.084 } } });
+});
+
+test("an expired session locks unsaved trade notes until the same account returns", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("unsent draft");
+  await expect(editor).toContainText("unsent draft");
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("heading", { name: "Session locked" })).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("unsent draft");
+  await expect(page.getByRole("button", { name: "Copy my text" })).toHaveCount(0);
+  const resume = page.getByRole("button", { name: "Check account and resume" });
+  await resume.click();
+  await expect(page.getByRole("alert").filter({ hasText: "still locked" })).toBeVisible();
+  await context.addCookies([sessionCookie(baseURL!)]);
+  await resume.click();
+  await expect(editor).toContainText("unsent draft");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("sign-out with a refused note save shows the in-app notice and stays on the trade", async ({ page }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("unsaved text");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const notice = page.getByRole("alert").filter({ hasText: "Finish saving before signing out" });
+  await expect(notice.getByRole("link", { name: /Open the trade note/ })).toBeVisible();
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toBeHidden();
+  await expect(editor).toContainText("unsaved text");
+});
+
+test("session expiry on sidebar navigation preserves the refused draft without a focus event", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("redirect draft");
+  await expect(page.getByRole("status").filter({ hasText: "didn't save" })).toBeVisible();
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  await page.getByRole("link", { name: "Add trade" }).first().click();
+  await expect(page.getByRole("heading", { name: "Session locked" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("redirect draft");
+  await context.addCookies([sessionCookie(baseURL!)]);
+  await page.getByRole("button", { name: "Check account and resume" }).click();
+  await expect(editor).toContainText("redirect draft");
+});
+
+test("session expiry on focus leaves unrelated Add trade input intact", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  await expect(page.getByRole("textbox", { name: "Trade note", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Add trade" }).first().click();
+  const price = page.getByLabel("Fill 1 price");
+  await price.fill("1.1234");
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  const navigation = page.waitForEvent("framenavigated", { timeout: 1500 }).then(() => true, () => false);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect(await navigation).toBe(false);
+  await expect(price).toHaveValue("1.1234");
+});
+
+test("session expiry on autosave locks without focus or navigation", async ({ page, context, baseURL }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("autosave draft");
+  await context.clearCookies({ name: sessionCookie(baseURL!).name });
+  await expect(page.getByRole("heading", { name: "Session locked" })).toBeVisible();
+  await context.addCookies([sessionCookie(baseURL!)]);
+  await page.getByRole("button", { name: "Check account and resume" }).click();
+  await expect(editor).toContainText("autosave draft");
+});
+
+test("a valid session lets the sidebar navigate with a refused note still recoverable", async ({ page }) => {
+  db.weeklyReview();
+  await page.goto(`/trades/${trade}?tab=notes`);
+  const editor = page.getByRole("textbox", { name: "Trade note", exact: true });
+  await editor.click();
+  await page.keyboard.type("return draft");
+  await expect(editor).toContainText("return draft");
+  await expect(page.getByRole("status").filter({ hasText: "didn't save" })).toBeVisible();
+  await page.getByRole("link", { name: "Add trade" }).first().click();
+  await expect(page.getByLabel("Fill 1 price")).toBeVisible();
+  await page.getByRole("link", { name: "Open the trade note" }).click();
+  await expect(editor).toContainText("return draft");
 });

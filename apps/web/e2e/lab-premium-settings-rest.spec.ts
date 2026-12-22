@@ -109,7 +109,7 @@ for (const theme of THEMES) {
     test(`no sideways scroll and axe passes in ${theme} at ${width}px`, async ({ page }) => {
       for (const url of [SESSIONS, "/lab/settings/sessions/problem?design=premium", NEWS]) {
         await open(page, url, width, theme);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), url).toBeLessThanOrEqual(1);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), url).toBeLessThanOrEqual(1);
         const axe = new AxeBuilder({ page });
         // The top bar's streak link shows "13d" on a phone but is named "13 days": there before this preview.
         if (width < 640) axe.disableRules(["label-content-name-mismatch"]);

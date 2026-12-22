@@ -372,6 +372,12 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
         throw new Error("Simulated network error");
       }
       if (saveParam === "conflict") {
+        // Surface the competing revision with its original fixture body, never the submitted text.
+        store.update((prev) => {
+          const row = prev.notesById[id];
+          if (!row) return prev;
+          return { ...prev, notesById: { ...prev.notesById, [id]: { ...row, note: { ...row.note, rev: rev + 1 } } } };
+        });
         return { ok: false as const, message: "This note was changed elsewhere. Reload to see the latest version.", conflict: true };
       }
       // R1: Refuse to silently reassign an existing note ID to a different trade.
@@ -593,9 +599,10 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             dayRecap: (d) =>
               withPremiumQuery(d === "2026-11-18" ? "/lab/app-shell/notebook/recap" : `/lab/app-shell/notebook/recap?day=${encodeURIComponent(d)}`, true),
             afterDelete: () => setSimNotice("Simulated: note removed from Trash (stayed in lab preview)."),
+            resolve: (liveHref) => resolveLabNotebookHref(liveHref, true, datasetParam),
           }
         : undefined,
-    [premium],
+    [premium, datasetParam],
   );
 
   const resolveHref = useCallback((liveHref: string) => resolveLabNotebookHref(liveHref, premium, datasetParam), [premium, datasetParam]);

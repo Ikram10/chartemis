@@ -264,8 +264,7 @@ test("R2: per-trade first-save via Trade Notes list, identity separation, delaye
   await expect(simHost).toHaveAttribute("data-sim-rev", "1");
 });
 
-test("F3: toolbar and save-error / conflict layout never overlap or overflow across viewports", async ({ page }) => {
-  test.setTimeout(90_000); // 14 page loads: the default 30 s is too short on a slow machine
+test.describe("F3: toolbar and save-error / conflict layout never overlap or overflow across viewports", () => {
   const viewports = [
     { width: 375, height: 812 },
     { width: 959, height: 800 },
@@ -278,38 +277,44 @@ test("F3: toolbar and save-error / conflict layout never overlap or overflow acr
 
   for (const saveMode of ["error", "conflict"] as const) {
     for (const vp of viewports) {
-      await page.setViewportSize(vp);
-      await open(page, `/lab/app-shell/notebook/trade?design=premium&save=${saveMode}`);
-      const editor = page.getByRole("textbox", { name: "Trade note" });
-      await editor.click();
-      await page.keyboard.type(" x");
+      test(`${saveMode} at ${vp.width}px`, async ({ page }) => {
+        await page.setViewportSize(vp);
+        await open(page, `/lab/app-shell/notebook/trade?design=premium&save=${saveMode}`);
+        const editor = page.getByRole("textbox", { name: "Trade note" });
+        await editor.click();
+        await page.keyboard.type(" x");
 
-      const errorRow = page.locator('[data-slot="premium-editor-error-row"]');
-      await expect(errorRow).toBeVisible({ timeout: 3000 });
-      if (saveMode === "conflict") {
-        await expect(errorRow.getByRole("button", { name: "Reload" })).toBeVisible();
-      }
+        const errorRow = page.locator('[data-slot="premium-editor-error-row"]');
+        await expect(errorRow).toBeVisible({ timeout: 3000 });
+        if (saveMode === "conflict") {
+          // S3 Live: a conflict keeps the text and asks; nothing reloads it away (no plain Reload).
+          const choose = page.getByRole("region", { name: "Choose a version" });
+          await expect(choose.getByRole("button", { name: "Use the saved version" })).toBeVisible();
+          await expect(choose.getByRole("button", { name: "Copy my text" })).toBeVisible();
+          await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
+        }
 
-      const metrics = await page.evaluate(() => {
-        const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        const tb = document.querySelector<HTMLElement>('[data-slot="premium-editor-toolbar"]');
-        const tbOverflow = tb ? tb.scrollWidth - tb.clientWidth : 0;
-        const err = document.querySelector<HTMLElement>('[data-slot="premium-editor-error-row"]');
-        const fmt = tb?.querySelector<HTMLElement>('[role="toolbar"]');
-        const tmpl = [...(tb?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => b.textContent?.includes("Template"));
-        const fmtRect = fmt?.getBoundingClientRect() ?? null;
-        const tmplRect = tmpl?.getBoundingClientRect() ?? null;
-        const errRect = err?.getBoundingClientRect() ?? null;
-        return { docOverflow, tbOverflow, fmtRect, tmplRect, errRect };
+        const metrics = await page.evaluate(() => {
+          const docOverflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+          const tb = document.querySelector<HTMLElement>('[data-slot="premium-editor-toolbar"]');
+          const tbOverflow = tb ? tb.scrollWidth - tb.clientWidth : 0;
+          const err = document.querySelector<HTMLElement>('[data-slot="premium-editor-error-row"]');
+          const fmt = tb?.querySelector<HTMLElement>('[role="toolbar"]');
+          const tmpl = [...(tb?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => b.textContent?.includes("Template"));
+          const fmtRect = fmt?.getBoundingClientRect() ?? null;
+          const tmplRect = tmpl?.getBoundingClientRect() ?? null;
+          const errRect = err?.getBoundingClientRect() ?? null;
+          return { docOverflow, tbOverflow, fmtRect, tmplRect, errRect };
+        });
+        expect(metrics.docOverflow, `docOverflow ${saveMode}@${vp.width}`).toBeLessThanOrEqual(0);
+        expect(metrics.tbOverflow, `tbOverflow ${saveMode}@${vp.width}`).toBeLessThanOrEqual(0);
+        if (metrics.fmtRect && metrics.tmplRect) {
+          expect(metrics.fmtRect.right, `format-template collision ${saveMode}@${vp.width}`).toBeLessThanOrEqual(metrics.tmplRect.left + 1);
+        }
+        if (metrics.fmtRect && metrics.errRect) {
+          expect(metrics.errRect.top, `error-format collision ${saveMode}@${vp.width}`).toBeGreaterThanOrEqual(metrics.fmtRect.bottom - 1);
+        }
       });
-      expect(metrics.docOverflow, `docOverflow ${saveMode}@${vp.width}`).toBeLessThanOrEqual(0);
-      expect(metrics.tbOverflow, `tbOverflow ${saveMode}@${vp.width}`).toBeLessThanOrEqual(0);
-      if (metrics.fmtRect && metrics.tmplRect) {
-        expect(metrics.fmtRect.right, `format-template collision ${saveMode}@${vp.width}`).toBeLessThanOrEqual(metrics.tmplRect.left + 1);
-      }
-      if (metrics.fmtRect && metrics.errRect) {
-        expect(metrics.errRect.top, `error-format collision ${saveMode}@${vp.width}`).toBeGreaterThanOrEqual(metrics.fmtRect.bottom - 1);
-      }
     }
   }
 });

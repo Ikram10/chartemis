@@ -1,6 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
-import { FileText } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -18,6 +19,15 @@ export default function TemplatesPage() {
     <AppShell active="notebook" variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader title="Templates" icon={<FileText />} soon dateRange="" account={null} viewMode={null} />
+        <div className="mx-auto w-full max-w-4xl">
+          <Link
+            href="/notebook"
+            className="type-label inline-flex min-h-10 items-center gap-1.5 rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11"
+          >
+            <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
+            Back to Notebook
+          </Link>
+        </div>
         <Suspense fallback={<PanelSkeleton className="mx-auto h-96 w-full max-w-4xl" />}>
           <Body />
         </Suspense>
