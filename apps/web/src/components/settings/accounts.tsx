@@ -32,6 +32,7 @@ import {
   type FormIssue,
   type LimitMode,
 } from "@/lib/accounts/model";
+import { Unread } from "@/components/unread";
 import { cn } from "@/lib/utils";
 import { MASK } from "@/lib/view-mode";
 import { Field, LAB_NOTE, Money, MoneyInput, Pick, Section, usePrivacy } from "./form-parts";
@@ -88,8 +89,8 @@ export function PersonalRules({ rules, riskHref }: { rules: readonly PersonalRul
 export interface AccountRow {
   readonly account: Account;
   readonly typeName: string;
-  /** Balance now. Until trades exist in the real app, this is the initial balance. */
-  readonly balance: number;
+  /** Balance now, after trades, payouts and resets; null when it couldn't be read. */
+  readonly balance: number | null;
 }
 
 /** Accounts list (design-direction §2.11): any prop firm, added by you; each row carries its own firm's rules. */
@@ -122,6 +123,8 @@ export function AccountsList({
         {rows.length === 0 ? (
           <EmptyState title="No accounts yet" description="Add your first account to set its balance and your firm's limits." action={addLink} />
         ) : (
+          <>
+          {rows.some((r) => r.balance === null) ? <Unread what="Your balances" /> : null}
           <Table>
             <caption className="sr-only">Your accounts</caption>
             <TableHeader>
@@ -167,7 +170,7 @@ export function AccountsList({
                     <Money usd={a.initialBalance} symbol={CURRENCY_SYMBOL[a.currency]} />
                   </TableCell>
                   <TableCell className="py-3 text-right">
-                    <Money usd={balance} symbol={CURRENCY_SYMBOL[a.currency]} />
+                    {balance === null ? <span className="text-muted-foreground">Not read</span> : <Money usd={balance} symbol={CURRENCY_SYMBOL[a.currency]} />}
                   </TableCell>
                   <TableCell className="py-3">{a.status === "archived" ? <span className="type-label inline-flex h-6 items-center rounded-sm bg-raised px-2">Archived</span> : "Active"}</TableCell>
                   {rowActions ? <TableCell className="py-2">{rowActions[a.id]}</TableCell> : null}
@@ -175,6 +178,7 @@ export function AccountsList({
               ))}
             </TableBody>
           </Table>
+          </>
         )}
       </Section>
       {children}

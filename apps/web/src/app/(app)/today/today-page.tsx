@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
+import { Unread } from "@/components/unread";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
 import { LiveToday, type TodayTab } from "@/components/today/live-today";
@@ -72,9 +73,9 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       template={template}
       screenshots={tab === "prepare" ? <AppAttachmentGallery owner={{ kind: "day", id: data.today }} label="Screenshots" columns={3} className="mt-2" /> : undefined}
       todayCard={
-        views ? (
+        tab === "prepare" ? (
           <>
-            <TodayCard
+            {views ? <TodayCard
               settings={data.settings}
               initialNow={wallTime(new Date(data.now), data.settings.timeZone)}
               accounts={views.map(({ account, view }) => ({ id: account.id, name: account.name, currency: account.currency, active: account.status === "active", view }))}
@@ -83,7 +84,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               tradesToday={data.summary.trades}
               blocks={calendar?.status === "ok" ? todayNewsLines(calendar.week, data.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : []}
               watch={watch}
-            />
+            /> : <Unread card what="What your accounts can still lose today" detail="Your risk, trades left and rule to watch are left out too. Check your limits with your firm before you trade." />}
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">
                 The event calendar couldn&apos;t be read. Your news rules still apply.

@@ -1,6 +1,6 @@
 /**
- * Fees, resets and payouts entered by hand (master-plan §1). They are recorded only: they don't
- * change the trading balance or any limit (Q81 stays open). Q95: a total for each kind, plus
+ * Fees, resets and payouts entered by hand (master-plan §1). A payout lowers the
+ * balance and the peak, a reset restarts the balance at its base, a fee changes neither (Q81, Q86, Q124). Q95: a total for each kind, plus
  * "Net from the firm" = payouts − fees − resets.
  */
 

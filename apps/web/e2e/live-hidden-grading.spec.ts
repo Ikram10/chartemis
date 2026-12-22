@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { CTRADER_COLUMNS } from "@chartemis/core";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./test";
 import { endpoint, gradingServer, replayTrade, session, sessionCookie, stopTrades, trade, weekly } from "./grading-server";
 
 // The production build must use the same placeholders as CI. One worker owns the loopback port.

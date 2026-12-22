@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** Live vs Backtest Compare leads with Rule by rule, and warns only on rules kept less often live (from #92). */
 test("Compare puts Rule by rule before Side by side, and warns only on rules kept less often live", async ({ page }) => {

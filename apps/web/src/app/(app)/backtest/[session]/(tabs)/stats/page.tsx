@@ -1,3 +1,4 @@
+import { Unread } from "@/components/unread";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BacktestStats, SessionRuleSets } from "@/components/backtest/backtest-stats";
@@ -29,6 +30,7 @@ export default async function SessionStatsRoute({ params, searchParams }: PagePr
   const data = await loadBacktest(path);
   const view = sessionView(data, id);
   if (!view) notFound();
+  if (!data.gradesRead) return <Unread card what="This session's grades" />;
   const sid = view.session.id;
   const [dataset, library] = await Promise.all([loadDataset(`${path}/stats`, { kind: "backtest", session: sid }), loadLibrary(path)]);
   const firstToGrade = view.trades.find((t) => !t.snapshot);

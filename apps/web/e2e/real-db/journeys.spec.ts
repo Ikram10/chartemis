@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test, USERS } from "./fixtures";
-import { isoDay, lastWeekday, tradeId } from "./seed";
+import { CTRADER_HEADER, isoDay, lastWeekday, saveAccount, tradeId } from "./seed";
 
 /** The everyday journeys, each checked in the database as well as on the page. */
 
@@ -76,14 +76,12 @@ test("grade a trade: verdict, rules and tags are stored and the queue moves on",
   await expect(page.getByRole("heading", { level: 1 }).first()).not.toHaveText(first);
 });
 
-const HEADER = "Position ID,Symbol,Side,Volume,Open time,Open price,Close time,Close price,Profit,Commission,Swap,Net profit,Stop loss,Take profit,Exit reason,Opened via,EA,Platform";
-
 test("import a cTrader file, import it again, then undo it", async ({ signIn, world }) => {
   const on = isoDay(lastWeekday());
   const row = (id: string, side: string, lots: number, open: string, entry: number, close: string, exit: number, profit: number, commission: number, swap: number, stop: number, target: number) =>
     [id, "EURUSD.raw", side, lots, `${on}T${open}`, entry, `${on}T${close}`, exit, profit, commission, swap, profit + commission + swap, stop, target, "", "", "", "ctrader"].join(",");
   const file = [
-    HEADER,
+    CTRADER_HEADER,
     row("9001", "Sell", 5, "10:42:00", 1.08425, "11:57:00", 1.08225, 1000, -25, 0, 1.08525, 1.08225),
     // One position closed in two parts.
     row("9002", "Buy", 2.5, "15:00:00", 1.08, "15:30:00", 1.082, 500, -12.5, -3, 1.079, 1.084),
@@ -191,3 +189,60 @@ test("change a setting: it is stored and survives a reload", async ({ signIn, wo
   await expect(risk).toHaveValue("0.75");
 });
 
+
+test("the account page and Today agree after losses, a payout and a reset", async ({ signIn, world, baseURL }) => {
+  const id = await saveAccount(world.db, USERS.trader, "FTMO sum check", "prop_challenge", {
+    daily_loss_pct: 5, daily_loss_basis: "start_of_day_balance", daily_reset_time: "00:00", daily_reset_tz: "Europe/Prague",
+    max_loss_pct: 10, max_loss_kind: "static", min_trading_days: 4,
+  });
+  // Two losing days before today: $3,050 in all.
+  const day = lastWeekday(), before = lastWeekday(day);
+  for (const [n, at, net] of [[21, before, -2000], [22, day, -1050]] as const) {
+    await world.sql(
+      `insert into trades (id, user_id, account_id, instrument_id, symbol, discretionary, direction, trade_type, opened_at, closed_at, entry, exit, lots, stop, no_stop, risk, gross, commission, swap, net, r, r_status, result, pips, source, stop_source, hand_edited, rev)
+       select ('d' || substr(id::text, 2))::uuid, user_id, $2, instrument_id, symbol, true, direction, trade_type, $3::timestamptz, $3::timestamptz + interval '1 hour', entry, exit, lots, stop, no_stop, risk, $4, 0, 0, $4, -1, 'ok', 'loss', pips, 'manual', 'typed', false, 1
+       from trades where id = $1`,
+      [trade(n), id, `${isoDay(at)}T10:00:00Z`, net],
+    );
+  }
+  const page = await signIn("trader");
+  // The header shows this account alone.
+  await page.context().addCookies([{ name: "chartemis.accounts", value: id, url: baseURL! }]);
+  const accountPage = async () => {
+    await page.goto(`/settings/accounts/${id}`);
+    return page.getByRole("main");
+  };
+  await expect(await accountPage()).toContainText("$96,950");
+  await expect(page.getByRole("main")).toContainText("2 days · minimum 4");
+  await page.goto("/settings/accounts");
+  await expect(page.getByRole("row").filter({ hasText: "FTMO sum check" })).toContainText("$96,950");
+  // $3,050 is gone from the $10,000 the account may lose in all: both pages say $6,950 is left.
+  await expect(await accountPage()).toContainText("$6,950");
+  await page.goto("/today");
+  await expect(page.getByRole("main")).toContainText("$6,950");
+
+  await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [USERS.trader.id, id, isoDay(day)]);
+  await expect(await accountPage()).toContainText("$96,000");
+  await expect(page.getByRole("main")).toContainText("A payout lowers the balance");
+  await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'reset', 100, $3)", [USERS.trader.id, id, isoDay(day + 86_400_000)]);
+  await expect(await accountPage()).toContainText("$100,000");
+});
+
+test("with no settings saved yet, a payout counts on the Dashboard as it does on the account page", async ({ signIn, world, baseURL }) => {
+  const user = USERS.outsider;
+  expect(await world.sql("select 1 from trading_settings where user_id = $1", [user.id])).toEqual([]);
+  // The first visit makes the account types, as for any new user.
+  const page = await signIn("outsider");
+  await page.goto("/settings/accounts");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect.poll(async () => (await world.sql("select 1 from account_types where user_id = $1", [user.id])).length).toBeGreaterThan(0);
+  const id = await saveAccount(world.db, user, "First challenge", "prop_challenge", { max_loss_pct: 10, max_loss_kind: "static" });
+  await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [user.id, id, isoDay(lastWeekday())]);
+  await page.context().addCookies([{ name: "chartemis.accounts", value: id, url: baseURL! }]);
+  for (const path of [`/settings/accounts/${id}`, "/"]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toContainText("$99,050");
+  }
+  await world.sql("delete from prop_transactions where account_id = $1", [id]);
+  await world.sql("delete from accounts where id = $1", [id]);
+});

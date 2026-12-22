@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** V1.1 P1-11: a saved view is a name for the URL's filters; the lab keeps them in memory. */
 test("save the filters shown as a view, open it, delete it", async ({ page }) => {

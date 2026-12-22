@@ -786,6 +786,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Settings, import history",
     description: "The lab's two sample imports with Undo.",
   },
+  { path: "/lab/settings/backup" as Route, title: "Settings, backup", description: "The last backup, over a week old, and one button that makes a sample file (nothing is downloaded)." },
   {
     path: "/lab/app-shell" as Route,
     title: "Signed-in app, day one",

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** S8 · Settings → Sessions & windows and News previews (docs/design/premium-overhaul.md, Settings). Fixture data only. */
 

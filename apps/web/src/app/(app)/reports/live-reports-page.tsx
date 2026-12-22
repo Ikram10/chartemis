@@ -360,7 +360,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
 
   const view = (
     <LiveReportsView
-      value={{ figures, startBalance: balances.startBalance, periodLabel: calendarMonth ? `${MONTHS[calendarMonth.month - 1]} ${calendarMonth.year}` : range.label, tradeHrefBase: "/trades/", dayHrefBase: "/trades/day#day-", dayAnchor: "key" }}
+      value={{ figures, startBalance: balances.startBalance, balanceUnread: balances.single && ledgersRead && (!ledgers || ledgers.failed), periodLabel: calendarMonth ? `${MONTHS[calendarMonth.month - 1]} ${calendarMonth.year}` : range.label, tradeHrefBase: "/trades/", dayHrefBase: "/trades/day#day-", dayAnchor: "key" }}
       body={body}
       scope={narrowed ? { trades: trades.length, rangeLabel: range.label } : null}
       notes={notes}

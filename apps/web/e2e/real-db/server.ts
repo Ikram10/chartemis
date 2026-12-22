@@ -12,6 +12,9 @@ const MAX_ROWS = 1000;
 const MAX_URL = 16_000;
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
+/** Stands in for a project's secret key, in the restore test only. */
+export const SECRET_KEY = "fixture-secret";
+
 export interface TestUser {
   readonly id: string;
   readonly email: string;
@@ -53,6 +56,8 @@ export interface RealDatabase {
   readonly takeErrors: () => string[];
   /** Fails matching reads until the returned function is called. */
   readonly failReads: (match: (request: string) => boolean) => () => void;
+  /** Every address answers as a paused Supabase project does, until the returned function wakes it. */
+  readonly sleep: () => () => void;
   readonly close: () => Promise<void>;
 }
 
@@ -64,6 +69,8 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
   }
   const catalog = await readCatalog(db);
   const files = new Map<string, Buffer>();
+  let asleep = false;
+  const metadata = new Map<string, object>();
   const errors: string[] = [];
   let failing: ((request: string) => boolean) | null = null;
 
@@ -86,12 +93,14 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
     const as = <T,>(sql: string, args: unknown[] = []) => asUser(db, claimsOf(req), async (tx) => (await tx.query<T>(sql, args)).rows);
     try {
       if (req.method === "OPTIONS") return void res.end();
+      if (asleep) return send(540, { message: "Project paused" });
       if (failing?.(request)) return send(500, { code: "XX000", message: "failed on purpose" });
       if (req.url!.length > MAX_URL) return send(414, { message: "Request-URI too large" });
 
       if (url.pathname === "/auth/v1/user") {
         const me = users.find((u) => u.id === claimsOf(req)?.sub);
-        return me ? send(200, { ...me, aud: "authenticated", role: "authenticated", app_metadata: { provider: "google" }, user_metadata: {} }) : send(401, { code: "bad_jwt", message: "invalid" });
+        if (me && req.method === "PUT") metadata.set(me.id, { ...metadata.get(me.id), ...(JSON.parse(raw.toString()) as { data?: object }).data });
+        return me ? send(200, { ...me, aud: "authenticated", role: "authenticated", app_metadata: { provider: "google" }, user_metadata: metadata.get(me.id) ?? {} }) : send(401, { code: "bad_jwt", message: "invalid" });
       }
       if (url.pathname === "/auth/v1/logout") return send(204);
 
@@ -105,6 +114,29 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
         if (name) return send(200, { signedURL: `/object/sign/attachments/${name}` });
         const { paths } = JSON.parse(raw.toString()) as { paths: string[] };
         return send(200, paths.map((p) => ({ path: p, signedURL: `/object/sign/attachments/${p}`, error: null })));
+      }
+
+      // A file goes in under the bucket's own policies; the restore script's secret key passes them.
+      const object = "/storage/v1/object/attachments/";
+      if (url.pathname.startsWith(object)) {
+        const name = decodeURIComponent(url.pathname.slice(object.length));
+        const secret = req.headers.authorization === `Bearer ${SECRET_KEY}`;
+        if (req.method === "GET") {
+          const seen = await as<{ name: string }>("select name from storage.objects where bucket_id = 'attachments' and name = $1", [name]);
+          const file = files.get(name);
+          if (!seen.length || !file) return send(400, { statusCode: "404", error: "not_found", message: "Object not found" });
+          res.writeHead(200, { "Content-Type": "image/png" });
+          return void res.end(file);
+        }
+        const type = String(req.headers["content-type"]);
+        const sent = type.startsWith("multipart/") ? [...(await new Response(raw, { headers: { "Content-Type": type } }).formData()).values()].find((v): v is File => v instanceof File)! : null;
+        const bytes = sent ? Buffer.from(await sent.arrayBuffer()) : raw;
+        const insert = "insert into storage.objects (bucket_id, name, metadata, owner_id) values ('attachments', $1, $2::jsonb, $3)";
+        const row = [name, JSON.stringify({ size: bytes.length, mimetype: sent?.type ?? type }), claimsOf(req)?.sub ?? null];
+        if (secret) await db.query(`${insert} on conflict (bucket_id, name) do update set metadata = excluded.metadata`, row);
+        else await as(insert, row);
+        files.set(name, bytes);
+        return send(200, { Key: `attachments/${name}`, Id: name });
       }
 
       if (url.pathname.startsWith("/rest/v1/rpc/")) {
@@ -129,8 +161,10 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
           const total = prefer.includes("count=exact") ? (await as<{ n: number }>(`select count(*)::int n ${from}`))[0]!.n : "*";
           if (req.method === "HEAD") return send(200, undefined, { "Content-Range": `*/${total}` });
           const limit = Math.min(MAX_ROWS, Number(url.searchParams.get("limit") ?? MAX_ROWS)), offset = Number(url.searchParams.get("offset") ?? 0);
-          const rows = await as<{ v: unknown[] }>(`select coalesce(json_agg(q), '[]') v from (select ${q.columns} ${from}${orderSql(q.alias, url.searchParams.getAll("order"))} limit ${limit} offset ${offset}) q`);
-          return answer(rows[0]!.v, { "Content-Range": `${offset}-*/${total}` });
+          // As text, so a figure keeps every digit the database has, as PostgREST sends it.
+          const rows = await as<{ v: string }>(`select coalesce(json_agg(q), '[]')::text v from (select ${q.columns} ${from}${orderSql(q.alias, url.searchParams.getAll("order"))} limit ${limit} offset ${offset}) q`);
+          const range = { "Content-Range": `${offset}-*/${total}` };
+          return one ? answer(JSON.parse(rows[0]!.v) as unknown[], range) : send(200, rows[0]!.v, range);
         }
         const back = prefer.includes("return=representation");
         const target = `public.${ident(table)}`;
@@ -176,6 +210,10 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
     failReads: (match) => {
       failing = match;
       return () => (failing = null);
+    },
+    sleep: () => {
+      asleep = true;
+      return () => (asleep = false);
     },
     close: async () => {
       server.closeAllConnections();

@@ -31,10 +31,13 @@ const MAX_ROWS = 5000;
 /** PostgREST returns at most 1000 rows a request (`max_rows`), so reads go page by page. */
 const PAGE = 1000;
 
-/** Every row of a query, page by page in its stable order; null on a failed read or past `MAX_ROWS`. */
-export async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[] | null> {
+/** Closed trades behind a balance: every one is needed, so as many as the figures read. */
+export const MAX_LEDGER = 20_000;
+
+/** Every row of a query, page by page in its stable order; null on a failed read or past `max`. */
+export async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, max = MAX_ROWS): Promise<T[] | null> {
   const rows: T[] = [];
-  for (let from = 0; from <= MAX_ROWS; from += PAGE) {
+  for (let from = 0; from <= max; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
     if (error || !data) return null;
     rows.push(...data);
@@ -63,6 +66,7 @@ export async function loadAccountTrades(accounts: readonly AccountForm[], timeZo
         .order("closed_at")
         .order("id")
         .range(from, to),
+      MAX_LEDGER,
     ),
     readAll((from, to) => supabase.from("prop_transactions").select("id, account_id, kind, amount, occurred_on").in("account_id", ids).order("id").range(from, to)),
   ]);

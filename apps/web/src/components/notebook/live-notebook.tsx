@@ -17,6 +17,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
 import { weekLabels } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
+import { Unread } from "@/components/unread";
 import { dayOf, WEEKLY_FOLDER } from "./shared";
 import { NotebookNav } from "./notebook-nav";
 
@@ -52,9 +53,16 @@ interface Entry {
 const ICON: Record<NoteFolder["kind"], LucideIcon> = { trade: ListChecks, day: CalendarDays, recap: NotebookPen, free: Folder, backtest: History, custom: Folder };
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 
-export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Making a formatter is slow (it took 2.5 of the 2.9 s to open 20,000 notes), so one is kept per time zone.
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+const longDay = (at: string, timeZone: string) => {
+  let format = dayFormats.get(timeZone);
+  if (!format) dayFormats.set(timeZone, (format = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone })));
+  return format.format(new Date(at));
+};
+export const dayLabel = (day: string) => longDay(`${day}T12:00:00Z`, "UTC");
 export const tradeTitle = (t: Pick<TradeListRow, "symbol" | "openedAt">, timeZone: string | null) =>
-  `${pairLabel(t.symbol)} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
+  `${pairLabel(t.symbol)} · ${longDay(t.openedAt, timeZone ?? "UTC")}`;
 
 /** Every list the tree can open, built from the data once. */
 function buildEntries(data: NotebookData): Record<string, Entry[]> {
@@ -101,7 +109,7 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
   const recapEntries: Entry[] = days
     .filter((d) => d.closed)
     .map((d) => ({ key: `recap-${d.day}`, href: `/notebook/recap/${d.day}` as Route, title: dayLabel(d.day), preview: d.recapPreview ?? "", sortKey: `${d.day}T23:59:58Z`, figure: dayFigure(d.day), sub: "Day closed" }));
-  const weeklyEntries: Entry[] = data.weeklyReviews.map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
+  const weeklyEntries: Entry[] = (data.weeklyReviews ?? []).map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
   const live = data.notes.filter((n) => !n.trashedAt);
   const own = (folderId: string) => live.filter((n) => n.folderId === folderId).map(noteEntry);
   const out: Record<string, Entry[]> = {
@@ -136,6 +144,7 @@ interface TreeItem {
   readonly label: string;
   readonly Icon: LucideIcon;
   readonly count: number;
+  readonly unread?: boolean;
 }
 
 function FolderTree({
@@ -197,7 +206,7 @@ function FolderTree({
       <f.Icon aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{f.label}</span>
       <span className="type-label tabular-nums text-muted-foreground">
-        {f.count}
+        {f.unread ? "—" : f.count}
         <span className="sr-only"> {f.count === 1 ? "note" : "notes"}</span>
       </span>
     </div>
@@ -459,6 +468,8 @@ function NoteList({ entries, name, folder, data, actions, currentHref, resolveHr
             );
           })}
         </ul>
+      ) : folder === WEEKLY_FOLDER && data.weeklyReviews === null ? (
+        <Unread what="Your weekly reviews" className="px-1 py-6 text-center" />
       ) : (
         <p className="type-label px-1 py-6 text-center text-muted-foreground">{q ? "No notes match." : folder === "trash" ? "The trash is empty." : folder === WEEKLY_FOLDER ? "No weekly reviews yet. A week can be reviewed from its Friday." : "No notes here yet."}</p>
       )}
@@ -537,7 +548,7 @@ export function NotebookFrame({
     { key: "all", label: "All notes", Icon: FileText, count: entries.all?.length ?? 0 },
     { key: "favorites", label: "Favorites", Icon: Star, count: entries.favorites?.length ?? 0 },
     ...builtIn.slice(0, 3).map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
-    { key: WEEKLY_FOLDER, label: "Weekly reviews", Icon: CalendarCheck, count: entries[WEEKLY_FOLDER]?.length ?? 0 },
+    { key: WEEKLY_FOLDER, label: "Weekly reviews", Icon: CalendarCheck, count: entries[WEEKLY_FOLDER]?.length ?? 0, unread: data.weeklyReviews === null },
     ...[...builtIn.slice(3), ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
     { key: "trash", label: "Trash", Icon: Trash2, count: entries.trash?.length ?? 0 },
   ];
@@ -657,7 +668,7 @@ export function NotebookFrame({
             >
               <f.Icon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
               <span>{f.label}</span>
-              <span className="tabular-nums text-muted-foreground">{f.count}</span>
+              <span className="tabular-nums text-muted-foreground">{f.unread ? "—" : f.count}</span>
             </Link>
           );
         })}

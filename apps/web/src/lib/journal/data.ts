@@ -9,7 +9,7 @@ import type { EquityEvent } from "@/lib/grading/equity";
 import { closedShare, heatMapFrom, progressHeatMap, progressSummary, ruleSummaries, type ProgressCheckRow, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
 import { readTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
-import { readAll } from "@/lib/trades/ledger";
+import { MAX_LEDGER, readAll } from "@/lib/trades/ledger";
 import { progressDays, ruleRows, todayJournalBy, type JournalTrade } from "./progress-days";
 
 /** Days scored on Progress: the last 13 weeks, today included. */
@@ -290,6 +290,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     accountIds.length
       ? readAll((f, t) =>
           supabase.from("trades").select("id, account_id, closed_at, net").in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).lte("closed_at", now.toISOString()).order("id").range(f, t),
+          MAX_LEDGER,
         ).then(must)
       : Promise.resolve([]),
     accountIds.length ? readAll((f, t) => supabase.from("prop_transactions").select("id, account_id, kind, amount, occurred_on").in("account_id", accountIds).order("id").range(f, t)).then(must) : Promise.resolve([]),
@@ -313,7 +314,12 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     rStatus: (["ok", "no-stop", "invalid-stop", "no-pip-value", "missed"] as const).find((x) => x === t.r_status) ?? "no-stop",
   }));
   const events = new Map<string, EquityEvent[]>();
-  const push = (id: string, e: EquityEvent) => events.set(id, [...(events.get(id) ?? []), e]);
+  // Added in place: a new list per trade would copy a long history once for every trade in it.
+  const push = (id: string, e: EquityEvent) => {
+    const list = events.get(id);
+    if (list) list.push(e);
+    else events.set(id, [e]);
+  };
   for (const t of closed) if (t.closed_at && t.net !== null) push(t.account_id, { at: Date.parse(t.closed_at), kind: "trade", amount: t.net });
   // D6: a transaction counts at the start of its date in your zone, as the ledger.
   const midnight = (day: string) => {

@@ -80,6 +80,8 @@ export interface GradeTrade {
   readonly loggedModelId: string | null;
   /** A backtest session's trade (guardrail 6): graded only on the session's model. */
   readonly lockedModelId?: string | null;
+  /** On a backtest account, in a session or not: never graded on the live pages. */
+  readonly backtest?: boolean;
   /** The account's currency symbol. */
   readonly moneySymbol: string;
   /** The trade's rev, for the save (the app); 0 in the lab. */

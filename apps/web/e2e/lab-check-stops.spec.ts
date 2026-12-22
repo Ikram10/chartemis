@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { settled } from "./settled";
 
 /** Premium plan D4: Check stops lists stops that look moved; nothing changes until you choose. */
@@ -66,7 +66,7 @@ test("Cancel and Esc return focus to Correct and clear the typed stop", async ({
   await expect(correct).toBeFocused();
   await expect(page.getByText("3 other imported stops are unconfirmed")).toBeVisible();
   // Codex P2: older stops beyond the checked window are named as unchecked, never as fine.
-  await expect(page.getByText("2 older unconfirmed stops weren't checked: only your newest 500 trades are.")).toBeVisible();
+  await expect(page.getByText(/2 older unconfirmed stops weren't checked: only your newest \d+ are\./)).toBeVisible();
   // Codex P2: the page says when today's risk settings are used, and what that can get wrong.
   await expect(page.getByText(/checked against your risk settings today, since past settings aren't stored/)).toBeVisible();
 });

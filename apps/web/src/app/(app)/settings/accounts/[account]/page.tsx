@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { isBacktestType } from "@/lib/backtest/input";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppAccountStatus } from "@/components/accounts/add-flow/app-flow";
 import { todayIn } from "@/components/accounts/add-flow/app-loader";
 import { typeCategory } from "@/lib/accounts/blueprint-form";
-import { challengeView } from "@/lib/accounts/challenge";
+import { accountStandings } from "@/lib/dashboard/views";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { ArchiveControl } from "@/components/settings/account-controls";
 import { ArchivedAccountView } from "@/components/settings/accounts";
@@ -68,11 +67,8 @@ async function AccountBody({ params, searchParams }: { params: PageProps<"/setti
   // Arriving from Add account or Promote: say what happened (UX review).
   const notice =
     previous && previous.status === "archived" ? `${account.name} created; ${previous.name} archived.` : query.created === "1" ? `${account.name} created.` : undefined;
-  // Q94, Q96: no trades yet, so today's balance is the base balance and no day has been traded.
-  const base = account.baseBalance;
-  const challenge = challengeView({ account, balance: base, equity: base, dayStartBalance: base, highestBalance: base, tradingDays: 0, now: new Date(), maxRiskPct: saved.settings?.risk.maxRiskPct ?? null });
-  // Q182: firm rules don't apply to a backtest account, so it shows no challenge card.
-  const view = type && isBacktestType(type) ? { ...challenge, empty: true } : challenge;
+  // The same figures as Today. Q182: firm rules don't apply to a backtest account, so it has no standing.
+  const standings = archived ? [] : await accountStandings(path, [account]);
   return (
     <>
       {archived ? (
@@ -88,7 +84,7 @@ async function AccountBody({ params, searchParams }: { params: PageProps<"/setti
         <AppAccountStatus
           account={account}
           subtitle={[account.firm, type?.name, account.currency].filter(Boolean).join(" · ")}
-          view={view}
+          standing={standings === null ? "unread" : (standings[0] ?? null)}
           canPromote={!!type && ["prop_challenge", "prop_funded"].includes(typeCategory(type))}
           blueprintNames={blueprints.map((b) => b.name)}
           notice={notice}

@@ -95,7 +95,7 @@ export interface NotebookData {
    * Your weekly reviews (0035, audit P1-2), newest first: the "Weekly reviews" folder lists them and
    * opens each on its own page (nothing copied into notes). Empty on a failed read.
    */
-  readonly weeklyReviews: readonly { readonly week: string; readonly text: string; readonly href: string }[];
+  readonly weeklyReviews: readonly { readonly week: string; readonly text: string; readonly href: string }[] | null;
 }
 
 export type DayTrade = Pick<TradeListRow, "id" | "accountId" | "closedAt" | "r" | "rStatus" | "result" | "tradeType">;
@@ -214,7 +214,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     offers: NOTE_TEMPLATE_OFFERS.filter((o) => !owned.has(o.key)),
     // A review left with no line and no rule (its rule went with its model) is no review.
     weeklyReviews: weekly.error || !weekly.data
-      ? []
+      ? null
       : weekly.data
           .filter((w) => w.keep_line || w.stop_line || w.try_line || w.watch_rule_id)
           .map((w) => ({ week: w.week_start, text: [w.keep_line && `Keep: ${w.keep_line}`, w.stop_line && `Stop: ${w.stop_line}`, w.try_line && `Try: ${w.try_line}`].filter(Boolean).join(" · "), href: `/review/${w.week_start}` })),

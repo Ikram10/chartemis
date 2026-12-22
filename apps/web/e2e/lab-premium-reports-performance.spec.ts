@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** S5A · Reports Performance preview (docs/design/premium-reports-performance-proposal.md). Fixture data only. */
 

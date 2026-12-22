@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "../test";
 import { seedHistory, seedUser, type Seeded } from "./seed";
 import { sessionCookie, startDatabase, type RealDatabase, type TestUser } from "./server";
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** UI upgrade PR 3 (Ikram, 10 Dec 2026): Grade, the trade page and Trades. */
 

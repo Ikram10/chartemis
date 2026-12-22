@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /**
  * S3 Live: the Notebook's save coordinator in the premium lab twin (fixture saves, nothing stored).

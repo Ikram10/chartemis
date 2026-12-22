@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /**
  * V1.1 P0-8, the mobile floor: at 375px the read-mostly screens never scroll sideways, and the

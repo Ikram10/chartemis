@@ -52,6 +52,7 @@ Next.js (App Router) + TypeScript · Tailwind v4 + shadcn/ui + Lucide · next-th
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/polish_rls.sql` (V1.1 P1: rule auto-checks and saved views, 0028–0029: isolation, no direct writes, Info rules refused, archived rules and models, view names and limits, replace by name; same rules)
 - `pnpm exec supabase db query --remote --yes -f supabase/tests/weekly_rls.sql` (the weekly review, 0035: isolation, no direct writes, a Monday, reviewable from its Friday, stale revs, one line ≤ 280, an active Check or Hard rule of yours, the rule cleared with its model; same rules)
 - `pnpm screens` (builds, then captures every `/lab` route in both themes to `design/screens/`: full page plus one file per section; add new lab routes to `apps/web/src/lab/routes.ts`)
+- `pnpm restore <folder>` loads downloaded backups (Settings → Backup) into an empty database (`docs/backup.md`). Only Ikram runs it.
 - `/lab/*` is the design lab: fixture data, no database, open without sign-in on localhost and previews, not-found on production
 - `apps/web` needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `apps/web/.env.example`); any placeholder value is enough for `build` and `e2e`. The calendar job also reads `CRON_SECRET`, `CALENDAR_DB_URL` and `CALENDAR_CONTACT_EMAIL` (server only, unset locally).
 - Next.js 16 differs from older versions: read `apps/web/AGENTS.md` and the docs in `apps/web/node_modules/next/dist/docs/` before writing Next code.

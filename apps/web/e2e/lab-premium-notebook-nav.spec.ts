@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { settled } from "./settled";
 
 const THEMES = ["midnight", "marble"] as const;
@@ -700,6 +700,8 @@ test("V2: Templates round trip isolates benchmark Favorites and preserves them o
   const nav = page.locator('[data-slot="premium-notebook-nav"]');
   await nav.getByRole("searchbox").fill("#19500");
   await nav.getByRole("link").filter({ hasText: "#19500" }).click();
+  // The note must be open first, or Favorite marks the one before it.
+  await expect(page).toHaveURL(/trade=[0-9a-f-]*19500/);
   await page.getByRole("button", { name: "Favorite", exact: true }).click();
   await expect(nav.getByRole("button", { name: /^Favorites 2 notes/ })).toBeVisible();
   await nav.getByRole("link", { name: "Templates" }).click();

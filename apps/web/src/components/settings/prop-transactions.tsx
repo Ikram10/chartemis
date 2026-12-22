@@ -61,7 +61,7 @@ function EntryDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Recorded for your own totals. It doesn&apos;t change the balance or any limit.</DialogDescription>
+          <DialogDescription>A payout lowers the balance. A reset starts the account again at its base balance. A fee is only recorded.</DialogDescription>
         </DialogHeader>
         <form
           ref={formRef}
@@ -205,7 +205,7 @@ export function PropTransactions({
     <Section
       id="fees-payouts"
       title="Fees and payouts"
-      description={readOnly ? "Archived: shown as recorded. Restore the account to change them." : "Entered by hand. They don't change the balance or any limit."}
+      description={readOnly ? "Archived: shown as recorded. Restore the account to change them." : "Entered by hand. A payout lowers the balance; a reset starts the account again at its base balance; a fee changes neither."}
       action={
         readOnly ? undefined : (
           <EntryDialog

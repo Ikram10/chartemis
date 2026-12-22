@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** The live Reports page (5C-ii) on the fixture month: the lab twin of `/reports`. */
 const THEMES = ["midnight", "marble"] as const;

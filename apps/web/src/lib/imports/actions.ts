@@ -8,6 +8,7 @@
  */
 import { ecbRateFor, importPayload, LINE_BREAK, NOTIONAL_BALANCE, parseExport, pipValueCurrency, pipValueFor, previewImport, validateStop, zonedWallTimeToUtc, type EcbDay, type ImportTrade, type Instrument } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { requireUser } from "@/lib/auth/user";
 import { loadAccount, loadAccountTypes } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
@@ -40,7 +41,19 @@ interface Context {
 
 const READ_FAILED = "Your trades couldn't be read just now. Try again.";
 
+/** A failed read says that, never "that file couldn't be read": the file is only blamed for its own problems. */
 async function contextFor(accountId: unknown, text: string): Promise<Context | string> {
+  try {
+    return await readContext(accountId, text);
+  } catch (e) {
+    unstable_rethrow(e);
+    return e instanceof FileProblem ? unreadable(e.cause) : READ_FAILED;
+  }
+}
+
+class FileProblem extends Error {}
+
+async function readContext(accountId: unknown, text: string): Promise<Context | string> {
   if (!isUuid(accountId)) return UNREADABLE;
   const [account, saved] = await Promise.all([loadAccount(accountId), loadTradingSettings(PATH)]);
   if (!account || account.status !== "active") return "Pick one of your active accounts.";
@@ -48,7 +61,13 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
   // Archived pairs too: a new close of a trade on one still joins it (0018 keeps an archived instrument on its trade).
   const instruments = saved.instruments;
   // Only the file's positions matter: a de-dupe key starts with its Position ID.
-  const ids = [...new Set(parseExport(text, { userZone: saved.settings.timeZone, instruments }).rows.map((r) => r.positionId))];
+  let rows;
+  try {
+    rows = parseExport(text, { userZone: saved.settings.timeZone, instruments }).rows;
+  } catch (cause) {
+    throw new FileProblem("file", { cause });
+  }
+  const ids = [...new Set(rows.map((r) => r.positionId))];
   const supabase = await createClient();
   const keys = new Set<string>();
   const existing = new Map<string, { keepStop: boolean; stop: number | null; target: number | null }>();
@@ -181,12 +200,7 @@ export async function previewImportFile(text: unknown, accountId: unknown): Prom
   await requireUser(PATH);
   const file = readText(text);
   if (!file) return { ok: false, message: "Choose a cTrader history export (a .csv file under 2 MB)." };
-  let ctx;
-  try {
-    ctx = await contextFor(accountId, file);
-  } catch (e) {
-    return { ok: false, message: unreadable(e) };
-  }
+  const ctx = await contextFor(accountId, file);
   if (typeof ctx === "string") return { ok: false, message: ctx };
   let p;
   try {
@@ -218,12 +232,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   if ((sessionId !== null && !isUuid(sessionId)) || !file || !name || LINE_BREAK.test(name) || !stops || typeof stops !== "object" || Array.isArray(stops)) return { ok: false, message: UNREADABLE };
   const typed = stops as Record<string, unknown>;
   if (Object.keys(typed).length > MAX_POSITIONS) return { ok: false, message: UNREADABLE };
-  let ctx;
-  try {
-    ctx = await contextFor(accountId, file);
-  } catch (e) {
-    return { ok: false, message: unreadable(e) };
-  }
+  const ctx = await contextFor(accountId, file);
   if (typeof ctx === "string") return { ok: false, message: ctx };
   let p;
   try {

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 const THEMES = ["midnight", "marble"] as const;
 const ROUTES = [
@@ -12,6 +12,7 @@ const ROUTES = [
   "/lab/settings/rules-fees/commissions",
   "/lab/settings/rules-fees/commissions/add",
   "/lab/settings/import-history",
+  "/lab/settings/backup",
   "/lab/app-shell",
   "/lab/app-shell/accounts",
   "/lab/app-shell/with-account",

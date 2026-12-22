@@ -1,5 +1,9 @@
+import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
+import Link from "next/link";
+import { backupReminder } from "@/lib/backup/format";
+import { loadLastBackup } from "@/lib/backup/last";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
@@ -72,9 +76,14 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       today={
-        <Suspense fallback={<PanelSkeleton shape="line" className="h-16" />}>
-          <DashboardToday />
-        </Suspense>
+        <div className="flex flex-col gap-2 empty:hidden">
+          <Suspense fallback={<PanelSkeleton shape="line" className="h-16" />}>
+            <DashboardToday />
+          </Suspense>
+          <Suspense fallback={null}>
+            <BackupLine />
+          </Suspense>
+        </div>
       }
       period="All time"
       context={
@@ -113,6 +122,27 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 }
 
 const data = async () => (await loadForUser("/", loadSelection)).data;
+
+/** One quiet line once you have trades and your last backup is over a week old (readiness plan 2.1). */
+async function BackupLine() {
+  const [last, { trades, failed }] = await Promise.all([
+    loadLastBackup("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return "unread" as const;
+    }),
+    accountTrades(),
+  ]);
+  if (last === "unread" || failed || ![...trades.values()].some((t) => t.trades.length > 0)) return null;
+  const reminder = backupReminder(last, new Date());
+  return reminder ? (
+    <p className="type-label px-1 text-muted-foreground">
+      {reminder} ·{" "}
+      <Link href={"/settings/backup" as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Back up your journal
+      </Link>
+    </p>
+  ) : null;
+}
 
 async function Notice() {
   const { selection } = await data();
@@ -283,7 +313,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
             journal && journal.settings && journal.progress ? (
               <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
             ) : (
-              <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+              <Unread what="Your progress" />
             )
           }
         />
@@ -320,7 +350,7 @@ async function DashboardToday() {
       day = await loadDayStatus("/");
     } catch (e) {
       unstable_rethrow(e);
-      return null;
+      return <FiguresUnavailable label="Today" what="Your day" />;
     }
     if (!day.settings) return null;
     const closed = day.entry.closedAt !== null;
@@ -428,14 +458,15 @@ async function Cards() {
 
 async function NextStep() {
   // Live accounts only (V1.2 P0-1): a backtest account alone leaves the Dashboard waiting for a live one.
-  const [{ liveAccounts }, progress, { trades }] = await Promise.all([data(), loadSetupProgress("/"), accountTrades()]);
+  const [{ liveAccounts }, progress, { trades, failed }] = await Promise.all([data(), loadSetupProgress("/"), accountTrades()]);
   return (
     <DashboardNextStep
       activeAccounts={liveAccounts.filter((a) => a.status === "active").length}
       totalAccounts={liveAccounts.length}
       accountsPath="/settings/accounts"
       guided={progress ? showGettingStarted(progress.steps, progress.dismissed) : false}
-      hasTrades={[...trades.values()].some((t) => t.trades.length > 0)}
+      // Unread trades never read as "no trades yet".
+      hasTrades={failed || [...trades.values()].some((t) => t.trades.length > 0)}
     />
   );
 }

@@ -12,6 +12,8 @@ export interface ReportsValue {
   readonly figures: ReportsFigures;
   /** The base for % (Q30); null with mixed currencies, so money and % read in R. */
   readonly startBalance: number | null;
+  /** The balances behind the drawdown couldn't be read, so a missing drawdown says that, not "needs one currency". */
+  readonly balanceUnread?: boolean;
   /** "Nov 2026", "All time", "2–13 Nov 2026". */
   readonly periodLabel: string;
   /** A trade's page: this prefix plus its id. */
