@@ -626,3 +626,16 @@ test.describe("signed-in Trades touch controls", () => {
     await expect(page).toHaveURL(`/trades/${trade}`);
   });
 });
+
+// Both read a value that lived in a browser-only file, which the server can't use.
+test("signed-in Notebook: a day with trades opens in the Daily Journal", async ({ page }) => {
+  await page.goto("/notebook/day/2026-11-19");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: /19 Nov/ }).first()).toBeVisible();
+  await expect(main.getByRole("region", { name: "Note summary" })).toContainText("+1.95R");
+});
+
+test("signed-in Notebook: the Weekly reviews folder opens", async ({ page }) => {
+  await page.goto("/notebook/folder/weekly");
+  await expect(page.getByRole("main").getByRole("heading", { name: "Weekly reviews" }).first()).toBeVisible();
+});
