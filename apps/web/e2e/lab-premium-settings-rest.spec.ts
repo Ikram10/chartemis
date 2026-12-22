@@ -59,7 +59,8 @@ test("sessions: removing a window moves focus on, and Add window names its sessi
   const n = await windows.count();
   await windows.first().getByRole("button", { name: /^Remove/ }).click();
   await expect(windows).toHaveCount(n - 1);
-  await expect(windows.first().getByRole("textbox").first()).toBeFocused();
+  // The next window's Remove, so Ctrl+Z undoes the removal (in a field it would undo typing).
+  await expect(windows.first().getByRole("button", { name: /^Remove/ })).toBeFocused();
   await card(page, "London").getByRole("button", { name: "Add window to London" }).click();
   await expect(windows).toHaveCount(n);
 });

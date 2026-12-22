@@ -68,6 +68,8 @@ test("a session edited, then Undo; an overlapping session shows its problem", as
   await expect(page.getByLabel("Session name: New session")).toBeVisible();
   await page.getByRole("button", { name: "Add session" }).click();
   const start = page.getByLabel("New session 2 starts");
+  // The new name takes focus a frame later: typing before that would land in it.
+  await expect(page.getByLabel("Session name: New session 2")).toBeFocused();
   await start.fill("09:30");
   await start.blur();
   await expect(page.getByText("New session and New session 2 overlap.")).toHaveCount(2);
