@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BacktestFrame, BacktestStart } from "@/components/backtest/backtest-frame";
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "Backtesting" };
 export default function BacktestRoute() {
   return (
     <BacktestFrame title="Backtesting" active="sessions">
-      <Suspense fallback={<div aria-busy className="card-surface h-[420px]"><span className="sr-only">Loading your backtest sessions</span></div>}>
+      <Suspense fallback={<PanelSkeleton label="Loading your backtest sessions" className="h-[420px]" />}>
         <Home />
       </Suspense>
     </BacktestFrame>

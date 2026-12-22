@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { BacktestCompare } from "@/components/backtest/backtest-lab";
-import { EmptyState } from "@/components/states";
+import { EmptyState, PanelSkeleton } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { compareView } from "@/lib/backtest/compare";
 import { loadBacktest } from "@/lib/backtest/data";
@@ -88,7 +88,7 @@ function liveSideLine(live: { read: boolean; accounts: number; value: "all" | re
 export default function CompareRoute({ searchParams }: { searchParams: Search }) {
   return (
     <BacktestFrame title="Live vs Backtest" active="session">
-      <Suspense fallback={<div aria-busy className="card-surface h-[480px]"><span className="sr-only">Loading the comparison</span></div>}>
+      <Suspense fallback={<PanelSkeleton shape="chart" label="Loading the comparison" className="h-[480px]" />}>
         <Body searchParams={searchParams} />
       </Suspense>
     </BacktestFrame>

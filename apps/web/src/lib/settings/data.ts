@@ -34,8 +34,11 @@ async function readRows(): Promise<SavedSettings> {
   };
 }
 
+/** One read per request, whichever page, title or shell part asks first (D10). The callers check the user. */
+export const readTradingSettings = cache(readRows);
+
 /** The signed-in user's trading settings and instruments. Reads only: nothing is written on a visit. */
-export const loadTradingSettings = cache(async (pathname: string): Promise<SavedSettings> => (await loadForUser(pathname, readRows)).data);
+export const loadTradingSettings = cache(async (pathname: string): Promise<SavedSettings> => (await loadForUser(pathname, readTradingSettings)).data);
 
 /** What the settings pages start from: the saved settings, or empty ones (the browser fills its time zone). */
 export const settingsOrEmpty = (saved: SavedSettings): TradingSettings => saved.settings ?? emptyTradingSettings("UTC");

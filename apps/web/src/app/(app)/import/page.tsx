@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { Upload } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
@@ -17,7 +18,7 @@ export default function ImportPage({ searchParams }: PageProps<"/import">) {
     <AppShell active={null} variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader title="Import trades" icon={<Upload />} soon dateRange="" account={null} viewMode={<UnitControl pathname="/import" />} />
-        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+        <Suspense fallback={<PanelSkeleton shape="form" className="h-64" />}>
           <Body searchParams={searchParams} />
         </Suspense>
       </div>

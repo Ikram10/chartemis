@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelSkeleton } from "@/components/states";
 import { wallTime, type TradingSettings } from "@chartemis/core";
 import { ArrowRight, ChevronRight, Eye } from "lucide-react";
 import Link from "next/link";
@@ -119,7 +120,7 @@ export function TodayCard({
   // that needs saved sessions), so a day-one Dashboard draws no placeholder that then vanishes.
   const probe = todayView({ now: now ?? { year: 2026, month: 1, day: 1, hour: 0, minute: 0 }, settings, accounts });
   if (probe.empty && !settings?.sessions.length) return null;
-  if (!clock) return <div aria-hidden className="card-surface h-40" />;
+  if (!clock) return <PanelSkeleton className="h-40" />;
   const blocks = blocksIn ?? (news?.lines ?? []).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : []));
   const view = todayView({ now: clock, settings, accounts, tradesToday, blocks });
   if (view.empty) return null;

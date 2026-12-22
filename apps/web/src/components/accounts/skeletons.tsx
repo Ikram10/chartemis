@@ -50,7 +50,7 @@ export function DashboardHint({ cards, accounts }: Hint) {
 /** Same width as the selector button, which truncates its label. */
 export function SelectorSkeleton() {
   const { accounts } = useHint();
-  return accounts ? <Skeleton aria-hidden className="h-8 w-48 rounded-md" /> : null;
+  return accounts ? <Skeleton variant="outline" aria-hidden className="h-8 w-48 rounded-md" /> : null;
 }
 
 function CardSkeleton() {
@@ -58,19 +58,19 @@ function CardSkeleton() {
     <div aria-hidden className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-col gap-1.5">
         <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-[18px] w-36" />
+        <Skeleton className="my-1 h-2.5 w-36" />
       </div>
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-        <Skeleton className="h-[18px] w-52" />
+        <Skeleton className="my-1 h-2.5 w-52" />
         <Skeleton className="h-6 w-32" />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[2, 3, 1, 1].map((lines, i) => (
           <div key={i} className="flex flex-col gap-1.5 border-t border-border pt-3">
-            <Skeleton className="h-[18px] w-24" />
+            <Skeleton className="my-1 h-2.5 w-24" />
             <Skeleton className="h-6 w-32" />
             {Array.from({ length: lines }, (_, l) => (
-              <Skeleton key={l} className="h-[18px] w-full max-w-56" />
+              <Skeleton key={l} className="my-1 h-2.5 w-full max-w-56" />
             ))}
           </div>
         ))}
@@ -98,11 +98,11 @@ export function NextStepSkeleton() {
     <div aria-hidden className="flex flex-col items-center gap-4 px-6 py-10">
       <Skeleton className="size-24 rounded-md" />
       <div className="flex w-full flex-col items-center gap-1.5">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-        <Skeleton className="h-5 w-72 max-w-full" />
+        <Skeleton className="my-[5px] h-2.5 w-40" />
+        <Skeleton className="my-[5px] h-2.5 w-96 max-w-full" />
+        <Skeleton className="my-[5px] h-2.5 w-72 max-w-full" />
       </div>
-      <Skeleton className="h-8 w-36" />
+      <Skeleton variant="outline" className="h-8 w-36" />
     </div>
   );
 }
@@ -113,10 +113,10 @@ export function TableCardSkeleton({ rows = 3 }: { rows?: number }) {
     <div aria-hidden className="card-surface flex flex-col gap-4 p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1.5">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-5 w-80 max-w-full" />
+          <Skeleton className="my-[5px] h-2.5 w-28" />
+          <Skeleton className="my-[5px] h-2.5 w-80 max-w-full" />
         </div>
-        <Skeleton className="h-8 w-32" />
+        <Skeleton variant="outline" className="h-8 w-32" />
       </div>
       <TableRowsSkeleton rows={rows} />
     </div>
@@ -128,20 +128,20 @@ export function ChipsCardSkeleton() {
   return (
     <div aria-hidden className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-col gap-1.5">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-5 w-72 max-w-full" />
+        <Skeleton className="my-[5px] h-2.5 w-32" />
+        <Skeleton className="my-[5px] h-2.5 w-72 max-w-full" />
       </div>
       <div className="flex flex-wrap gap-2">
         {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className="h-7 w-24 rounded-sm" />
+          <Skeleton variant="outline" key={i} className="h-7 w-24 rounded-sm" />
         ))}
       </div>
       <div className="flex items-end gap-3 border-t border-border pt-4">
         <div className="flex flex-1 flex-col gap-1.5">
-          <Skeleton className="h-[18px] w-20" />
-          <Skeleton className="h-9 w-full" />
+          <Skeleton className="my-1 h-2.5 w-20" />
+          <Skeleton variant="outline" className="h-9 w-full" />
         </div>
-        <Skeleton className="h-9 w-28" />
+        <Skeleton variant="outline" className="h-9 w-28" />
       </div>
     </div>
   );
@@ -154,14 +154,14 @@ export function FormSkeleton() {
       {[9, 10].map((fields, card) => (
         <div key={card} aria-hidden className="card-surface flex flex-col gap-4 p-5">
           <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-5 w-28" />
-            <Skeleton className="h-5 w-64 max-w-full" />
+            <Skeleton className="my-[5px] h-2.5 w-28" />
+            <Skeleton className="my-[5px] h-2.5 w-64 max-w-full" />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {Array.from({ length: fields }, (_, i) => (
               <div key={i} className="flex flex-col gap-1.5">
-                <Skeleton className="h-[18px] w-24" />
-                <Skeleton className="h-9 w-full" />
+                <Skeleton className="my-1 h-2.5 w-24" />
+                <Skeleton variant="outline" className="h-9 w-full" />
               </div>
             ))}
           </div>
@@ -176,18 +176,18 @@ export function TradingSkeleton() {
   return (
     <div aria-hidden className="card-surface flex flex-col gap-5 p-5">
       <div className="flex flex-col gap-3">
-        <Skeleton className="h-5 w-20" />
+        <Skeleton className="my-[5px] h-2.5 w-20" />
         <div className="flex gap-2">
           {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-9 w-20 rounded-full" />
+            <Skeleton variant="outline" key={i} className="h-9 w-20 rounded-full" />
           ))}
         </div>
       </div>
       <div className="flex flex-col gap-3 border-t border-border pt-5">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-5 w-full max-w-md" />
+        <Skeleton className="my-[5px] h-2.5 w-40" />
+        <Skeleton className="my-[5px] h-2.5 w-full max-w-md" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Skeleton className="h-9 w-full" />
+          <Skeleton variant="outline" className="h-9 w-full" />
         </div>
       </div>
     </div>

@@ -28,6 +28,53 @@ async function maskedDraft(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
 
+/** Progress's 13-week trade read: the only one asking for each trade's costs and model by opening time. */
+const isHistory = (read: string) => read.startsWith("trades?") && read.includes("awaiting") === false && read.includes("commission,swap,model_id,discretionary,source,r_status");
+
+test("live Today opens without waiting for the 13-week history, and each read runs once", async ({ page }) => {
+  db.weeklyReview();
+  const release = db.holdReads(isHistory);
+  try {
+    await page.goto("/today", { waitUntil: "commit" });
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    // The plan is there while the history is still being read for the streak.
+    await expect(main.getByRole("button", { name: /Save|Start/ }).first()).toBeVisible();
+    await expect(main.locator("[data-slot=panel-skeleton]")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await page.waitForLoadState("networkidle");
+  const count = (match: (read: string) => boolean) => db.reads.filter(match).length;
+  expect(count(isHistory)).toBe(1);
+  expect(count((r) => r.startsWith("progress_rules?"))).toBe(1);
+  expect(count((r) => r.startsWith("instruments?"))).toBe(1);
+});
+
+test("live Trades keeps its rows on screen while a filter refreshes", async ({ page }) => {
+  db.weeklyReview();
+  await page.goto("/trades");
+  const main = page.getByRole("main");
+  const rows = main.locator('[data-trades-table-records] a[href^="/trades/"]:visible');
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+  await page.waitForLoadState("networkidle");
+  const asked = db.reads.length;
+  const release = db.holdReads((r) => r.startsWith("trades?"));
+  try {
+    await main.getByRole("button", { name: /^Filters/ }).click();
+    await page.getByRole("dialog").getByText("Long", { exact: true }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: /^(Apply|Show)/ }).click();
+    // The filter is applied and its read is on hold; the old rows stay.
+    await expect.poll(() => db.reads.length).toBeGreaterThan(asked);
+    await page.waitForTimeout(600);
+    expect(await rows.count()).toBe(before);
+    await expect(main.locator("[data-slot=panel-skeleton]")).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
 for (const theme of ["midnight", "marble"]) {
   for (const width of [375, 1440]) {
     test(`live draft interruption and conflict in ${theme} at ${width}px`, async ({ page, context }, info) => {

@@ -91,9 +91,9 @@ export function Loader({ className }: { className?: string }) {
 export function StatWidgetSkeleton() {
   return (
     <div className="card-surface flex flex-col gap-2 p-5" aria-hidden>
-      <Skeleton className="h-[18px] w-20" />
-      <Skeleton className="h-[38px] w-32" />
-      <Skeleton className="h-[18px] w-16" />
+      <Skeleton className="my-1 h-2.5 w-20" />
+      <Skeleton variant="outline" className="h-[38px] w-32" />
+      <Skeleton className="my-1 h-2.5 w-16" />
     </div>
   );
 }
@@ -103,12 +103,58 @@ export function TableRowsSkeleton({ rows = 4 }: { rows?: number }) {
     <div className="flex flex-col" aria-hidden>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="grid h-10 grid-cols-[80px_90px_1fr_70px] items-center gap-4 border-b border-border">
-          <Skeleton className="h-4 w-14" />
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-4 w-full max-w-40" />
-          <Skeleton className="ml-auto h-4 w-12" />
+          <Skeleton className="my-[3px] h-2.5 w-14" />
+          <Skeleton className="my-[3px] h-2.5 w-16" />
+          <Skeleton className="my-[3px] h-2.5 w-full max-w-40" />
+          <Skeleton className="ml-auto my-[3px] h-2.5 w-12" />
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A card while its content loads (D10), shaped like what is coming: `rows` for a list, `chart`,
+ * `form`, or `line` for a slim strip. Give it the height of the card it stands in for, so nothing
+ * jumps. With a `label` it says what is loading to screen readers; without one it is decoration.
+ */
+export function PanelSkeleton({ shape = "rows", label, className }: { shape?: "rows" | "chart" | "form" | "line"; label?: string; className?: string }) {
+  return (
+    <div data-slot="panel-skeleton" aria-busy={label ? true : undefined} aria-hidden={label ? undefined : true} className={cn("card-surface flex flex-col gap-5 overflow-hidden p-5", shape === "line" && "justify-center py-0", className)}>
+      {label ? <span className="sr-only">{label}</span> : null}
+      <Skeleton aria-hidden className="h-3 w-32 max-w-[60%] shrink-0" />
+      {shape === "rows" ? (
+        <div aria-hidden className="flex flex-col">
+          {["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-2/5", "w-1/4"].map((w, i) => (
+            <div key={i} className="flex h-10 shrink-0 items-center gap-4 border-b border-hairline last:border-b-0">
+              <Skeleton className="h-2 w-10 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className={cn("h-2 max-w-xs", w)} />
+              </div>
+              <Skeleton className="h-2 w-8 shrink-0" />
+            </div>
+          ))}
+        </div>
+      ) : shape === "form" ? (
+        <div aria-hidden className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {["w-20", "w-28", "w-16", "w-24", "w-20", "w-32"].map((w, i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <Skeleton className={cn("h-2", w)} />
+              <div className="h-[38px] rounded-md border border-hairline" />
+            </div>
+          ))}
+        </div>
+      ) : shape === "chart" ? (
+        // The chart's own frame: its scale at the left, a grid line for each step.
+        <div aria-hidden className="flex min-h-0 flex-1 flex-col justify-between pb-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Skeleton className="h-2 w-6 shrink-0" />
+              <span className="h-px flex-1 bg-hairline" />
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

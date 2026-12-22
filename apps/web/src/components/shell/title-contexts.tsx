@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { scopedTrades } from "@/lib/analytics/scope";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
 import { countToGradeOnce } from "@/lib/grading/count";
-import { loadJournal } from "@/lib/journal/data";
+import { loadDayStatus, loadJournal } from "@/lib/journal/data";
 
 /**
  * The live pages' title context lines (Ikram, 9 Dec 2026: "Icon tile + live context line"). Each says
@@ -65,7 +65,7 @@ export async function ReportsContext({ pathname, searchParams }: { pathname: str
 /** Today: the day itself, its trades so far and what waits to be graded. */
 export async function TodayContext({ pathname }: { pathname: string }) {
   return guarded(async () => {
-    const d = await loadJournal(pathname);
+    const d = await loadDayStatus(pathname);
     if (!d.settings) return null;
     const traded = d.summary.trades ? plural(d.summary.trades, "trade") + " so far" : "no trades yet";
     return [longDay(d.today), traded, d.summary.ungraded ? toGradeText(d.summary.ungraded) : null].filter(Boolean).join(" · ");

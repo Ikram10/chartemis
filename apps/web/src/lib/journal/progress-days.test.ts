@@ -4,7 +4,7 @@ import { FIXTURE_TRADES } from "@/lab/fixtures";
 import { DAILY_ENTRIES } from "@/lab/notebook-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
 import { progressSummary } from "@/lib/progress/view";
-import { progressDays, ruleRows, type JournalTrade, type ProgressInput } from "./progress-days";
+import { progressDays, ruleRows, todayJournalBy, type JournalTrade, type ProgressInput } from "./progress-days";
 
 const RULES = PROGRESS_RULE_KEYS.map((key) => ({ key, enabled: true, limitTime: key === "journal-by" ? "07:00" : null }));
 const RISK = { maxRiskPct: 1, discretionRiskPct: 0.5, drawdown: null, dailyStopPct: -2 };
@@ -176,5 +176,24 @@ describe("the fixture month through the live path (rules-auditor D11)", () => {
     const unjournaled = progressDays({ ...input, entries: input.entries.filter((e) => e.day !== "2026-11-12") });
     // 12 Nov had a trade, so the run restarts after it: 13–18 Nov is four weekdays.
     expect(progressSummary(unjournaled).streak).toMatchObject({ current: 4, best: 8 });
+  });
+});
+
+describe("todayJournalBy (D10: Today without the 13-week read)", () => {
+  const cases: [string, Partial<ProgressInput>][] = [
+    ["a late plan saved before the first entry", {}],
+    ["a plan saved on time", { entries: [{ day: "2026-11-19", planFirstSavedAt: "2026-11-19T06:40:00Z", closedAt: null }] }],
+    ["a plan saved after the first entry", { entries: [{ day: "2026-11-19", planFirstSavedAt: "2026-11-19T09:00:00Z", closedAt: null }] }],
+    ["no plan yet, with a trade", { entries: [] }],
+    ["no plan and no trade", { entries: [], trades: [] }],
+    ["a closed day", { entries: [{ day: "2026-11-19", planFirstSavedAt: null, closedAt: "2026-11-19T10:00:00Z" }], trades: [] }],
+    ["no journal yet", { entries: [], journalStart: null }],
+    ["the rule turned off", { rules: RULES.map((r) => (r.key === "journal-by" ? { ...r, enabled: false } : r)) }],
+  ];
+  it.each(cases)("reads the same as Progress: %s", (_, over) => {
+    const input = { ...BASE, ...over };
+    const full = progressDays(input).at(-1)!.checks.find((c) => c.rule === "journal-by") ?? null;
+    const { timeZone, today, now, journalStart, rules, risk } = input;
+    expect(todayJournalBy({ timeZone, today, now, journalStart, rules, risk, entry: input.entries.find((e) => e.day === today) ?? null, openedAt: input.trades.map((t) => t.openedAt) })).toEqual(full);
   });
 });

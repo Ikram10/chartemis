@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutePending } from "./route-loader";
 import {
   ArrowUpRight,
   CalendarCheck,
@@ -199,6 +200,7 @@ function NavLink({
   const element = href ? (
     <Link href={href} aria-current={active ? "page" : undefined} aria-label={accessibleLabel} className={classes}>
       {body}
+      <RoutePending />
     </Link>
   ) : (
     <span role="link" aria-disabled="true" tabIndex={collapsed ? 0 : -1} className={classes}>
@@ -252,6 +254,7 @@ export function Sidebar({
       <Link href={settingsHref} className={footerRowClasses}>
         <Settings aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
         <span className={cn("truncate", collapsed && "sr-only")}>Settings</span>
+        <RoutePending />
       </Link>
     );
 

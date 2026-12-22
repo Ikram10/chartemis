@@ -7,14 +7,14 @@ export function TagsSkeleton() {
     <div className="flex flex-col gap-6" aria-hidden>
       <div className="flex items-end justify-between border-b border-border pb-2">
         <div className="flex gap-6">
-          <Skeleton className="h-5 w-20" />
-          <Skeleton className="h-5 w-12" />
-          <Skeleton className="h-5 w-16" />
+          <Skeleton className="my-[5px] h-2.5 w-20" />
+          <Skeleton className="my-[5px] h-2.5 w-12" />
+          <Skeleton className="my-[5px] h-2.5 w-16" />
         </div>
-        <Skeleton className="h-9 w-28" />
+        <Skeleton variant="outline" className="h-9 w-28" />
       </div>
       <div className="card-surface flex flex-col gap-4 p-5">
-        <Skeleton className="h-9 w-full" />
+        <Skeleton variant="outline" className="h-9 w-full" />
         <TableRowsSkeleton rows={10} />
       </div>
     </div>

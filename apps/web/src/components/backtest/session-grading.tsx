@@ -138,8 +138,8 @@ export function SessionGrading({
     if (!loaded || loaded.id !== open.id) {
       return (
         <div className="flex flex-col gap-4" role="status" aria-label="Loading the trade to grade">
-          <Skeleton className="h-10 w-80" />
-          <Skeleton className="h-64 w-full" />
+          <Skeleton variant="outline" className="h-10 w-80" />
+          <Skeleton variant="outline" className="h-64 w-full" />
         </div>
       );
     }

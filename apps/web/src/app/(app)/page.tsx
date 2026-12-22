@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { unstable_rethrow } from "next/navigation";
@@ -71,7 +72,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       today={
-        <Suspense fallback={<div aria-hidden className="card-surface h-16" />}>
+        <Suspense fallback={<PanelSkeleton shape="line" className="h-16" />}>
           <DashboardToday />
         </Suspense>
       }
@@ -169,14 +170,14 @@ function WidgetsSkeleton() {
     <div aria-busy className="@container">
       <span className="sr-only">Loading your charts and scores</span>
       <div className="grid grid-cols-1 gap-3 @[760px]:grid-cols-2 @[760px]:gap-5 @[1080px]:grid-cols-3 @[1600px]:grid-cols-4">
-        <div aria-hidden className="card-surface h-[380px] @[760px]:col-span-2" />
-        <div aria-hidden className="card-surface h-[380px]" />
-        <div aria-hidden className="card-surface h-[360px]" />
-        <div aria-hidden className="card-surface h-[360px] @[760px]:col-start-2 @[760px]:row-start-2" />
-        <div aria-hidden className="card-surface h-[360px]" />
-        <div aria-hidden className="card-surface h-[320px] @[760px]:col-span-2 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1" />
-        <div aria-hidden className="card-surface h-[320px] @[760px]:col-span-2 @[1080px]:col-span-1" />
-        <div aria-hidden className="card-surface col-span-full h-[320px]" />
+        <PanelSkeleton shape="chart" className="h-[380px] @[760px]:col-span-2" />
+        <PanelSkeleton shape="chart" className="h-[380px]" />
+        <PanelSkeleton shape="chart" className="h-[360px]" />
+        <PanelSkeleton shape="chart" className="h-[360px] @[760px]:col-start-2 @[760px]:row-start-2" />
+        <PanelSkeleton shape="chart" className="h-[360px]" />
+        <PanelSkeleton className="h-[320px] @[760px]:col-span-2 @[1600px]:col-span-1 @[1600px]:col-start-4 @[1600px]:row-start-1" />
+        <PanelSkeleton className="h-[320px] @[760px]:col-span-2 @[1080px]:col-span-1" />
+        <PanelSkeleton className="col-span-full h-[320px]" />
       </div>
     </div>
   );
