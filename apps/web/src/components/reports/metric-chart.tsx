@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus, Table2, X } from "lucide-react";
 import { useState } from "react";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartTheme, niceAxis, stepOf } from "@/components/charts/chart-theme";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { roundTo } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { grossStepsLabel, unitIn, type Unit, type ViewMode } from "@/lib/view-mode";
 import type { RepPoint } from "@/lib/reports/figures";
 import { useReports } from "./reports-context";
@@ -95,7 +96,18 @@ function MetricSelect({ value, onChange, label, pips }: { value: PerformanceMetr
  * second series on its own axis, and a Day / Week / Month grouping. Amounts follow the view mode;
  * the cumulative result is the brass hunt line of §5.4, period results are win/loss bars.
  */
-export function MetricChart({ id, title, initial }: { id: string; title: string; initial: PerformanceMetric }) {
+export function MetricChart({
+  id,
+  title,
+  initial,
+  preview = false,
+}: {
+  id: string;
+  title: string;
+  initial: PerformanceMetric;
+  /** S5A (lab only, decided by PerformanceTab): a 340px panel, 12px axes and the points as a table. */
+  preview?: boolean;
+}) {
   const { mode, base, step, currency } = useShownAmountMode();
   const { figures } = useReports();
   const pips = mode === "pips" ? grossStepsLabel(step) : null;
@@ -103,11 +115,15 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
   const [metric, setMetric] = useState<PerformanceMetric>(initial);
   const [second, setSecond] = useState<PerformanceMetric | null>(null);
   const [grouping, setGrouping] = useState<Grouping>("day");
+  const [table, setTable] = useState(false);
+  const showExpectancyCount = metric === "expectancy" || second === "expectancy";
+  const axisTick = preview ? { ...tick, fontSize: 12 } : tick;
   const series = figures.series[grouping];
   const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, expectancyTrades: p.expectancyTrades, a: valueOf(p, metric, mode, base), b: second ? valueOf(p, second, mode, base) : null }));
   const kind = metricOf(metric, pips).kind;
   const fa = formatterFor(metric, unit);
   const fb = second ? formatterFor(second, unit) : null;
+  const countHeader = <th scope="col" className="px-3 py-2 text-right font-medium">Trades with R for expectancy</th>;
   const aValues = data.flatMap((d) => (d.a === null ? [] : [d.a]));
   const aAxis = kind === "amount" ? axisFor(unit, aValues) : niceAxis(aValues);
   const bValues = data.flatMap((d) => (d.b === null ? [] : [d.b]));
@@ -116,7 +132,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
   const asBars = !asArea;
 
   return (
-    <section aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-3 p-5">
+    <section aria-labelledby={`${id}-title`} className={cn("card-surface flex flex-col gap-3 p-5", preview && "min-h-[340px]")} data-perf-chart={preview ? id : undefined}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={`${id}-title`} className="sr-only">
           {title}
@@ -144,7 +160,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
         />
       </div>
       <div
-        className="hunt-draw h-[280px]"
+        className={cn("hunt-draw", preview ? "min-h-[190px] flex-1" : "h-[280px]")}
         role="img"
         aria-label={`${metricOf(metric, pips).label}${second ? ` and ${metricOf(second, pips).label}` : ""} by ${grouping}, ${data.length} ${data.length === 1 ? "point" : "points"}`}
       >
@@ -157,7 +173,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke={colors.grid} />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={tick} minTickGap={16} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={axis.tickMargin} tick={axisTick} minTickGap={16} />
             <YAxis
               interval={0}
               yAxisId="a"
@@ -165,7 +181,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
               tickLine={false}
               axisLine={false}
               tickMargin={axis.tickMargin}
-              tick={tick}
+              tick={axisTick}
               domain={aAxis.domain}
               ticks={aAxis.ticks}
               tickFormatter={(v: number) => fa.tick(v, stepOf(aAxis.ticks))}
@@ -179,7 +195,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
                 tickLine={false}
                 axisLine={false}
                 tickMargin={axis.tickMargin}
-                tick={tick}
+                tick={axisTick}
                 domain={bAxis.domain}
                 ticks={bAxis.ticks}
                 tickFormatter={(v: number) => fb!.tick(v, stepOf(bAxis.ticks))}
@@ -195,7 +211,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
                   <div className="flex flex-col gap-1 rounded-md bg-popover px-3 py-2 text-popover-foreground shadow-pop">
                     <p className="type-micro text-muted-foreground">
                       {p.label} · {p.trades} {p.trades === 1 ? "trade" : "trades"}
-                      {metric === "expectancy" || second === "expectancy" ? ` · expectancy of ${p.expectancyTrades}` : ""}
+                      {showExpectancyCount ? ` · expectancy of ${p.expectancyTrades}` : ""}
                     </p>
                     <p className="type-card-title tabular-nums">
                       {metricOf(metric, pips).label}: {p.a === null ? "—" : fa.full(p.a)}
@@ -243,7 +259,7 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <ul className="type-label flex items-center justify-center gap-4 text-muted-foreground" aria-hidden>
+      <ul className={cn("type-label flex items-center justify-center gap-4 text-muted-foreground", preview && "flex-wrap gap-y-1")} aria-hidden>
         <li className="flex items-center gap-1.5">
           <span className="size-2 rounded-full" style={{ background: asArea ? colors.cumulative : kind === "amount" ? colors.win : colors.info }} />
           {metricOf(metric, pips).label}
@@ -255,6 +271,65 @@ export function MetricChart({ id, title, initial }: { id: string; title: string;
           </li>
         ) : null}
       </ul>
+      {preview ? (
+        // The points as a table, for the keyboard, touch and screen readers (S5A). The tooltip's own
+        // formatters, so privacy masks the same amounts.
+        <div className="flex flex-col gap-2">
+          <Button variant="ghost" size="sm" className="self-start" aria-expanded={table} aria-controls={`${id}-table`} onClick={() => setTable((t) => !t)}>
+            <Table2 aria-hidden strokeWidth={1.5} /> {table ? "Hide the data" : "Show the data"}
+          </Button>
+          {table ? (
+            <div
+              id={`${id}-table`}
+              role="region"
+              tabIndex={0}
+              aria-label={`${metricOf(metric, pips).label} by ${grouping}, as a table`}
+              className="max-h-72 overflow-auto rounded-md border border-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <table className="type-label w-full tabular-nums">
+                <caption className="sr-only">
+                  {metricOf(metric, pips).label}
+                  {second ? ` and ${metricOf(second, pips).label}` : ""} by {grouping}
+                </caption>
+                <thead className="sticky top-0 bg-surface text-left text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      Period
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">
+                      Trades
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">
+                      {metricOf(metric, pips).label}
+                    </th>
+                    {metric === "expectancy" ? countHeader : null}
+                    {second ? (
+                      <th scope="col" className="px-3 py-2 text-right font-medium">
+                        {metricOf(second, pips).label}
+                      </th>
+                    ) : null}
+                    {second === "expectancy" ? countHeader : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.map((d) => (
+                    <tr key={d.label} className="border-t border-border">
+                      <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                        {d.label}
+                      </th>
+                      <td className="px-3 py-1.5 text-right">{d.trades}</td>
+                      <td className="px-3 py-1.5 text-right">{d.a === null ? "—" : fa.full(d.a)}</td>
+                      {metric === "expectancy" ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
+                      {second ? <td className="px-3 py-1.5 text-right">{d.b === null ? "—" : fb!.full(d.b)}</td> : null}
+                      {second === "expectancy" ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
