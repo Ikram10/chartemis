@@ -43,13 +43,14 @@ const REVIEWED: Record<string, string> = {
   "lib/review/evidence.ts": "up to three spotlight ids from JOURNAL_SCOPE, excluding session trades",
   "lib/trades/actions.ts": "one trade by id",
   "lib/trades/data.ts": "live selection or filtered JOURNAL_SCOPE ids rechecked against account and session",
+  "lib/trades/history-read.ts": "accounts from the caller, each listed here",
   "lib/trades/ledger.ts": "accounts from the caller (live selection, less backtest)",
   "lib/trades/sizing.ts": "live accounts",
   "lib/trades/trade-page.ts": "one trade by id; Older / Newer by neighbourScope",
 };
 
 const SRC = fileURLToPath(new URL("../../", import.meta.url));
-const READS = /\.from\(\s*["'](trades|trade_reviews|trade_legs)["']\s*\)|trades!inner/;
+const READS = /\.from\(\s*["'](trades|trade_reviews|trade_legs)["']\s*\)|trades!inner|rpc\("history_|\bload(TradeHistory|BalanceTrades|FillHistory)\(/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

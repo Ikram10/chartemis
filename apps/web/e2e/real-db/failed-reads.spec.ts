@@ -6,7 +6,7 @@ import { CTRADER_HEADER, tradeId } from "./seed";
  * Readiness plan 1.4: a part of a page whose data can't be read says so in its place, with Try again.
  * Each test makes one real read fail, looks for the line, then lets the read work and tries again.
  */
-const LEDGER = (r: string) => r.startsWith("GET trades?select=id,account_id,opened_at,closed_at,net,gross");
+const LEDGER = (r: string) => r === "POST rpc/history_balances";
 const JOURNAL = (r: string) => r.startsWith("GET daily_entries?select=day,plan_first_saved_at,closed_at");
 const REVIEWS = (r: string) => r.startsWith("GET weekly_reviews");
 

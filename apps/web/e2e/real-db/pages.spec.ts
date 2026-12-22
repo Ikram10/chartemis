@@ -24,6 +24,48 @@ for (const path of PAGES) {
   });
 }
 
+/** A trade saved between the two reads: its new fills must never split its old result, for a long history or a short one. The save time is left alone: a slow save can carry an earlier one than the last (Codex, #267). */
+for (const [who, read] of [["veteran", "rpc/history_fills"], ["trader", "trade_legs?"]] as const) {
+  test(`the Dashboard says so when a trade changes while it loads (${who})`, async ({ signIn, world }) => {
+    const page = await signIn(who);
+    const note = page.getByText("Your fills couldn't be read just now");
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(note).toHaveCount(0);
+    let saved: Promise<unknown> | null = null;
+    const stop = world.failReads((r) => {
+      if (r.includes(read)) saved ??= world.db.query("update public.trades set gross = gross + 10, net = net + 10 where id = $1", [tradeId(USERS[who], 20)]);
+      return false;
+    });
+    await page.goto("/");
+    await expect(note).toBeVisible();
+    stop();
+    expect(saved).not.toBeNull();
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(note).toHaveCount(0);
+  });
+}
+
+/** Readiness plan 3.3: a longer history is a longer answer, never more requests. */
+for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts"]) {
+  test(`${path} makes no more reads with 1,000 trades than with 40`, async ({ signIn, world }) => {
+    const reads: Record<string, number> = { trader: 0, veteran: 0 };
+    for (const who of ["trader", "veteran"] as const) {
+      const page = await signIn(who);
+      const stop = world.failReads((r) => {
+        if (/^GET (trades|trade_\w+|tags)\?|rpc\/history_/.test(r)) reads[who]!++;
+        return false;
+      });
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      stop();
+    }
+    expect(reads.trader).toBeGreaterThan(0);
+    expect(reads.veteran).toBeLessThanOrEqual(reads.trader!);
+  });
+}
+
 test("Grade opens with 1,000 trades, and its queue agrees with the menu, the oldest ungraded included", async ({ signIn, world }) => {
   const page = await signIn("veteran");
   await page.goto("/grade");

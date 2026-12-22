@@ -103,6 +103,66 @@ describe("0043 reads each grade, tag and fill once", () => {
   }, 60_000);
 });
 
+describe("the staging speed data (readiness plan 3.3)", () => {
+  const ACC = "5beed000-0000-4000-8000-000000000001", MDL = "5beed000-0000-4000-8000-000000000002", CAT = "5beed000-0000-4000-8000-000000000004";
+  const run = (action: "add" | "remove", staging = true) =>
+    db.exec(`set chartemis.speed_data = '${staging ? "staging" : ""}';\n${readFileSync(path.join(ROOT, "scripts", `speed_data_${action}.sql`), "utf8")}`);
+  /** Every row of every table, as a fingerprint. */
+  const everything = async () => {
+    const out: Record<string, string> = {};
+    for (const { t } of (await db.query<{ t: string }>("select tablename t from pg_tables where schemaname = 'public' order by 1")).rows)
+      out[t] = (await db.query<{ h: string }>(`select count(*) || coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '') h from public.${t} x`)).rows[0]!.h;
+    return out;
+  };
+
+  it("adds to one user's data and takes away only what it added", async () => {
+    // One user with accounts, whatever the checks above left behind.
+    await db.exec("delete from auth.users");
+    const user = "99999999-9999-4999-8999-999999999999", other = "88888888-8888-4888-8888-888888888888";
+    await db.query("insert into auth.users (id, email) values ($1, 'speed@example.invalid')", [user]);
+    await expect(run("add")).rejects.toThrow(/exactly one user/);
+    await db.query("insert into public.account_types (id, user_id, name, is_backtest, sort) values ($1, $2, 'Check', false, 90)", [other, user]);
+    await db.query("insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date) values ($1, $2, $1, 'Mine', 'GBP', 100, 100, '2026-01-01')", [other, user]);
+    await expect(run("add", false)).rejects.toThrow(/speed-data\.mjs/);
+    await expect(run("remove", false)).rejects.toThrow(/speed-data\.mjs/);
+    await expect(run("remove")).rejects.toThrow(/no speed test data/);
+
+    // Codex, #267: an archived namesake of yours stops it before it starts, and is never deleted.
+    await db.query("insert into public.tag_categories (id, user_id, label, kind, archived_at) values ($1, $2, 'Speed test', 'custom', now())", [other, user]);
+    await expect(run("add")).rejects.toThrow(/already called/);
+    await db.query("update public.tag_categories set label = 'Mine' where id = $1", [other]);
+
+    const before = await everything();
+    await run("add");
+    await expect(run("add")).rejects.toThrow(/already there/);
+    expect((await db.query<{ n: number }>("select count(*)::int n from public.trades where account_id = $1", [ACC])).rows[0]!.n).toBe(5000);
+
+    // Anything added since stops the removal, and stays.
+    const extra: readonly [string, string][] = [
+      ["trades.account_id", `insert into public.trades select (jsonb_populate_record(t, '{"id": "${other}"}')).* from public.trades t where t.account_id = '${ACC}' limit 1`],
+      // Codex, #267: one more fill on a sample trade.
+      ["trade_legs.trade_id", `insert into public.trade_legs select (jsonb_populate_record(l, '{"id": "${other}", "sort": 2}')).* from public.trade_legs l where l.account_id = '${ACC}' and l.side = 'sell' limit 1`],
+      ["rule_groups.model_id", `insert into public.rule_groups (id, user_id, model_id, title) values ('${other}', '${user}', '${MDL}', 'Mine')`],
+      ["tags.category_id", `insert into public.tags (id, user_id, category_id, value) values ('${other}', '${user}', '${CAT}', 'mine')`],
+    ];
+    for (const [where, sql] of extra) {
+      const n = (await everything())[where.split(".")[0]!];
+      await db.exec(sql);
+      const kept = await everything();
+      await expect(run("remove")).rejects.toThrow(/were added since; nothing was removed/);
+      expect(kept[where.split(".")[0]!]).not.toBe(n);
+      expect(await everything()).toEqual(kept);
+      await db.exec(`delete from public.${where.split(".")[0]} where id = '${other}'`);
+    }
+    // A namesake made since is yours, and survives.
+    await db.query("insert into public.tag_categories (id, user_id, label, kind, archived_at) values (gen_random_uuid(), $1, 'Speed test', 'custom', now())", [user]);
+    await run("remove");
+    expect((await db.query("select 1 from public.tag_categories where label = 'Speed test'")).rows).toHaveLength(1);
+    await db.exec("delete from public.tag_categories where label = 'Speed test'");
+    expect(await everything()).toEqual(before);
+  }, 60_000);
+});
+
 describe("0037 stop provenance", () => {
   const migration = readFileSync(path.join(MIGRATIONS, "0037_stop_provenance.sql"), "utf8").replaceAll("\r\n", "\n");
 

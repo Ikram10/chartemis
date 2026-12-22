@@ -95,7 +95,7 @@ test("live Trades keeps its rows on screen while a filter refreshes", async ({ p
   const before = await rows.count();
   await page.waitForLoadState("networkidle");
   const asked = db.reads.length;
-  const release = db.holdReads((r) => r.startsWith("trades?"));
+  const release = db.holdReads((r) => r.startsWith("trades?") || r.startsWith("rpc/history_"));
   try {
     await main.getByRole("button", { name: /^Filters/ }).click();
     await page.getByRole("dialog").getByText("Long", { exact: true }).first().click();

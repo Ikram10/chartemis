@@ -10,7 +10,8 @@ import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
-import { MAX_LEDGER, readAll } from "@/lib/trades/ledger";
+import { HISTORY_LIMIT } from "@/lib/trades/history-read";
+import { readAll } from "@/lib/trades/ledger";
 import type { GradeTrade, PreviousGrade } from "./engine";
 import { balanceBefore, reducedRiskAt, type EquityEvent } from "./equity";
 import { changedSince } from "./stored";
@@ -125,7 +126,7 @@ async function buildTrades(ctx: Context, rows: readonly TradeRow[], pool: readon
     all<Pick<TradeRow, "id" | "account_id" | "backtest_session_id" | "closed_at" | "net">>(
       (f, t) =>
         supabase.from("trades").select("id, account_id, backtest_session_id, closed_at, net").in("account_id", ledgerIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("closed_at").order("id").range(f, t),
-      MAX_LEDGER,
+      HISTORY_LIMIT,
     ),
     all<Pick<Tables<"prop_transactions">, "account_id" | "kind" | "amount" | "occurred_on">>((f, t) =>
       supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", ledgerIds).order("id").range(f, t),

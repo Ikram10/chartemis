@@ -9,7 +9,8 @@ import type { EquityEvent } from "@/lib/grading/equity";
 import { closedShare, heatMapFrom, progressHeatMap, progressSummary, ruleSummaries, type ProgressCheckRow, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
 import { readTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
-import { MAX_LEDGER, readAll } from "@/lib/trades/ledger";
+import { loadBalanceTrades } from "@/lib/trades/history-read";
+import { readAll } from "@/lib/trades/ledger";
 import { progressDays, ruleRows, todayJournalBy, type JournalTrade } from "./progress-days";
 
 /** Days scored on Progress: the last 13 weeks, today included. */
@@ -286,13 +287,8 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
             .range(f, t),
         ).then(must)
       : Promise.resolve([]),
-    // Every closed live trade (up to now), for each account's balance at any moment (the ledger's rules).
-    accountIds.length
-      ? readAll((f, t) =>
-          supabase.from("trades").select("id, account_id, closed_at, net").in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).lte("closed_at", now.toISOString()).order("id").range(f, t),
-          MAX_LEDGER,
-        ).then(must)
-      : Promise.resolve([]),
+    // Every closed live trade, for each account's balance at any moment (the ledger's rules).
+    loadBalanceTrades(accountIds),
     accountIds.length ? readAll((f, t) => supabase.from("prop_transactions").select("id, account_id, kind, amount, occurred_on").in("account_id", accountIds).order("id").range(f, t)).then(must) : Promise.resolve([]),
   ]);
   const journalTrades: JournalTrade[] = trades.map((t) => ({
@@ -320,7 +316,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     if (list) list.push(e);
     else events.set(id, [e]);
   };
-  for (const t of closed) if (t.closed_at && t.net !== null) push(t.account_id, { at: Date.parse(t.closed_at), kind: "trade", amount: t.net });
+  for (const t of closed) if (Date.parse(t.closed_at) <= now.getTime()) push(t.account_id, { at: Date.parse(t.closed_at), kind: "trade", amount: t.net });
   // D6: a transaction counts at the start of its date in your zone, as the ledger.
   const midnight = (day: string) => {
     const [y, m, d] = day.split("-").map(Number) as [number, number, number];
