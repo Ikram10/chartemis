@@ -72,6 +72,10 @@ describe("0043 reads each grade, tag and fill once", () => {
     }
     const n = 2000;
     await db.exec(seed(n));
+    // Some trades with no grade, no tags or no fills, in different mixes.
+    await db.exec("delete from public.trade_reviews where ('x' || left(md5(trade_id::text), 2))::bit(8)::int % 7 = 0");
+    await db.exec("delete from public.trade_tags where ('x' || left(md5(trade_id::text), 2))::bit(8)::int % 5 = 0");
+    await db.exec("delete from public.trade_legs where ('x' || left(md5(trade_id::text), 2))::bit(8)::int % 11 = 0");
     const [{ account_id, user_id }] = (await db.query("select account_id, user_id from public.trades group by 1, 2 order by count(*) desc limit 1")).rows as [{ account_id: string; user_id: string }];
     const read = (fn: string) =>
       db.transaction(async (tx) => {

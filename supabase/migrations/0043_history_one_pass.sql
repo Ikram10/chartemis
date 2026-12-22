@@ -9,7 +9,8 @@
 --   matches them by hash or merge, reading each once (the rules inside a grade still unfold trade by
 --   trade, the only way they can);
 -- - jit off: that setting inflates the planner's cost, which would start a compile longer than the read;
--- - work_mem 32MB for history_trades: its sorts carry each grade, and spilled to disk at the default.
+-- - work_mem 16MB for history_trades: its sorts carry each grade, and spilled to disk at the default. It
+--   counts per sort, so it stays modest for a small server.
 -- The settings hold only while a function runs. What the functions return is unchanged.
 --
 -- history_balances reads one table and stays as 0042 wrote it.
@@ -22,7 +23,7 @@ security invoker
 set search_path = ''
 set enable_nestloop = off
 set jit = off
-set work_mem = '32MB'
+set work_mem = '16MB'
 as $$
   with picked as materialized (
     select t.* from public.trades t
@@ -119,3 +120,9 @@ as $$
       from kept k left join filled f on f.trade_id = k.id)
   )
 $$;
+
+-- As 0042 set them (a replaced function keeps its grants; repeated so this file is safe on its own).
+revoke execute on function public.history_trades(uuid[], uuid, integer) from public, anon;
+revoke execute on function public.history_fills(uuid[], uuid, integer) from public, anon;
+grant execute on function public.history_trades(uuid[], uuid, integer) to authenticated;
+grant execute on function public.history_fills(uuid[], uuid, integer) to authenticated;
