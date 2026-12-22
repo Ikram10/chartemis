@@ -2,9 +2,10 @@
 
 import type { Route } from "next";
 import Link from "@/components/ui/link";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AppShell } from "./app-shell";
+import { focusContent } from "./focus-content";
 import type { NavId } from "./sidebar";
 
 export interface WayBack {
@@ -12,12 +13,16 @@ export interface WayBack {
   readonly label: string;
 }
 
+const PROBLEM_TITLE = "page-problem";
+
 /** What a page says in place of its content: a heading, one line and the next step. */
 export function ProblemMessage({ title, children, action }: { title: string; children: ReactNode; action: ReactNode }) {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
       <div className="flex max-w-sm flex-col gap-1">
-        <h1 className="type-card-title">{title}</h1>
+        <h1 id={PROBLEM_TITLE} tabIndex={-1} className="type-card-title outline-none">
+          {title}
+        </h1>
         <p className="type-body text-muted-foreground">{children}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">{action}</div>
@@ -34,16 +39,45 @@ function subscribeOnline(listener: () => void) {
   };
 }
 
+/**
+ * After Try again the button goes, and with it the focus. The page comes back in steps (a placeholder, then
+ * the page or the same problem), so whichever is there takes the focus, until you press or tap something.
+ */
+function holdFocus() {
+  const stop = () => {
+    clearInterval(timer);
+    window.removeEventListener("keydown", stop, true);
+    window.removeEventListener("pointerdown", stop, true);
+  };
+  const until = Date.now() + 10_000;
+  const timer = setInterval(() => {
+    if (Date.now() > until) return stop();
+    const at = document.activeElement;
+    const problem = document.getElementById(PROBLEM_TITLE);
+    if (at && at !== document.body && !(problem && at.id === "content")) return;
+    if (problem) problem.focus();
+    else focusContent(document.getElementById("content"));
+  }, 100);
+  window.addEventListener("keydown", stop, true);
+  window.addEventListener("pointerdown", stop, true);
+}
+
 /** Which side failed. The browser only knows for certain when it is offline; otherwise the read failed on the server. */
 export function LoadFailed({ title, note, back, retry }: { title: string; note?: string; back?: WayBack; retry: () => void }) {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const [trying, setTrying] = useState(false);
+  const again = () => {
+    setTrying(true);
+    retry();
+    holdFocus();
+  };
   return (
     <ProblemMessage
       title={title}
       action={
         <>
-          <Button variant="outline" onClick={retry}>
-            Try again
+          <Button variant="outline" onClick={again} aria-busy={trying || undefined}>
+            {trying ? "Trying…" : "Try again"}
           </Button>
           {back ? (
             <Link href={back.href as Route} className={buttonVariants({ variant: "ghost" })}>
