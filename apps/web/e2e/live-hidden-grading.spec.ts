@@ -42,6 +42,8 @@ for (const theme of ["midnight", "marble"]) {
       db.settingsChangedElsewhere();
       await page.getByRole("switch", { name: "Orders", exact: true }).click();
       await expect(page.getByRole("button", { name: "Show the latest" })).toBeVisible();
+      // The save cleared every page's cache: a lab page with an address part must still be rebuilt.
+      expect((await page.request.get("/lab/app-shell/trade/16-nov")).status()).toBe(200);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
     });
