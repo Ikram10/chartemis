@@ -82,6 +82,11 @@ test("Trades Day shows a month, reaches earlier ones, and opens a day another mo
   await main.getByRole("link", { name: /^Show earlier: / }).click();
   await expect(main.getByRole("link", { name: /^Show later: / })).toBeVisible();
   await expect(page).toHaveURL(/side=long/);
+  // The month is named, and the keyboard follows it: the pressed link is a month away now.
+  const heading = main.locator("[data-month-heading]");
+  await expect(heading).toHaveText(/^[A-Z][a-z]+ 20\d\d$/);
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
   const months = await main.locator("article[id^=day-]").evaluateAll((els) => [...new Set(els.map((e) => e.id.slice(4, 11)))]);
   expect(months).toHaveLength(1);
   expect(months[0]! < newest).toBe(true);
@@ -92,6 +97,19 @@ test("Trades Day shows a month, reaches earlier ones, and opens a day another mo
   await expect(page).toHaveURL(new RegExp(`month=${old.slice(0, 7)}#day-${old}$`));
   await expect(main.locator(`#day-${old}`)).toHaveAttribute("data-expanded", "true");
   expect(world.takeErrors()).toEqual([]);
+});
+
+test("insights that fail say so and try again", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  await page.goto(`/trades/${tradeId(USERS.veteran, 20)}`);
+  await page.waitForLoadState("networkidle");
+  const stop = world.failReads((r) => r.includes("history_"));
+  await page.getByRole("button", { name: "Insights", exact: true }).click();
+  await expect(page.getByText("They couldn't be worked out just now.")).toBeVisible();
+  stop();
+  world.takeErrors();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: /^Insights \d/ })).toBeVisible();
 });
 
 test("the Trades search finds words in notes, however old the trade", async ({ signIn, world }) => {

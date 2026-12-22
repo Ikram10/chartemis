@@ -574,7 +574,8 @@ function ResultScatter({
       <ScatterLegend />
       <div className={cn("relative", className ?? "h-[220px]")} role="img" aria-label={ariaLabel}>
         <ResponsiveContainer width="100%" height="100%" onResize={() => setPointed(null)}>
-          <ScatterChart margin={chartTheme.margin}>
+          {/* With one shape per result there are no marks to step through: the tables above hold the figures. */}
+          <ScatterChart margin={chartTheme.margin} {...(many ? { accessibilityLayer: false, tabIndex: -1 } : {})}>
             <CartesianGrid stroke={colors.grid} />
             <XAxis
               type="number"

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { InsightMark } from "@/components/insights/insight-mark";
 import type { Insight, InsightTone } from "@chartemis/core";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ export function DayInsightsButton({
  * with none, the total is muted. The list shows the trade's, then its day's under their own heading.
  * Not worked out yet (`null`): no count, and the panel says `pending`.
  */
-export function InsightsPopover({ insights: known, defaultOpen = false, pending, onOpen }: { insights: readonly Insight[] | null; defaultOpen?: boolean; pending?: string; onOpen?: () => void }) {
+export function InsightsPopover({ insights: known, defaultOpen = false, pending, action, onOpen }: { insights: readonly Insight[] | null; defaultOpen?: boolean; pending?: string; action?: ReactNode; onOpen?: () => void }) {
   const insights = known ?? [];
   const own = insights.filter((i) => i.level === "trade");
   const day = insights.filter((i) => i.level === "day");
@@ -101,6 +102,7 @@ export function InsightsPopover({ insights: known, defaultOpen = false, pending,
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] gap-3 p-4">
         <p className="type-label text-muted-foreground">Insights · from your fills</p>
         <div role="status">{known ? <InsightList insights={own} empty="None on this trade." /> : <p className="type-body text-muted-foreground">{pending}</p>}</div>
+        {action}
         {day.length ? (
           <>
             <p className="type-label border-t border-border pt-3 text-muted-foreground">On the day</p>

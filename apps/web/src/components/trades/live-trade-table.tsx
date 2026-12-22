@@ -909,6 +909,10 @@ export function LiveTradesPanel({
       />
 
       {notice}
+      {/* What the search is doing, for screen readers: always here, so each change is read out. */}
+      <p className="sr-only" role="status">
+        {!query.trim() ? "" : (notes.state ?? (sorted.length ? "" : "No trades match"))}
+      </p>
 
       {sorted.length ? (
         <>
