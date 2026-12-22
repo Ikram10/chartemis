@@ -8,7 +8,8 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
-import { NotebookFrame, WEEKLY_FOLDER, type FolderActions, type NotebookView } from "@/components/notebook/live-notebook";
+import { NotebookFrame, type FolderActions, type NotebookView } from "@/components/notebook/live-notebook";
+import { WEEKLY_FOLDER } from "@/components/notebook/shared";
 import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions, type NotePaneLinks, type SaveDayAction } from "@/components/notebook/note-panes";
 import { TemplatesManager, type TemplateActions } from "@/components/notebook/templates-manager";
 import type { TradeGradeState } from "@/components/notebook/trade-summary";

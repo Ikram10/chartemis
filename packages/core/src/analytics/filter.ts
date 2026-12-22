@@ -26,6 +26,8 @@ export interface TradeFilter {
   readonly results?: readonly TradeResult[];
   /** true: only trades with an R; false: only trades with none. */
   readonly hasR?: boolean;
+  /** false: only imported stops not yet confirmed; true: only confirmed ones. A trade with no stop matches neither. */
+  readonly stopConfirmed?: boolean;
   readonly r?: NumberRange;
   readonly lots?: NumberRange;
   /** true: opened and closed on the same day (in the user's zone); false: held overnight. */
@@ -75,6 +77,7 @@ export function matchesFilter(t: AnalyticsTrade, f: TradeFilter, breakevenR: num
     if (result === null || !f.results.includes(result)) return false;
   }
   if (f.hasR !== undefined && (t.r !== null) !== f.hasR) return false;
+  if (f.stopConfirmed !== undefined && t.stopConfirmed !== f.stopConfirmed) return false;
   if (!inRange(t.r, f.r)) return false;
   if (!inRange(t.lots, f.lots)) return false;
   if (f.intraday !== undefined && (t.opened.day === t.day) !== f.intraday) return false;

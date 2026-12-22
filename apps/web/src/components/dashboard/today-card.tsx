@@ -11,11 +11,13 @@ import { DashboardCard } from "@/components/dashboard/dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RuleMarks } from "@/components/review/rule-marks";
 import { usePrivacy } from "@/components/settings/form-parts";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { rLeftText } from "@/lib/accounts/challenge";
 import type { NewsLine } from "@/lib/calendar/events";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { byRoom, fullRiskRoom, pct, todayView, type KnownBuffer, type TodayAccount, type TodayBuffer, type TodayLimits } from "@/lib/today/today";
+import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 
 function subscribe(listener: () => void) {
@@ -84,6 +86,7 @@ export function TodayCard({
   openActions,
   openNowMs,
   watch = null,
+  sections = false,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -111,11 +114,15 @@ export function TodayCard({
   openNowMs?: number;
   /** The rule to watch from last week's review (audit P1-2), with how it is going this week; null = none picked. */
   watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | null;
+  /** The Today page's premium preview (lab only): room, risk with trades left, and the rule to watch as divided groups. */
+  sections?: boolean;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now, initialNow);
   const hidden = usePrivacy();
   const mode = useViewMode((s) => s.mode);
+  const preview = useLabPremiumPreview();
+  const grouped = sections && preview;
   // Whether there is anything to show doesn't depend on the time (only the next session does, and
   // that needs saved sessions), so a day-one Dashboard draws no placeholder that then vanishes.
   const probe = todayView({ now: now ?? { year: 2026, month: 1, day: 1, hour: 0, minute: 0 }, settings, accounts });
@@ -169,7 +176,7 @@ export function TodayCard({
       }
     >
       {/* Two columns once the card itself is wide enough (a container query: it also sits in Today's narrow column): the hero on the left, the facts on the right; news below. */}
-      <div className="grid grid-cols-1 gap-x-12 gap-y-5 @xl:grid-cols-[minmax(0,1fr)_auto]">
+      <div className={cn("grid grid-cols-1 gap-x-12", grouped ? "gap-y-4" : "gap-y-5 @xl:grid-cols-[minmax(0,1fr)_auto]")}>
         {view.buffers.length ? (
           <section aria-label="Can still lose today" className="flex flex-col gap-2">
             {hero ? (
@@ -237,7 +244,7 @@ export function TodayCard({
           </section>
         ) : null}
         {view.risk || view.tradesLeft || watch ? (
-          <dl className="flex flex-wrap content-start gap-x-10 gap-y-3">
+          <dl data-today-groups={grouped || undefined} className={grouped ? "grid grid-cols-2 gap-x-6 gap-y-4 border-t border-hairline pt-4" : "flex flex-wrap content-start gap-x-10 gap-y-3"}>
             {/* Not set: Getting started (or Settings) has the step, so it isn't asked for twice here. */}
             {view.risk ? (
               <div className="flex flex-col gap-1">
@@ -282,7 +289,7 @@ export function TodayCard({
               </div>
             ) : null}
             {watch ? (
-              <div className="flex max-w-80 basis-full flex-col gap-1">
+              <div className={cn("flex flex-col gap-1", grouped ? "col-span-2 border-t border-hairline pt-4" : "max-w-80 basis-full")}>
                 <dt className="type-label text-muted-foreground">Rule to watch</dt>
                 <dd className="flex flex-col gap-0.5">
                   <Link href={watch.href as Route} className="type-body inline-flex items-start gap-1.5 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">

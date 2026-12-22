@@ -215,3 +215,33 @@ export const labProgressView = (): ProgressView => ({
   editHref: "/lab/progress/edit",
   footnote: "Journal by 07:00 has no recorded plan times before today, so only today counts.",
 });
+
+/** The marks sample's changed days: what a mixed month looks like. The fixture month itself kept every decided check. */
+const SAMPLE_OUTCOMES: Readonly<Record<string, (outcome: RuleOutcome, index: number) => RuleOutcome>> = {
+  // One check missed on the 5th and 13th, all of them on the 11th, nothing to score on the 16th.
+  "2026-11-05": (o, i) => (i === 1 ? "missed" : o),
+  "2026-11-11": (o) => (o === "met" ? "missed" : o),
+  "2026-11-13": (o, i) => (i === 5 ? "missed" : o),
+  "2026-11-16": () => "not-applicable",
+};
+
+/** Sample days for the Progress preview's marks (`/lab/progress/states`): not the fixture month's figures. */
+export function labProgressStatesView(): ProgressView {
+  const sample = PROGRESS_DAYS.map((d) => {
+    const change = SAMPLE_OUTCOMES[d.date];
+    if (!change) return d;
+    const checks = d.checks.map((c, i) => ({ ...c, outcome: change(c.outcome, i) }));
+    return { ...d, checks, score: scoreDay(checks.map((c) => c.outcome)) };
+  });
+  const none = { kind: "text", text: "Sample days" } as const;
+  const averages: Record<RuleId, RuleSummary["average"]> = { "journal-by": none, "playbook-match": none, "stop-loss-match": none, "max-loss-trade": none, "max-loss-day": none, "day-closed": none };
+  return {
+    ...labProgressView(),
+    days: sample,
+    today: sample.find((d) => d.isToday)!,
+    summaries: sharedSummaries(PROGRESS_RULES, sample, sample.find((d) => d.isToday)!, averages),
+    summary: sharedSummary(sample),
+    heatMap: progressHeatMap(sample, "2026-08-31", iso(FIXTURE_TODAY), "2026-11-02", "before the account start"),
+    footnote: "Sample days, to show every mark.",
+  };
+}

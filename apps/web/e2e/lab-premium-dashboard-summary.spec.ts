@@ -278,7 +278,8 @@ test("privacy mode, real small-sample greying colour, real Tab order, and expand
   await page.waitForURL("**/lab/app-shell/day");
   await settled(page);
   await expect(page.getByText("Rule to watch", { exact: true })).toBeVisible();
-  await expect(page.getByText("All limits", { exact: true })).toBeVisible();
+  // On the Today card: the Dashboard strip's own "All limits" link can linger while the page changes.
+  await expect(page.getByRole("region", { name: "Can still lose today" }).getByText("All limits", { exact: true })).toBeVisible();
 
   // Sample-size greying when filtered to < 10 trades (USD/CAD): Net R numeral switches to muted grey.
   await page.goto("/lab/app-shell/with-trades?design=premium&symbol=USD%2FCAD");

@@ -11,6 +11,7 @@ import { GradeMark } from "@/components/grade-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
 import { ScalePills } from "./scale-pills";
 import { FillInPlan } from "./fill-in-plan";
@@ -98,6 +99,8 @@ export function LiveToday({
   links: TodayLinks;
 }) {
   const router = useRouter();
+  // S7: a lab-only preview of Prepare (`?design=premium`); signed-in Today never shows it.
+  const premium = useLabPremiumPreview();
   const [rev, setRev] = useState(entry.rev);
   const [plan, setPlan] = useState(entry.plan ?? "");
   const [mood, setMood] = useState<number | null>(entry.mood);
@@ -362,8 +365,16 @@ export function LiveToday({
       </nav>
 
       {tab === "prepare" ? (
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] 2xl:grid-cols-[minmax(0,960px)_420px] 3xl:grid-cols-[minmax(0,960px)_420px_420px]">
-          <section aria-labelledby="today-plan" className="card-surface flex flex-col gap-3 p-5">
+        <div className={cn(premium && "@container/today")} data-today-preview={premium ? "s7" : undefined}>
+        <div
+          className={cn(
+            "grid grid-cols-1 items-start gap-6",
+            premium
+              ? "@min-[1000px]/today:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] @min-[1000px]/today:grid-rows-[auto_1fr] @min-[1680px]/today:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,4fr)]"
+              : "xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] 2xl:grid-cols-[minmax(0,960px)_420px] 3xl:grid-cols-[minmax(0,960px)_420px_420px]",
+          )}
+        >
+          <section aria-labelledby="today-plan" className={cn("card-surface flex flex-col gap-3 p-5", premium && "@min-[1000px]/today:row-span-2")}>
             {closed ? (
               <p role="note" className="type-label text-muted-foreground">
                 Day closed at {clockIn(entry.closedAt!, timeZone)}.{" "}
@@ -394,7 +405,7 @@ export function LiveToday({
               )}
             </div>
             {template ? (
-              <FillInPlan template={template} plan={plan} onChange={setPlan} disabled={closed} busy={busy} />
+              <FillInPlan template={template} plan={plan} onChange={setPlan} disabled={closed} busy={busy} aligned={premium} />
             ) : (
               <Textarea
                 aria-label="Today's plan"
@@ -413,12 +424,23 @@ export function LiveToday({
               </Button>
               {statusLine}
             </div>
-            <p className="type-label text-muted-foreground">The first time you save a plan is kept for Journal by; later edits never move it.</p>
-            {screenshots}
+            <p className="type-label text-muted-foreground">{premium ? "Plan time locks on first save." : "The first time you save a plan is kept for Journal by; later edits never move it."}</p>
+            {premium ? null : screenshots}
           </section>
           {/* On ultrawide the stack becomes its own columns (Today card, then the calendar). On a phone it comes
               before the plan: checking what you can still lose is the first phone job (V1.1 P0-8). */}
-          <div className="flex min-w-0 flex-col gap-6 max-md:order-first 3xl:contents">{todayCard}</div>
+          <div
+            className={cn(
+              "flex min-w-0 flex-col gap-6 max-md:order-first",
+              // Three columns: the Today card over the screenshots, then the calendar.
+              premium ? "@min-[1680px]/today:contents @min-[1680px]/today:[&>*:nth-child(2)]:col-start-3 @min-[1680px]/today:[&>*:nth-child(2)]:row-span-2 @min-[1680px]/today:[&>*:nth-child(2)]:row-start-1" : "3xl:contents",
+            )}
+          >
+            {todayCard}
+          </div>
+          {/* The day's screenshots are their own card, under the shorter column. */}
+          {premium && screenshots ? <div className="card-surface min-w-0 p-5 pt-3 @min-[1000px]/today:col-start-2 @min-[1000px]/today:row-start-2">{screenshots}</div> : null}
+        </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,880px)]">

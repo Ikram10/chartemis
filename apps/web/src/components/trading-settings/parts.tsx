@@ -128,6 +128,30 @@ export function SaveBar({
   );
 }
 
+/** A name typed in place, committed when you leave the field. */
+export function NameInput({ id, value, label, onCommit, invalid, describedBy, className }: { id: string; value: string; label: string; onCommit: (v: string) => void; invalid?: boolean; describedBy?: string; className?: string }) {
+  return (
+    <Input
+      id={id}
+      key={value}
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      defaultValue={value}
+      onBlur={(e) => {
+        const v = e.target.value.replace(/\s+/g, " ").trim();
+        if (!v) e.target.value = value;
+        else if (v !== value) onCommit(v);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") (e.target as HTMLInputElement).value = value;
+      }}
+      className={cn("h-8 w-44", className)}
+    />
+  );
+}
+
 /** A problem from core's checks, beside its field, in ochre (Q27 practice). */
 export function Issues({ id, messages }: { id: string; messages: readonly string[] }) {
   if (!messages.length) return null;
@@ -247,6 +271,7 @@ export function TimeInput({
   invalid,
   describedBy,
   disabled,
+  className,
 }: {
   id?: string;
   value: number;
@@ -255,6 +280,7 @@ export function TimeInput({
   invalid?: boolean;
   describedBy?: string;
   disabled?: boolean;
+  className?: string;
 }) {
   const [text, setText] = useState(() => clockText(value));
   const [prevValue, setPrevValue] = useState(value);
@@ -293,7 +319,7 @@ export function TimeInput({
         if (e.key === "Escape") setText(clockText(value));
       }}
       onBlur={() => commit(text, true)}
-      className="h-8 w-20 font-mono tabular-nums"
+      className={cn("h-8 w-20 font-mono tabular-nums", className)}
     />
   );
 }

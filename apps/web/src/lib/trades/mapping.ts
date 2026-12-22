@@ -47,6 +47,9 @@ export interface TradeListRow {
   readonly tagValues?: readonly string[];
   /** Plain-text title + body snippet from the trade's note, if written (P1-5 quick search). */
   readonly noteText?: string | null;
+  /** Where the stop came from (0037) and the revision read, for Confirm all shown; absent where not read. */
+  readonly stopSource?: string | null;
+  readonly rev?: number;
 }
 
 /** Why a trade has no usable stop, for the No stop flag; one helper for the table and the trade page. */
@@ -82,5 +85,7 @@ export function tradeFromRow(row: TradeDbRow, modelName: string | null): TradeLi
     lots: row.lots,
     pips: row.pips,
     instrumentId: row.instrument_id,
+    stopSource: row.stop_source,
+    rev: row.rev,
   };
 }

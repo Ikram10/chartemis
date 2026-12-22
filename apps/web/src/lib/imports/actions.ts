@@ -6,10 +6,11 @@
  * then calls 0018's `import_trades` / `undo_import`. Nothing the browser says about the trades is
  * trusted: Import parses the file again, and typed initial stops are checked with core `validateStop`.
  */
-import { ecbRateFor, importPayload, LINE_BREAK, NOTIONAL_BALANCE, parseExport, pipValueCurrency, previewImport, validateStop, type EcbDay, type ImportTrade, type Instrument } from "@chartemis/core";
+import { ecbRateFor, importPayload, LINE_BREAK, NOTIONAL_BALANCE, parseExport, pipValueCurrency, pipValueFor, previewImport, validateStop, zonedWallTimeToUtc, type EcbDay, type ImportTrade, type Instrument } from "@chartemis/core";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/user";
-import { loadAccount } from "@/lib/accounts/data";
+import { loadAccount, loadAccountTypes } from "@/lib/accounts/data";
+import { backtestTypeIds } from "@/lib/accounts/selection";
 import { ratesOf } from "@/lib/backtest/rates";
 import { ecbDaysFor } from "@/lib/fx/ecb";
 import { balanceBefore, type EquityEvent } from "@/lib/grading/equity";
@@ -18,12 +19,15 @@ import type { Json } from "@/lib/supabase/database.types";
 import { refused, UNREADABLE } from "@/lib/supabase/refused";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/trades/input";
+import { readAll } from "@/lib/trades/ledger";
+import { importedStopCheck, noRWinners, type ImportedStopCheck } from "@/lib/trades/moved-stop-rows";
 import { MAX_FILE_CHARS, MAX_POSITIONS, type ImportPreviewView, type ImportResult, type PreviewResult, type PreviewTrade, type UndoResult } from "./shared";
 
 const PATH = "/import";
 
 interface Context {
   readonly accountId: string;
+  readonly accountTypeId: string;
   readonly currency: string;
   readonly baseBalance: number;
   readonly timeZone: string;
@@ -71,6 +75,7 @@ async function contextFor(accountId: unknown, text: string): Promise<Context | s
   }
   return {
     accountId,
+    accountTypeId: account.typeId,
     currency: account.currency,
     baseBalance: account.baseBalance,
     timeZone: saved.settings.timeZone,
@@ -100,7 +105,62 @@ function previewFor(text: string, ctx: Context) {
   return previewImport(text, ctx.keys, { userZone: ctx.timeZone, instruments: ctx.instruments });
 }
 
-const view = (t: ImportTrade, ctx: Context, newCloses?: number): PreviewTrade => ({
+/**
+ * The file stops that look moved (premium plan D4), by position: a question on the preview, never a
+ * change. Risk is measured on the realised balance before each position opened, as grading measures it:
+ * the account's closed trades, payouts and resets, and this file's own positions. With no balance (the
+ * read failed) or no pip value in the account's currency, only a stop under one step is asked about.
+ * A stop you set is never asked about, nor a backtest account's (its stops aren't confirmed here).
+ */
+async function movedStopsIn(trades: readonly ImportTrade[], ctx: Context): Promise<ReadonlyMap<string, ImportedStopCheck>> {
+  const out = new Map<string, ImportedStopCheck>();
+  const asked = trades.filter((t) => t.stop.kind === "given" && !ctx.existing.get(t.positionId)?.keepStop);
+  if (!asked.length || backtestTypeIds(await loadAccountTypes()).has(ctx.accountTypeId)) return out;
+  const events = await balanceEvents(trades, ctx);
+  for (const t of asked) {
+    const instrument = ctx.instruments.find((i) => i.symbol === t.symbol);
+    if (!instrument || t.stop.kind !== "given") continue;
+    const check = importedStopCheck(
+      {
+        direction: t.direction,
+        entry: t.entry,
+        stop: t.stop.stop,
+        lots: t.lots,
+        pipSize: instrument.pipSize,
+        pipValuePerLot: pipValueFor(instrument, ctx.currency, t.entry),
+        gross: t.gross,
+        // As importPayload: the file signs a charge negative.
+        commission: t.closes.reduce((a, c) => a + Math.max(0, -c.commission), 0),
+        swap: t.closes.reduce((a, c) => a - c.swap, 0),
+        balanceBefore: events ? balanceBefore(ctx.baseBalance, events, t.openAt.getTime()) : null,
+      },
+      ctx.settings.risk,
+    );
+    if (check) out.set(t.positionId, check);
+  }
+  return out;
+}
+
+/** The account's balance events with this file's positions counted once, on their new net; null when unread. */
+async function balanceEvents(trades: readonly ImportTrade[], ctx: Context): Promise<EquityEvent[] | null> {
+  const supabase = await createClient();
+  const [closed, txs] = await Promise.all([
+    readAll((f, t) => supabase.from("trades").select("id, position_id, closed_at, net").eq("account_id", ctx.accountId).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").range(f, t)),
+    readAll((f, t) => supabase.from("prop_transactions").select("id, kind, amount, occurred_on").eq("account_id", ctx.accountId).order("id").range(f, t)),
+  ]);
+  if (!closed || !txs) return null;
+  const inFile = new Set(trades.map((t) => t.positionId));
+  return [
+    ...closed.flatMap((x) => (x.closed_at && x.net !== null && !(x.position_id && inFile.has(x.position_id)) ? [{ at: Date.parse(x.closed_at), kind: "trade" as const, amount: x.net }] : [])),
+    ...trades.map((t) => ({ at: Math.max(...t.closes.map((c) => c.closeAt.getTime())), kind: "trade" as const, amount: t.net })),
+    ...txs.map((x): EquityEvent => {
+      const [y, m, d] = x.occurred_on.split("-").map(Number) as [number, number, number];
+      return { at: zonedWallTimeToUtc(y, m, d, 0, 0, ctx.timeZone).getTime(), kind: x.kind === "payout" || x.kind === "reset" ? x.kind : "fee", amount: x.amount };
+    }),
+  ];
+}
+
+const view = (t: ImportTrade, ctx: Context, moved: ReadonlyMap<string, ImportedStopCheck>, newCloses?: number): PreviewTrade => ({
   positionId: t.positionId,
   symbol: t.symbol,
   direction: t.direction,
@@ -113,6 +173,7 @@ const view = (t: ImportTrade, ctx: Context, newCloses?: number): PreviewTrade =>
   ...(newCloses === undefined ? {} : { newCloses }),
   ...(ctx.existing.get(t.positionId)?.keepStop ? { keptStop: true } : {}),
   ...(newCloses !== undefined ? { currentStop: ctx.existing.get(t.positionId)?.stop ?? null } : {}),
+  ...(moved.has(t.positionId) ? { moved: moved.get(t.positionId)! } : {}),
 });
 
 /** What importing this file into this account would do. Reads only. */
@@ -135,11 +196,12 @@ export async function previewImportFile(text: unknown, accountId: unknown): Prom
     return { ok: false, message: unreadable(e) };
   }
   if (p.fresh.length + p.additions.length > MAX_POSITIONS) return { ok: false, message: `This file has more than ${MAX_POSITIONS} new positions. Export a shorter date range and import it in parts.` };
+  const moved = await movedStopsIn([...p.fresh, ...p.additions.map((a) => a.trade)], ctx);
   const preview: ImportPreviewView = {
     accountId: ctx.accountId,
     currency: ctx.currency,
-    fresh: p.fresh.map((t) => view(t, ctx)),
-    additions: p.additions.map((a) => view(a.trade, ctx, a.newCloses)),
+    fresh: p.fresh.map((t) => view(t, ctx, moved)),
+    additions: p.additions.map((a) => view(a.trade, ctx, moved, a.newCloses)),
     duplicates: p.duplicates.length,
     problems: p.problems.map((x) => ({ line: x.line, positionId: x.positionId, message: x.message })),
     blocked: p.blocked,
@@ -207,7 +269,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   // An outage never imports these positions with no R: a merge would wipe the R a trade already has.
   if (needEcb && !ecbDays.length) return { ok: false, message: "The ECB's exchange rates couldn't be read just now, and this file has trades valued in another currency. Try again in a moment." };
   const payloads = [];
-  // Positions whose initial stop was typed in the preview: confirmed by the trader (0037).
+  // Positions whose stop was typed, or kept with Keep file stop, in the preview: confirmed by the trader (0037).
   const typedStops: { position_id: string; stop: number }[] = [];
   for (const t of trades) {
     const instrument = ctx.instruments.find((i) => i.symbol === t.symbol);
@@ -220,7 +282,13 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
       stop = kept.stop;
       target = kept.target;
     } else if (t.stop.kind === "given") {
-      stop = t.stop.stop;
+      // Left alone the file's stop is saved unconfirmed; one typed (or the file's own, kept) is yours (D4).
+      const v = Object.hasOwn(typed, t.positionId) ? typed[t.positionId] : undefined;
+      if (v === null || v === undefined || v === "") stop = t.stop.stop;
+      else if (typeof v === "number" && Number.isFinite(v) && v > 0 && validateStop(t.direction, t.entry, v).ok) {
+        stop = v;
+        typedStops.push({ position_id: t.positionId, stop: v });
+      } else return { ok: false, message: `Position ${t.positionId}: the initial stop must be on the loss side of the entry.` };
     } else if (t.stop.kind === "needs-initial") {
       const v = Object.hasOwn(typed, t.positionId) ? typed[t.positionId] : undefined;
       // A trade already in keeps the initial stop it has (typed on an earlier import) unless a new one is typed.
@@ -266,7 +334,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   revalidatePath("/settings/import-history");
   revalidatePath("/");
   if (sessionId) revalidatePath("/backtest", "layout");
-  return { ok: true, importId: data, added: row?.trades_added ?? 0, closesAdded: row?.closes_added ?? 0, skipped: row?.skipped ?? 0 };
+  return { ok: true, importId: data, added: row?.trades_added ?? 0, closesAdded: row?.closes_added ?? 0, skipped: row?.skipped ?? 0, noRWinners: noRWinners(payloads) };
 }
 
 /** Undo the newest import (0018 refuses any other, or one with a trade changed by hand since). */

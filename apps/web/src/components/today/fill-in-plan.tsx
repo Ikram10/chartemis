@@ -3,11 +3,8 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { compose, filled, isHeadingLine, lineHeadings, parseTemplate, readValues, type FillValues } from "@/lib/journal/fill-in";
+import { compose, filled, isHeadingLine, lineFields, lineHeadings, parseTemplate, readValues, stripLeadingEmoji, type FillValues } from "@/lib/journal/fill-in";
 import { cn } from "@/lib/utils";
-
-/** Strip leading emoji / flag glyphs in the fill-in display while preserving the saved template text. */
-const stripLeadingEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s]+/u, "");
 
 /**
  * Today's plan from your day template as a fill-in form (V1.1 P1-8): each `[hint]` is a field, so you
@@ -21,12 +18,15 @@ export function FillInPlan({
   onChange,
   disabled,
   busy,
+  aligned = false,
 }: {
   template: { readonly name: string; readonly body: string };
   plan: string;
   onChange: (plan: string) => void;
   disabled: boolean;
   busy: boolean;
+  /** Premium Today: labels in a left column, fields in the right one. */
+  aligned?: boolean;
 }) {
   const lines = useMemo(() => parseTemplate(template.body), [template.body]);
   const headings = useMemo(() => lineHeadings(lines), [lines]);
@@ -65,8 +65,38 @@ export function FillInPlan({
           className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
         />
       ) : (
-        <div role="group" aria-label="Today's plan" className="flex flex-col gap-1.5">
+        <div role="group" aria-label="Today's plan" className={cn("flex flex-col", aligned ? "@container/plan gap-2" : "gap-1.5")}>
           {lines.map((l, i) => {
+            if (aligned) {
+              const plain = stripLeadingEmoji(l.parts.map((p) => ("text" in p ? p.text : "")).join("")).replace(/^-\s*/, "").trim();
+              if (!l.blanks) return !plain ? null : isHeadingLine(l) ? <h3 key={i} className="type-body mt-3 border-t border-hairline pt-4 font-semibold">{plain}</h3> : <p key={i} className="type-label text-muted-foreground">{plain}</p>;
+              const row = lineFields(l);
+              return (
+                <div key={i} className="grid grid-cols-1 gap-x-4 gap-y-1 @min-[560px]/plan:grid-cols-[9.5rem_minmax(0,1fr)]">
+                  <span className="type-label text-muted-foreground @min-[560px]/plan:pt-2.5">{row.label}</span>
+                  <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2">
+                    {row.fields.map((f, n) => (
+                      // A long hint asks for more room, so it takes its own line instead of wrapping in a narrow box.
+                      <span key={n} className="flex min-w-0 max-w-full flex-1 items-start gap-2" style={{ flexBasis: `${Math.min(34, Math.max(9, (f.before.length + f.hint.length) * 0.5))}rem` }}>
+                        {f.before ? <span className="type-label shrink-0 pt-2.5 text-muted-foreground">{f.before}</span> : null}
+                        <textarea
+                          rows={1}
+                          value={values![i]![n] ?? ""}
+                          onChange={(e) => set(i, n, e.currentTarget.value.replace(/\r?\n/g, " "))}
+                          disabled={disabled}
+                          placeholder={f.hint}
+                          title={f.hint}
+                          aria-label={[headings[i] ? stripLeadingEmoji(headings[i]!) : "", row.label, f.hint].filter(Boolean).join(" · ")}
+                          maxLength={500}
+                          className="min-h-11 w-full min-w-0 resize-none rounded-lg border border-(--control-border) bg-surface px-3 py-2 text-base leading-5 outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:opacity-60 md:min-h-[38px] md:text-sm"
+                        />
+                      </span>
+                    ))}
+                    {row.after ? <span className="type-label basis-full text-muted-foreground">{row.after}</span> : null}
+                  </div>
+                </div>
+              );
+            }
             if (!l.blanks) {
               const t = stripLeadingEmoji(l.parts.map((p) => ("text" in p ? p.text : "")).join(""));
               if (!t.trim()) return <div key={i} aria-hidden className="h-2" />;

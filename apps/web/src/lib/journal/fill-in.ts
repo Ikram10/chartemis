@@ -90,3 +90,27 @@ export function lineHeadings(lines: readonly FillLine[]): string[] {
   }
   return out;
 }
+
+/** Leading emoji and flags are decoration in the form; the saved text keeps them. */
+export const stripLeadingEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\s]+/u, "");
+
+/** One form row: its label, then each field with the words that lead into it, then any words after the last. */
+export interface LineFields {
+  readonly label: string;
+  readonly fields: readonly { readonly before: string; readonly hint: string }[];
+  readonly after: string;
+}
+
+export function lineFields(line: FillLine): LineFields {
+  const fields: { before: string; hint: string }[] = [];
+  let label = "";
+  let text = "";
+  line.parts.forEach((p, i) => {
+    if ("hint" in p) {
+      fields.push({ before: text, hint: p.hint });
+      text = "";
+    } else if (i === 0) label = stripLeadingEmoji(p.text.replace(/^-\s*/, "")).replace(/[:\s—–-]+$/, "");
+    else text = p.text.trim();
+  });
+  return { label, fields, after: text };
+}

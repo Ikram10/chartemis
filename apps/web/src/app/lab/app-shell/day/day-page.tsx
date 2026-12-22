@@ -6,8 +6,9 @@ import type { TodayTab } from "@/components/today/live-today";
 import { LAB_TODAY_LINKS, SETUP_STATES } from "@/lab/app-shell-data";
 import { labProgressView } from "@/lab/progress-data";
 import { MEMO_TEMPLATE_BODY } from "@/lab/start-my-day-data";
-import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
-import { LAB_WEEK, LAB_WEEK_NOTE } from "@/lab/calendar-data";
+import { uncoveredReleases } from "@/components/calendar/event-calendar";
+import { TodayCalendar } from "@/components/calendar/event-calendar-premium";
+import { LAB_WEEK, LAB_WEEK_FRIDAY, LAB_WEEK_NOTE } from "@/lab/calendar-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
 import { TodayBanner } from "@/components/today/today-banner";
 import { stopSignals, tightestBuffer, todayView } from "@/lib/today/today";
@@ -35,7 +36,7 @@ const LIMIT_HIT_ACCOUNT = {
 };
 
 /** The real Today (4D-i) on the fixture day, both moments of the page. */
-export function LabDayPage({ tab, variant }: { tab: TodayTab; variant?: LabDayVariant }) {
+export function LabDayPage({ tab, variant, friday = false }: { tab: TodayTab; variant?: LabDayVariant; /** The sample week read on its Friday. */ friday?: boolean }) {
   const state = SETUP_STATES.setUp;
   const limitView = variant === "limits" ? todayView({ now: LAB_NOW, settings: LAB_SETTINGS, accounts: [LIMIT_HIT_ACCOUNT], tradesToday: 2 }) : null;
   const limitRoom = limitView ? tightestBuffer(limitView) : null;
@@ -62,8 +63,8 @@ export function LabDayPage({ tab, variant }: { tab: TodayTab; variant?: LabDayVa
         template={{ name: "Pre-Market Bias Memo", body: MEMO_TEMPLATE_BODY }}
         todayCard={
           <>
-            <TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} watch={labRuleToWatch()} tradesToday={1} />
-            {tab === "prepare" ? <EventCalendar week={LAB_WEEK} sessions={LAB_SETTINGS.sessions} zoneLabel="UK times" sampleNote={LAB_WEEK_NOTE} uncovered={uncoveredReleases(LAB_SETTINGS.news.releases.map((r) => r.key))} /> : null}
+            <TodayCard settings={state.settings} accounts={state.accounts} now={LAB_NOW} links={LAB_TODAY_LINKS} watch={labRuleToWatch()} tradesToday={1} sections />
+            {tab === "prepare" ? <TodayCalendar week={friday ? LAB_WEEK_FRIDAY : LAB_WEEK} sessions={LAB_SETTINGS.sessions} zoneLabel="UK times" sampleNote={friday ? LAB_WEEK_NOTE.replace("Wed 9 Dec", "Fri 11 Dec") : LAB_WEEK_NOTE} uncovered={uncoveredReleases(LAB_SETTINGS.news.releases.map((r) => r.key))} /> : null}
           </>
         }
       />

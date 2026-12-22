@@ -265,6 +265,7 @@ test("R2: per-trade first-save via Trade Notes list, identity separation, delaye
 });
 
 test("F3: toolbar and save-error / conflict layout never overlap or overflow across viewports", async ({ page }) => {
+  test.setTimeout(90_000); // 14 page loads: the default 30 s is too short on a slow machine
   const viewports = [
     { width: 375, height: 812 },
     { width: 959, height: 800 },
