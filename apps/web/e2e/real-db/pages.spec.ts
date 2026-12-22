@@ -24,6 +24,25 @@ for (const path of PAGES) {
   });
 }
 
+/** Readiness plan 3.3: a longer history is a longer answer, never more requests. */
+for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts"]) {
+  test(`${path} makes no more reads with 1,000 trades than with 40`, async ({ signIn, world }) => {
+    const reads: Record<string, number> = { trader: 0, veteran: 0 };
+    for (const who of ["trader", "veteran"] as const) {
+      const page = await signIn(who);
+      const stop = world.failReads((r) => {
+        if (/^GET (trades|trade_\w+|tags)\?|rpc\/history_/.test(r)) reads[who]!++;
+        return false;
+      });
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      stop();
+    }
+    expect(reads.trader).toBeGreaterThan(0);
+    expect(reads.veteran).toBeLessThanOrEqual(reads.trader!);
+  });
+}
+
 test("Grade opens with 1,000 trades, and its queue agrees with the menu, the oldest ungraded included", async ({ signIn, world }) => {
   const page = await signIn("veteran");
   await page.goto("/grade");

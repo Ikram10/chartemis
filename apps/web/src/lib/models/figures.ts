@@ -4,8 +4,10 @@ import { cache } from "react";
 import { loadSelection } from "@/lib/accounts/data";
 import { disciplineOf, ruleStats, sectionRate } from "@/lib/grading/figures";
 import { excursionBreaks } from "@/lib/grading/data-flag";
-import { loadReviews } from "@/lib/grading/reviews";
+import { gradedR, scoreIn, sectionsOf } from "@/lib/grading/snapshot-groups";
+import { isVerdict } from "@/lib/grading/stored";
 import { createClient } from "@/lib/supabase/server";
+import { loadTradeHistory } from "@/lib/trades/history-read";
 import { readAll } from "@/lib/trades/ledger";
 import { MODEL_TRADES_SHOWN, type ModelFiguresData } from "./figures-data";
 
@@ -24,22 +26,8 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
   const accountIds = selection.accounts.map((a) => a.id);
   if (!accountIds.length) return {};
   const supabase = await createClient();
-  const [rows, missedRows] = await Promise.all([
-    readAll((f, t) =>
-      supabase
-        .from("trades")
-        .select("id, account_id, model_id, symbol, direction, opened_at, closed_at, net, r, r_status, result, pips, mae, mfe")
-        .in("account_id", accountIds)
-        .is("archived_at", null)
-        .eq("trade_type", "live")
-        .not("closed_at", "is", null)
-        .not("model_id", "is", null)
-        // Discretionary trades are shown apart from the model's rule-following ones by default (Q101).
-        .eq("discretionary", false)
-        .order("closed_at")
-        .order("id")
-        .range(f, t),
-    ),
+  const [history, missedRows] = await Promise.all([
+    loadTradeHistory(accountIds),
     readAll((f, t) =>
       supabase
         .from("trades")
@@ -53,9 +41,10 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
         .range(f, t),
     ),
   ]);
-  if (!rows || !missedRows) throw new Error("Could not read your trades");
-  const reviews = await loadReviews(rows.map((r) => r.id));
-  const broken = await excursionBreaks(rows.filter((r) => reviews.has(r.id)));
+  // Figures over part of a history would be wrong without saying so.
+  if (history.more || !missedRows) throw new Error("Could not read your trades");
+  // Rule-following trades on a model, oldest close first.
+  const rows = history.trades.filter((t) => t.model_id !== null && !t.discretionary).sort((a, b) => (a.closed_at !== b.closed_at ? (a.closed_at < b.closed_at ? -1 : 1) : a.id < b.id ? -1 : 1));
   const dayLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone });
   const pairOf = (symbol: string) => (symbol.length === 6 ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol);
 
@@ -86,9 +75,17 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
     const lost = Math.abs(sumR("loss"));
     // Graded against this model: its own snapshot names the model (a re-grade to another model moves it).
     const graded = trades.flatMap((t) => {
-      const review = reviews.get(t.id);
-      return review?.snapshot && review.snapshot.model.id === modelId && !review.discretionary ? [{ t, review, snapshot: review.snapshot }] : [];
+      const g = t.grade;
+      if (!g || g.schema !== 1 || g.discretionary || g.snapshot_model_id !== modelId || !isVerdict(g.verdict)) return [];
+      const groups = sectionsOf(g.groups);
+      const r = gradedR(g.r);
+      const score = scoreIn(g.score);
+      // An unreadable grade is left out, as in Reports, never read wrong (non-negotiable 3).
+      return groups && r !== undefined && score ? [{ t, verdict: g.verdict, aPlus: g.a_plus, score, snapshot: { groups, r, gradedAt: g.graded_at, discretionary: false, model: { id: modelId } } }] : [];
     });
+    const shown = [...graded].sort((a, b) => (a.t.opened_at < b.t.opened_at ? 1 : -1)).slice(0, MODEL_TRADES_SHOWN);
+    // Only the trades listed carry a laurel, so only their fills are checked.
+    const broken = await excursionBreaks(shown.map((g) => g.t));
     const sectionIds = [...new Set(graded.flatMap((g) => g.snapshot.groups.filter((x) => x.graded).map((x) => x.id)))];
     out[modelId] = {
       stats: trades.length
@@ -105,22 +102,19 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
       discipline: disciplineOf(graded),
       rules: [...ruleStats(graded)].map(([id, f]) => [id, f] as const),
       sections: Object.fromEntries(sectionIds.map((id) => [id, sectionRate(graded, id)])),
-      trades: [...graded]
-        .sort((a, b) => (a.t.opened_at < b.t.opened_at ? 1 : -1))
-        .slice(0, MODEL_TRADES_SHOWN)
-        .map(({ t, review, snapshot }) => ({
+      trades: shown
+        .map(({ t, verdict, aPlus, score, snapshot }) => ({
           key: t.id,
-          day: dayLabel.format(new Date(t.closed_at!)),
+          day: dayLabel.format(new Date(t.closed_at)),
           href: `/trades/${t.id}`,
           pair: pairOf(t.symbol),
           direction: t.direction === "short" ? "Short" : "Long",
           // No R as graded is "—", never 0R (non-negotiable 2).
           r: snapshot.r,
-          passed: snapshot.score.passed,
-          total: snapshot.score.total,
-          verdict: review.verdict,
+          ...score,
+          verdict,
           // Q80: as the trade page, no laurel while a data flag is unresolved.
-          aPlus: review.aPlus && t.r_status === "ok" && !broken.has(t.id),
+          aPlus: aPlus && t.r_status === "ok" && !broken.has(t.id),
         })),
       missed,
     };
