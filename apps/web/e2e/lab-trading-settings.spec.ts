@@ -41,6 +41,8 @@ test("a risk rule turned off and back on, and a value that breaks a rule shows w
   await expect(page.getByRole("spinbutton", { name: "Trades per day" })).toBeDisabled();
   await toggle.click();
   await expect(page.getByRole("spinbutton", { name: "Trades per day" })).toHaveValue("3");
+  // Turning a rule on puts the cursor in its field a frame later: wait for it, or the typing below lands there.
+  await expect(page.getByRole("spinbutton", { name: "Trades per day" })).toBeFocused();
 
   const max = page.getByLabel("Risk per trade, %");
   await max.fill("0.2");
