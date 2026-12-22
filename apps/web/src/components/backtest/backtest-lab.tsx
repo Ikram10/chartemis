@@ -93,7 +93,7 @@ const rangeR = (x: number) => formatR(x);
 export function FigureRow({ f }: { f: BtFigures }) {
   const small = isSmallSample(f.trades);
   return (
-    <dl className="grid max-w-[1100px] grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+    <dl className="grid max-w-[1100px] grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 min-[1680px]:grid-cols-6">
       <Fig label={`Expectancy (of ${f.trades})`} tip={f.expectancyRange ? RANGE_TIP : undefined} sub={f.expectancyRange ? `likely ${rangeR(f.expectancyRange.lo)} to ${rangeR(f.expectancyRange.hi)}` : null}>
         <SignedRText value={f.expectancyR} bySign muted={small} />
       </Fig>

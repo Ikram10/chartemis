@@ -38,6 +38,7 @@ import { monthFromParams } from "@/lib/dashboard/month-param";
 import { BUCKET_TABS, type BucketTab } from "@/lib/reports/tabs";
 import { reportsFigures } from "@/lib/reports/figures";
 import { loadTradingSettings } from "@/lib/settings/data";
+import { MovedStopsLine } from "@/components/trades/moved-stops-line";
 import { EvidenceLinks } from "@/components/evidence/cost-button";
 import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
 import { evidenceRefOf, liveEvidenceScope, liveEvidenceView, mistakeIdsOf, mistakesCategoryOf } from "@/lib/evidence/live";
@@ -359,6 +360,13 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
   } else body = tab === "performance" ? { tab } : { tab: "overview" };
 
   const view = (
+    <>
+    {/* Compare and Recaps pick their own trades, so nothing is claimed about their figures. */}
+    {ownSet(tab) ? null : (
+      <Suspense fallback={null}>
+        <MovedStopsLine pathname={pathname} trades={trades.map((t) => ({ id: t.id, r: t.r, unconfirmed: t.stopConfirmed === false }))} />
+      </Suspense>
+    )}
     <LiveReportsView
       value={{ figures, startBalance: balances.startBalance, balanceUnread: balances.single && ledgersRead && (!ledgers || ledgers.failed), periodLabel: calendarMonth ? `${MONTHS[calendarMonth.month - 1]} ${calendarMonth.year}` : range.label, tradeHrefBase: "/trades/", dayHrefBase: "/trades/day#day-", dayAnchor: "key" }}
       body={body}
@@ -366,6 +374,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       notes={notes}
       performancePreview
     />
+    </>
   );
   if (!evidence) return view;
   const sheet = await liveEvidenceView({

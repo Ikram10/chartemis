@@ -87,7 +87,7 @@ function ScopeMenu({
 function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: LibraryCategory; onArchive: (tag: LibraryTag) => void }) {
   const edits = useTagEdits();
   return (
-    <li className={cn("grid grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] items-center gap-2 border-b border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
+    <li className={cn("grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-2 border-b md:grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
       <InlineText id={`tag-${tag.id}`} value={tag.value} label={`${category.label} tag name`} onCommit={(value) => edits.tag(tag, { value }, `Renamed to ${value}.`)} />
       <InlineText
         id={`tag-desc-${tag.id}`}
@@ -95,7 +95,7 @@ function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: Libra
         placeholder="Add a description"
         label={`Description of ${tag.value}`}
         onCommit={(description) => edits.tag(tag, { description }, `Description of ${tag.value} saved.`)}
-        className="text-muted-foreground"
+        className="text-muted-foreground max-md:order-last max-md:col-span-full"
       />
       <ScopeMenu
         label={tag.value}
@@ -103,7 +103,7 @@ function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: Libra
         inherits={tag.models.length === 0 && tag.noModel === category.noModel}
         onChange={(s) => edits.tag(tag, s, `${tag.value}: models changed.`)}
       />
-      <span className="text-right text-[13px] tabular-nums text-muted-foreground" title="Trades carrying this tag: from your first graded trade">
+      <span className="text-right text-[13px] tabular-nums text-muted-foreground max-md:hidden" title="Trades carrying this tag: from your first graded trade">
         —
       </span>
       {tag.archived ? (

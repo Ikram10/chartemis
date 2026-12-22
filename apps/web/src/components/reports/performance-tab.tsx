@@ -59,9 +59,12 @@ export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) 
   const { mode } = useShownAmountMode();
   const summaryFigures = (
     <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
-      <Figure label="Average trade">
-        {s.avgTrade ? <AmountText amount={s.avgTrade} /> : "— no trades with R"}
-      </Figure>
+      {/* In R the average trade is the expectancy beside it, so it shows only in money, % or pips. */}
+      {mode === "r" || mode === "privacy" ? null : (
+        <Figure label="Average trade">
+          {s.avgTrade ? <AmountText amount={s.avgTrade} /> : "— no trades with R"}
+        </Figure>
+      )}
       <Figure label="Profit factor" definition="Net R of the wins ÷ net R of the losses; breakevens left out.">
         <PlainText>{ratio(s.profitFactor)}</PlainText>
       </Figure>

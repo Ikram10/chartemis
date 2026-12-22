@@ -176,6 +176,10 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
     heading.current?.focus();
   }, [sampleIfEmpty, useGrading]);
   const entries = Object.entries(saved);
+  // Opened by its address with trades still waiting: it says so, instead of "All graded".
+  const waiting = useGrading((s) => s.queue).filter((slug) => !saved[slug]).length;
+  const next = waiting ? src.basePath : null;
+  const title = waiting ? `${waiting} ${waiting === 1 ? "trade" : "trades"} to grade` : "All graded";
   const times = entries.map(([, s]) => s.seconds).filter((x): x is number => x !== null);
   const average = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
   // The day in one line (audit P2-2): model passes over rule-following grades, and A+.
@@ -185,15 +189,24 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
   return (
     <section aria-labelledby="all-graded" className={cn("card-surface relative mx-auto flex w-full max-w-xl flex-col items-center gap-3 overflow-hidden p-8 text-center", cleared && "moment-sweep")}>
       <h1 ref={heading} tabIndex={-1} id="all-graded" className="sr-only">
-        All graded
+        {title}
       </h1>
       <EmptyState
         className="py-2"
-        title="All graded"
+        title={title}
         description={
           entries.length
             ? `${entries.length} ${entries.length === 1 ? "trade" : "trades"} graded this session${average !== null ? `, ${average} s each on average` : ""}.${sample ? " Sample: graded for this preview." : ""}`
-            : "Nothing is waiting to be graded."
+            : waiting
+              ? "Nothing graded this session yet."
+              : "Nothing is waiting to be graded."
+        }
+        action={
+          next ? (
+            <Link href={next as Route} className={buttonVariants()}>
+              Grade the next one
+            </Link>
+          ) : undefined
         }
       />
       {note ? <p className="type-label text-muted-foreground">{note}</p> : null}
@@ -218,7 +231,7 @@ export function AllGraded({ sampleIfEmpty = false }: { sampleIfEmpty?: boolean }
           {entries.length > ruled.length ? <span className="type-label block text-muted-foreground">{entries.length - ruled.length} discretionary left out</span> : null}
         </p>
       ) : null}
-      {closeHref ? (
+      {closeHref && !waiting ? (
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Link href={closeHref as Route} className={buttonVariants()}>
             Close the day

@@ -99,7 +99,7 @@ const reps = (list: readonly Bucket[]) => list.map(repBucket);
 export function dayTimeSections(trades: readonly AnalyticsTrade[], breakevenR: number): BucketSection[] {
   const d = dayTimeBuckets(trades, { breakevenR });
   return [
-    { id: "weekday", title: "Day of the week", column: "Day", description: "Day closed, your time zone.", buckets: reps(d.weekday) },
+    { id: "weekday", title: "Day of the week", column: "Day closed", description: "Day closed, your time zone.", buckets: reps(d.weekday) },
     {
       id: "time",
       title: "Time of day",

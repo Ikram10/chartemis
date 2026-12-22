@@ -12,6 +12,7 @@ import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl, WithSteps } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
 import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
+import { MovedStopsLine } from "@/components/trades/moved-stops-line";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
@@ -190,6 +191,9 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
       <Greyed when={narrowed && isSmallSample(trades.length)}>
         <LiveKpis k={kpiFigures(accounts)} />
       </Greyed>
+      <Suspense fallback={null}>
+        <MovedStopsLine pathname="/" trades={trades.map((t) => ({ id: t.id, r: t.r, unconfirmed: t.stopConfirmed === false }))} />
+      </Suspense>
     </div>
   );
 }

@@ -90,7 +90,13 @@ export function StatWidget({
             <InfoTip label={`What is ${label}?`} text={definition} inPage={false} />
           </header>
           <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5">
-            <p className={cn(hero ? "type-kpi-hero" : "type-kpi", "break-words", tone)}>{formatValue(value)}</p>
+            {/* A long figure ("+$104,122.40") steps down to fit its card on one line, never broken in two. */}
+            <p
+              className={cn(hero ? "type-kpi-hero" : "type-kpi", "whitespace-nowrap", tone)}
+              style={{ fontSize: `min(${hero ? 40 : 30}px, ${(100 / (Math.max(formatValue(value).length, 1) * 0.62)).toFixed(2)}cqw)` }}
+            >
+              {formatValue(value)}
+            </p>
             {secondary ? <p className="type-label break-words font-medium tabular-nums text-muted-foreground">{secondary}</p> : null}
           </div>
           {visual ? (

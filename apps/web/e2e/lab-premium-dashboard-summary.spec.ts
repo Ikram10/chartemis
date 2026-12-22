@@ -211,7 +211,8 @@ test("exact content-width boundaries (559/560, 980–984, 1079/1080) and live si
 
   const w559 = await resizeToContentWidth(page, 559);
   expect(w559).toBe(559);
-  expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(1);
+  // Net on its own row over a 2×2 of the others, down to a phone (design-direction §2.2).
+  expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(2);
   expect(await gridColCount(page, "[data-today-primary-row]")).toBe(1);
 });
 
@@ -367,7 +368,7 @@ test("375px phone, 820px coarse tablet non-overlapping 44px Today touch targets,
   // 375px phone on primary route.
   await page.goto("/lab/app-shell/with-trades?design=premium");
   await settled(page);
-  expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(1);
+  expect(await gridColCount(page, '[data-kpi-grid="v4a"]')).toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await assertTodayTouchTargets(page.locator('[data-today-strip="v4a"]'), "375px primary Today");
 

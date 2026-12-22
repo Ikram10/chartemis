@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { RulesEditor } from "./rules-editor";
 import { LIVE_MODEL_TABS, NEXT_MODEL_TAB_LABEL, NEXT_MODEL_TABS, type NextModelTab } from "./tabs";
 import { NextModelIcon, passMarkLabel, plural } from "./shared";
-import { formatPlannedR, roundTo } from "@/lib/format";
+import { formatPlannedR, pairLabel, roundTo } from "@/lib/format";
 import { useFigures, useModels, useModelsBackend, type ModelEntry, type SaveStatus } from "./store";
 
 
@@ -237,15 +237,16 @@ function Trades({ entry }: { entry: ModelEntry }) {
         Graded trades{" "}
         <span className="type-label font-normal text-muted-foreground">· {figures.sampleNote ? `${figures.sampleNote.toLowerCase()}; ` : ""}each keeps the rules it was graded on</span>
       </h2>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Graded trades">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b border-border text-left type-label text-muted-foreground">
-            <th className="py-2 font-medium">Day</th>
-            <th className="py-2 font-medium">Pair</th>
-            <th className="py-2 font-medium">Side</th>
-            <th className="py-2 text-right font-medium">Net R</th>
-            <th className="py-2 text-right font-medium">Score</th>
-            <th className="py-2 pl-4 font-medium">Verdict</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap font-medium">Day</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap font-medium">Pair</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap font-medium">Side</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-medium">Net R</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-medium">Score</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap pl-4 font-medium">Verdict</th>
           </tr>
         </thead>
         <tbody>
@@ -253,17 +254,17 @@ function Trades({ entry }: { entry: ModelEntry }) {
             const verdict = trade.verdict;
             return (
               <tr key={trade.key} className="border-b border-border last:border-b-0">
-                <td className="py-2">
+                <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">
                   <Link href={trade.href as Route} className="underline-offset-4 hover:underline">
                     {trade.day}
                   </Link>
                 </td>
-                <td className="py-2">{trade.pair}</td>
-                <td className="py-2">{trade.direction}</td>
-                <td className="py-2 text-right">
+                <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">{pairLabel(trade.pair)}</td>
+                <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">{trade.direction}</td>
+                <td className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right">
                   <SignedRText value={trade.r} />
                 </td>
-                <td className="py-2 text-right tabular-nums">
+                <td className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right tabular-nums">
                   <GradeMark
                     letter={trade.aPlus ? "A+" : verdict === "rule-break" ? "X" : verdict === "ok" ? (trade.passed === trade.total ? "A" : "B") : null}
                     score={{ passed: trade.passed, total: trade.total }}
@@ -272,12 +273,13 @@ function Trades({ entry }: { entry: ModelEntry }) {
                     className="justify-end"
                   />
                 </td>
-                <td className={cn("py-2 pl-4", verdict === "rule-break" ? "text-crimson" : "text-muted-foreground")}>{verdictLabel(verdict, trade)}</td>
+                <td className={cn("py-2 pr-3 last:pr-0 whitespace-nowrap pl-4", verdict === "rule-break" ? "text-crimson" : "text-muted-foreground")}>{verdictLabel(verdict, trade)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      </div>
       {figures.sampleNote ? <p className="type-label text-muted-foreground">Trades not reviewed yet (19 Nov) are left out until they are graded.</p> : null}
     </section>
   );
@@ -295,36 +297,38 @@ function Missed({ entry }: { entry: ModelEntry }) {
         Missed trades{" "}
         <span className="type-label font-normal text-muted-foreground">· {plural(missed.length, "setup")} logged, kept out of figures</span>
       </h2>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Missed trades">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b border-border text-left type-label text-muted-foreground">
-            <th className="py-2 font-medium">Day</th>
-            <th className="py-2 font-medium">Pair</th>
-            <th className="py-2 font-medium">Side</th>
-            <th className="py-2 text-right font-medium">Entry</th>
-            <th className="py-2 text-right font-medium">Stop</th>
-            <th className="py-2 text-right font-medium">Target</th>
-            <th className="py-2 text-right font-medium">Planned R</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap font-medium">Day</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap font-medium">Pair</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap font-medium">Side</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-medium">Entry</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-medium">Stop</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-medium">Target</th>
+            <th className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-medium">Planned R</th>
           </tr>
         </thead>
         <tbody>
           {missed.map((trade) => (
             <tr key={trade.key} className="border-b border-border last:border-b-0">
-              <td className="py-2">
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">
                 <Link href={trade.href as Route} className="underline-offset-4 hover:underline">
                   {trade.day}
                 </Link>
               </td>
-              <td className="py-2">{trade.pair}</td>
-              <td className="py-2">{trade.direction}</td>
-              <td className="py-2 text-right font-mono tabular-nums">{priceText(trade.entry)}</td>
-              <td className="py-2 text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.stop)}</td>
-              <td className="py-2 text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.target)}</td>
-              <td className="py-2 text-right tabular-nums text-muted-foreground">{trade.plannedR === null ? "—" : formatPlannedR(trade.plannedR)}</td>
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">{pairLabel(trade.pair)}</td>
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">{trade.direction}</td>
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-mono tabular-nums">{priceText(trade.entry)}</td>
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.stop)}</td>
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right font-mono tabular-nums text-muted-foreground">{priceText(trade.target)}</td>
+              <td className="py-2 pr-3 last:pr-0 whitespace-nowrap text-right tabular-nums text-muted-foreground">{trade.plannedR === null ? "—" : formatPlannedR(trade.plannedR)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

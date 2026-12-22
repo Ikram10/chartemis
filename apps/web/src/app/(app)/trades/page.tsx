@@ -5,6 +5,7 @@ import { NoMatches } from "@/components/filters/filter-scope";
 import { NoTrades, PackedTradesPanel } from "@/components/trades/live-trade-table";
 import { filterFromParams, type ParamsInput } from "@/lib/analytics/filter-params";
 import { ConfirmShownStops } from "@/components/trades/confirm-shown-stops";
+import { MovedStopsLine } from "@/components/trades/moved-stops-line";
 import { NoRWinnersLine } from "@/components/trades/no-r-winners";
 import { pairLabel } from "@/lib/format";
 import { MAX_TRADES_READ, withRevisions } from "@/lib/trades/data";
@@ -67,6 +68,9 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
               <StopsNotice accountIds={accounts.map((a) => a.id)} />
             </Suspense>
           )}
+          <Suspense fallback={null}>
+            <MovedStopsLine pathname="/trades" trades={trades.filter((t) => t.tradeType === "live").map((t) => ({ id: t.id, r: t.r, unconfirmed: t.source !== "manual" && t.stopSource === "inferred" }))} />
+          </Suspense>
           {winners ? <NoRWinnersLine n={winners} /> : null}
         </>
       }

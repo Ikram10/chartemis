@@ -94,7 +94,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
       id: "day-time",
       label: "Day & Time",
       groups: [
-        g("weekday", "Weekday", { options: WEEKDAYS.map((d, i) => ({ label: d, value: String(i) })) }),
+        g("weekday", "Weekday opened", { options: WEEKDAYS.map((d, i) => ({ label: d, value: String(i) })) }),
         g("session", "Session", { options: [...src.sessions.map((s) => ({ label: s, value: s })), { label: "Outside every session", value: NONE }] }),
         g("window", "Execution window", { options: [...src.windows.map((w) => ({ label: w, value: w })), { label: "Outside every window", value: NONE }] }),
         g("hour", "Hour opened, your time zone (0–23)", { range: { unit: "h" } }),

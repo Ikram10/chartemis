@@ -199,7 +199,7 @@ const view = (t: ImportTrade, ctx: Context, moved: ReadonlyMap<string, ImportedS
 export async function previewImportFile(text: unknown, accountId: unknown): Promise<PreviewResult> {
   await requireUser(PATH);
   const file = readText(text);
-  if (!file) return { ok: false, message: "Choose a cTrader history export (a .csv file under 2 MB)." };
+  if (!file) return { ok: false, message: "Choose a cTrader history export (a .csv file under 900 KB)." };
   const ctx = await contextFor(accountId, file);
   if (typeof ctx === "string") return { ok: false, message: ctx };
   let p;
