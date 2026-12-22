@@ -52,6 +52,53 @@ describe("the staging checks pass on PGlite with every migration, 0018 included"
   }
 });
 
+describe("0043 reads each grade, tag and fill once", () => {
+  const script = readFileSync(path.join(ROOT, "scripts", "history_speed.sql"), "utf8").replaceAll("\r\n", "\n");
+  /** The speed script's trades, grades, tags and fills for a throwaway user, kept, without its timings. */
+  const seed = (n: number) => script.replace("n constant integer := 5000", `n constant integer := ${n}`).replace(/ {2}perform set_config\('role'[\s\S]*?end;\n\$speed\$;/, "end;\n$speed$;");
+  const TABLES = ["trade_reviews", "trade_tags", "trade_legs"] as const;
+
+  it("whatever the statistics say, and answers as 0042 did", async () => {
+    // PGlite turns sequential scans off; Supabase doesn't.
+    await db.exec("set enable_seqscan = on");
+    // Statistics that say the tables are all but empty, then a large import: a rolled back run leaves its pages.
+    await expect(db.exec(script)).rejects.toThrow(/^HISTORY_SPEED/);
+    await db.exec("analyze");
+    const old = readFileSync(path.join(MIGRATIONS, "0042_compact_history.sql"), "utf8").replaceAll("\r\n", "\n");
+    for (const fn of ["history_trades", "history_fills"]) {
+      const from = old.indexOf(`create function public.${fn}(`);
+      await db.exec(old.slice(from, old.indexOf("\n$$;", from) + 4).replace(`public.${fn}(`, `public.${fn}_0042(`));
+      await db.exec(`grant execute on function public.${fn}_0042(uuid[], uuid, integer) to authenticated`);
+    }
+    const n = 2000;
+    await db.exec(seed(n));
+    const [{ account_id, user_id }] = (await db.query("select account_id, user_id from public.trades group by 1, 2 order by count(*) desc limit 1")).rows as [{ account_id: string; user_id: string }];
+    const read = (fn: string) =>
+      db.transaction(async (tx) => {
+        await tx.exec("set local role authenticated");
+        await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: user_id })]);
+        // The counts can still hold earlier statements' reads, so compare before with after.
+        const count = async () =>
+          Object.fromEntries((await tx.query<{ t: string; n: number }>("select relname t, (coalesce(seq_tup_read, 0) + coalesce(idx_tup_fetch, 0))::int n from pg_stat_xact_user_tables where relname = any ($1)", [[...TABLES]])).rows.map((x) => [x.t, x.n]));
+        const from = await count();
+        const { rows } = await tx.query<{ h: string }>(`select public.${fn}(array[$1::uuid])::text h`, [account_id]);
+        const to = await count();
+        return { h: rows[0]!.h, reads: Object.fromEntries(TABLES.map((x) => [x, to[x]! - from[x]!])) as Record<(typeof TABLES)[number], number> };
+      });
+    const trades = await read("history_trades"), fills = await read("history_fills");
+    const tradesBefore = await read("history_trades_0042"), fillsBefore = await read("history_fills_0042");
+    expect(JSON.parse(trades.h).trades).toHaveLength(n);
+    expect(trades.h).toBe(tradesBefore.h);
+    expect(fills.h).toBe(fillsBefore.h);
+    // A grade, two tags and two fills a trade, each read once.
+    expect(trades.reads.trade_reviews).toBeLessThan(2 * n);
+    expect(trades.reads.trade_tags).toBeLessThan(3 * n);
+    expect(fills.reads.trade_legs).toBeLessThan(3 * n);
+    // The fault is real here, or this test would prove nothing.
+    expect(tradesBefore.reads.trade_reviews).toBeGreaterThan(50 * n);
+  }, 60_000);
+});
+
 describe("0037 stop provenance", () => {
   const migration = readFileSync(path.join(MIGRATIONS, "0037_stop_provenance.sql"), "utf8").replaceAll("\r\n", "\n");
 
