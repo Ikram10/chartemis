@@ -15,16 +15,23 @@ export function BackupPanel({ last, due, download }: { last: string; due: boolea
   const [everything, setEverything] = useState(false);
   const [step, setStep] = useState("");
   const [result, setResult] = useState<BackupResult | null>(null);
+  const [saved, setSaved] = useState<"no" | "yes" | "not-noted">("no");
   const [busy, start] = useTransition();
+  const [confirming, startConfirm] = useTransition();
   const run = () =>
     start(async () => {
       setResult(null);
+      setSaved("no");
       // Loaded on the first click: the zip code isn't part of every Settings page.
       const make = download ?? (await import("@/lib/backup/browser")).downloadBackup;
       const done = await make(everything, setStep);
       setStep("");
       setResult(done);
-      if (done.ok) router.refresh();
+    });
+  const confirm = (made: Extract<BackupResult, { ok: true }>) =>
+    startConfirm(async () => {
+      setSaved((await made.confirm().catch(() => false)) ? "yes" : "not-noted");
+      router.refresh();
     });
   return (
     <div className="flex flex-col gap-6">
@@ -46,9 +53,23 @@ export function BackupPanel({ last, due, download }: { last: string; due: boolea
             Include every screenshot again
           </label>
         </div>
-        <p role="status" className="type-label text-muted-foreground empty:hidden">
+        <p role="status" aria-label="Progress" className="type-label text-muted-foreground empty:hidden">
           {busy ? step : result?.ok ? doneLine(result) : ""}
         </p>
+        {result?.ok && !busy ? (
+          saved === "no" ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-raised px-3.5 py-2.5">
+              <p className="type-body">Check the file is in your downloads.</p>
+              <Button variant="outline" onClick={() => confirm(result)} disabled={confirming}>
+                {confirming ? "Noting…" : "It's saved"}
+              </Button>
+            </div>
+          ) : (
+            <p role="status" className="type-body">
+              {saved === "yes" ? "Noted. Keep the file somewhere safe." : "Keep the file somewhere safe. The reminder couldn't be updated, so it may still ask for a backup."}
+            </p>
+          )
+        ) : null}
         {result && !result.ok ? (
           <p role="alert" className="type-body text-warn">
             {result.message}
@@ -60,7 +81,7 @@ export function BackupPanel({ last, due, download }: { last: string; due: boolea
           Keeping your backups
         </h2>
         <ul className="type-body flex max-w-prose list-disc flex-col gap-2 pl-5 marker:text-muted-foreground">
-          <li>Keep every file. Each one has all your trades and notes, but only the screenshots added since the last backup from this browser.</li>
+          <li>Keep every file. Each one has all your trades and notes, but only the screenshots added since the last backup you marked as saved in this browser.</li>
           <li>If you lose an earlier file, tick “Include every screenshot again”.</li>
           <li>Store them on your computer or a private drive. Anyone who opens one can read your journal.</li>
         </ul>
@@ -74,7 +95,6 @@ function doneLine(r: Extract<BackupResult, { ok: true }>): string {
     `Backup downloaded, ${size(r.bytes)}, with ${files(r.added)}.`,
     r.earlier ? `Your earlier backups hold ${r.earlier} more.` : "",
     r.missing ? `${files(r.missing)} couldn't be found in storage, so ${r.missing === 1 ? "it isn't" : "they aren't"} in the file.` : "",
-    r.noted ? "" : "The reminder couldn't be updated, so it may still ask for a backup.",
   ]
     .filter(Boolean)
     .join(" ");

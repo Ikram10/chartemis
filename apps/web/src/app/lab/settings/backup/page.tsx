@@ -9,7 +9,7 @@ export default function LabSettingsBackup() {
       <BackupPanel
         last="Last backup 9 days ago, on Mon 9 Nov 2026, 08:12. Make a new one each week."
         due
-        download={async (everything) => ({ ok: true, at: "2026-11-18T08:00:00Z", added: everything ? 26 : 4, earlier: everything ? 0 : 22, missing: 0, bytes: everything ? 14_200_000 : 2_300_000, noted: true })}
+        download={async (everything) => ({ ok: true, added: everything ? 26 : 4, earlier: everything ? 0 : 22, missing: 0, bytes: everything ? 14_200_000 : 2_300_000, confirm: async () => true })}
       />
     </SettingsShell>
   );

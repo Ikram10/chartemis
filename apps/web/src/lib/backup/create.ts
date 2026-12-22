@@ -6,7 +6,6 @@ export interface BackupSource {
   readonly userId: string;
   /** Up to 1,000 rows from `offset`, exactly as sent, and how many there are in all. */
   readonly page: (table: string, order: string, offset: number) => Promise<{ readonly text: string; readonly total: number }>;
-  readonly count: (table: string) => Promise<number>;
   /** A screenshot's bytes; null when storage no longer has it. */
   readonly file: (path: string) => Promise<Uint8Array | null>;
 }
@@ -41,8 +40,9 @@ export async function createBackup(source: BackupSource, have: ReadonlySet<strin
 
   const tables: BackupManifest["tables"][number][] = [];
   let pictures: { id: string; path: string; size_bytes: number }[] = [];
+  const texts: { readonly name: string; readonly order: string; readonly offset: number; readonly text: string; readonly total: number }[] = [];
+  onStep("Reading your journal");
   for (const [name, order] of Object.entries(BACKUP_TABLES)) {
-    onStep("Reading your journal");
     const files: string[] = [];
     let rows = 0, total = 0;
     do {
@@ -50,6 +50,7 @@ export async function createBackup(source: BackupSource, have: ReadonlySet<strin
       const read = JSON.parse(page.text) as unknown[];
       if (rows > 0 && page.total !== total) throw new ChangedWhileReading();
       total = page.total;
+      texts.push({ name, order, offset: rows, ...page });
       if (!read.length) break;
       rows += read.length;
       const file = `data/${name}-${files.length + 1}.json`;
@@ -60,11 +61,13 @@ export async function createBackup(source: BackupSource, have: ReadonlySet<strin
     if (rows !== total) throw new ChangedWhileReading();
     tables.push({ name, rows, files });
   }
-  // A trade removed between two tables would leave rows pointing at nothing, which can't be restored.
-  const names = tables.map((t) => t.name);
-  for (let i = 0; i < names.length; i += AT_ONCE) {
-    const counts = await Promise.all(names.slice(i, i + AT_ONCE).map(source.count));
-    if (counts.some((n, k) => n !== tables[i + k]!.rows)) throw new ChangedWhileReading();
+  // Read again and compared: the tables come one after another, so a save in between could leave an old
+  // trade with new fills. When both readings match, every table is from the same moment.
+  onStep("Checking nothing changed");
+  for (let i = 0; i < texts.length; i += AT_ONCE) {
+    const batch = texts.slice(i, i + AT_ONCE);
+    const again = await Promise.all(batch.map((t) => source.page(t.name, t.order, t.offset)));
+    if (again.some((p, k) => p.total !== batch[k]!.total || p.text !== batch[k]!.text)) throw new ChangedWhileReading();
   }
 
   const wanted = pictures.filter((p) => !have.has(p.id));
