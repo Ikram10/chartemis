@@ -43,6 +43,7 @@ declare
   v integer;
   n integer;
   ok boolean;
+  v_net numeric;
   msg text;
   tc record;
   bm jsonb;
@@ -503,6 +504,16 @@ begin
     perform public.import_trades(file || jsonb_build_object('backtestSessionId', s2));
   exception when check_violation then msg := sqlerrm; end;
   if msg is distinct from 'Position 8000001: this position is in another session.' then raise exception 'FAILED: a close joined another session''s trade (%)', msg; end if;
+  -- 0041: a balance the import gave an older session trade goes with it on Undo.
+  perform set_config('role', 'postgres', true);
+  update public.trades set sized_balance = null where position_id = '8000001' and backtest_session_id = s1;
+  perform set_config('role', 'authenticated', true);
+  select (file -> 'trades' -> 0 ->> 'gross')::numeric - sum((l.value ->> 'commission')::numeric + (l.value ->> 'swap')::numeric) into v_net from jsonb_array_elements(file -> 'trades' -> 0 -> 'legs') l;
+  imp2 := public.import_trades(jsonb_set(file, '{trades,0}', (file -> 'trades' -> 0) || jsonb_build_object('sizedBalance', 104000, 'net', v_net,
+    'r', v_net / (file -> 'trades' -> 0 ->> 'risk')::numeric)) || jsonb_build_object('backtestSessionId', s1));
+  if (select sized_balance from public.trades where position_id = '8000001' and backtest_session_id = s1) is distinct from 104000 then raise exception 'FAILED: the merge stored no balance'; end if;
+  perform public.undo_import(imp2);
+  if (select sized_balance from public.trades where position_id = '8000001' and backtest_session_id = s1) is not null then raise exception 'FAILED: Undo kept the import''s balance'; end if;
   -- Undo of a session import takes its trade away (the session stays).
   imp2 := public.import_trades(jsonb_set(file, '{trades,0,positionId}', '"8000009"') || jsonb_build_object('backtestSessionId', s1,
     'trades', jsonb_build_array((file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '8000009', 'legs', jsonb_build_array(

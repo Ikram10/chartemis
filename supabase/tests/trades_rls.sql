@@ -1,4 +1,4 @@
--- Checks for migrations 0018–0020 (trades, fills, imports; 0020 MAE and MFE), 0037 (stop provenance) and 0039 (live FX). One DO block: it creates two throwaway users,
+-- Checks for migrations 0018–0020 (trades, fills, imports; 0020 MAE and MFE), 0037 (stop provenance), 0039 (live FX) and 0041 (Undo puts every column back, indexes). One DO block: it creates two throwaway users,
 -- runs every check, then ALWAYS raises an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -40,6 +40,8 @@ declare
   t_s uuid;
   t_n uuid;
   confirmation jsonb;
+  was jsonb;
+  now_is jsonb;
 begin
   insert into auth.users (id, email) values
     (a, 'rls-check-a-' || a || '@example.invalid'),
@@ -689,6 +691,51 @@ begin
   if (select stop_source = 'typed' and r = 1.95 and r_status = 'ok' and result = 'win' and hand_edited and not no_stop and stop = 1.08525
       from public.trades where id = t_n) is not true then
     raise exception 'FAILED: set_trade_stop stored the wrong figures';
+  end if;
+
+  -- 0041: Undo puts a trade back whole. Every column is compared, so one added later can't be forgotten.
+  -- A trade with a rate and a confirmed stop takes a second close at another rate and
+  -- another stop, and that stop is confirmed too.
+  file := jsonb_build_object('accountId', acc2, 'fileName', 'undo.csv', 'blocked', 0, 'trades', jsonb_build_array(
+    trade || jsonb_build_object('id', gen_random_uuid(), 'accountId', acc2, 'positionId', '9200001', 'modelId', null, 'discretionary', false, 'gross', 1000, 'net', 975, 'risk', 500, 'r', 1.95,
+      'fx', jsonb_build_object('from', 'USD', 'rate', 0.79, 'date', '2026-11-17', 'source', 'ecb'),
+      'legs', jsonb_build_array(
+        jsonb_build_object('side', 'sell', 'at', '2026-11-18T10:00:00Z', 'price', 1.08425, 'lots', 5, 'commission', 12.5, 'swap', 0),
+        jsonb_build_object('side', 'buy', 'at', '2026-11-18T10:30:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|a')))));
+  perform public.import_trades(file);
+  select id, rev into t_x, v from public.trades where position_id = '9200001';
+  perform public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_x, 'rev', v)));
+  select to_jsonb(t) - 'rev' - 'updated_at' into was from public.trades t where id = t_x;
+  if was ->> 'stop_source' is distinct from 'typed' or was -> 'fx' ->> 'rate' is distinct from '0.79' then raise exception 'FAILED: the Undo check started wrong (%)', was; end if;
+  file := jsonb_set(file, '{trades,0}', (file -> 'trades' -> 0) || jsonb_build_object('gross', 2000, 'net', 1950, 'stop', 1.08475, 'r', 3.9,
+    'fx', jsonb_build_object('from', 'USD', 'rate', 0.81, 'date', '2026-11-16', 'source', 'ecb'),
+    'legs', jsonb_build_array(
+      jsonb_build_object('side', 'sell', 'at', '2026-11-18T10:00:00Z', 'price', 1.08425, 'lots', 10, 'commission', 25, 'swap', 0),
+      file -> 'trades' -> 0 -> 'legs' -> 1,
+      jsonb_build_object('side', 'buy', 'at', '2026-11-18T11:00:00Z', 'price', 1.08225, 'lots', 5, 'commission', 12.5, 'swap', 0, 'dedupeKey', '9200001|b'))));
+  imp5 := public.import_trades(file);
+  if (select fx ->> 'rate' || '/' || stop || '/' || stop_source from public.trades where id = t_x) is distinct from '0.81/1.08475/inferred' then
+    raise exception 'FAILED: the second close did not bring its own rate and stop';
+  end if;
+  perform public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_x, 'rev', v + 1)));
+  perform public.undo_import(imp5);
+  select to_jsonb(t) - 'rev' - 'updated_at' into now_is from public.trades t where id = t_x;
+  if now_is is distinct from was then
+    raise exception 'FAILED: Undo left something of the import behind (%)', (select jsonb_object_agg(k, jsonb_build_array(was -> k, now_is -> k)) from jsonb_object_keys(was) k where was -> k is distinct from now_is -> k);
+  end if;
+  -- An import from before those columns existed: its copy names none of them, and Undo still works.
+  imp5 := public.import_trades(file);
+  perform set_config('role', 'postgres', true);
+  update public.imports set restore = jsonb_set(restore, '{0,trade}', (restore -> 0 -> 'trade') - 'fx' - 'sized_balance' - 'stop_source') where id = imp5;
+  perform set_config('role', 'authenticated', true);
+  perform public.undo_import(imp5);
+  if (select fx is null and stop = 1.08525 and stop_source = 'inferred' from public.trades where id = t_x) is not true then
+    raise exception 'FAILED: Undo of an older import';
+  end if;
+  -- 0041: every index is there.
+  if (select count(*) from pg_indexes where schemaname = 'public' and indexname in ('trades_model_idx', 'trades_instrument_idx', 'trades_import_idx',
+      'trade_legs_import_idx', 'imports_account_idx', 'imports_backtest_session_idx')) <> 6 then
+    raise exception 'FAILED: a 0041 index is missing';
   end if;
 
   -- User B sees none of A's rows and can't touch them.
