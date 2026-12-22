@@ -363,6 +363,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       body={body}
       scope={narrowed ? { trades: trades.length, rangeLabel: range.label } : null}
       notes={notes}
+      performancePreview
     />
   );
   if (!evidence) return view;
