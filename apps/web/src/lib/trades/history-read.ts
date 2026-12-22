@@ -13,11 +13,16 @@ export const HISTORY_LIMIT = 20_000;
 
 const keyOf = (ids: readonly string[]) => [...new Set(ids)].sort().join(",");
 const failed = () => new Error("Could not read your trades");
+/** The code only: PGRST202 means this database doesn't have migration 0042 yet, 57014 that the read timed out. */
+const unread = (error: { readonly code?: string }) => {
+  console.error("history: read failed", error.code ?? "no code");
+  return failed();
+};
 
 const cachedHistory = cache(async (accounts: string, session: string) => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("history_trades", { p_accounts: accounts.split(","), p_limit: HISTORY_LIMIT, ...(session ? { p_session: session } : {}) });
-  if (error) throw failed();
+  if (error) throw unread(error);
   return readTradeHistory(data);
 });
 
@@ -28,7 +33,7 @@ export const loadTradeHistory = async (accountIds: readonly string[], session = 
 const cachedBalances = cache(async (accounts: string) => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("history_balances", { p_accounts: accounts.split(","), p_limit: HISTORY_LIMIT });
-  if (error) throw failed();
+  if (error) throw unread(error);
   const { trades, more } = readBalanceHistory(data);
   // A balance needs every trade: past the limit there is none, rather than a wrong one.
   if (more) throw failed();
@@ -41,7 +46,7 @@ export const loadBalanceTrades = async (accountIds: readonly string[]): Promise<
 const cachedFills = cache(async (accounts: string) => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("history_fills", { p_accounts: accounts.split(","), p_limit: HISTORY_LIMIT });
-  if (error) throw failed();
+  if (error) throw unread(error);
   return readFillHistory(data);
 });
 
