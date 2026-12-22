@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { BacktestFrame, BacktestStart } from "@/components/backtest/backtest-frame";
 import { BacktestHome } from "@/components/backtest/backtest-lab";
 import { loadBacktest } from "@/lib/backtest/data";
+import { buttonVariants } from "@/components/ui/button";
 import { homeView } from "@/lib/backtest/view";
 
 export const metadata: Metadata = { title: "Backtesting" };
@@ -41,6 +42,9 @@ async function Home() {
             </li>
           ))}
         </ul>
+        <Link href={view.newSessionHref as Route} className={buttonVariants({ variant: "secondary", className: "self-start" })}>
+          New session
+        </Link>
       </>
     );
   }

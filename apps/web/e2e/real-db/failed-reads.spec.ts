@@ -106,6 +106,7 @@ test("Backtesting names the sessions instead of calling every trade ungraded", a
     await page.goto("/backtest");
     await expect(line(page, "Your backtest grades")).toBeVisible();
     await expect(page.getByRole("link", { name: "Unread replay" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: "New session" })).toBeVisible();
     await page.goto(`/backtest/${session!.id}/stats`);
     await expect(line(page, "This session's grades")).toBeVisible();
   });

@@ -227,3 +227,22 @@ test("the account page and Today agree after losses, a payout and a reset", asyn
   await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'reset', 100, $3)", [USERS.trader.id, id, isoDay(day + 86_400_000)]);
   await expect(await accountPage()).toContainText("$100,000");
 });
+
+test("with no settings saved yet, a payout counts on the Dashboard as it does on the account page", async ({ signIn, world, baseURL }) => {
+  const user = USERS.outsider;
+  expect(await world.sql("select 1 from trading_settings where user_id = $1", [user.id])).toEqual([]);
+  // The first visit makes the account types, as for any new user.
+  const page = await signIn("outsider");
+  await page.goto("/settings/accounts");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await expect.poll(async () => (await world.sql("select 1 from account_types where user_id = $1", [user.id])).length).toBeGreaterThan(0);
+  const id = await saveAccount(world.db, user, "First challenge", "prop_challenge", { max_loss_pct: 10, max_loss_kind: "static" });
+  await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [user.id, id, isoDay(lastWeekday())]);
+  await page.context().addCookies([{ name: "chartemis.accounts", value: id, url: baseURL! }]);
+  for (const path of [`/settings/accounts/${id}`, "/"]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toContainText("$99,050");
+  }
+  await world.sql("delete from prop_transactions where account_id = $1", [id]);
+  await world.sql("delete from accounts where id = $1", [id]);
+});

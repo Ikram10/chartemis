@@ -84,7 +84,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               tradesToday={data.summary.trades}
               blocks={calendar?.status === "ok" ? todayNewsLines(calendar.week, data.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : []}
               watch={watch}
-            /> : <Unread card what="What your accounts can still lose today" detail="Check your limits with your firm before you trade." />}
+            /> : <Unread card what="What your accounts can still lose today" detail="Your risk, trades left and rule to watch are left out too. Check your limits with your firm before you trade." />}
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">
                 The event calendar couldn&apos;t be read. Your news rules still apply.
