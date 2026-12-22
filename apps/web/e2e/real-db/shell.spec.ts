@@ -55,12 +55,15 @@ for (const [path, read] of [["/", "GET accounts"], ["/today", "GET daily_entries
     const restore = world.failReads((r) => r.startsWith(read));
     await page.goto(path);
     const again = page.getByRole("button", { name: "Try again" });
+    await again.press("Enter");
+    // Still failing: the problem is read out again, and the button is ready for another go.
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(again).toBeVisible();
     restore();
     world.takeErrors();
-    await again.click();
-    await expect(again).toHaveCount(0);
+    await again.press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).not.toContainText("didn't load");
+    await expect(page.locator("#content")).toBeFocused();
   });
 }
 
@@ -77,4 +80,12 @@ test("Skip to content is the first stop, and moves past the menu", async ({ sign
   expect(new URL(page.url()).hash).toBe("");
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.querySelector("main")!.contains(document.activeElement))).toBe(true);
+});
+
+test("on an ultrawide screen Grade puts the screenshots in the room beside the score", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.setViewportSize({ width: 2560, height: 1200 });
+  await page.goto("/grade");
+  const card = page.getByRole("heading", { name: "Screenshots", exact: true }).locator("xpath=ancestor::*[contains(@class,'card-surface')][1]");
+  await expect.poll(async () => (await card.boundingBox())?.width ?? 0).toBeGreaterThan(600);
 });

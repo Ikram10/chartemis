@@ -1,5 +1,6 @@
 "use client";
 
+import { focusContent } from "./focus-content";
 import { RouteLoader } from "./route-loader";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -242,11 +243,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
           onClick={(event) => {
             // Focus only: the address, and the way Back, stay as they were.
             event.preventDefault();
-            const main = mainRef.current;
-            if (!main) return;
-            main.tabIndex = -1;
-            main.focus({ preventScroll: true });
-            main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+            focusContent(mainRef.current);
           }}
           className={cn(buttonVariants({ variant: "outline" }), "sr-only bg-surface focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-60 focus-visible:inline-flex focus-visible:px-3 print:hidden")}
         >
