@@ -288,7 +288,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
       </Tabs>
       {/* Audit P2-8: with fewer than three costly rules, they sit here instead of a half-empty card. */}
       {ruleCost && ruleCost.rules.length ? (
-        <section aria-labelledby="rule-cost-fold" className="flex w-full flex-col gap-1.5 border-t border-border pt-3 pointer-coarse:gap-3">
+        <section aria-labelledby="rule-cost-fold" className="flex w-full flex-col gap-1.5 border-t border-border pt-3 pointer-coarse:gap-5">
           <p id="rule-cost-fold" className="type-label flex items-center gap-1.5 text-muted-foreground">
             Rules costing you most · {ruleCost.period}
             <InfoTip label="About rule cost" text={RULE_COST_DEFINITION} />

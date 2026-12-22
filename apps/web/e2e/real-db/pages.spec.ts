@@ -54,9 +54,7 @@ for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq"
     for (const who of ["trader", "veteran"] as const) {
       const page = await signIn(who);
       const stop = world.failReads((r) => {
-        // The moved-stop line reads its caps once, only with an unconfirmed stop, for the newest 500 at most.
-        const caps = r.startsWith("GET trade_reviews?") && decodeURIComponent(r).includes("cap:snapshot");
-        if (!caps && /^GET (trades|trade_\w+|tags)\?|rpc\/history_/.test(r)) reads[who]!++;
+        if (/^GET (trades|trade_\w+|tags)\?|rpc\/history_/.test(r)) reads[who]!++;
         return false;
       });
       await page.goto(path);
