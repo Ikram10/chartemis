@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import type { Page } from "@playwright/test";
-import { findUser, readBackups, restorePictures, restoreRows } from "../../scripts/restore.mjs";
+import { findUser, readBackups, restorePictures, restoreRows, sameProject } from "../../scripts/restore.mjs";
 import { BACKUP_TABLES, NOT_BACKED_UP } from "../../src/lib/backup/format";
 import { createDatabase } from "./database";
 import { expect, test, USERS, type World } from "./fixtures";
@@ -26,11 +26,15 @@ async function screenshot(world: World, n: number, trade: number) {
   return bytes;
 }
 
-async function download(page: Page) {
+async function download(page: Page, keep = true) {
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download backup" }).click();
   const got = await file;
   expect(got.suggestedFilename()).toMatch(/^chartemis-backup-\d{4}-\d{2}-\d{2}-\d{4}\.zip$/);
+  if (keep) {
+    await page.getByRole("button", { name: "It's saved" }).click();
+    await expect(page.getByText("Noted. Keep the file somewhere safe.")).toBeVisible();
+  }
   return new Uint8Array(readFileSync(await got.path()));
 }
 
@@ -75,8 +79,12 @@ test("two weekly backups restore every trade, grade, note and screenshot to a ne
   await page.goto("/");
   await expect(page.getByRole("main")).toContainText("No backup yet");
   await page.getByRole("link", { name: "Back up your journal" }).click();
+  // A download you cancelled or lost isn't counted: the next file has its screenshots again.
+  await download(page, false);
+  await page.reload();
+  await expect(page.getByRole("main")).toContainText("No backup yet.");
   const first = await download(page);
-  await expect(page.getByRole("status")).toContainText("with 1 screenshot.");
+  await expect(page.getByRole("status", { name: "Progress" })).toContainText("with 1 screenshot.");
   await expect(page.getByRole("main")).toContainText("Last backup:");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
@@ -88,7 +96,7 @@ test("two weekly backups restore every trade, grade, note and screenshot to a ne
   await world.sql("update notes set title = 'Kept later' where user_id = $1 and title = 'Kept'", [user.id]);
   await page.goto("/settings/backup");
   const second = await download(page);
-  await expect(page.getByRole("status")).toContainText("Your earlier backups hold 1 more.");
+  await expect(page.getByRole("status", { name: "Progress" })).toContainText("Your earlier backups hold 1 more.");
 
   expect(readBackups([second]).missing).toHaveLength(1);
   const backup = readBackups([second, first]);
@@ -142,6 +150,32 @@ test("a backup that can't be read in full downloads nothing and says so", async 
   restore();
   expect(downloads).toBe(0);
   world.takeErrors();
+});
+
+test("a save while the backup is reading starts it again, and a second one stops it", async ({ signIn, world }) => {
+  const page = await signIn("trader");
+  await page.goto("/settings/backup");
+  let changes = 0;
+  // The trade changes after its first reading, every time: the row count never moves.
+  const restore = world.failReads((r) => {
+    if (r.startsWith("GET trade_legs?select=*")) {
+      changes++;
+      void world.sql("update trades set updated_at = clock_timestamp() where id = $1", [tradeId(user, 8)]);
+    }
+    return false;
+  });
+  await page.getByRole("button", { name: "Download backup" }).click();
+  await expect(page.getByText("Something was saved while the backup was being made.")).toBeVisible();
+  restore();
+  expect(changes).toBeGreaterThanOrEqual(2);
+});
+
+test("the database and the address must be one project", () => {
+  const db = "postgresql://postgres.abc123:pw@aws-0-eu-west-2.pooler.supabase.com:5432/postgres";
+  expect(sameProject(db, "https://abc123.supabase.co")).toBe("abc123");
+  expect(sameProject("postgresql://postgres:pw@db.abc123.supabase.co:5432/postgres", "https://abc123.supabase.co/")).toBe("abc123");
+  expect(() => sameProject(db, "https://other99.supabase.co")).toThrow("different projects");
+  expect(() => sameProject(db, "abc123")).toThrow("couldn't be read");
 });
 
 test("a damaged file is refused", () => {

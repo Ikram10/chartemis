@@ -3,7 +3,15 @@ import { supabaseEnv } from "@/lib/supabase/env";
 import { ChangedWhileReading, createBackup, type BackupSource } from "./create";
 
 export type BackupResult =
-  | { readonly ok: true; readonly at: string; readonly added: number; readonly earlier: number; readonly missing: number; readonly bytes: number; readonly noted: boolean }
+  | {
+      readonly ok: true;
+      readonly added: number;
+      readonly earlier: number;
+      readonly missing: number;
+      readonly bytes: number;
+      /** Once you say the file is saved: later backups may leave its screenshots out, and the reminder rests. False when the reminder couldn't be updated. */
+      readonly confirm: () => Promise<boolean>;
+    }
   | { readonly ok: false; readonly message: string };
 
 /** Which screenshots this browser has already put in a backup, so the next file adds only new ones. */
@@ -25,8 +33,8 @@ async function appSource(): Promise<BackupSource> {
     if (!data.session) throw new Error("Signed out");
     return data.session;
   };
-  const read = async (query: string, method: "GET" | "HEAD") => {
-    const res = await fetch(`${url}/rest/v1/${query}`, { method, cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${(await session()).access_token}`, Prefer: "count=exact" } });
+  const read = async (query: string) => {
+    const res = await fetch(`${url}/rest/v1/${query}`, { cache: "no-store", headers: { apikey: key, Authorization: `Bearer ${(await session()).access_token}`, Prefer: "count=exact" } });
     const total = Number(res.headers.get("content-range")?.split("/")[1]);
     if (!res.ok || !Number.isInteger(total)) throw new Error("A read failed");
     return { res, total };
@@ -34,16 +42,15 @@ async function appSource(): Promise<BackupSource> {
   return {
     userId: (await session()).user.id,
     page: async (table, order, offset) => {
-      const { res, total } = await read(`${table}?select=*&order=${order}&limit=1000&offset=${offset}`, "GET");
+      const { res, total } = await read(`${table}?select=*&order=${order}&limit=1000&offset=${offset}`);
       return { text: await res.text(), total };
     },
-    count: async (table) => (await read(`${table}?select=*`, "HEAD")).total,
     file: async (path) => {
       const { data, error } = await supabase.storage.from("attachments").download(path);
       if (data) return new Uint8Array(await data.arrayBuffer());
-      const status = Number((error as { status?: number; statusCode?: string } | null)?.status);
-      // Storage answers a file it doesn't have with 400 or 404; anything else is a failed read.
-      if (status === 400 || status === 404) return null;
+      // Storage says 404 in its own code (the request itself reads 400); anything else is a failed read.
+      const { status, statusCode } = (error ?? {}) as { status?: number; statusCode?: string };
+      if (statusCode === "404" || status === 404) return null;
       throw new Error("A screenshot couldn't be read");
     },
   };
@@ -72,14 +79,18 @@ export async function downloadBackup(everything: boolean, onStep: (step: string)
     });
     const { takenAt, screenshots, missing } = backup.manifest;
     download(backup.blob, `chartemis-backup-${takenAt.slice(0, 16).replace("T", "-").replace(":", "")}.zip`);
-    try {
-      localStorage.setItem(savedKey(source.userId), JSON.stringify(backup.saved));
-    } catch {
-      // Not remembered: the next backup holds every screenshot again, which is safe.
-    }
-    // On your sign-in, so the reminder is right on every device. Nothing else reads it.
-    const { error } = await createClient().auth.updateUser({ data: { last_backup_at: takenAt } });
-    return { ok: true, at: takenAt, added: screenshots.length, earlier: backup.earlier, missing: missing.length, bytes: backup.blob.size, noted: !error };
+    // A page can't tell whether a download was kept or cancelled, so nothing is remembered until you say so.
+    const confirm = async () => {
+      try {
+        localStorage.setItem(savedKey(source.userId), JSON.stringify(backup.saved));
+      } catch {
+        // Not remembered: the next backup holds every screenshot again, which is safe.
+      }
+      // On your sign-in, so the reminder is right on every device. Nothing else reads it.
+      const { error } = await createClient().auth.updateUser({ data: { last_backup_at: takenAt } });
+      return !error;
+    };
+    return { ok: true, added: screenshots.length, earlier: backup.earlier, missing: missing.length, bytes: backup.blob.size, confirm };
   } catch (e) {
     return {
       ok: false,

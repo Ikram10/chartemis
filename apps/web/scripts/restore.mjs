@@ -46,6 +46,22 @@ export function readBackups(zips) {
   return { takenAt: manifest.takenAt, userId: manifest.userId, tables, pictures, missing };
 }
 
+/** The project a database and an address belong to must be the same, or the screenshots would go to the wrong one. */
+export function sameProject(database, address) {
+  let db, site;
+  try {
+    db = new URL(database);
+    site = new URL(address);
+  } catch {
+    throw new RestoreError("The connection string or the project address couldn't be read. Copy both again.");
+  }
+  const ref = site.hostname.match(/^([a-z0-9]+)\.supabase\.co$/)?.[1];
+  if (!ref || site.protocol !== "https:") throw new RestoreError("The project address looks like https://abcdefgh.supabase.co.");
+  if (db.hostname !== `db.${ref}.supabase.co` && !decodeURIComponent(db.username).endsWith(`.${ref}`))
+    throw new RestoreError("The connection string and the project address are for different projects. Nothing was changed.");
+  return ref;
+}
+
 /** The person signing in to the new database, who must have signed in there once. */
 export async function findUser(run, email) {
   const [user] = await run("select id::text as id from auth.users where lower(email) = lower($1)", [email.trim()]);
