@@ -26,3 +26,21 @@ test("a link to the refused page signs out only an account that isn't allowed", 
   await page.goto("/trades");
   await expect(page).toHaveURL(/\/trades/);
 });
+
+test("the refused page signs out an account that isn't allowed, and leaves one it can't check signed in", async ({ signIn, world, context }) => {
+  const page = await signIn("outsider");
+  const signedIn = async () => (await context.cookies()).some((c) => c.name.includes("auth-token") && c.value);
+  const answer = async () => new URL((await page.request.get("/auth/refused", { maxRedirects: 0 })).headers().location!).pathname;
+  const restore = world.failReads((r) => r.includes("allowlist"));
+  expect(await answer()).toBe("/");
+  expect(await signedIn()).toBe(true);
+  restore();
+  world.takeErrors();
+  await world.sql("delete from allowlist where email = $1", [USERS.outsider.email]);
+  try {
+    expect(await answer()).toBe("/sign-in");
+    expect(await signedIn()).toBe(false);
+  } finally {
+    await world.sql("insert into allowlist (email) values ($1)", [USERS.outsider.email]);
+  }
+});
