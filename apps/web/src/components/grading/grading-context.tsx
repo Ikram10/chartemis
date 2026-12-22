@@ -11,6 +11,8 @@ export interface GradingContextValue {
   readonly shell: { readonly variant: "lab" | "app"; readonly now?: SessionNow };
   /** Where "All graded" leads back to, and its words. */
   readonly homeHref: string;
+  /** A live trade opened outside the queue (`returnPath`): the frame stays under Grade, not Backtesting. */
+  readonly live?: boolean;
   readonly homeLabel: string;
   /** Today → Close, offered as the next step once the queue is clear (audit P2-2); absent where it doesn't apply (a backtest session). */
   readonly closeHref?: string;

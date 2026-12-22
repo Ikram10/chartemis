@@ -5,6 +5,7 @@ import { loadAccountTypes, loadSelection } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
 import { CURRENCY_SYMBOL, type AccountForm } from "@/lib/accounts/model";
 import { requireUser } from "@/lib/auth/user";
+import { byTradeIds } from "@/lib/analytics/dataset";
 import { loadLibrary } from "@/lib/models/data";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
@@ -18,8 +19,13 @@ import { parseDraft, type ServerDraft } from "./server-drafts";
 /** Ungraded trades in the queue at most; recent graded ones kept for re-grading (Q136). */
 export const GRADE_QUEUE_MAX = 50;
 const REGRADE_RECENT = 50;
-/** The newest trades read for the queue. */
-const WINDOW = 500;
+/** The newest grades read for the model suggestion. */
+const HISTORY = 500;
+/** Closed trades read for the balance before each trade: as many as the rest of the app reads. */
+const MAX_CLOSED = 20_000;
+/** Check stops: the newest of each kind of stop it asks about. */
+export const STOPS_MAX = 500;
+const NEEDS_STOP = ["no-stop", "invalid-stop"];
 
 /** The serialisable part of a grading source; the client adds the save. */
 export interface LiveGradingData {
@@ -31,7 +37,7 @@ export interface LiveGradingData {
   readonly history: readonly { readonly pair: string; readonly session: string | null; readonly modelId: string | null; readonly gradedAt: string }[];
   /** Ungraded, newest first (at most GRADE_QUEUE_MAX). */
   readonly queue: readonly string[];
-  /** Every ungraded live trade among the newest read, for "50 of N". */
+  /** Every ungraded live trade on the selected accounts (as `countToGrade`), for "50 of N". */
   readonly queueTotal: number;
   /** Graded before: they can be opened to grade again. */
   readonly graded: readonly string[];
@@ -62,22 +68,26 @@ function rResultOf(t: TradeRow, pipSize: number): RResult {
   return { kind: "no-stop" };
 }
 
-const all = async <T,>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> => {
-  const rows = await readAll(page);
+const all = async <T,>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, max?: number): Promise<T[]> => {
+  const rows = await readAll(page, max);
   // A failed read, or more than the reader takes: never a silent partial (balances and risk % depend on it).
   if (!rows) throw new Error("Could not read your trades to grade");
   return rows;
 };
 
-/**
- * Your trades as the grading panel reads them. Reads only.
- * - Without `only`: the queue (live, ungraded, newest first) and recent graded ones, on the selected accounts.
- * - With `only`: that one trade of yours, on any of your accounts (the save reads just it).
- * A trade whose pip value is in another currency (Q115) has no R and no stop can give it one yet: it
- * is counted, not offered.
- */
-export async function loadGradingData(only?: string): Promise<LiveGradingData> {
-  const user = await requireUser("/grade");
+const groupBy = <T,>(rows: readonly T[], key: (row: T) => string): ReadonlyMap<string, T[]> => {
+  const out = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = out.get(key(row));
+    if (list) list.push(row);
+    else out.set(key(row), [row]);
+  }
+  return out;
+};
+
+/** Your settings, models and accounts, read once for any of the loads below. */
+async function loadContext(pathname: string) {
+  const user = await requireUser(pathname);
   const supabase = await createClient();
   const [{ selection, accounts }, library, saved, cap, types] = await Promise.all([
     loadSelection(),
@@ -86,99 +96,74 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
     supabase.from("trading_settings").select("risk_cap_mistake_tag_id").maybeSingle(),
     loadAccountTypes(),
   ]);
-  const backtestTypes = backtestTypeIds(types);
   if (cap.error) throw new Error("Could not read your trades to grade");
-  const settings = settingsOrEmpty(saved);
+  return { user, supabase, selection, accounts, library, saved, capMistakeTagId: cap.data?.risk_cap_mistake_tag_id ?? null, backtestTypes: backtestTypeIds(types), settings: settingsOrEmpty(saved) };
+}
+type Context = Awaited<ReturnType<typeof loadContext>>;
+
+/**
+ * These trades as the grading panel and Check stops read them, with what their figures need: fills, a
+ * saved grade, and the balance before each. `detail: false` (Check stops) leaves out the answers, tags
+ * and fills that only the panel shows. Ids go 100 at a time, so a long list never fails as one address.
+ */
+async function buildTrades(ctx: Context, rows: readonly TradeRow[], pool: readonly AccountForm[], detail: boolean): Promise<Record<string, GradeTrade>> {
+  if (!rows.length) return {};
+  const { supabase, saved, settings, backtestTypes } = ctx;
   const tz = settings.timeZone;
-  const pool: readonly AccountForm[] = only ? accounts : selection.accounts;
-  const accountIds = pool.map((a) => a.id);
-  const models = library.entries.filter((e) => !e.model.archived).map((e) => e.model);
-  const base = {
-    trades: {},
-    models,
-    library: library.library,
-    risk: settings.risk,
-    capMistakeTagId: cap.data?.risk_cap_mistake_tag_id ?? null,
-    history: [],
-    queue: [],
-    queueTotal: 0,
-    graded: [],
-    needPipValue: 0,
-    draftKey: `chartemis-grade-drafts:${user.id}`,
-    serverDrafts: {},
-    hasSettings: saved.settings !== null,
-  };
-  if (!accountIds.length) return base;
-
-  let rows: TradeRow[];
-  if (only) {
-    const one = await supabase.from("trades").select("*").eq("id", only).in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").maybeSingle();
-    if (one.error) throw new Error("Could not read your trades to grade");
-    rows = one.data ? [one.data] : [];
-  } else {
-    const many = await supabase.from("trades").select("*").in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").order("opened_at", { ascending: false }).order("id").limit(WINDOW);
-    if (many.error || !many.data) throw new Error("Could not read your trades to grade");
-    rows = many.data;
-  }
-  const needPipValue = rows.filter((t) => t.r_status === "no-pip-value").length;
-  rows = rows.filter((t) => t.r_status !== "no-pip-value");
   const ids = rows.map((t) => t.id);
-  if (!ids.length) return { ...base, needPipValue };
-  // One trade: only its own account's ledger is needed (a busy backtest account stays under the read cap).
-  const ledgerIds = only ? [rows[0]!.account_id] : accountIds;
-
+  // Only these trades' own accounts' ledgers are needed (a busy backtest account stays under the read cap).
+  const ledgerIds = [...new Set(rows.map((t) => t.account_id))];
   // A session trade's pip value converts at its session's rates (V1.2 P0-4), as it was sized and saved;
   // a live one at the ECB rate stored on it (Q115 reopened, 0039).
   const sessionIds = [...new Set(rows.flatMap((t) => (t.backtest_session_id ? [t.backtest_session_id] : [])))];
-  const [reviews, results, tagRows, legs, closed, txs, sessionRates, drafts] = await Promise.all([
-    all<Pick<Tables<"trade_reviews">, "trade_id" | "model_id" | "discretionary" | "emotion" | "execution_stars" | "graded_at" | "graded_r" | "graded_net" | "graded_lots" | "graded_closed_at">>((f, t) =>
-      supabase.from("trade_reviews").select("trade_id, model_id, discretionary, emotion, execution_stars, graded_at, graded_r, graded_net, graded_lots, graded_closed_at").in("trade_id", ids).order("trade_id").range(f, t),
+  const [reviews, results, tagRows, legs, closed, txs, sessionRates] = await Promise.all([
+    byTradeIds(ids, (chunk) => (f, t) =>
+      supabase.from("trade_reviews").select("trade_id, model_id, discretionary, emotion, execution_stars, graded_at, graded_r, graded_net, graded_lots, graded_closed_at").in("trade_id", chunk).order("trade_id").range(f, t),
     ),
-    all<Pick<Tables<"trade_rule_results">, "trade_id" | "rule_id" | "result" | "reason">>((f, t) =>
-      supabase.from("trade_rule_results").select("trade_id, rule_id, result, reason").in("trade_id", ids).order("trade_id").order("rule_id").range(f, t),
-    ),
-    all<Pick<Tables<"trade_tags">, "trade_id" | "tag_id">>((f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", ids).order("trade_id").order("tag_id").range(f, t)),
-    all<Pick<Tables<"trade_legs">, "trade_id" | "side" | "price">>((f, t) => supabase.from("trade_legs").select("trade_id, side, price").in("trade_id", ids).order("trade_id").order("id").range(f, t)),
+    detail ? byTradeIds(ids, (chunk) => (f, t) => supabase.from("trade_rule_results").select("trade_id, rule_id, result, reason").in("trade_id", chunk).order("trade_id").order("rule_id").range(f, t)) : [],
+    detail ? byTradeIds(ids, (chunk) => (f, t) => supabase.from("trade_tags").select("trade_id, tag_id").in("trade_id", chunk).order("trade_id").order("tag_id").range(f, t)) : [],
+    detail ? byTradeIds(ids, (chunk) => (f, t) => supabase.from("trade_legs").select("trade_id, side, price").in("trade_id", chunk).order("trade_id").order("id").range(f, t)) : [],
     // Every closed live trade on these accounts, for the balance and the drawdown rule before each trade.
-    all<Pick<TradeRow, "id" | "account_id" | "backtest_session_id" | "closed_at" | "net">>((f, t) =>
-      supabase.from("trades").select("id, account_id, backtest_session_id, closed_at, net").in("account_id", ledgerIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("id").range(f, t),
+    all<Pick<TradeRow, "id" | "account_id" | "backtest_session_id" | "closed_at" | "net">>(
+      (f, t) =>
+        supabase.from("trades").select("id, account_id, backtest_session_id, closed_at, net").in("account_id", ledgerIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("closed_at").order("id").range(f, t),
+      MAX_CLOSED,
     ),
     all<Pick<Tables<"prop_transactions">, "account_id" | "kind" | "amount" | "occurred_on">>((f, t) =>
       supabase.from("prop_transactions").select("account_id, kind, amount, occurred_on").in("account_id", ledgerIds).order("id").range(f, t),
     ),
     sessionIds.length ? supabase.from("backtest_sessions").select("id, fx_rates").in("id", sessionIds) : Promise.resolve({ data: [] as { id: string; fx_rates: unknown }[], error: null }),
-    // Drafts are a convenience: an unread one leaves this browser's own copy, never the page down.
-    all<Pick<Tables<"grading_drafts">, "trade_id" | "body" | "rev">>((f, t) => supabase.from("grading_drafts").select("trade_id, body, rev").in("trade_id", ids).order("trade_id").range(f, t)).catch(() => null),
   ]);
-  const serverDrafts: Record<string, ServerDraft> = {};
-  for (const x of drafts ?? []) {
-    const body = parseDraft(x.body);
-    if (body) serverDrafts[x.trade_id] = { body, rev: x.rev };
-  }
   // An unread session leaves its trades with no converted pip value (their risk shows as not known),
   // never the page down.
   const ratesOfSession = new Map((sessionRates.error ? [] : (sessionRates.data ?? [])).map((x) => [x.id, ratesOf(x.fx_rates)]));
 
   const reviewOf = new Map(reviews.map((r) => [r.trade_id, r]));
-  const legsOf = new Map<string, { side: string; price: number }[]>();
-  for (const l of legs) legsOf.set(l.trade_id, [...(legsOf.get(l.trade_id) ?? []), l]);
+  const legsOf = groupBy(legs, (l) => l.trade_id);
+  const resultsOf = groupBy(results, (x) => x.trade_id);
+  const tagsOf = groupBy(tagRows, (x) => x.trade_id);
   const instrumentOf = new Map(saved.instruments.map((i) => [i.id, i]));
   const accountOf = new Map(pool.map((a) => [a.id, a]));
   const eventsOf = new Map<string, EquityEvent[]>();
-  const push = (accountId: string, e: EquityEvent) => eventsOf.set(accountId, [...(eventsOf.get(accountId) ?? []), e]);
+  // Added in place: a new list per trade would copy a long history once for every trade in it.
+  const add = (map: Map<string, EquityEvent[]>, key: string, e: EquityEvent) => {
+    const list = map.get(key);
+    if (list) list.push(e);
+    else map.set(key, [e]);
+  };
   // Q190: a session sizes on its own running balance, so its trades also make a path of their own.
   const sessionEventsOf = new Map<string, EquityEvent[]>();
   for (const x of closed) {
     if (!x.closed_at || x.net === null) continue;
     const e: EquityEvent = { at: new Date(x.closed_at).getTime(), kind: "trade", amount: x.net };
-    push(x.account_id, e);
-    if (x.backtest_session_id) sessionEventsOf.set(x.backtest_session_id, [...(sessionEventsOf.get(x.backtest_session_id) ?? []), e]);
+    add(eventsOf, x.account_id, e);
+    if (x.backtest_session_id) add(sessionEventsOf, x.backtest_session_id, e);
   }
   for (const x of txs) {
     const kind = x.kind === "payout" || x.kind === "reset" ? x.kind : "fee";
     // A transaction counts at the start of its date in your zone, as the ledger (Q81).
     const [y, m, d] = x.occurred_on.split("-").map(Number) as [number, number, number];
-    push(x.account_id, { at: zonedWallTimeToUtc(y, m, d, 0, 0, tz).getTime(), kind, amount: x.amount });
+    add(eventsOf, x.account_id, { at: zonedWallTimeToUtc(y, m, d, 0, 0, tz).getTime(), kind, amount: x.amount });
   }
 
   const trades: Record<string, GradeTrade> = {};
@@ -207,9 +192,9 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
       ? {
           modelId: review.model_id,
           discretionary: review.discretionary,
-          results: Object.fromEntries(results.filter((x) => x.trade_id === t.id).map((x) => [x.rule_id, x.result as RuleResult])),
-          reasons: Object.fromEntries(results.filter((x) => x.trade_id === t.id && x.reason).map((x) => [x.rule_id, x.reason!])),
-          tagIds: tagRows.filter((x) => x.trade_id === t.id).map((x) => x.tag_id),
+          results: Object.fromEntries((resultsOf.get(t.id) ?? []).map((x) => [x.rule_id, x.result as RuleResult])),
+          reasons: Object.fromEntries((resultsOf.get(t.id) ?? []).filter((x) => x.reason).map((x) => [x.rule_id, x.reason!])),
+          tagIds: (tagsOf.get(t.id) ?? []).map((x) => x.tag_id),
           emotion: (review.emotion as PreviousGrade["emotion"]) ?? null,
           executionStars: review.execution_stars ?? null,
           gradedOn: day(new Date(review.graded_at), tz),
@@ -251,25 +236,143 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
       previous,
     };
   }
+  return trades;
+}
 
-  // V1.1 P1-7: trades imported with no usable stop come first ("Stop needed"), so an import never
-  // waits on stops typed one by one; each group stays newest first.
-  const needsStop = (t: (typeof rows)[number]) => t.r_status === "no-stop" || t.r_status === "invalid-stop";
-  const ungraded = rows.filter((t) => !reviewOf.has(t.id) && trades[t.id]).sort((a, b) => Number(needsStop(b)) - Number(needsStop(a)));
-  // Your grades among the trades read, oldest first, for the model suggestion (same pair and session).
-  const rowOf = new Map(rows.map((t) => [t.id, t]));
-  const history = [...reviews]
-    .sort((a, b) => (a.graded_at < b.graded_at ? -1 : 1))
-    .flatMap((r) => (rowOf.has(r.trade_id) ? [{ pair: rowOf.get(r.trade_id)!.symbol, session: rowOf.get(r.trade_id)!.session, modelId: r.model_id, gradedAt: r.graded_at }] : []));
+/** What the panel needs beside its trades, with nothing in the queue. */
+function baseOf(ctx: Context): LiveGradingData {
+  return {
+    trades: {},
+    models: ctx.library.entries.filter((e) => !e.model.archived).map((e) => e.model),
+    library: ctx.library.library,
+    risk: ctx.settings.risk,
+    capMistakeTagId: ctx.capMistakeTagId,
+    history: [],
+    queue: [],
+    queueTotal: 0,
+    graded: [],
+    needPipValue: 0,
+    draftKey: `chartemis-grade-drafts:${ctx.user.id}`,
+    serverDrafts: {},
+    hasSettings: ctx.saved.settings !== null,
+  };
+}
 
+/** Drafts are a convenience: an unread one leaves this browser's own copy (null), never the page down. */
+async function readDrafts({ supabase }: Context, ids: readonly string[]): Promise<Record<string, ServerDraft> | null> {
+  const rows = await byTradeIds(ids, (chunk) => (f, t) => supabase.from("grading_drafts").select("trade_id, body, rev").in("trade_id", chunk).order("trade_id").range(f, t)).catch(() => null);
+  if (!rows) return null;
+  const out: Record<string, ServerDraft> = {};
+  for (const x of rows) {
+    const body = parseDraft(x.body);
+    if (body) out[x.trade_id] = { body, rev: x.rev };
+  }
+  return out;
+}
+
+/**
+ * Your trades as the grading panel reads them. Reads only.
+ * - Without `only`: the queue (live, ungraded, newest first) and recent graded ones, on the selected accounts.
+ * - With `only`: that one trade of yours, on any of your accounts, however old (the save reads just it).
+ * The database picks the ungraded trades, so the queue is whole however many you have graded.
+ * A trade whose pip value is in another currency (Q115) has no R and no stop can give it one yet: it
+ * is counted, not offered.
+ */
+export async function loadGradingData(only?: string): Promise<LiveGradingData> {
+  const ctx = await loadContext("/grade");
+  const { supabase, selection, accounts } = ctx;
+  const pool: readonly AccountForm[] = only ? accounts : selection.accounts;
+  const accountIds = pool.map((a) => a.id);
+  const base = baseOf(ctx);
+  if (!accountIds.length) return base;
+  const failed = () => new Error("Could not read your trades to grade");
+
+  if (only) {
+    const one = await supabase.from("trades").select("*").eq("id", only).in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").maybeSingle();
+    if (one.error) throw failed();
+    if (!one.data) return base;
+    if (one.data.r_status === "no-pip-value") return { ...base, needPipValue: 1 };
+    const [trades, serverDrafts] = await Promise.all([buildTrades(ctx, [one.data], pool, true), readDrafts(ctx, [only])]);
+    const known = Boolean(trades[only]);
+    const graded = known && trades[only]!.previous !== null;
+    return { ...base, trades, serverDrafts, queue: known && !graded ? [only] : [], queueTotal: known && !graded ? 1 : 0, graded: graded ? [only] : [] };
+  }
+
+  // The same trades `countToGrade` counts, so the queue and the menu's number agree.
+  const ungraded = () =>
+    supabase
+      .from("trades")
+      .select("*, trade_reviews(trade_id)", { count: "exact" })
+      .in("account_id", accountIds)
+      .is("archived_at", null)
+      .eq("trade_type", "live")
+      .not("closed_at", "is", null)
+      .not("net", "is", null)
+      .not("lots", "is", null)
+      .neq("r_status", "no-pip-value")
+      .is("trade_reviews", null)
+      .order("opened_at", { ascending: false })
+      .order("id")
+      .limit(GRADE_QUEUE_MAX);
+  const [needStop, ready, recent, waiting, past] = await Promise.all([
+    // V1.1 P1-7: trades imported with no usable stop come first ("Stop needed"), so an import never
+    // waits on stops typed one by one; each group stays newest first.
+    ungraded().in("r_status", NEEDS_STOP),
+    ungraded().not("r_status", "in", `(${NEEDS_STOP.join(",")})`),
+    supabase
+      .from("trades")
+      .select("*, trade_reviews!inner(trade_id)")
+      .in("account_id", accountIds)
+      .is("archived_at", null)
+      .eq("trade_type", "live")
+      .not("closed_at", "is", null)
+      .not("net", "is", null)
+      .not("lots", "is", null)
+      .neq("r_status", "no-pip-value")
+      .order("opened_at", { ascending: false })
+      .order("id")
+      .limit(REGRADE_RECENT),
+    supabase.from("trades").select("id", { count: "exact", head: true }).in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").eq("r_status", "no-pip-value"),
+    // Your newest grades, for the model suggestion (same pair and session).
+    supabase
+      .from("trade_reviews")
+      .select("model_id, graded_at, trades!inner(symbol, session)")
+      .in("trades.account_id", accountIds)
+      .is("trades.archived_at", null)
+      .eq("trades.trade_type", "live")
+      .order("graded_at", { ascending: false })
+      .limit(HISTORY),
+  ]);
+  if (needStop.error || ready.error || recent.error || waiting.error || past.error) throw failed();
+  const queued = [...needStop.data, ...ready.data].slice(0, GRADE_QUEUE_MAX);
+  const rows = [...queued, ...recent.data];
+  const [trades, serverDrafts] = await Promise.all([buildTrades(ctx, rows, pool, true), readDrafts(ctx, rows.map((t) => t.id))]);
   return {
     ...base,
     trades,
-    history,
-    queue: ungraded.slice(0, GRADE_QUEUE_MAX).map((t) => t.id),
-    queueTotal: ungraded.length,
-    graded: rows.filter((t) => reviewOf.has(t.id) && trades[t.id]).slice(0, REGRADE_RECENT).map((t) => t.id),
-    needPipValue,
-    serverDrafts: drafts === null ? null : serverDrafts,
+    history: past.data.map((r) => ({ pair: r.trades.symbol, session: r.trades.session, modelId: r.model_id, gradedAt: r.graded_at })).reverse(),
+    queue: queued.filter((t) => trades[t.id]).map((t) => t.id),
+    queueTotal: (needStop.count ?? 0) + (ready.count ?? 0),
+    graded: recent.data.filter((t) => trades[t.id]).map((t) => t.id),
+    needPipValue: waiting.count ?? 0,
+    serverDrafts,
   };
+}
+
+/** The trades Check stops asks about: unconfirmed imported stops, and trades with no usable stop, on the live selection. */
+export async function loadStopTrades(pathname: string): Promise<{ readonly trades: Readonly<Record<string, GradeTrade>>; readonly rows: readonly TradeRow[]; readonly risk: RiskSettings; readonly unconfirmed: number }> {
+  const ctx = await loadContext(pathname);
+  const pool = ctx.selection.accounts;
+  const accountIds = pool.map((a) => a.id);
+  if (!accountIds.length) return { trades: {}, rows: [], risk: ctx.settings.risk, unconfirmed: 0 };
+  const live = () =>
+    ctx.supabase.from("trades").select("*", { count: "exact" }).in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("opened_at", { ascending: false }).order("id").limit(STOPS_MAX);
+  const [unconfirmed, missing] = await Promise.all([
+    live().neq("source", "manual").eq("stop_source", "inferred").neq("r_status", "no-pip-value"),
+    live().in("r_status", NEEDS_STOP),
+  ]);
+  if (unconfirmed.error || missing.error) throw new Error("Could not read your stops");
+  // A trade can be both: its imported stop is unconfirmed and on the wrong side.
+  const rows = [...new Map([...unconfirmed.data, ...missing.data].map((t) => [t.id, t])).values()].sort((a, b) => (a.opened_at < b.opened_at ? 1 : -1));
+  return { trades: await buildTrades(ctx, rows, pool, false), rows, risk: ctx.settings.risk, unconfirmed: unconfirmed.count ?? unconfirmed.data.length };
 }

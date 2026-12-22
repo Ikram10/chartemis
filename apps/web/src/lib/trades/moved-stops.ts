@@ -1,22 +1,19 @@
 import "server-only";
 /**
- * The live "Check stops" list (premium plan D4): your newest trades in the live selection, as
- * grading reads them (loadGradingData: live accounts only, never a backtest one), plus each trade's
- * import source, stop provenance and the cap its saved grade recorded.
+ * The live "Check stops" list (premium plan D4): the stops it asks about in the live selection
+ * (`loadStopTrades`: live accounts only, never a backtest one), each with its import source, stop
+ * provenance and the cap its saved grade recorded.
  */
-import { requireUser } from "@/lib/auth/user";
-import { loadSelection } from "@/lib/accounts/data";
-import { loadGradingData } from "@/lib/grading/data";
+import { byTradeIds } from "@/lib/analytics/dataset";
+import { loadStopTrades } from "@/lib/grading/data";
 import { createClient } from "@/lib/supabase/server";
 import { missingStopRows, movedStopRows, type MissingStopRow, type MovedStopRow, type StopProvenance } from "./moved-stop-rows";
 
 export interface MovedStops {
   readonly rows: readonly MovedStopRow[];
-  /** How many trades were checked (grading's window: your newest 500 in the selection). */
-  readonly checked: number;
   /** Every unconfirmed imported stop in the selected accounts, moved-looking or not. */
   readonly unconfirmed: number;
-  /** Of those, how many were in the checked window (the rest are older and were not checked). */
+  /** Of those, how many were checked: the newest 500 (the rest are older). */
   readonly unconfirmedChecked: number;
   /** Trades with no usable stop (so no R), among those checked; winners first. */
   readonly missing: readonly MissingStopRow[];
@@ -24,39 +21,25 @@ export interface MovedStops {
   readonly checkedIds: readonly string[];
 }
 
-const capOf = (snapshot: unknown): number | null => {
-  const v = snapshot && typeof snapshot === "object" ? (snapshot as { riskCapPct?: unknown }).riskCapPct : null;
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
-};
+const capOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
 export async function loadMovedStops(pathname = "/trades/stops"): Promise<MovedStops> {
-  await requireUser(pathname);
-  const [data, { selection }] = await Promise.all([loadGradingData(), loadSelection()]);
-  const unconfirmed = await countUnconfirmedStops(selection.accounts.map((a) => a.id));
-  const trades = Object.values(data.trades);
-  const ids = trades.map((t) => t.slug);
-  if (!ids.length) return { rows: [], checked: 0, unconfirmed, unconfirmedChecked: 0, missing: [], checkedIds: [] };
+  const { trades: byId, rows, risk, unconfirmed } = await loadStopTrades(pathname);
   const supabase = await createClient();
-  const [rows, reviews] = await Promise.all([
-    supabase.from("trades").select("id, source, stop_source").in("id", ids),
-    supabase.from("trade_reviews").select("trade_id, snapshot").in("trade_id", ids),
-  ]);
-  if (rows.error || reviews.error) throw new Error("Could not read your stops");
-  const capOfTrade = new Map((reviews.data ?? []).map((r) => [r.trade_id, capOf(r.snapshot)]));
-  const provenance = new Map<string, StopProvenance>(
-    (rows.data ?? []).map((r) => [r.id, { source: r.source, stopSource: r.stop_source, gradedCapPct: capOfTrade.get(r.id) ?? null }]),
+  const caps = await byTradeIds(
+    rows.map((t) => t.id),
+    (chunk) => (f, t) => supabase.from("trade_reviews").select("trade_id, cap:snapshot->riskCapPct").in("trade_id", chunk).order("trade_id").range(f, t),
   );
-  const inWindow = trades.filter((t) => {
-    const p = provenance.get(t.slug);
-    return p && p.source !== "manual" && p.stopSource === "inferred" && t.stopField !== null;
-  }).length;
+  const capOfTrade = new Map(caps.map((r) => [r.trade_id, capOf(r.cap)]));
+  const provenance = new Map<string, StopProvenance>(rows.map((r) => [r.id, { source: r.source, stopSource: r.stop_source, gradedCapPct: capOfTrade.get(r.id) ?? null }]));
+  // Newest first, as read.
+  const trades = rows.flatMap((r) => (byId[r.id] ? [byId[r.id]!] : []));
   return {
-    rows: movedStopRows(trades, provenance, data.risk),
-    checked: ids.length,
+    rows: movedStopRows(trades, provenance, risk),
     unconfirmed,
-    unconfirmedChecked: inWindow,
+    unconfirmedChecked: rows.filter((r) => byId[r.id] && r.source !== "manual" && r.stop_source === "inferred" && r.stop !== null).length,
     missing: missingStopRows(trades, provenance),
-    checkedIds: ids,
+    checkedIds: trades.map((t) => t.slug),
   };
 }
 

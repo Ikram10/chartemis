@@ -119,6 +119,8 @@ export function buildQuery(catalog: Catalog, table: string, select: string, para
   const build = (name: string, wanted: string, prefix: string): Query => {
     const t = `t${++count}`;
     const columns: string[] = [], where: string[] = [];
+    /** Each embed's rows, for "with none of these" (`trade_reviews=is.null`). */
+    const embeds = new Map<string, string>();
     for (const item of splitList(wanted || "*")) {
       const embed = item.match(/^(?:([a-z_0-9]+):)?([a-z_0-9]+)(?:!([a-z_0-9]+))?\((.*)\)$/i);
       if (embed) {
@@ -139,6 +141,7 @@ export function buildQuery(catalog: Catalog, table: string, select: string, para
         const child = build(other, inner, `${prefix}${key}.`);
         const body = `select ${child.columns} from public.${ident(other)} ${child.alias} where ${[joinOn(child.alias), ...child.where].join(" and ")}`;
         columns.push(up ? `(select row_to_json(x) from (${body} limit 1) x) as ${ident(key)}` : `(select coalesce(json_agg(x), '[]') from (${body}) x) as ${ident(key)}`);
+        embeds.set(key, body);
         if (hint === "inner") where.push(`exists (${body})`);
         continue;
       }
@@ -154,6 +157,12 @@ export function buildQuery(catalog: Catalog, table: string, select: string, para
       if (RESERVED.has(key) || !key.startsWith(prefix)) continue;
       const column = key.slice(prefix.length);
       if (column.includes(".")) continue;
+      const embedded = embeds.get(column);
+      if (embedded) {
+        if (value !== "is.null" && value !== "not.is.null") throw new RestError("PGRST100", `unknown filter on ${column}: ${value}`);
+        where.push(`${value === "is.null" ? "not " : ""}exists (${embedded})`);
+        continue;
+      }
       if (column === "or" || column === "and") where.push(logic(value.slice(1, -1), t, column === "or" ? " or " : " and "));
       else where.push(condition(columnSql(column, t), value));
     }

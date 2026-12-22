@@ -23,18 +23,15 @@ type Done = "confirmed" | "corrected";
 
 export function CheckStops({
   rows,
-  checked,
   unconfirmed,
   unconfirmedChecked,
   missing = [],
   actions,
 }: {
   rows: readonly MovedStopRow[];
-  /** Trades checked (grading's window: your newest 500 in the selected accounts). */
-  checked: number;
   /** Every unconfirmed imported stop in the selected accounts, moved-looking or not. */
   unconfirmed: number;
-  /** Of those, how many were among the trades checked. */
+  /** Of those, how many were checked (the newest 500). */
   unconfirmedChecked: number;
   /** Trades with no usable stop, winners first. */
   missing?: readonly MissingStopRow[];
@@ -60,7 +57,7 @@ export function CheckStops({
           {open.length ? `${open.length} ${open.length === 1 ? "stop looks" : "stops look"} moved` : "No stops look moved"}
           <InfoTip
             label="How stops are checked"
-            text={`An import reads the stop each close was made at, so a stop moved during the trade can make its R far too large. A stop is asked about when its risk is under half of the smallest risk your rules allow (the discretionary cap and drawdown cut included), or, where no risk rule or balance is known, under one price step. Your newest ${checked.toLocaleString("en-GB")} trades in the selected accounts are checked.`}
+            text={`An import reads the stop each close was made at, so a stop moved during the trade can make its R far too large. A stop is asked about when its risk is under half of the smallest risk your rules allow (the discretionary cap and drawdown cut included), or, where no risk rule or balance is known, under one price step. ${unchecked ? `Your newest ${unconfirmedChecked.toLocaleString("en-GB")} unconfirmed stops` : "Every unconfirmed stop"} in the selected accounts ${unchecked ? "are" : "is"} checked.`}
           />
         </h2>
         <p className="type-body text-muted-foreground">Correct sets the stop the trade opened with. Confirm stop keeps the file&apos;s stop as right. Nothing changes until you choose.</p>
@@ -74,7 +71,7 @@ export function CheckStops({
         ) : null}
         {unchecked ? (
           <p className="type-label text-warn">
-            {unchecked} older unconfirmed {unchecked === 1 ? "stop wasn't" : "stops weren't"} checked: only your newest {checked.toLocaleString("en-GB")} trades are. Narrow the accounts in the header to check {unchecked === 1 ? "it" : "them"}.
+            {unchecked} older unconfirmed {unchecked === 1 ? "stop wasn't" : "stops weren't"} checked: only your newest {unconfirmedChecked.toLocaleString("en-GB")} are. Confirm some of these, or narrow the accounts in the header to check {unchecked === 1 ? "it" : "them"}.
           </p>
         ) : null}
         {currentBasis ? (
@@ -125,7 +122,7 @@ function MissingStops({ rows, actions }: { rows: readonly MissingStopRow[]; acti
     <section id="no-stop" aria-labelledby="no-stop-title" className="flex scroll-mt-24 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id="no-stop-title" className="type-section-title">
-          {open.length ? `${open.length} ${open.length === 1 ? "trade needs its" : "trades need their"} initial stop` : "Every trade checked has a stop"}
+          {open.length ? `${open.length} ${open.length === 1 ? "trade needs its" : "trades need their"} initial stop` : "Every trade listed has a stop"}
         </h2>
         {open.length ? (
           <p className="type-body text-muted-foreground">
