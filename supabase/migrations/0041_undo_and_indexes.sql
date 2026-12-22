@@ -7,7 +7,7 @@
 --   reason (0032) needs nothing: only a typed trade has one, and an import never changes a typed trade.
 --   Nothing else about Undo changes: same checks, same refusals, same grants.
 -- - Six indexes on columns that point at another table and had none: a model's or an instrument's
---   trades, an import's trades and fills (Undo), and an account's or a session's imports.
+--   trades, an import's trades (Undo) and fills, and an account's or a session's imports.
 
 create or replace function public.undo_import(p_import_id uuid)
 returns void
@@ -63,8 +63,8 @@ begin
       stop = prev.stop, target = prev.target, no_stop = prev.no_stop, risk = prev.risk, gross = prev.gross,
       commission = prev.commission, swap = prev.swap, net = prev.net, r = prev.r, r_status = prev.r_status,
       result = prev.result, pips = prev.pips, planned_r = prev.planned_r, session = prev.session, "window" = prev."window",
-      -- 0041: with the figures go the rate they were converted at (0039), the session balance the trade
-      -- was sized on (0034). A copy made before one of those existed names none, and reads as none.
+      -- 0041: with the figures go the rate they were converted at (0039) and the session balance the
+      -- trade was sized on (0034). A copy made before one of those existed names none, and reads as none.
       fx = prev.fx, sized_balance = prev.sized_balance,
       rev = t.rev + 1, updated_at = now()
     where t.id = prev.id and t.user_id = me;

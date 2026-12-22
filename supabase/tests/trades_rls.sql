@@ -693,7 +693,8 @@ begin
     raise exception 'FAILED: set_trade_stop stored the wrong figures';
   end if;
 
-  -- 0041: Undo puts a trade back whole. Every column is compared, so one added later can't be forgotten.
+  -- 0041: Undo puts a trade back whole. Every column and fill is compared, so any the
+  -- import changes must come back (the session balance is checked in backtest_rls.sql).
   -- A trade with a rate and a confirmed stop takes a second close at another rate and
   -- another stop, and that stop is confirmed too.
   file := jsonb_build_object('accountId', acc2, 'fileName', 'undo.csv', 'blocked', 0, 'trades', jsonb_build_array(
@@ -705,7 +706,7 @@ begin
   perform public.import_trades(file);
   select id, rev into t_x, v from public.trades where position_id = '9200001';
   perform public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_x, 'rev', v)));
-  select to_jsonb(t) - 'rev' - 'updated_at' into was from public.trades t where id = t_x;
+  select to_jsonb(t) - 'rev' - 'updated_at' || jsonb_build_object('legs', (select jsonb_agg(to_jsonb(l) order by l.sort) from public.trade_legs l where l.trade_id = t.id)) into was from public.trades t where id = t_x;
   if was ->> 'stop_source' is distinct from 'typed' or was -> 'fx' ->> 'rate' is distinct from '0.79' then raise exception 'FAILED: the Undo check started wrong (%)', was; end if;
   file := jsonb_set(file, '{trades,0}', (file -> 'trades' -> 0) || jsonb_build_object('gross', 2000, 'net', 1950, 'stop', 1.08475, 'r', 3.9,
     'fx', jsonb_build_object('from', 'USD', 'rate', 0.81, 'date', '2026-11-16', 'source', 'ecb'),
@@ -719,7 +720,7 @@ begin
   end if;
   perform public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_x, 'rev', v + 1)));
   perform public.undo_import(imp5);
-  select to_jsonb(t) - 'rev' - 'updated_at' into now_is from public.trades t where id = t_x;
+  select to_jsonb(t) - 'rev' - 'updated_at' || jsonb_build_object('legs', (select jsonb_agg(to_jsonb(l) order by l.sort) from public.trade_legs l where l.trade_id = t.id)) into now_is from public.trades t where id = t_x;
   if now_is is distinct from was then
     raise exception 'FAILED: Undo left something of the import behind (%)', (select jsonb_object_agg(k, jsonb_build_array(was -> k, now_is -> k)) from jsonb_object_keys(was) k where was -> k is distinct from now_is -> k);
   end if;
@@ -731,6 +732,13 @@ begin
   perform public.undo_import(imp5);
   if (select fx is null and stop = 1.08525 and stop_source = 'inferred' from public.trades where id = t_x) is not true then
     raise exception 'FAILED: Undo of an older import';
+  end if;
+  -- A stop the import didn't move, confirmed after it, stays confirmed.
+  imp5 := public.import_trades(jsonb_set(file, '{trades,0}', (file -> 'trades' -> 0) || jsonb_build_object('stop', 1.08525, 'risk', 1000, 'r', 1.95)));
+  if public.confirm_trade_stops(jsonb_build_array(jsonb_build_object('id', t_x, 'rev', (select rev from public.trades where id = t_x)))) <> 1 then raise exception 'FAILED: the stop could not be confirmed'; end if;
+  perform public.undo_import(imp5);
+  if (select stop = 1.08525 and stop_source = 'typed' and lots = 5 from public.trades where id = t_x) is not true then
+    raise exception 'FAILED: Undo took back a confirmation of a stop it did not move';
   end if;
   -- 0041: every index is there.
   if (select count(*) from pg_indexes where schemaname = 'public' and indexname in ('trades_model_idx', 'trades_instrument_idx', 'trades_import_idx',
