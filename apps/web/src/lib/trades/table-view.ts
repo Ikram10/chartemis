@@ -16,11 +16,13 @@ export const DEFAULT_PAGE_SIZE: PageSize = 50;
 
 /**
  * Pure quick-search filter for the live Trades table (P1-5): matches all space-separated tokens
- * case-insensitively against symbol (raw and formatted pair), model name, execution window, tags,
- * and trade note text.
+ * case-insensitively against symbol (raw and formatted pair), model name, execution window and tags,
+ * or against the trade's note (`inNotes`: the trades whose note holds each word, found on the server).
  */
-export function filterTradeRows(rows: readonly TradeListRow[], query: string): TradeListRow[] {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+export const searchWords = (query: string): string[] => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+export function filterTradeRows(rows: readonly TradeListRow[], query: string, inNotes?: ReadonlyMap<string, ReadonlySet<string>>): TradeListRow[] {
+  const tokens = searchWords(query);
   if (!tokens.length) return [...rows];
   return rows.filter((t) => {
     const hay = [
@@ -35,7 +37,7 @@ export function filterTradeRows(rows: readonly TradeListRow[], query: string): T
     ]
       .join(" ")
       .toLowerCase();
-    return tokens.every((tok) => hay.includes(tok));
+    return tokens.every((tok) => hay.includes(tok) || inNotes?.get(tok)?.has(t.id) === true);
   });
 }
 

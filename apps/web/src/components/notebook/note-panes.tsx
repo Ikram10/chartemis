@@ -562,7 +562,7 @@ function DayStrip({
   const l = live.filter((t) => t.result === "loss").length;
   // A day's result is decided on its summed net R (Q46), with the band the selected accounts share, as Trades does.
   const result = dayResult(live.filter((t) => t.rStatus === "ok").map((t) => t.r), breakevenR);
-  const tradesHref = links?.tradesDay ? links.tradesDay(day) : `/trades/day#day-${day}`;
+  const tradesHref = links?.tradesDay ? links.tradesDay(day) : `/trades/day?month=${day.slice(0, 7)}#day-${day}`;
   const todayHref = links?.today ?? "/today";
 
   if (premium) {

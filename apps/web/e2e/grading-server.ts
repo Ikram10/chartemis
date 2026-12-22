@@ -193,6 +193,8 @@ export async function gradingServer() {
       return value === undefined || !filter || !/^(eq\.|in\.)/.test(filter) || filter.includes(String(value));
     })).filter((row) => {
       if (name !== "trades") return true;
+      // The missed and sample trades the history leaves out.
+      if (searchParams.get("trade_type") === "neq.live" && Reflect.get(row, "trade_type") === "live") return false;
       // Grade's queue: ungraded only, graded only, and with or without a usable stop.
       const graded = gradedIds.has(Reflect.get(row, "id"));
       if (searchParams.get("trade_reviews") === "is.null" && graded) return false;
