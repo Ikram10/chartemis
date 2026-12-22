@@ -14,6 +14,8 @@ async function open(page: Page, url: string, width = 1440, theme: (typeof THEMES
   await page.goto(url);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   if (url.includes("design=premium")) await expect(page.locator("[data-today-preview=s7]")).toBeVisible();
+  // A streamed page briefly holds two copies, the first in the old layout.
+  for (const id of ["today-plan", "today"]) await expect(card(page, id)).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
 }
 const card = (page: Page, id: string) => page.locator(`section[aria-labelledby=${id}]`);
@@ -76,13 +78,13 @@ test("Today card: room, then risk and trades left, then the rule to watch, divid
 test("columns: plan and a side column at 1440, three at 2560, and the side column first on a phone", async ({ page }) => {
   const x = async (id: string) => (await card(page, id).boundingBox())!;
   await open(page, DAY, 1440);
-  expect((await x("event-calendar")).x).toBe((await x("today")).x);
+  await expect.poll(async () => (await x("event-calendar")).x - (await x("today")).x).toBe(0);
   await open(page, DAY, 2560);
+  // The three columns fill the page: no empty band at the right.
+  await expect.poll(async () => { const c = await x("event-calendar"); return c.x + c.width; }).toBeGreaterThan(2560 - 60);
   const [p, t, c] = [await x("today-plan"), await x("today"), await x("event-calendar")];
   expect(p.x < t.x && t.x < c.x).toBe(true);
   expect(Math.abs(t.y - c.y)).toBeLessThan(1);
-  // The three columns fill the page: no empty band at the right.
-  expect(c.x + c.width).toBeGreaterThan(2560 - 60);
   await open(page, DAY, 375);
   expect((await x("today")).y).toBeLessThan((await x("today-plan")).y);
 });
@@ -92,7 +94,7 @@ for (const theme of THEMES) {
     test(`no sideways scroll and axe passes in ${theme} at ${width}px`, async ({ page }) => {
       for (const url of [DAY, FRIDAY]) {
         await open(page, url, width, theme);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         const axe = new AxeBuilder({ page });
         // The top bar's streak link shows "13d" on a phone but is named "13 days": there before this preview.
         if (width < 640) axe.disableRules(["label-content-name-mismatch"]);
