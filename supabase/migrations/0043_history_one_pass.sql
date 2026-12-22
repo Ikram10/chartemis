@@ -13,7 +13,7 @@
 --   counts per sort, so it stays modest for a small server.
 -- The settings hold only while a function runs. What the functions return is unchanged.
 --
--- history_balances reads one table and stays as 0042 wrote it.
+-- history_balances reads one table and stays as 0042 wrote it, apart from who may call it (end of file).
 
 create or replace function public.history_trades(p_accounts uuid[], p_session uuid default null, p_limit integer default 20000)
 returns jsonb
@@ -121,8 +121,11 @@ as $$
   )
 $$;
 
--- As 0042 set them (a replaced function keeps its grants; repeated so this file is safe on its own).
-revoke execute on function public.history_trades(uuid[], uuid, integer) from public, anon;
-revoke execute on function public.history_fills(uuid[], uuid, integer) from public, anon;
+-- Signed-in users only. Supabase grants every new function to service_role as well, which 0042 left in
+-- place; that role skips row-level security, and nothing of ours calls these reads with it.
+revoke execute on function public.history_trades(uuid[], uuid, integer) from public, anon, service_role;
+revoke execute on function public.history_balances(uuid[], integer) from public, anon, service_role;
+revoke execute on function public.history_fills(uuid[], uuid, integer) from public, anon, service_role;
 grant execute on function public.history_trades(uuid[], uuid, integer) to authenticated;
+grant execute on function public.history_balances(uuid[], integer) to authenticated;
 grant execute on function public.history_fills(uuid[], uuid, integer) to authenticated;
