@@ -67,6 +67,12 @@ begin
   if not (h -> 'more')::boolean or jsonb_array_length(h -> 'trades') <> 2 then raise exception 'FAILED: the limit (%)', h; end if;
   if public.history_trades(array[acc], gen_random_uuid()) is distinct from '{"more": false, "shapes": [], "trades": []}' then raise exception 'FAILED: another session''s history'; end if;
   if public.history_trades(null) is distinct from '{"more": false, "shapes": [], "trades": []}' then raise exception 'FAILED: a history of no accounts'; end if;
+  -- Any other limit is brought inside 1 to 20,000.
+  if jsonb_array_length(public.history_trades(array[acc], null, 0) -> 'trades') <> 1 or jsonb_array_length(public.history_trades(array[acc], null, -5) -> 'trades') <> 1
+    or jsonb_array_length(public.history_trades(array[acc], null, null) -> 'trades') <> 3 or jsonb_array_length(public.history_trades(array[acc], null, 2147483647) -> 'trades') <> 3
+    or jsonb_array_length(public.history_balances(array[acc], 0) -> 'trades') <> 2 then
+    raise exception 'FAILED: a limit outside its range';
+  end if;
   h := public.history_balances(array[acc, acc_b]);
   if (select string_agg(e.value ->> 0, ',' order by e.ordinality) from jsonb_array_elements(h -> 'trades') with ordinality e) is distinct from concat_ws(',', t1, t2, t3) or (h -> 'more')::boolean then
     raise exception 'FAILED: the balance history (%)', h;

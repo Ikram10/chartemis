@@ -1,10 +1,12 @@
--- How fast 0042 reads 5,000 graded trades on this database (readiness plan 3.2). Staging only.
+-- How fast 0042 reads 5,000 graded trades on this database (readiness plan 3.2). Staging only, after 0042.
 --
 --   pnpm exec supabase db query --remote --yes -f supabase/scripts/history_speed.sql
 --
--- One DO block: a throwaway user with 5,000 trades, each graded on 21 rules, is read as that user, then it
--- ALWAYS raises an exception, so Postgres rolls every row back. The figures are in the message:
--- HISTORY_SPEED … The plan asks for under 1,000 ms for history_trades.
+-- One DO block: a throwaway user with 5,000 trades, each graded on 21 rules (in 100 wordings) and with two
+-- tags, is read as that user, then it ALWAYS raises an exception, so Postgres rolls every row back. The
+-- message starts HISTORY_SPEED PASS when both readings of history_trades take under 1,000 ms, else
+-- HISTORY_SPEED SLOW. The time grows with the history, so 20,000 trades take about four times as long: the
+-- API stops a read at 8 seconds.
 
 do $speed$
 declare
@@ -13,6 +15,9 @@ declare
   acc uuid := gen_random_uuid();
   inst uuid := gen_random_uuid();
   mdl uuid := gen_random_uuid();
+  cat uuid := gen_random_uuid();
+  tag_1 uuid := gen_random_uuid();
+  tag_2 uuid := gen_random_uuid();
   n constant integer := 5000;
   groups jsonb;
   h jsonb;
@@ -35,8 +40,11 @@ begin
   from generate_series(1, n) i;
   insert into public.trade_reviews (trade_id, user_id, model_id, snapshot, verdict, graded_at)
   select md5(a::text || i)::uuid, a, mdl, jsonb_build_object('schema', 1, 'r', 1.95, 'riskPct', 0.1, 'riskCapPct', 1, 'score', jsonb_build_object('basis', 'sections', 'passed', 3, 'total', 3),
-    'model', jsonb_build_object('id', mdl, 'name', 'Check', 'passMark', 0.8), 'groups', case when i % 4 = 0 then jsonb_set(groups, array['1', 'rules', (i % 7)::text, 'result'], '"missed"') else groups end), 'ok', now()
+    'model', jsonb_build_object('id', mdl, 'name', 'Check', 'passMark', 0.8), 'groups', jsonb_set(case when i % 4 = 0 then jsonb_set(groups, array['1', 'rules', (i % 7)::text, 'result'], '"missed"') else groups end, '{0,title}', to_jsonb('Section, wording ' || i % 100))), 'ok', now()
   from generate_series(1, n) i;
+  insert into public.tag_categories (id, user_id, label, kind) values (cat, a, 'Check', 'custom');
+  insert into public.tags (id, user_id, category_id, value) values (tag_1, a, cat, 'one'), (tag_2, a, cat, 'two');
+  insert into public.trade_tags (trade_id, user_id, tag_id) select md5(a::text || i)::uuid, a, t from generate_series(1, n) i, unnest(array[tag_1, tag_2]) t;
 
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
@@ -49,6 +57,6 @@ begin
   began := clock_timestamp();
   perform public.history_balances(array[acc]);
   ms_balances := extract(milliseconds from clock_timestamp() - began) + 60000 * extract(minute from clock_timestamp() - began);
-  raise exception 'HISTORY_SPEED % trades: history_trades % ms, then % ms (% MB); history_balances % ms', jsonb_array_length(h -> 'trades'), ms_first, ms_again, round(length(h::text) / 1e6, 1), ms_balances;
+  raise exception 'HISTORY_SPEED % on % trades: history_trades % ms, then % ms (% MB); history_balances % ms', case when greatest(ms_first, ms_again) < 1000 then 'PASS' else 'SLOW' end, jsonb_array_length(h -> 'trades'), ms_first, ms_again, round(length(h::text) / 1e6, 1), ms_balances;
 end;
 $speed$;

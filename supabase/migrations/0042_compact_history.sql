@@ -57,9 +57,11 @@ as $$
         ) x
       ) g
     ) c on true
+  ), numbered as materialized (
+    -- Each distinct set of rules numbered from 0, on the trade itself: no join, so many wordings stay quick.
+    select g.*, case when g.shape is not null then pg_catalog.dense_rank() over (order by g.shape) - 1 end as i from graded g
   ), sets as materialized (
-    select s.shape, s.snapshot, pg_catalog.row_number() over (order by s.shape) - 1 as i
-    from (select distinct on (g.shape) g.shape, g.snapshot from graded g where g.shape is not null order by g.shape, g.n) s
+    select distinct on (g.i) g.i, g.snapshot from numbered g where g.i is not null order by g.i, g.n
   )
   select pg_catalog.jsonb_build_object(
     'more', (select count(*) from picked) > (select count(*) from kept),
@@ -80,9 +82,9 @@ as $$
           g.verdict, g.a_plus, g.g_discretionary, g.g_model_id, g.graded_at, g.emotion, g.execution_stars,
           g.snapshot -> 'schema', g.snapshot -> 'r', g.snapshot -> 'riskPct', g.snapshot -> 'riskCapPct',
           g.snapshot -> 'score' -> 'passed', g.snapshot -> 'score' -> 'total', g.snapshot -> 'model' -> 'id', g.snapshot -> 'model' -> 'passMark',
-          case when pg_catalog.jsonb_typeof(g.snapshot -> 'groups') = 'array' then coalesce(s.i, -1) end, g.codes) end
+          case when pg_catalog.jsonb_typeof(g.snapshot -> 'groups') = 'array' then coalesce(g.i, -1) end, g.codes) end
       ) order by g.n), '[]')
-      from graded g left join sets s on s.shape = g.shape)
+      from numbered g)
   )
 $$;
 

@@ -120,6 +120,18 @@ test("only your own accounts, whatever is asked for", async () => {
   await expect(as(null, "select public.history_balances($1::uuid[])", [[live]])).rejects.toThrow("permission denied");
 });
 
+test("one session's history holds that session's trades only", async () => {
+  const session = "33333333-3333-4333-8333-333333333333";
+  const ids = [50, 51].map((n) => tradeId(ana as User, n));
+  await db.exec("set session_replication_role = replica");
+  await db.query("update public.trades set backtest_session_id = $1 where id = any ($2::uuid[])", [session, ids]);
+  const got = readTradeHistory((await as<{ x: never }>(ana, "select public.history_trades($1::uuid[], $2::uuid) x", [[live], session]))[0]!.x);
+  await db.query("update public.trades set backtest_session_id = null where id = any ($1::uuid[])", [ids]);
+  await db.exec("set session_replication_role = default");
+  expect(got.trades.map((t) => t.id).sort()).toEqual([...ids].sort());
+  expect(got.trades.every((t) => t.backtest_session_id === session)).toBe(true);
+});
+
 test("a damaged answer is refused, never read as part of a history", () => {
   for (const data of [null, [], {}, { more: false, trades: [["x"]], shapes: [] }, { more: false, trades: "none", shapes: [] }, { trades: [], shapes: [] }]) expect(() => readTradeHistory(data as never)).toThrow("Could not read your trades");
 });
