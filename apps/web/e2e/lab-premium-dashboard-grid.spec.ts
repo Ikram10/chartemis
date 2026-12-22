@@ -674,11 +674,14 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   const noProgRoot = '[data-grid-state-case="no-progress"] [data-grid-layout="v4b"]';
   await expect(page.locator('[data-grid-state-case="no-progress"] section[aria-labelledby="progress"]')).toHaveCount(0);
   // At 1440px (3-track): Daily spans 2 tracks beside Recent (1 track) -> combined width + gap = grid width!
-  const m1440 = await gridMetrics(page, noProgRoot);
-  const d1440 = await cardBox(page, "daily", noProgRoot);
-  const r1440 = await cardBox(page, "recent", noProgRoot);
-  expect(d1440.top).toBe(r1440.top);
-  expect(Math.abs(d1440.width + r1440.width + m1440.columnGap - m1440.width)).toBeLessThanOrEqual(2);
+  // Retried: the sidebar opens to its width in about 0.2 s and the grid narrows with it.
+  await expect(async () => {
+    const m1440 = await gridMetrics(page, noProgRoot);
+    const d1440 = await cardBox(page, "daily", noProgRoot);
+    const r1440 = await cardBox(page, "recent", noProgRoot);
+    expect(d1440.top).toBe(r1440.top);
+    expect(Math.abs(d1440.width + r1440.width + m1440.columnGap - m1440.width)).toBeLessThanOrEqual(2);
+  }).toPass({ timeout: 5000 });
 
   // At 1600px (4-track): Daily spans 2 tracks + Recent (1) + Drawdown (1) = full row!
   await resizeToMainContentWidth(page, 1600);
