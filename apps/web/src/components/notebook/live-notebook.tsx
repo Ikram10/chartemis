@@ -17,6 +17,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
 import { weekLabels } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
+import { dayOf, WEEKLY_FOLDER } from "./shared";
 import { NotebookNav } from "./notebook-nav";
 
 /**
@@ -54,10 +55,6 @@ const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-mut
 export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export const tradeTitle = (t: Pick<TradeListRow, "symbol" | "openedAt">, timeZone: string | null) =>
   `${pairLabel(t.symbol)} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
-export const dayOf = (iso: string, timeZone: string | null) => new Intl.DateTimeFormat("en-CA", { timeZone: timeZone ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
-
-/** The Weekly reviews folder's key: not a stored folder, so no note can be moved into it. */
-export const WEEKLY_FOLDER = "weekly";
 
 /** Every list the tree can open, built from the data once. */
 function buildEntries(data: NotebookData): Record<string, Entry[]> {

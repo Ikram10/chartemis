@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { CTRADER_COLUMNS } from "@chartemis/core";
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -17,6 +18,39 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 test.afterEach(async () => { await db?.close(); });
 
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440]) {
+    test(`live Settings Risk shows the premium rows and autosaves in ${theme} at ${width}px`, async ({ page }) => {
+      db.riskSettings();
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/settings/risk");
+      await expect(page.getByRole("main").locator("[data-risk-preview=s4]")).toBeVisible();
+      const rail = page.getByRole("complementary", { name: "In money" });
+      await expect(rail).toContainText("$1,019.50");
+      // The separate Mistakes tag card stays after Drawdown.
+      const drawdown = (await page.getByRole("region", { name: "Drawdown" }).boundingBox())!;
+      const tag = (await page.getByRole("heading", { name: /tag/i }).last().boundingBox())!;
+      expect(tag.y).toBeGreaterThan(drawdown.y + drawdown.height);
+      const risk = page.getByRole("spinbutton", { name: "Risk per trade, %", exact: true });
+      await risk.fill("0.75");
+      await risk.press("Enter");
+      await expect(rail).toContainText("$764.6");
+      await expect.poll(() => db.calls.settings.length).toBe(1);
+      expect(db.calls.settings[0]).toMatchObject({ p_rev: 3 });
+      expect(JSON.stringify(db.calls.settings[0]!.p_settings)).toContain("0.75");
+      // Another tab wins: the page says so and never overwrites it.
+      db.settingsChangedElsewhere();
+      await page.getByRole("switch", { name: "Orders", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Show the latest" })).toBeVisible();
+      // The save cleared every page's cache: a lab page with an address part must still be rebuilt.
+      expect((await page.request.get("/lab/app-shell/trade/16-nov")).status()).toBe(200);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+    });
+  }
+}
+
 // Keep all live route tests on the same worker: they share the loopback Supabase port.
 const answer = (page: Page, rule: string, choice = "Met") =>
   page.getByRole("radiogroup", { name: rule }).getByRole("radio", { name: choice, exact: true });
@@ -27,6 +61,38 @@ async function maskedDraft(page: Page, width: number) {
   await expect(page.getByRole("region", { name: /^Screenshots/ })).toContainText("Screenshots hidden");
   expect(db.calls).toMatchObject({ lists: 0, signed: 0, batches: 0, saves: 0 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440, 1920]) {
+    test(`live Reports Performance shows the premium layout in ${theme} at ${width}px`, async ({ page }) => {
+      db.weeklyReview();
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/reports/performance");
+      const body = page.getByRole("main").locator("[data-perf-preview=s5a]");
+      await expect(body).toBeVisible();
+      await expect(body.getByRole("heading", { name: /^Net result/ })).toBeVisible();
+      const charts = body.locator("[data-perf-chart]");
+      const [a, b] = [(await charts.nth(0).boundingBox())!, (await charts.nth(1).boundingBox())!];
+      if (width === 1920) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+      else expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+      const sections = body.locator("[data-perf-sections]");
+      if (width === 375) await sections.getByRole("combobox", { name: "Section" }).selectOption("days");
+      else {
+        await expect(sections.getByRole("tab")).toHaveText(["Summary", "Trades", "Trading days"]);
+        await sections.getByRole("tab", { name: "Trading days" }).click();
+      }
+      // The old panel stays for a moment while the tabs change.
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toHaveCount(1);
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toContainText(/day/i);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+      // Fixture links never reach a signed-in page.
+      expect(await page.locator('main a[href^="/lab"]').count()).toBe(0);
+    });
+  }
 }
 
 for (const theme of ["midnight", "marble"]) {
@@ -626,6 +692,19 @@ test.describe("signed-in Trades touch controls", () => {
     await main.locator(`a[href="/trades/${trade}"]:visible`).tap();
     await expect(page).toHaveURL(`/trades/${trade}`);
   });
+});
+
+// Both read a value that lived in a browser-only file, which the server can't use.
+test("signed-in Notebook: a day with trades opens in the Daily Journal", async ({ page }) => {
+  await page.goto("/notebook/day/2026-11-19");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: /19 Nov/ }).first()).toBeVisible();
+  await expect(main.getByRole("region", { name: "Note summary" })).toContainText("+1.95R");
+});
+
+test("signed-in Notebook: the Weekly reviews folder opens", async ({ page }) => {
+  await page.goto("/notebook/folder/weekly");
+  await expect(page.getByRole("main").getByRole("heading", { name: "Weekly reviews" }).first()).toBeVisible();
 });
 
 for (const width of [375, 1440]) {

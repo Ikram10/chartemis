@@ -65,8 +65,8 @@ export interface LiveReportsViewProps {
   /** Plain lines about what the figures leave out (a cap, a failed read, a reset). */
   readonly notes?: readonly string[];
   /**
-   * S5A: the lab twin's Performance preview (default off). PerformanceTab also requires the lab-only
-   * premium switch, so signed-in Reports and the legacy lab never show it.
+   * S5A: the premium Performance tab (default off). Signed-in Reports and the lab twin pass it; the twin
+   * also needs the lab's premium switch, and the legacy lab never shows it.
    */
   readonly performancePreview?: boolean;
 }
