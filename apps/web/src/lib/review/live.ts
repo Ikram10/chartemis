@@ -1,9 +1,10 @@
 import "server-only";
+import { cutNote } from "./cut-note";
 import { activeRules } from "@chartemis/core";
 import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
-import { JOURNAL_SCOPE, loadDataset } from "@/lib/analytics/dataset";
+import { JOURNAL_SCOPE, loadDataset, MAX_TRADES } from "@/lib/analytics/dataset";
 import { sharedBreakeven } from "@/lib/backtest/live-stats-input";
 import { loadJournal } from "@/lib/journal/data";
 import { loadLibrary } from "@/lib/models/data";
@@ -61,7 +62,7 @@ export const loadReviewRules = cache(async (pathname: string): Promise<ReviewRul
 export type LiveReview =
   | { readonly kind: "needs-zone" }
   | { readonly kind: "not-yet"; readonly latest: string }
-  | { readonly kind: "ok"; readonly review: RepWeekReview; readonly notes: readonly string[] };
+  | { readonly kind: "ok"; readonly review: RepWeekReview; readonly partial: string | null; readonly notes: readonly string[] };
 
 /**
  * One week's review on your own data (audit P1-2), on the accounts Today and Progress read (every
@@ -161,7 +162,7 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
   });
   const privacy = (await cookies()).get(REVIEW_PRIVACY)?.value === "1";
   const spotlight = await withEvidence(review.spotlight, privacy);
-  return { kind: "ok", notes, review: { ...review, spotlight, excerptsHidden: privacy } };
+  return { kind: "ok", notes, partial: cutNote(week, dataset.capped ? (dataset.trades[0]?.day ?? null) : null, MAX_TRADES), review: { ...review, spotlight, excerptsHidden: privacy } };
 }
 
 export interface RuleToWatch {
