@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** Audit P0-5: open P&L typed by hand for a firm limit measured from equity (lab, sample data). */
 const ROUTE = "/lab/app-shell/today/open-pnl";

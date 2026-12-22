@@ -53,9 +53,16 @@ interface Entry {
 const ICON: Record<NoteFolder["kind"], LucideIcon> = { trade: ListChecks, day: CalendarDays, recap: NotebookPen, free: Folder, backtest: History, custom: Folder };
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 
-export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Making a formatter is slow (it took 2.5 of the 2.9 s to open 20,000 notes), so one is kept per time zone.
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+const longDay = (at: string, timeZone: string) => {
+  let format = dayFormats.get(timeZone);
+  if (!format) dayFormats.set(timeZone, (format = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone })));
+  return format.format(new Date(at));
+};
+export const dayLabel = (day: string) => longDay(`${day}T12:00:00Z`, "UTC");
 export const tradeTitle = (t: Pick<TradeListRow, "symbol" | "openedAt">, timeZone: string | null) =>
-  `${pairLabel(t.symbol)} · ${new Date(t.openedAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: timeZone ?? "UTC" })}`;
+  `${pairLabel(t.symbol)} · ${longDay(t.openedAt, timeZone ?? "UTC")}`;
 
 /** Every list the tree can open, built from the data once. */
 function buildEntries(data: NotebookData): Record<string, Entry[]> {

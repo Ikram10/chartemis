@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** 5A: the live Filters and Date range, kept in the URL, on the fixture month. */
 const PATH = "/lab/app-shell/with-trades";

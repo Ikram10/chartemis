@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** 3R-ii-b-2: Add account in three steps, the account status view, Promote and Save as blueprint. */
 const THEMES = ["midnight", "marble"] as const;

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** S4 · Settings → Risk preview (docs/design/premium-settings-risk-proposal.md). Fixture data only. */
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /**
  * V1.1 P0-9 (3R-iv, ux-review U1): the live app lists only built screens. No "Soon" label, no

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /**
  * Design refresh Phase 4 (Ikram, 8 Dec 2026): one motion moment per screen, none under reduced

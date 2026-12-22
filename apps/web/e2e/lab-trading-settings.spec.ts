@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** 3R-ii-a-2: your trading settings in the lab (risk, sessions and windows, news, instruments). */
 const THEMES = ["midnight", "marble"] as const;

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { settled } from "./settled";
 
 /** Premium plan D4: Check stops lists stops that look moved; nothing changes until you choose. */

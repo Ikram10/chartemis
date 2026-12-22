@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 const THEMES = ["midnight", "marble"] as const;
 const ROUTES = ["/lab/reports/performance", "/lab/reports/overview", "/lab/reports/tags/setups", "/lab/reports/tags/mistakes", "/lab/reports/tags/trend", "/lab/reports/models"] as const;

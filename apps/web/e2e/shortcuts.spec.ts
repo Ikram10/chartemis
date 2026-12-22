@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** V1.1 P1-6: Ctrl+K opens the command palette; J / K step through trades; letters pause in fields. */
 test("Ctrl+K finds a screen and opens it", async ({ page }) => {

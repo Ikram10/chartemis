@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** 3R-iii: the grading lab (in memory, nothing saved). */
 const THEMES = ["midnight", "marble"] as const;

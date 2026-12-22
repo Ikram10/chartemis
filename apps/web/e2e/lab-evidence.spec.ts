@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** N05 (docs/design/evidence-drilldown.md): the evidence behind every cost figure, on the fixture month. */
 const MODELS = "/lab/app-shell/reports/models";

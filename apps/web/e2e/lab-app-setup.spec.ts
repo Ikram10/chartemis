@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./settled";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 /** 3R-iv: Getting started and the Today card on the signed-in Dashboard (lab, fixtures). */
 const THEMES = ["midnight", "marble"] as const;

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { settled } from "./settled";
 
 /** Phase 6: the backtest lab and the session workbench's lab twin (nothing is saved). */
