@@ -4,6 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
+import { Unread } from "@/components/unread";
 import { Section, usePrivacy } from "@/components/settings/form-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -89,7 +90,8 @@ export function AccountStatus({
 }: {
   account: AccountForm;
   subtitle: string;
-  view: ChallengeView;
+  /** Null when no firm rules apply; "unread" when the trades behind it couldn't be read. */
+  view: ChallengeView | "unread" | null;
   editHref: Route;
   promoteHref: Route;
   onSaveBlueprint: (name: string) => Promise<SaveBlueprintResult>;
@@ -116,7 +118,8 @@ export function AccountStatus({
     if (notice) noticeRef.current?.focus();
   }, [notice]);
   // The challenge is passed when the target is reached and the minimum days are met: Promote becomes the next step.
-  const passed = !!view.target?.reached && (view.tradingDays ? view.tradingDays.met : true);
+  const now = view === "unread" ? null : view;
+  const passed = !!now?.target?.reached && (now.tradingDays ? now.tradingDays.met : true);
   const money = (n: number) => (hidden ? MASK : formatMoney(n, CURRENCY_SYMBOL[account.currency], { signed: false }));
   const sentences = ruleSentences(account, money);
 
@@ -130,7 +133,7 @@ export function AccountStatus({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           {passed && canPromote ? <p className="type-body font-medium text-laurel">Target reached and minimum days met: ready to promote.</p> : null}
-          <p className="type-label text-muted-foreground">{note ?? "Status before any trade: the limits are measured from the base balance."}</p>
+          <p className="type-label text-muted-foreground">{note ?? (view === null ? "Each backtest session runs on its own balance, from this account's base balance." : view === "unread" ? "" : noTrades ? "Status before any trade: the limits are measured from the base balance." : "Status now, from your closed trades, payouts and resets.")}</p>
         </div>
         {account.status === "archived" ? (
           <p className="type-label text-muted-foreground">Archived: it can be renamed or restored, nothing else.</p>
@@ -155,7 +158,8 @@ export function AccountStatus({
         {announcement}
       </p>
 
-      {view.empty ? null : <ChallengeCard name={account.name} subtitle={subtitle} currency={account.currency} view={view} hero="page" showHeader={false} noTrades={noTrades} riskHref={riskHref} riskNotSet={riskNotSet} />}
+      {view === "unread" ? <Unread card what="This account's balance and limits" /> : null}
+      {!now || now.empty ? null : <ChallengeCard name={account.name} subtitle={subtitle} currency={account.currency} view={now} hero="page" showHeader={false} noTrades={noTrades} riskHref={riskHref} riskNotSet={riskNotSet} />}
 
       <Section id="firm-rules" title="The firm's rules" description={account.rules.source ? `From ${account.rules.source}.` : "As you entered them."}>
         {sentences.length ? (
