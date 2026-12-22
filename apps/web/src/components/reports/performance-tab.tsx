@@ -4,7 +4,7 @@ import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-s
 import { usePageSize } from "@/components/steps-context";
 import { useLots } from "@/lib/view-mode";
 import { useEffect, useRef, useState } from "react";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { MetricChart } from "./metric-chart";
@@ -15,12 +15,12 @@ type Section = "summary" | "days" | "trades";
 
 /**
  * Performance (design-direction §2.8, `bfdcd393`): two metric charts, then Summary / Days / Trades.
- * `preview` (S5A, docs/design/premium-reports-performance-proposal.md) is passed only by the lab twin;
- * with the lab-only premium switch it draws the visual pass on the same figures.
+ * `preview` (S5A, docs/design/premium-reports-performance-proposal.md) is passed by signed-in Reports and its
+ * lab twin; on the twin it also needs `?design=premium`. It draws the visual pass on the same figures.
  */
 export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) {
-  const labPremium = useLabPremiumPreview();
-  const premium = preview && labPremium;
+  const design = usePremiumDashboard();
+  const premium = preview && design;
   const [section, setSection] = useState<Section>("summary");
   const picker = useRef<HTMLSelectElement>(null);
   const tabs = useRef<HTMLDivElement>(null);

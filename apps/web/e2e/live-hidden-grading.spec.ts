@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
@@ -26,6 +27,38 @@ async function maskedDraft(page: Page, width: number) {
   await expect(page.getByRole("region", { name: /^Screenshots/ })).toContainText("Screenshots hidden");
   expect(db.calls).toMatchObject({ lists: 0, signed: 0, batches: 0, saves: 0 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440, 1920]) {
+    test(`live Reports Performance shows the premium layout in ${theme} at ${width}px`, async ({ page }) => {
+      db.weeklyReview();
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/reports/performance");
+      const body = page.getByRole("main").locator("[data-perf-preview=s5a]");
+      await expect(body).toBeVisible();
+      await expect(body.getByRole("heading", { name: /^Net result/ })).toBeVisible();
+      const charts = body.locator("[data-perf-chart]");
+      const [a, b] = [(await charts.nth(0).boundingBox())!, (await charts.nth(1).boundingBox())!];
+      if (width === 1920) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+      else expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+      const sections = body.locator("[data-perf-sections]");
+      if (width === 375) await sections.getByRole("combobox", { name: "Section" }).selectOption("days");
+      else {
+        await expect(sections.getByRole("tab")).toHaveText(["Summary", "Trades", "Trading days"]);
+        await sections.getByRole("tab", { name: "Trading days" }).click();
+      }
+      // The old panel stays for a moment while the tabs change.
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toHaveCount(1);
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toContainText(/day/i);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+      // Fixture links never reach a signed-in page.
+      expect(await page.locator('main a[href^="/lab"]').count()).toBe(0);
+    });
+  }
 }
 
 for (const theme of ["midnight", "marble"]) {
