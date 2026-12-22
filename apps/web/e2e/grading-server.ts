@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import type { GradeSnapshot } from "@chartemis/core";
 import type { GradeDraft } from "../src/lib/grading/engine";
+import { historyAnswer } from "./history-rows";
 
 // Only bind the loopback placeholder used by CI. Exercise the real proxy, loaders, actions and
 // browser Storage client without a test-only route, a real session or an external database.
@@ -123,6 +124,14 @@ export async function gradingServer() {
       }
       row.rev++;
       return json(row.rev);
+    }
+    if (pathname.startsWith("/rest/v1/rpc/history_")) {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const read = pathname.slice("/rest/v1/".length);
+      reads.push(read);
+      if (hold?.match(read)) await hold.until;
+      return json(historyAnswer(read.slice("rpc/".length), JSON.parse(body), { ...fixture, trades }));
     }
     if (pathname.startsWith("/rest/v1/rpc/")) {
       let body = "";
