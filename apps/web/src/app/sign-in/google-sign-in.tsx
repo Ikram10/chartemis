@@ -11,7 +11,7 @@ const MESSAGES: Record<string, string> = {
   "sign-in-failed": "Sign-in did not complete. Try again.",
 };
 
-/** Null when even the app's own server didn't answer: Google is then tried as before. */
+/** Only "asleep" stops a sign-in: with no clear answer, Google is tried as before. */
 async function askDatabase(): Promise<DatabaseState | null> {
   try {
     return ((await (await fetch("/auth/database", { cache: "no-store" })).json()) as { state: DatabaseState }).state;
@@ -57,7 +57,7 @@ export function GoogleSignIn() {
     // Going to Google first would end on Supabase's own error page.
     const state = await askDatabase();
     setDatabase(state);
-    if (state === "asleep" || state === "unreachable") return setPending(false);
+    if (state === "asleep") return setPending(false);
     const { error: oauthError } = await createClient().auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
@@ -68,7 +68,7 @@ export function GoogleSignIn() {
     }
   }
 
-  const message = database === "asleep" ? null : database === "unreachable" ? "The database isn't answering. If you have just resumed it, wait a few minutes and try again." : failed ? MESSAGES["sign-in-failed"] : error ? (MESSAGES[error] ?? MESSAGES["sign-in-failed"]) : null;
+  const message = database === "asleep" ? null : failed ? MESSAGES["sign-in-failed"] : error ? (MESSAGES[error] ?? MESSAGES["sign-in-failed"]) : null;
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -80,7 +80,7 @@ export function GoogleSignIn() {
         // A refusal is not a rule break, so it is ochre, not crimson (design-direction §5.1).
         <p role="alert" className="type-body text-warn">
           {message}
-          {!failed && database !== "unreachable" && error === "not-allowed" ? <span className="block text-muted-foreground">Use another Google account, or ask for access.</span> : null}
+          {!failed && error === "not-allowed" ? <span className="block text-muted-foreground">Use another Google account, or ask for access.</span> : null}
         </p>
       ) : null}
     </div>

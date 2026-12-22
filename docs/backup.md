@@ -31,7 +31,7 @@ A restore only goes into an empty database. It never merges with a journal that 
    - the project's secret key (Settings → API keys)
    - the email you sign in with
 8. Type `restore` when it asks. Every row goes in together or not at all, and each is compared with the backup.
-9. Set up the news calendar again for the new project (its login, and `CALENDAR_DB_URL` in Vercel).
+9. Set up the news calendar again for the new project (`docs/calendar-setup.md`).
 10. Link the CLI back to staging: `pnpm exec supabase link --project-ref yokatzhdpnitpztameqq`
 
 If it stops while uploading screenshots, run it again: no rows are added until every screenshot is in.

@@ -6,7 +6,7 @@ Ikram does this on **production**. The job then runs by itself around 05:00 UTC 
 2. **Give the calendar its login.** In Supabase, open the production project → SQL Editor and run this with your calendar password. Don't save the query.
    `alter role calendar_writer with login password 'YOUR-CALENDAR-PASSWORD';`
    This role can only replace the calendar. It can't read or change your journal.
-3. **Copy the connection string.** Supabase → **Connect** → **Transaction pooler** (port 6543). In it, change the user `postgres.<project ref>` to `calendar_writer.<project ref>` and put in the calendar password.
+3. **Copy the connection string.** Supabase → **Connect** → **Transaction pooler** (port 6543). In it, change the user `postgres.<project ref>` to `calendar_writer.<project ref>`, put in the calendar password, and add `?sslmode=require` at the end.
 4. **Add three variables in Vercel** → the Chartemis project → Settings → Environment Variables, for **Production** only, marked sensitive:
 
    | Name | Value |
