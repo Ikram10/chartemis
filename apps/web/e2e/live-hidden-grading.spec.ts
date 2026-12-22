@@ -50,6 +50,8 @@ for (const theme of ["midnight", "marble"]) {
         await expect(sections.getByRole("tab")).toHaveText(["Summary", "Trades", "Trading days"]);
         await sections.getByRole("tab", { name: "Trading days" }).click();
       }
+      // The old panel stays for a moment while the tabs change.
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toHaveCount(1);
       await expect(sections.getByRole("tabpanel", { includeHidden: false })).toContainText(/day/i);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
