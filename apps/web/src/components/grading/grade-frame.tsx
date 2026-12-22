@@ -24,7 +24,7 @@ import { useGradingContext } from "./grading-context";
 
 export function GradeFrame({ current, children }: { current?: string; children: ReactNode }) {
   const router = useRouter();
-  const { src, useGrading, shell, homeLabel, allowHideResults = false } = useGradingContext();
+  const { src, useGrading, shell, homeLabel, live = false, allowHideResults = false } = useGradingContext();
   const GRADE_PATH = src.basePath;
   const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
@@ -39,11 +39,11 @@ export function GradeFrame({ current, children }: { current?: string; children: 
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [current]);
-  // One of a backtest session's trades (`returnPath`): it isn't in the /grade queue, so the frame
-  // leads back to its session instead of a queue chip that would open /grade/<id> (not gradable there).
+  // A trade outside the queue (`returnPath`): one of a backtest session's, or an older live one. The frame
+  // leads back to its session or its own page instead of a queue chip that would open /grade/<id> (not gradable there).
   if (src.returnPath) {
     return (
-      <AppShell active="backtest" variant={shell.variant} now={shell.now} collapsed>
+      <AppShell active={live ? "grade" : "backtest"} variant={shell.variant} now={shell.now} collapsed>
         <div className="flex flex-col gap-5">
           <nav aria-label="Back">
             <Link href={src.returnPath as Route} className="type-label inline-flex items-center gap-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">

@@ -12,12 +12,16 @@ import { useDraftSync } from "./use-draft-sync";
  * The real /grade on your own trades: the source from the server, the save through `saveReview`,
  * and drafts kept in this browser and on the server until saved (Q137, 0038). A pasted screenshot is saved with the trade at once (4E-ii).
  */
-/** `back`: a backtest session's workbench, where Save returns (Phase 6B-ii), with its own way home. */
+/**
+ * `back`: where Save returns when the trade isn't in the queue, with its own way home: a backtest session's
+ * workbench (Phase 6B-ii), or, with `live`, the page of an older live trade, which keeps its server drafts.
+ */
 export function LiveGradingProvider({
-  data, back, initialHideResults, children,
+  data, back, live = !back, initialHideResults, children,
 }: {
   data: LiveGradingData;
   back?: { readonly href: string; readonly label: string };
+  live?: boolean;
   initialHideResults: boolean;
   children: ReactNode;
 }) {
@@ -52,12 +56,13 @@ export function LiveGradingProvider({
       homeHref: back?.href ?? "/trades",
       homeLabel: back?.label ?? "Back to Trades",
       allowHideResults: true,
-      ...(back ? {} : { allowResumableDrafts: true, closeHref: "/today/close" }),
+      live,
+      ...(live ? { allowResumableDrafts: true, closeHref: "/today/close" } : {}),
     };
   });
   // Drafts kept in this browser come back once the page has hydrated, then sync with the server's (Q137, 0038).
-  // Server sync and pruning cover live trades only: a backtest session's grading (`back`) keeps its
+  // Server sync and pruning cover live trades only: a backtest session's grading (`back` without `live`) keeps its
   // drafts in this browser and never touches other pages' copies (#205 review).
-  useDraftSync(value.useGrading, back ? null : data.serverDrafts, back ? undefined : { key: data.draftKey, trades: value.src.trades }, !back);
+  useDraftSync(value.useGrading, live ? data.serverDrafts : null, live ? { key: data.draftKey, trades: value.src.trades } : undefined, live);
   return <GradingProvider value={value}>{children}</GradingProvider>;
 }

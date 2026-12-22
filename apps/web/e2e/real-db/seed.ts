@@ -59,7 +59,8 @@ export async function seedHistory(db: PGlite, { user, live }: Seeded, opts: { tr
   const [model] = await run<{ id: string; name: string; pass_mark: number }>(db, user, "select id, name, pass_mark from public.models order by sort limit 1");
   const groups = await run<{ id: string; title: string; graded: boolean }>(db, user, "select id, title, graded from public.rule_groups where model_id = $1 order by sort", [model!.id]);
   const rules = await run<Rule>(db, user, "select id, group_id, text, kind, applies_to, mistake_tag_id from public.rules where model_id = $1 order by sort", [model!.id]);
-  const setups = await run<{ id: string }>(db, user, "select t.id from public.tags t join public.tag_categories c on c.id = t.category_id where c.kind = 'setups' order by t.id");
+  // The two tags this model needs before a grade can be saved.
+  const picks = await run<{ id: string }>(db, user, "select id from public.tags where value in ('slq london sweep asia', 'pro trend')");
   const graded: TradingModel = {
     id: model!.id, name: model!.name, passMark: model!.pass_mark,
     groups: groups.map((g) => ({
@@ -106,7 +107,7 @@ export async function seedHistory(db: PGlite, { user, live }: Seeded, opts: { tr
     for (const rule of snapshot.groups.flatMap((g) => g.rules)) {
       if (rule.kind !== "info" && ["met", "missed", "na"].includes(rule.result)) results.push({ ...owner, rule_id: rule.id, result: rule.result, reason: null });
     }
-    tags.push({ ...owner, tag_id: setups[n % setups.length]!.id });
+    for (const pick of picks) tags.push({ ...owner, tag_id: pick.id });
   }
   // Replica mode skips triggers and foreign keys for the bulk load; every check constraint still applies.
   await db.exec("set session_replication_role = replica");

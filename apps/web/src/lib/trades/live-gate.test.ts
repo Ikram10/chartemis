@@ -31,7 +31,7 @@ const REVIEWED: Record<string, string> = {
   "lib/grading/data-flag.ts": "ids from the caller",
   "lib/grading/draft-actions.ts": "ids from this browser's own drafts; reads only whether each is open, never figures",
   "lib/grading/data.ts": "live selection, or one trade by id",
-  "lib/trades/moved-stops.ts": "ids from grading data (the live selection); the count takes the caller's live account ids",
+  "lib/trades/moved-stops.ts": "ids from loadStopTrades (the live selection); the count takes the caller's live account ids",
   "lib/grading/reviews.ts": "ids from the caller",
   "lib/imports/actions.ts": "one account (the import's)",
   "lib/insights/live.ts": "ids from the dataset",

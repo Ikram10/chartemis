@@ -176,19 +176,39 @@ export async function gradingServer() {
     }
     if (name === "attachments" && searchParams.has("trade_id")) calls.lists++;
     const data = name === "attachments" ? files : name === "trades" ? trades : name === "rules" ? rules : fixture[name] ?? [];
+    const select = searchParams.get("select");
+    const gradedIds = new Set([...savedReviews, ...(fixture.trade_reviews ?? []).map((r) => Reflect.get(r, "trade_id"))]);
     const selected = data.filter((row) => ["id", "account_id", "backtest_session_id", "trade_id"].every((key) => {
       const filter = searchParams.get(key);
       const value = Reflect.get(row, key);
       return value === undefined || !filter || !/^(eq\.|in\.)/.test(filter) || filter.includes(String(value));
-    }));
+    })).filter((row) => {
+      if (name !== "trades") return true;
+      // Grade's queue: ungraded only, graded only, and with or without a usable stop.
+      const graded = gradedIds.has(Reflect.get(row, "id"));
+      if (searchParams.get("trade_reviews") === "is.null" && graded) return false;
+      if (select?.includes("trade_reviews!inner") && !graded) return false;
+      const status = String(Reflect.get(row, "r_status"));
+      return searchParams.getAll("r_status").every((f) => {
+        if (f.startsWith("not.in.")) return !f.includes(status);
+        if (f.startsWith("in.")) return f.includes(status);
+        if (f.startsWith("neq.")) return f !== `neq.${status}`;
+        return !f.startsWith("eq.") || f === `eq.${status}`;
+      });
+    });
     // Getting started requests exact counts without downloading the rows.
-    if (req.method === "HEAD") res.setHeader("Content-Range", `*/${selected.length}`);
+    if (req.method === "HEAD" || String(req.headers.prefer).includes("count=exact")) res.setHeader("Content-Range", `*/${selected.length}`);
     if (name === "trade_reviews" && req.method === "HEAD" && searchParams.has("trades.account_id")) {
       const ids = new Set([...savedReviews, ...selected.map((row) => Reflect.get(row, "trade_id"))]);
       const count = trades.filter((t) => ids.has(t.id) && searchParams.get("trades.account_id")!.includes(t.account_id)).length;
       res.setHeader("Content-Range", `*/${count}`);
     }
-    const select = searchParams.get("select");
+    if (name === "trade_reviews" && select?.includes("trades!inner")) {
+      return json(selected.flatMap((row) => {
+        const t = trades.find((x) => x.id === Reflect.get(row, "trade_id"));
+        return t ? [{ ...row, trades: t }] : [];
+      }));
+    }
     if (name === "accounts" && select?.includes("account_types(")) {
       return json(selected.map((row) => ({ ...row, account_types: fixture.account_types?.find((t) => Reflect.get(t, "id") === Reflect.get(row, "account_type_id")) })));
     }

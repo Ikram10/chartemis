@@ -23,7 +23,6 @@ export function LabCheckStops({ rows: initial, missing: initialMissing }: { rows
   return (
     <CheckStops
       rows={rows}
-      checked={500}
       unconfirmed={rows.length + 5}
       unconfirmedChecked={rows.length + 3}
       missing={missing}

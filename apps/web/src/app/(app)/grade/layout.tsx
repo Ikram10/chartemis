@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { QueueGate } from "@/components/grading/queue-gate";
 import { LiveGradingProvider } from "@/components/grading/live-grading-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState, PanelSkeleton } from "@/components/states";
@@ -63,8 +64,9 @@ async function Loaded({ children }: { children: React.ReactNode }) {
   if (!data.models.length) {
     return <Gate title="Add a model to grade against" description="Grading checks each trade against your model's rules." href="/models" action="Go to Models" />;
   }
+  const provider = async (inner: React.ReactNode) => <LiveGradingProvider data={data} initialHideResults={await initialHideResults()}>{inner}</LiveGradingProvider>;
   if (!data.queue.length && !data.graded.length) {
-    return (
+    const gate = (
       <Gate
         title="No trades to grade yet"
         description={data.needPipValue ? `${data.needPipValue} ${data.needPipValue === 1 ? "trade waits" : "trades wait"} for a pip value in its account's currency (Settings → Instruments).` : "Import a file or add a trade, then grade it here."}
@@ -73,6 +75,7 @@ async function Loaded({ children }: { children: React.ReactNode }) {
         secondary={{ href: "/add-trade", label: "Add trade" }}
       />
     );
+    return provider(<QueueGate gate={gate}>{children}</QueueGate>);
   }
-  return <LiveGradingProvider data={data} initialHideResults={await initialHideResults()}>{children}</LiveGradingProvider>;
+  return provider(children);
 }
