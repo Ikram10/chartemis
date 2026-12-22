@@ -203,3 +203,32 @@ test("another user reads none of it, and signed-out requests are refused", async
   await fetch(`${ENDPOINT}/rest/v1/trades?id=eq.${graded}`, { method: "PATCH", headers, body: JSON.stringify({ net: 1 }) });
   expect(await world.sql("select net from trades where id = $1", [graded])).toEqual(before);
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test("a tapped trade stays named on Day & time, and Insights fits the screen", async ({ signIn }) => {
+    const page = await signIn("veteran");
+    await page.goto("/reports/day-time");
+    const plot = page.getByRole("img", { name: /by open time for/ });
+    await plot.scrollIntoViewIfNeeded();
+    await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+    const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
+      const [x, y] = p.getAttribute("d")!.slice(1).split("a")[0]!.split(",").map(Number) as [number, number];
+      const box = p.ownerSVGElement!.getBoundingClientRect();
+      return { x: box.left + x + 4.7, y: box.top + y };
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    const named = plot.getByText(/^\+\d+\.\d\dR$/);
+    await expect(named).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(named).toBeVisible();
+    if (process.env.ZZ_OUT) await page.screenshot({ path: `${process.env.ZZ_OUT}/tap-375.png` });
+
+    await page.goto(`/trades/${tradeId(USERS.veteran, 20)}`);
+    await page.getByRole("button", { name: "Insights", exact: true }).click();
+    const box = (await page.getByText("Insights · from your fills").locator("xpath=ancestor::*[@data-slot='popover-content'][1]").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  });
+});

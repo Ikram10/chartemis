@@ -524,7 +524,10 @@ function ManyMarks({ groups, pointed, onPoint }: { groups: readonly { readonly r
         <path key={result} data-marks={result} d={path} fill={result === "breakeven" ? colors.surface : TONE[result]} stroke={TONE[result]} strokeWidth={result === "breakeven" ? 2 : 0} />
       ))}
       {pointed ? <circle cx={pointed.x} cy={pointed.y} r={CIRCLE + 3} fill="none" stroke={colors.cursor} strokeWidth={2} /> : null}
-      <rect x={area.x} y={area.y} width={area.width} height={area.height} fill="transparent" onPointerMove={find} onPointerDown={find} onPointerLeave={() => onPoint(null)} />
+      <rect x={area.x} y={area.y} width={area.width} height={area.height} fill="transparent" onPointerMove={find} onPointerDown={find} onPointerLeave={(e) => {
+          // A tap leaves as soon as the finger lifts: its trade stays named until the next tap.
+          if (e.pointerType === "mouse") onPoint(null);
+        }} />
     </g>
   );
 }
@@ -557,6 +560,12 @@ function ResultScatter({
     [data],
   );
   const [pointed, setPointed] = useState<Pointed | null>(null);
+  // Other trades or another unit: the named trade may be gone, or have moved.
+  const [shownFor, setShownFor] = useState({ data, unit });
+  if (shownFor.data !== data || shownFor.unit !== unit) {
+    setShownFor({ data, unit });
+    setPointed(null);
+  }
   const many = data.length > MANY_MARKS;
   const yAxis = axisFor(unit, data.map((p) => p.value));
 
@@ -564,7 +573,7 @@ function ResultScatter({
     <div className="flex flex-col gap-3">
       <ScatterLegend />
       <div className={cn("relative", className ?? "h-[220px]")} role="img" aria-label={ariaLabel}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" onResize={() => setPointed(null)}>
           <ScatterChart margin={chartTheme.margin}>
             <CartesianGrid stroke={colors.grid} />
             <XAxis

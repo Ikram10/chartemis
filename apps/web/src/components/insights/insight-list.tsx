@@ -98,7 +98,7 @@ export function InsightsPopover({ insights: known, defaultOpen = false, pending,
         <InsightMark size={18} className={watch ? "text-ochre" : "text-bronze"} />
         Insights {known ? <span className={cn("tabular-nums", watch ? "text-foreground" : "text-muted-foreground")}>{count}</span> : null}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 gap-3 p-4">
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] gap-3 p-4">
         <p className="type-label text-muted-foreground">Insights · from your fills</p>
         <div role="status">{known ? <InsightList insights={own} empty="None on this trade." /> : <p className="type-body text-muted-foreground">{pending}</p>}</div>
         {day.length ? (
