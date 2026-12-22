@@ -22,6 +22,28 @@ export function sectionsOf(groups: unknown): GradeSnapshot["groups"] | null {
   return groups as GradeSnapshot["groups"];
 }
 
+/**
+ * The same groups for the Models figures, which use only the ids, the graded flag and the results: a
+ * damaged title or wording never drops the decisions beside it. A result that can't be read counts as
+ * undecided, so its section is left out rather than read as kept. Null when the ids or rules are missing.
+ */
+export function usableSectionsOf(groups: unknown): GradeSnapshot["groups"] | null {
+  if (!Array.isArray(groups)) return null;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const out: unknown[] = [];
+  for (const g of groups as unknown[]) {
+    const x = g as { id?: unknown; title?: unknown; graded?: unknown; rules?: unknown };
+    if (typeof x?.id !== "string" || !Array.isArray(x.rules) || !x.rules.every((r) => typeof (r as { id?: unknown })?.id === "string")) return null;
+    out.push({
+      ...x,
+      title: text(x.title),
+      graded: x.graded === true,
+      rules: (x.rules as { text?: unknown; result?: unknown }[]).map((r) => ({ ...r, text: text(r.text), result: RESULTS.includes(r.result as string) ? r.result : "undecided" })),
+    });
+  }
+  return out as unknown as GradeSnapshot["groups"];
+}
+
 /** R as graded: a finite number or null (no R); undefined when it is anything else, so unreadable. */
 export const gradedR = (v: unknown): number | null | undefined => (v === null ? null : typeof v === "number" && Number.isFinite(v) ? v : undefined);
 

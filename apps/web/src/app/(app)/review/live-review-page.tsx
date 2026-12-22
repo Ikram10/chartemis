@@ -42,6 +42,7 @@ async function Loaded({ week }: { week: Promise<string | null> }) {
     );
   return (
     <div className="flex flex-col gap-4">
+      {data.partial ? <p className="type-label text-warn">{data.partial}</p> : null}
       <WeekReview review={data.review} onSave={saveWeeklyReview} />
       {data.notes.length ? (
         <ul className="type-label flex flex-col gap-1 text-muted-foreground">
