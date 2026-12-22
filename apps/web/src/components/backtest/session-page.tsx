@@ -1,3 +1,4 @@
+import { Unread } from "@/components/unread";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -66,7 +67,7 @@ export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs
       {tabs}
       {session.archived ? <p className="type-label text-muted-foreground">Archived: no new trades or imports. Its trades can still be graded. Restore it to add more.</p> : null}
       {view.riskWarning ? <p className="type-label text-warn">{view.riskWarning}</p> : null}
-      {!gradesRead ? <p className="type-label text-warn">Grades couldn&apos;t be read just now, so every trade shows as to grade. Reload to try again.</p> : null}
+      {!gradesRead ? <Unread what="Grades" detail="Until they are, every trade shows as to grade." /> : null}
       <RunningStrip
         session={view.row}
         description={view.description}

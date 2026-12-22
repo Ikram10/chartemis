@@ -91,7 +91,8 @@ export interface ReviewDayTile {
   readonly r: number | null;
   /** Decided on the summed R with the ±0.1R band (Q46); null with no R. */
   readonly result: "win" | "loss" | "breakeven" | null;
-  readonly journaled: boolean;
+  /** Null when your journal couldn't be read. */
+  readonly journaled: boolean | null;
   /** Kept the discipline streak going (true), broke it (false), or neither (null). */
   readonly disciplined: boolean | null;
 }
@@ -245,6 +246,8 @@ export interface RepWeekReview {
     readonly net: RepAmount | null;
     readonly discipline: { readonly score: number | null; readonly graded: number };
     readonly ruleBreaks: number;
+    /** False when your journal couldn't be read: the three figures below mean nothing then. */
+    readonly journalRead: boolean;
     /** Mon–Fri days closed in your journal. */
     readonly journaled: number;
     /** Mon–Fri days that kept the discipline streak going (journaled, every rule kept). */
@@ -575,7 +578,8 @@ export interface WeekReviewInput {
   readonly recap: RepRecap | null;
   readonly recapHref: string | null;
   /** Progress days (any range); the week's Mon–Fri and the days before it are read. */
-  readonly days: readonly ReviewDay[];
+  /** Null when your journal couldn't be read: its marks and figures are then left out, never 0. */
+  readonly days: readonly ReviewDay[] | null;
   readonly rules: readonly ReviewRuleOption[];
   readonly saved: SavedReview | null;
   /** The newest week you can review (`latestReviewWeek`); no Next link past it. */
@@ -611,8 +615,9 @@ export interface WeekReviewInput {
 
 export function weekReview(i: WeekReviewInput): RepWeekReview {
   const friday = addDays(i.monday, 4);
-  const week = i.days.filter((d) => d.weekday && d.date >= i.monday && d.date <= friday);
-  const upToFriday = i.days.filter((d) => d.weekday && d.date <= friday).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const read = i.days ?? [];
+  const week = read.filter((d) => d.weekday && d.date >= i.monday && d.date <= friday);
+  const upToFriday = read.filter((d) => d.weekday && d.date <= friday).sort((a, b) => (a.date < b.date ? -1 : 1));
   const asDiscipline = (d: ReviewDay) => ({ open: d.isToday, perfect: d.score.perfect, journaled: d.journaled, traded: d.traded });
   const r = i.recap;
   const scanRows = r?.edgeScan?.rows ?? [];
@@ -632,7 +637,7 @@ export function weekReview(i: WeekReviewInput): RepWeekReview {
       trades: own.length,
       r: dayR,
       result: dayR === null ? null : Math.abs(dayR) <= BREAKEVEN_R + 1e-9 ? "breakeven" : dayR > 0 ? "win" : "loss",
-      journaled: pd?.journaled ?? false,
+      journaled: i.days ? (pd?.journaled ?? false) : null,
       disciplined: pd ? disciplineDay(asDiscipline(pd)) : null,
     };
   });
@@ -692,6 +697,7 @@ export function weekReview(i: WeekReviewInput): RepWeekReview {
       net: r && r.stats.trades ? r.stats.net : null,
       discipline: r?.discipline ?? { score: null, graded: 0 },
       ruleBreaks: r?.ruleBreaks.trades.length ?? 0,
+      journalRead: i.days !== null,
       journaled: week.filter((d) => d.journaled).length,
       disciplined: week.filter((d) => disciplineDay(asDiscipline(d)) === true).length,
       streak: disciplineStreak(upToFriday.map(asDiscipline)),

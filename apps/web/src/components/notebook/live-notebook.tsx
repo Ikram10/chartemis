@@ -17,6 +17,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
 import { weekLabels } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
+import { Unread } from "@/components/unread";
 import { dayOf, WEEKLY_FOLDER } from "./shared";
 import { NotebookNav } from "./notebook-nav";
 
@@ -101,7 +102,7 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
   const recapEntries: Entry[] = days
     .filter((d) => d.closed)
     .map((d) => ({ key: `recap-${d.day}`, href: `/notebook/recap/${d.day}` as Route, title: dayLabel(d.day), preview: d.recapPreview ?? "", sortKey: `${d.day}T23:59:58Z`, figure: dayFigure(d.day), sub: "Day closed" }));
-  const weeklyEntries: Entry[] = data.weeklyReviews.map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
+  const weeklyEntries: Entry[] = (data.weeklyReviews ?? []).map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
   const live = data.notes.filter((n) => !n.trashedAt);
   const own = (folderId: string) => live.filter((n) => n.folderId === folderId).map(noteEntry);
   const out: Record<string, Entry[]> = {
@@ -136,6 +137,7 @@ interface TreeItem {
   readonly label: string;
   readonly Icon: LucideIcon;
   readonly count: number;
+  readonly unread?: boolean;
 }
 
 function FolderTree({
@@ -197,7 +199,7 @@ function FolderTree({
       <f.Icon aria-hidden strokeWidth={1.5} className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{f.label}</span>
       <span className="type-label tabular-nums text-muted-foreground">
-        {f.count}
+        {f.unread ? "—" : f.count}
         <span className="sr-only"> {f.count === 1 ? "note" : "notes"}</span>
       </span>
     </div>
@@ -459,6 +461,8 @@ function NoteList({ entries, name, folder, data, actions, currentHref, resolveHr
             );
           })}
         </ul>
+      ) : folder === WEEKLY_FOLDER && data.weeklyReviews === null ? (
+        <Unread what="Your weekly reviews" className="px-1 py-6 text-center" />
       ) : (
         <p className="type-label px-1 py-6 text-center text-muted-foreground">{q ? "No notes match." : folder === "trash" ? "The trash is empty." : folder === WEEKLY_FOLDER ? "No weekly reviews yet. A week can be reviewed from its Friday." : "No notes here yet."}</p>
       )}
@@ -537,7 +541,7 @@ export function NotebookFrame({
     { key: "all", label: "All notes", Icon: FileText, count: entries.all?.length ?? 0 },
     { key: "favorites", label: "Favorites", Icon: Star, count: entries.favorites?.length ?? 0 },
     ...builtIn.slice(0, 3).map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
-    { key: WEEKLY_FOLDER, label: "Weekly reviews", Icon: CalendarCheck, count: entries[WEEKLY_FOLDER]?.length ?? 0 },
+    { key: WEEKLY_FOLDER, label: "Weekly reviews", Icon: CalendarCheck, count: entries[WEEKLY_FOLDER]?.length ?? 0, unread: data.weeklyReviews === null },
     ...[...builtIn.slice(3), ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
     { key: "trash", label: "Trash", Icon: Trash2, count: entries.trash?.length ?? 0 },
   ];
@@ -657,7 +661,7 @@ export function NotebookFrame({
             >
               <f.Icon aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
               <span>{f.label}</span>
-              <span className="tabular-nums text-muted-foreground">{f.count}</span>
+              <span className="tabular-nums text-muted-foreground">{f.unread ? "—" : f.count}</span>
             </Link>
           );
         })}

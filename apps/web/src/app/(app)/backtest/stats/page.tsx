@@ -1,3 +1,4 @@
+import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -20,6 +21,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
   const data = await loadBacktest(PATH);
+  if (!data.gradesRead) return <Unread card what="Your backtest grades" />;
   const pick = pickCohort(data.trades, data, { model: one(sp.model), cohort: one(sp.cohort) }, (m, h) => cohortStatsHref("/backtest", m, h));
   if (!pick.cohort) return <CohortStatsBody pick={pick} view={null} />;
   // Every backtest account, every session: a rule set spans sessions; live trades never join it.

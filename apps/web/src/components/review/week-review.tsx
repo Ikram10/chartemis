@@ -48,6 +48,7 @@ import {
   type ReviewSpotlightTrade,
   type SavedReview,
 } from "@/lib/review/week";
+import { Unread } from "@/components/unread";
 import { cn } from "@/lib/utils";
 import { useViewMode } from "@/lib/view-mode";
 
@@ -95,7 +96,7 @@ function DayStrip({ days }: { days: readonly ReviewDayTile[] }) {
         const said = [
           `${d.weekday} ${d.dom}`,
           d.trades ? `${plural(d.trades, "trade")}${d.r !== null ? `, ${signedR(d.r)}` : ""}` : "no trades",
-          d.journaled ? "journaled" : "not journaled",
+          d.journaled === null ? "journal not read" : d.journaled ? "journaled" : "not journaled",
           d.disciplined === true ? "Daily checks met" : d.disciplined === false ? "streak broken" : null,
         ]
           .filter(Boolean)
@@ -207,10 +208,11 @@ function TheWeek({ v }: { v: RepWeekReview }) {
           <X aria-hidden strokeWidth={2} className="size-3.5 text-ochre" /> Streak broken
         </span>
       </p>
+      {f.journalRead ? null : <Unread what="Your journal" detail="The days and your streak are left out." />}
       <dl className="grid grid-cols-2 gap-x-8 gap-y-4 border-t border-border pt-4 sm:grid-cols-4">
-        <Stat label="Discipline streak" value={f.streak.current} note={`best ${f.streak.best}`} />
-        <Stat label="Daily checks met" value={`${f.disciplined} of 5`} />
-        <Stat label="Journaled days" value={`${f.journaled} of 5`} />
+        <Stat label="Discipline streak" value={f.journalRead ? f.streak.current : "—"} note={f.journalRead ? `best ${f.streak.best}` : undefined} />
+        <Stat label="Daily checks met" value={f.journalRead ? `${f.disciplined} of 5` : "—"} />
+        <Stat label="Journaled days" value={f.journalRead ? `${f.journaled} of 5` : "—"} />
         {quiet ? null : (
           <Stat
             label="Discipline score"

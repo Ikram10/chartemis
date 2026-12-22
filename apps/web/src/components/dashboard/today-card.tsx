@@ -17,6 +17,7 @@ import { rLeftText } from "@/lib/accounts/challenge";
 import type { NewsLine } from "@/lib/calendar/events";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { byRoom, fullRiskRoom, pct, todayView, type KnownBuffer, type TodayAccount, type TodayBuffer, type TodayLimits } from "@/lib/today/today";
+import { Unread } from "@/components/unread";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 
@@ -112,8 +113,8 @@ export function TodayCard({
   openActions?: OpenPnlActions;
   /** The lab's fixed instant, for the age of a typed open P&L. */
   openNowMs?: number;
-  /** The rule to watch from last week's review (audit P1-2), with how it is going this week; null = none picked. */
-  watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | null;
+  /** The rule to watch from last week's review (audit P1-2), with how it is going this week; null = none picked, "unread" when it couldn't be read. */
+  watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | "unread" | null;
   /** The Today page's premium preview (lab only): room, risk with trades left, and the rule to watch as divided groups. */
   sections?: boolean;
 }) {
@@ -291,7 +292,7 @@ export function TodayCard({
             {watch ? (
               <div className={cn("flex flex-col gap-1", grouped ? "col-span-2 border-t border-hairline pt-4" : "max-w-80 basis-full")}>
                 <dt className="type-label text-muted-foreground">Rule to watch</dt>
-                <dd className="flex flex-col gap-0.5">
+                {watch === "unread" ? <dd><Unread what="Your rule" /></dd> : <dd className="flex flex-col gap-0.5">
                   <Link href={watch.href as Route} className="type-body inline-flex items-start gap-1.5 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Eye aria-hidden strokeWidth={1.5} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     {watch.text}
@@ -302,7 +303,7 @@ export function TodayCard({
                       {watch.model} · {watch.line}
                     </span>
                   </span>
-                </dd>
+                </dd>}
               </div>
             ) : null}
           </dl>
