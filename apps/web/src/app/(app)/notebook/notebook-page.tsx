@@ -11,7 +11,7 @@ import { dayOf, WEEKLY_FOLDER } from "@/components/notebook/shared";
 import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
-import { EmptyState } from "@/components/states";
+import { EmptyState, PanelSkeleton } from "@/components/states";
 import { saveDailyEntry } from "@/lib/journal/actions";
 import { createFolder, createNote, deleteFolder, deleteNote, emptyNoteTrash, saveFolder, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadJournalDay, loadNote, loadNotebook, loadTradeNoteRow, type NotebookData } from "@/lib/notebook/data";
@@ -44,9 +44,9 @@ export function NotebookShell({ pathname, children }: { pathname: string; childr
 function NotebookSkeleton() {
   return (
     <div aria-hidden className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[230px_300px_minmax(0,1fr)]">
-      <div className="card-surface h-80 lg:max-xl:hidden" />
-      <div className="card-surface h-96" />
-      <div className="card-surface h-[32rem]" />
+      <PanelSkeleton className="h-80 lg:max-xl:hidden" />
+      <PanelSkeleton className="h-96" />
+      <PanelSkeleton className="h-[32rem]" />
     </div>
   );
 }

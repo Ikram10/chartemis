@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { Pencil } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
@@ -20,7 +21,7 @@ export default function EditTradePage({ params }: PageProps<"/trades/[id]/edit">
   return (
     <AppShell active="trades" variant="app">
       <div className="flex flex-col gap-6">
-        <Suspense fallback={<div aria-hidden className="card-surface h-96" />}>
+        <Suspense fallback={<PanelSkeleton shape="form" className="h-96" />}>
           <Form params={params} />
         </Suspense>
       </div>

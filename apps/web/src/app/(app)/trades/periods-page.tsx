@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import "server-only";
 import type { Route } from "next";
 import Link from "next/link";
@@ -46,7 +47,7 @@ interface FrameProps {
 
 export function TradesFrame(props: FrameProps) {
   return (
-    <Suspense fallback={<AppShell active="trades" variant="app"><div aria-hidden className="card-surface h-64" /></AppShell>}>
+    <Suspense fallback={<AppShell active="trades" variant="app"><PanelSkeleton className="h-64" /></AppShell>}>
       <ScopedTradesFrame {...props} />
     </Suspense>
   );
@@ -56,7 +57,7 @@ async function ScopedTradesFrame(props: FrameProps) {
   const journal = journalTag(await props.searchParams);
   return (
     <AppShell active="trades" variant="app" headerAccount={journal ? undefined : <AccountControl pathname={props.pathname} />}>
-      <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+      <Suspense fallback={<PanelSkeleton className="h-64" />}>
         <div className="min-[2560px]:px-2">
           <FrameContent {...props} />
         </div>
@@ -98,7 +99,7 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
           </div>
         }
       />
-      <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+      <Suspense fallback={<PanelSkeleton className="h-64" />}>
         {steps ? (
           <CurrencyProvider value={currency}><StepsProvider value={steps}>{children}</StepsProvider></CurrencyProvider>
         ) : <WithSteps notice pathname={pathname}>{children}</WithSteps>}

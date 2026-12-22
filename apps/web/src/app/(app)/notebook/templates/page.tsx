@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -17,7 +18,7 @@ export default function TemplatesPage() {
     <AppShell active="notebook" variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader title="Templates" icon={<FileText />} soon dateRange="" account={null} viewMode={null} />
-        <Suspense fallback={<div aria-hidden className="card-surface mx-auto h-96 w-full max-w-4xl" />}>
+        <Suspense fallback={<PanelSkeleton className="mx-auto h-96 w-full max-w-4xl" />}>
           <Body />
         </Suspense>
       </div>

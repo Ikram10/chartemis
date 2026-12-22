@@ -32,7 +32,7 @@ const rows: Record<string, object[]> = {
     id, user_id: user.id, name: id === account ? "Live" : "Replay", account_type_id: id === account ? "custom" : "backtest",
     status: "active", currency: "USD", base_balance: 100000, initial_balance: 100000, breakeven_r: 0.1, account_rules: null,
   })),
-  trading_settings: [{ rev: 1, time_zone: "UTC", anchor_zone: "UTC", max_risk_pct: 1, drawdown_trigger_pct: null }],
+  trading_settings: [{ rev: 1, time_zone: "UTC", anchor_zone: "UTC", max_risk_pct: 1, drawdown_trigger_pct: null, daily_stop_pct: null, discretion_risk_pct: null, max_trades_per_day: null, max_open_risk_pct: null }],
   instruments: [{
     ...base, id: instrument, symbol: "EURUSD", label: "EUR/USD", asset_class: "forex", pip_size: 0.0001, pip_value_kind: "fixed",
     pip_value_amount: 10, unit: "lot", step_name: "pip", size_step: 0.01, min_size: 0.01, commission_per_unit: 5, fee_per_trade: null, notional_pct: null,
@@ -62,6 +62,9 @@ const attachment = (id: string) => ({
 });
 
 export async function gradingServer() {
+  /** Every table read, in order, and a hold to put on some of them (loading states). */
+  const reads: string[] = [];
+  let hold: { match: (read: string) => boolean; until: Promise<void> } | null = null;
   const calls = { settings: [] as { p_settings: Record<string, unknown>; p_rev: number }[], lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[], stops: [] as { name: string; args: Record<string, unknown> }[] };
   const fixture = { ...rows };
   const savedReviews = new Set<string>();
@@ -87,6 +90,11 @@ export async function gradingServer() {
       res.end(JSON.stringify(data));
     };
     if (pathname === "/auth/v1/user") return json(user);
+    if (req.method === "GET" && pathname.startsWith("/rest/v1/")) {
+      const read = `${pathname.slice("/rest/v1/".length)}?${decodeURIComponent(searchParams.toString())}`;
+      reads.push(read);
+      if (hold?.match(read)) await hold.until;
+    }
     if (pathname.startsWith("/storage/v1/object/sign/")) {
       if (req.method === "GET") {
         res.setHeader("Content-Type", "image/png");
@@ -213,6 +221,13 @@ export async function gradingServer() {
     /** Another tab saved first: this page's revision is now stale. */
     settingsChangedElsewhere() {
       (fixture.trading_settings![0] as { rev: number }).rev++;
+    },
+    reads,
+    /** Hold matching reads until the returned function is called. */
+    holdReads(match: (read: string) => boolean) {
+      let release = () => {};
+      hold = { match, until: new Promise<void>((r) => { release = r; }) };
+      return () => { hold = null; release(); };
     },
     noAccounts() {
       fixture.accounts = [];

@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Edit session · Backtesting" };
 export default function EditSessionRoute({ params, searchParams }: PageProps<"/backtest/[session]/edit">) {
   return (
     <BacktestFrame title="Edit session" active="session" unit={false}>
-      <Suspense fallback={<div aria-busy className="card-surface h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
+      <Suspense fallback={<PanelSkeleton shape="form" label="Loading the form" className="h-[640px] w-full max-w-[720px]" />}>
         <Form params={params} searchParams={searchParams} />
       </Suspense>
     </BacktestFrame>

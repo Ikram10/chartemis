@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { WeekReview } from "@/components/review/week-review";
 import { AppShell } from "@/components/shell/app-shell";
-import { EmptyState } from "@/components/states";
+import { EmptyState, PanelSkeleton } from "@/components/states";
 import { NeedsZone } from "@/components/today/journal-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { saveWeeklyReview } from "@/lib/review/actions";
@@ -59,10 +59,10 @@ function ReviewSkeleton() {
     <div aria-busy className="flex flex-col gap-5">
       <span className="sr-only">Loading your weekly review</span>
       <div aria-hidden className="h-14" />
-      <div aria-hidden className="card-surface h-10" />
+      <PanelSkeleton shape="line" className="h-10" />
       <div aria-hidden className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(380px,440px)]">
-        <div className="card-surface h-[520px]" />
-        <div className="card-surface h-[420px]" />
+        <PanelSkeleton className="h-[520px]" />
+        <PanelSkeleton className="h-[420px]" />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelSkeleton } from "@/components/states";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import type { Route } from "next";
 import Link from "next/link";
@@ -126,10 +127,10 @@ export function LiveTradeSkeleton() {
       <div aria-hidden className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(420px,480px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <div className="h-9 w-48 rounded-md bg-raised" />
-          <div className="card-surface h-24" />
-          <div className="card-surface h-[420px]" />
+          <PanelSkeleton shape="line" className="h-24" />
+          <PanelSkeleton className="h-[420px]" />
         </div>
-        <div className="card-surface h-[440px]" />
+        <PanelSkeleton className="h-[440px]" />
       </div>
     </div>
   );

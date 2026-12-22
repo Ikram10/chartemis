@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { ChartLine } from "lucide-react";
 import { StreamedContext } from "@/components/shell/page-title";
 import { ProgressContext } from "@/components/shell/title-contexts";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Progress Tracker" };
 export default function ProgressRoute() {
   return (
     <JournalFrame active="progress" title="Progress Tracker" icon={<ChartLine />} context={<StreamedContext><ProgressContext pathname="/progress" /></StreamedContext>} privacyOnly>
-      <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your progress</span></div>}>
+      <Suspense fallback={<PanelSkeleton label="Loading your progress" className="h-[560px]" />}>
         <Loaded />
       </Suspense>
     </JournalFrame>

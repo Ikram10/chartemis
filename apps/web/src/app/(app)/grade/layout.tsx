@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LiveGradingProvider } from "@/components/grading/live-grading-provider";
 import { AppShell } from "@/components/shell/app-shell";
-import { EmptyState } from "@/components/states";
+import { EmptyState, PanelSkeleton } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { loadGradingData } from "@/lib/grading/data";
 import { initialHideResults } from "@/lib/grading/preference";
@@ -19,8 +19,8 @@ export default function GradeLayout({ children }: LayoutProps<"/grade">) {
         <AppShell active="grade" variant="app" collapsed>
           <div aria-busy className="flex flex-col gap-5">
             <span className="sr-only">Loading your trades to grade</span>
-            <div aria-hidden className="h-7 w-72 rounded-md bg-raised" />
-            <div aria-hidden className="card-surface h-[560px]" />
+            <div aria-hidden className="h-7 w-72 max-w-full rounded-md bg-(--ct-skeleton)" />
+            <PanelSkeleton className="h-[560px]" />
           </div>
         </AppShell>
       }

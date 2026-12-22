@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { CalendarClock } from "lucide-react";
 import { StreamedContext } from "@/components/shell/page-title";
 import { TodayContext } from "@/components/shell/title-contexts";
@@ -14,7 +15,7 @@ import { todayNewsLines } from "@/lib/calendar/events";
 import { challengeViewsFor } from "@/lib/dashboard/views";
 import { saveDailyEntry, setDayClosed } from "@/lib/journal/actions";
 import { closeSummary } from "@/lib/journal/close-summary";
-import { loadJournal } from "@/lib/journal/data";
+import { loadToday } from "@/lib/journal/data";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { loadDayPlanTemplate } from "@/lib/notebook/data";
 import { loadRuleToWatch } from "@/lib/review/live";
@@ -25,7 +26,7 @@ const LINKS = { prepare: "/today", close: "/today/close", grade: "/grade", progr
 export function TodayRoute({ tab }: { tab: TodayTab }) {
   return (
     <JournalFrame active="today" title="Today" icon={<CalendarClock />} context={<StreamedContext><TodayContext pathname={tab === "prepare" ? "/today" : "/today/close"} /></StreamedContext>} collapsed privacyOnly={tab === "close"}>
-      <Suspense fallback={<div aria-busy className="card-surface h-[560px]"><span className="sr-only">Loading your day</span></div>}>
+      <Suspense fallback={<PanelSkeleton label="Loading your day" className="h-[560px]" />}>
         <Loaded tab={tab} />
       </Suspense>
     </JournalFrame>
@@ -34,7 +35,7 @@ export function TodayRoute({ tab }: { tab: TodayTab }) {
 
 async function Loaded({ tab }: { tab: TodayTab }) {
   const path = tab === "prepare" ? "/today" : "/today/close";
-  const data = await loadJournal(path);
+  const data = await loadToday(path);
   if (!data.settings) return <NeedsZone />;
   const [[views, calendar], template, reviews, watch] = await Promise.all([
     tab === "prepare" ? Promise.all([challengeViewsFor(path), loadWeekCalendar(data.settings, new Date(data.now))]) : Promise.resolve([null, null] as const),
@@ -66,7 +67,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
       close={reviews === undefined ? undefined : reviews === null ? null : closeSummary(data.summary.rows, reviews, data.entry.plan)}
       tradeGrades={tradeGrades}
       carried={tab === "prepare" ? data.carried : null}
-      journal={data.progress?.today.checks.find((c) => c.rule === "journal-by") ?? null}
+      journal={data.journalBy}
       timeZone={data.settings.timeZone}
       template={template}
       screenshots={tab === "prepare" ? <AppAttachmentGallery owner={{ kind: "day", id: data.today }} label="Screenshots" columns={3} className="mt-2" /> : undefined}

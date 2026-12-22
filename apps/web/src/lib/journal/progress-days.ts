@@ -211,3 +211,27 @@ export function progressDays(input: ProgressInput): ProgressDay[] {
   }
   return days;
 }
+
+/**
+ * Today's Journal by check alone (D10), by the same rules as Progress: it needs only the day's entry,
+ * your journal start and when today's trades opened, so Today never waits for the 13-week history.
+ * Null when the rule is off.
+ */
+export function todayJournalBy(
+  input: Pick<ProgressInput, "timeZone" | "today" | "now" | "journalStart" | "rules" | "risk"> & { readonly entry: JournalEntry | null; readonly openedAt: readonly string[] },
+): ProgressCheckRow | null {
+  const { entry, openedAt, ...rest } = input;
+  const [day] = progressDays({
+    ...rest,
+    rules: rest.rules.map((r) => (r.key === "journal-by" ? r : { ...r, enabled: false })),
+    from: rest.today,
+    entries: entry ? [entry] : [],
+    // Only the opening times matter to this check: every other rule is off here and its figures are placeholders.
+    trades: openedAt.map((at, i) => ({
+      id: String(i), accountId: "", openedAt: at, closedAt: null, direction: "long", entry: 1, stop: null, net: null, risk: null,
+      commission: 0, swap: 0, modelId: null, discretionary: false, awaitingModel: false, rStatus: "no-stop",
+    })),
+    accounts: [],
+  });
+  return day?.checks.find((c) => c.rule === "journal-by") ?? null;
+}
