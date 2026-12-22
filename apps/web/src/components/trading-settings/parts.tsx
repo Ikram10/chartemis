@@ -23,7 +23,19 @@ const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
  * template, and Undo (also Ctrl+Z outside a field). Risk, Sessions and News save together, so a
  * problem on another of those pages is named here, with a link to it.
  */
-export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templateNote?: string }) {
+export function SaveBar({
+  scope,
+  templateNote,
+  presentation = "legacy",
+  hideTemplate = false,
+}: {
+  scope: SettingsScope;
+  templateNote?: string;
+  /** "premium": the S4 preview's wording (Saving… / Saved / Save failed). The default keeps STATUS_TEXT. */
+  presentation?: "legacy" | "premium";
+  /** The page already offers the template elsewhere (premium Risk's empty state). */
+  hideTemplate?: boolean;
+}) {
   const doc = scope === "instruments" ? "instruments" : "settings";
   const status = useSettings((s) => s.status[doc]);
   const problem = useSettings((s) => s.problem[doc]);
@@ -35,7 +47,8 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
   const retry = useSettings((s) => s.retry);
   const setStatus = useSettings((s) => s.setStatus);
   const applyTemplate = useSettings((s) => s.applyTemplate);
-  const { local, basePath } = useSettingsBackend();
+  const { local, basePath, linkQuery = "" } = useSettingsBackend();
+  const premium = presentation === "premium";
   const issues = useIssues();
   const pages = [...new Set((doc === "settings" ? issues.settings : issues.instruments).map((i) => pageOf(i.field)))];
   const elsewhere = status === "invalid" && !pages.includes(scope) ? pages[0] : undefined;
@@ -56,7 +69,13 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
   const text =
     editing && !failing
       ? "Editing… saves when you leave the field."
-      : status === "failed" && problem
+      : premium && status === "failed"
+        ? problem
+          ? `Save failed: ${problem}`
+          : "Save failed"
+        : premium && status === "saved"
+          ? "Saved"
+          : status === "failed" && problem
         ? `Couldn't save: ${problem}`
         : status === "conflict" && problem
           ? problem
@@ -66,10 +85,10 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
 
   return (
     <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-background/95 px-1 py-2 backdrop-blur md:top-0">
-      <div className="flex min-w-0 items-center gap-2">
-        <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-2 type-label text-muted-foreground">
+      <div className={cn("flex min-w-0 items-center gap-2", premium && failing && "flex-wrap")}>
+        <p role="status" aria-live="polite" className={cn("flex min-w-0 items-center gap-2 type-label text-muted-foreground", premium && failing && "flex-wrap")}>
           {failing ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-ochre" /> : null}
-          <span className={cn("truncate", failing && "text-foreground")}>{text}</span>
+          <span className={cn(premium && failing ? "min-w-0 flex-1 basis-48 wrap-anywhere" : "truncate", failing && "text-foreground")}>{text}</span>
           {local ? (
             <>
               <span aria-hidden>·</span>
@@ -79,7 +98,7 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
           <span className="sr-only">{announcement}</span>
         </p>
         {elsewhere ? (
-          <Link href={`${basePath}/${elsewhere}` as Route} className="type-label shrink-0 text-foreground underline underline-offset-4">
+          <Link href={`${basePath}/${elsewhere}${linkQuery}` as Route} className={cn("type-label shrink-0 text-foreground underline underline-offset-4", premium && "inline-flex items-center max-sm:min-h-11 pointer-coarse:min-h-11")}>
             Go to {PAGE_LABELS[elsewhere]}
           </Link>
         ) : null}
@@ -95,7 +114,7 @@ export function SaveBar({ scope, templateNote }: { scope: SettingsScope; templat
         ) : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {template ? (
+        {template && !hideTemplate ? (
           <Button variant="ghost" size="sm" title={templateNote} onClick={() => applyTemplate(scope)} disabled={status === "conflict"}>
             <LayoutTemplate aria-hidden strokeWidth={1.5} /> Start from {template.label}
           </Button>
@@ -142,6 +161,7 @@ export function NumberInput({
   disabled,
   suffix,
   onClear,
+  wrapperClassName,
 }: {
   id?: string;
   value: number | null;
@@ -157,6 +177,8 @@ export function NumberInput({
   describedBy?: string;
   disabled?: boolean;
   suffix?: string;
+  /** Presentation only: the box around the field and its suffix (premium Risk's 128px field). */
+  wrapperClassName?: string;
 }) {
   const setEditing = useSettings((s) => s.setEditing);
   const shown = value === null ? "" : String(value);
@@ -176,7 +198,7 @@ export function NumberInput({
     else if (v !== value) onCommit(v);
   };
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className={cn("inline-flex items-center gap-1", wrapperClassName)}>
       <Input
         id={id}
         type="number"
