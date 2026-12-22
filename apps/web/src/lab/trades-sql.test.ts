@@ -140,13 +140,17 @@ describe("the staging speed data (readiness plan 3.3)", () => {
     // Anything added since stops the removal, and stays.
     const extra: readonly [string, string][] = [
       ["trades.account_id", `insert into public.trades select (jsonb_populate_record(t, '{"id": "${other}"}')).* from public.trades t where t.account_id = '${ACC}' limit 1`],
+      // Codex, #267: one more fill on a sample trade.
+      ["trade_legs.trade_id", `insert into public.trade_legs select (jsonb_populate_record(l, '{"id": "${other}", "sort": 2}')).* from public.trade_legs l where l.account_id = '${ACC}' and l.side = 'sell' limit 1`],
       ["rule_groups.model_id", `insert into public.rule_groups (id, user_id, model_id, title) values ('${other}', '${user}', '${MDL}', 'Mine')`],
       ["tags.category_id", `insert into public.tags (id, user_id, category_id, value) values ('${other}', '${user}', '${CAT}', 'mine')`],
     ];
     for (const [where, sql] of extra) {
+      const n = (await everything())[where.split(".")[0]!];
       await db.exec(sql);
       const kept = await everything();
-      await expect(run("remove")).rejects.toThrow(`${where} were added since`);
+      await expect(run("remove")).rejects.toThrow(/were added since; nothing was removed/);
+      expect(kept[where.split(".")[0]!]).not.toBe(n);
       expect(await everything()).toEqual(kept);
       await db.exec(`delete from public.${where.split(".")[0]} where id = '${other}'`);
     }

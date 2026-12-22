@@ -24,7 +24,7 @@ for (const path of PAGES) {
   });
 }
 
-/** A trade saved between the two reads: its new fills must never split its old result, for a long history or a short one. */
+/** A trade saved between the two reads: its new fills must never split its old result, for a long history or a short one. The save time is left alone: a slow save can carry an earlier one than the last (Codex, #267). */
 for (const [who, read] of [["veteran", "rpc/history_fills"], ["trader", "trade_legs?"]] as const) {
   test(`the Dashboard says so when a trade changes while it loads (${who})`, async ({ signIn, world }) => {
     const page = await signIn(who);
@@ -34,7 +34,7 @@ for (const [who, read] of [["veteran", "rpc/history_fills"], ["trader", "trade_l
     await expect(note).toHaveCount(0);
     let saved: Promise<unknown> | null = null;
     const stop = world.failReads((r) => {
-      if (r.includes(read)) saved ??= world.db.query("update public.trades set updated_at = clock_timestamp(), rev = rev + 1 where id = $1", [tradeId(USERS[who], 20)]);
+      if (r.includes(read)) saved ??= world.db.query("update public.trades set gross = gross + 10, net = net + 10 where id = $1", [tradeId(USERS[who], 20)]);
       return false;
     });
     await page.goto("/");

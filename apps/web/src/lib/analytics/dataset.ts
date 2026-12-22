@@ -10,7 +10,7 @@ import { loadTradingSettings } from "@/lib/settings/data";
 import type { GradedItem } from "@/lib/grading/figures";
 import { gradedR, scoreIn, sectionsOf } from "@/lib/grading/snapshot-groups";
 import type { HistoryGrade } from "@/lib/trades/history";
-import { HISTORY_LIMIT, loadTradeHistory, tradesVersion } from "@/lib/trades/history-read";
+import { HISTORY_LIMIT, loadTradeHistory } from "@/lib/trades/history-read";
 import { tagIndexOf, type FilterSources } from "./filter-params";
 import { missedRuleIdsOf } from "@/lib/evidence/evidence";
 import { inScope, LIVE_SCOPE, scopeAccounts, scopeFromKey, scopeKey, type DatasetScope } from "./dataset-scope";
@@ -158,7 +158,7 @@ const finite = (v: unknown): number | null => (typeof v === "number" && Number.i
 const dayIn = (instant: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
 
 async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
-  const [{ selection }, all, types, saved, library] = await Promise.all([loadSelection(), loadAccounts(), loadAccountTypes(), loadTradingSettings(pathname), loadLibrary(pathname), tradesVersion()]);
+  const [{ selection }, all, types, saved, library] = await Promise.all([loadSelection(), loadAccounts(), loadAccountTypes(), loadTradingSettings(pathname), loadLibrary(pathname)]);
   const backtest = backtestTypeIds(types);
   const accounts = scopeAccounts(selection.accounts, all, backtest, scope);
   const timeZone = saved.settings?.timeZone ?? "UTC";
