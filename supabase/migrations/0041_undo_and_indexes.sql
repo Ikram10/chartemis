@@ -5,7 +5,9 @@
 --   added since: the ECB rate (0039), the session balance (0034) and the stop's source (0037). So an
 --   undone trade could show a rate its R was not worked out with, or lose "Confirmed by you". The exit
 --   reason (0032) needs nothing: only a typed trade has one, and an import never changes a typed trade.
---   Nothing else about Undo changes: same checks, same refusals, same grants.
+--   Undo is also refused in two cases it let through (Codex review of #266): a trade it would remove has
+--   a grade you started (0038's draft went with the trade), or the import's backtest session is archived
+--   (0027 keeps those read-only). Its other checks and its grants are unchanged.
 -- - Six indexes on columns that point at another table and had none: a model's or an instrument's
 --   trades, an import's trades (Undo) and fills, and an account's or a session's imports.
 
@@ -37,6 +39,18 @@ begin
   end if;
   if not exists (select 1 from public.accounts where id = imp.account_id and user_id = me and status = 'active') then
     raise exception 'This account is archived. Restore it to add or change its trades.' using errcode = '23514';
+  end if;
+  -- Held until this ends, so the session can't be archived meanwhile.
+  perform 1 from public.backtest_sessions where id = imp.backtest_session_id and user_id = me for share;
+  if exists (select 1 from public.backtest_sessions where id = imp.backtest_session_id and user_id = me and archived_at is not null) then
+    raise exception 'This session is archived. Restore it to undo this import.' using errcode = '23514';
+  end if;
+  -- The trades it would remove, held first: save_grading_draft (0038) holds its trade too, so a draft is
+  -- either here to be seen below or refused afterwards.
+  perform 1 from public.trades where import_id = imp.id and user_id = me order by id for update;
+  if exists (select 1 from public.grading_drafts d join public.trades t on t.id = d.trade_id where t.import_id = imp.id and t.user_id = me
+             and t.id not in (select (e.value -> 'trade' ->> 'id')::uuid from pg_catalog.jsonb_array_elements(imp.restore) e)) then
+    raise exception 'You started grading a trade from this import. Save or discard that draft first.' using errcode = '23514';
   end if;
   -- A trade the import created and you changed since (a stop typed in, MAE and MFE, 0020, or a grade, 0021) would be lost.
   if exists (select 1 from public.trades where import_id = imp.id and user_id = me and (hand_edited or mae is not null or mfe is not null or exists (select 1 from public.trade_reviews r where r.trade_id = trades.id))
