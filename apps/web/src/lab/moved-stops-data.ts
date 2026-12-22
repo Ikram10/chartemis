@@ -4,7 +4,7 @@
  * ($4.50 risk, +157R); the second is graded, so a correction offers Re-grade.
  */
 import type { GradeTrade } from "@/lib/grading/engine";
-import { movedStopRows, type StopProvenance } from "@/lib/trades/moved-stop-rows";
+import { missingStopRows, movedStopRows, type StopProvenance } from "@/lib/trades/moved-stop-rows";
 import { LAB_SETTINGS } from "./trading-settings";
 
 const base = {
@@ -47,11 +47,30 @@ const SAMPLE: GradeTrade[] = [
     rResult: { kind: "ok", r: 31.97, grossR: 32.78, costR: 0.42, risk: 36, stopPips: 0.9, netPnl: 1_165 },
     previous: {} as GradeTrade["previous"],
   },
+  {
+    ...base,
+    slug: "4-dec-eurusd",
+    rev: 1,
+    pair: "EUR/USD",
+    direction: "Long",
+    dateLabel: "Fri, 4 Dec 2026",
+    openTime: "10:15",
+    entry: 1.0498,
+    stopField: 1.0498,
+    lots: 2,
+    pipValuePerLot: 10,
+    gross: 640,
+    net: 625,
+    rResult: { kind: "invalid-stop", reason: "stop-equals-entry" },
+  },
 ] as unknown as GradeTrade[];
 
 const PROVENANCE = new Map<string, StopProvenance>([
   ["11-dec-usdcad", { source: "ctrader", stopSource: "inferred", gradedCapPct: null }],
   ["8-dec-eurusd", { source: "ctrader", stopSource: "inferred", gradedCapPct: 1 }],
+  ["4-dec-eurusd", { source: "ctrader", stopSource: "inferred", gradedCapPct: null }],
 ]);
 
 export const LAB_MOVED_STOPS = movedStopRows(SAMPLE, PROVENANCE, LAB_SETTINGS.risk);
+/** The sample winner whose stop was moved to breakeven: no R until its initial stop is typed. */
+export const LAB_MISSING_STOPS = missingStopRows(SAMPLE, PROVENANCE);

@@ -74,7 +74,7 @@ async function Trade({ params, searchParams }: PageProps<"/trades/[id]">) {
       viewMode={<UnitControl pathname={`/trades/${trade.id}`} />}
       attachments={<AppAttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
       insights={
-        <Suspense fallback={<Skeleton aria-hidden className="h-8 w-28" />}>
+        <Suspense fallback={<Skeleton variant="outline" aria-hidden className="h-8 w-28" />}>
           <TradeInsights tradeId={trade.id} pathname={`/trades/${trade.id}`} />
         </Suspense>
       }

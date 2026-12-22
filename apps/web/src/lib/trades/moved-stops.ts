@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth/user";
 import { loadSelection } from "@/lib/accounts/data";
 import { loadGradingData } from "@/lib/grading/data";
 import { createClient } from "@/lib/supabase/server";
-import { movedStopRows, type MovedStopRow, type StopProvenance } from "./moved-stop-rows";
+import { missingStopRows, movedStopRows, type MissingStopRow, type MovedStopRow, type StopProvenance } from "./moved-stop-rows";
 
 export interface MovedStops {
   readonly rows: readonly MovedStopRow[];
@@ -18,6 +18,10 @@ export interface MovedStops {
   readonly unconfirmed: number;
   /** Of those, how many were in the checked window (the rest are older and were not checked). */
   readonly unconfirmedChecked: number;
+  /** Trades with no usable stop (so no R), among those checked; winners first. */
+  readonly missing: readonly MissingStopRow[];
+  /** Every trade checked, for Confirm all shown: one not here was never judged. */
+  readonly checkedIds: readonly string[];
 }
 
 const capOf = (snapshot: unknown): number | null => {
@@ -25,13 +29,13 @@ const capOf = (snapshot: unknown): number | null => {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
 };
 
-export async function loadMovedStops(): Promise<MovedStops> {
-  await requireUser("/trades/stops");
+export async function loadMovedStops(pathname = "/trades/stops"): Promise<MovedStops> {
+  await requireUser(pathname);
   const [data, { selection }] = await Promise.all([loadGradingData(), loadSelection()]);
   const unconfirmed = await countUnconfirmedStops(selection.accounts.map((a) => a.id));
   const trades = Object.values(data.trades);
   const ids = trades.map((t) => t.slug);
-  if (!ids.length) return { rows: [], checked: 0, unconfirmed, unconfirmedChecked: 0 };
+  if (!ids.length) return { rows: [], checked: 0, unconfirmed, unconfirmedChecked: 0, missing: [], checkedIds: [] };
   const supabase = await createClient();
   const [rows, reviews] = await Promise.all([
     supabase.from("trades").select("id, source, stop_source").in("id", ids),
@@ -46,7 +50,14 @@ export async function loadMovedStops(): Promise<MovedStops> {
     const p = provenance.get(t.slug);
     return p && p.source !== "manual" && p.stopSource === "inferred" && t.stopField !== null;
   }).length;
-  return { rows: movedStopRows(trades, provenance, data.risk), checked: ids.length, unconfirmed, unconfirmedChecked: inWindow };
+  return {
+    rows: movedStopRows(trades, provenance, data.risk),
+    checked: ids.length,
+    unconfirmed,
+    unconfirmedChecked: inWindow,
+    missing: missingStopRows(trades, provenance),
+    checkedIds: ids,
+  };
 }
 
 /**

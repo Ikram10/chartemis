@@ -351,8 +351,8 @@ function LoadingScreen() {
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="card-surface flex flex-col gap-3 p-5" aria-hidden>
-          <Skeleton className="h-[18px] w-32" />
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="my-1 h-2.5 w-32" />
+          <Skeleton variant="outline" className="h-56 w-full" />
         </div>
         <div className="card-surface p-5">
           <TableRowsSkeleton rows={5} />

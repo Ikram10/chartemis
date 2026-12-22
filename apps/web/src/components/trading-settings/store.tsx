@@ -32,6 +32,8 @@ export interface SettingsBackend {
   readonly local: boolean;
   /** Where the settings pages live ("/lab/settings" or "/settings"), for links between them. */
   readonly basePath: string;
+  /** A query kept on links between the settings pages (a lab scenario that spans pages). */
+  readonly linkQuery?: string;
   saveSettings(settings: TradingSettings, rev: number): Promise<SaveResult>;
   saveInstruments(rows: readonly InstrumentRow[], rev: number): Promise<SaveResult>;
 }

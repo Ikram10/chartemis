@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { ShieldQuestion } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -16,7 +17,7 @@ export default function CheckStopsPage() {
     <AppShell active="trades" variant="app" headerAccount={<AccountControl pathname="/trades/stops" />}>
       <div className="flex flex-col gap-6">
         <PageHeader title="Check stops" icon={<ShieldQuestion />} soon dateRange="" account={null} />
-        <Suspense fallback={<div aria-hidden className="card-surface h-64" />}>
+        <Suspense fallback={<PanelSkeleton className="h-64" />}>
           <List />
         </Suspense>
       </div>
@@ -25,6 +26,6 @@ export default function CheckStopsPage() {
 }
 
 async function List() {
-  const { rows, checked, unconfirmed, unconfirmedChecked } = await loadMovedStops();
-  return <CheckStops rows={rows} checked={checked} unconfirmed={unconfirmed} unconfirmedChecked={unconfirmedChecked} actions={{ confirm: confirmStop, correct: correctStop }} />;
+  const { rows, checked, unconfirmed, unconfirmedChecked, missing } = await loadMovedStops();
+  return <CheckStops rows={rows} checked={checked} unconfirmed={unconfirmed} unconfirmedChecked={unconfirmedChecked} missing={missing} actions={{ confirm: confirmStop, correct: correctStop }} />;
 }

@@ -10,6 +10,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const user = { id: uuid(1), email: "trader@example.invalid" };
 const account = uuid(2), replay = uuid(3), instrument = uuid(4), model = uuid(5), group = uuid(6);
 export const trade = uuid(7), session = uuid(8), replayTrade = uuid(9);
+export const stopTrades = { moved: uuid(50), none: uuid(51) };
 export const weekly = { account, second: uuid(30), loss: uuid(31), mistake: uuid(32), tag: uuid(33), prior: uuid(36), weekend: uuid(37) };
 
 export function sessionCookie(url: string) {
@@ -31,7 +32,7 @@ const rows: Record<string, object[]> = {
     id, user_id: user.id, name: id === account ? "Live" : "Replay", account_type_id: id === account ? "custom" : "backtest",
     status: "active", currency: "USD", base_balance: 100000, initial_balance: 100000, breakeven_r: 0.1, account_rules: null,
   })),
-  trading_settings: [{ rev: 1, time_zone: "UTC", anchor_zone: "UTC", max_risk_pct: 1, drawdown_trigger_pct: null }],
+  trading_settings: [{ rev: 1, time_zone: "UTC", anchor_zone: "UTC", max_risk_pct: 1, drawdown_trigger_pct: null, daily_stop_pct: null, discretion_risk_pct: null, max_trades_per_day: null, max_open_risk_pct: null }],
   instruments: [{
     ...base, id: instrument, symbol: "EURUSD", label: "EUR/USD", asset_class: "forex", pip_size: 0.0001, pip_value_kind: "fixed",
     pip_value_amount: 10, unit: "lot", step_name: "pip", size_step: 0.01, min_size: 0.01, commission_per_unit: 5, fee_per_trade: null, notional_pct: null,
@@ -61,7 +62,10 @@ const attachment = (id: string) => ({
 });
 
 export async function gradingServer() {
-  const calls = { lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[] };
+  /** Every table read, in order, and a hold to put on some of them (loading states). */
+  const reads: string[] = [];
+  let hold: { match: (read: string) => boolean; until: Promise<void> } | null = null;
+  const calls = { settings: [] as { p_settings: Record<string, unknown>; p_rev: number }[], lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[], stops: [] as { name: string; args: Record<string, unknown> }[] };
   const fixture = { ...rows };
   const savedReviews = new Set<string>();
   const drafts = new Map<string, { trade_id: string; body: GradeDraft; rev: number }>();
@@ -86,6 +90,11 @@ export async function gradingServer() {
       res.end(JSON.stringify(data));
     };
     if (pathname === "/auth/v1/user") return json(user);
+    if (req.method === "GET" && pathname.startsWith("/rest/v1/")) {
+      const read = `${pathname.slice("/rest/v1/".length)}?${decodeURIComponent(searchParams.toString())}`;
+      reads.push(read);
+      if (hold?.match(read)) await hold.until;
+    }
     if (pathname.startsWith("/storage/v1/object/sign/")) {
       if (req.method === "GET") {
         res.setHeader("Content-Type", "image/png");
@@ -102,6 +111,19 @@ export async function gradingServer() {
       calls.uploads++;
       return json({ Key: pathname });
     }
+    if (pathname === "/rest/v1/rpc/save_trading_settings") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const args = JSON.parse(body);
+      calls.settings.push(args);
+      const row = fixture.trading_settings![0] as { rev: number };
+      if (args.p_rev !== row.rev) {
+        res.statusCode = 409;
+        return json({ code: "40001", message: "Changed elsewhere" });
+      }
+      row.rev++;
+      return json(row.rev);
+    }
     if (pathname.startsWith("/rest/v1/rpc/")) {
       let body = "";
       for await (const chunk of req) body += chunk;
@@ -114,6 +136,22 @@ export async function gradingServer() {
           snapshot = args.p.snapshot;
           drafts.delete(args.p.tradeId);
           return json(2);
+        case "confirm_trade_stops": {
+          calls.stops.push({ name: "confirm_trade_stops", args });
+          if (args.p_import) return json(args.p_stops.length);
+          const hit = trades.filter((t) => args.p_stops.some((s: { id: string; rev: number }) => s.id === t.id && s.rev === t.rev));
+          for (const t of hit) Object.assign(t, { stop_source: "typed" });
+          return json(hit.length);
+        }
+        case "set_trade_stop": {
+          calls.stops.push({ name: "set_trade_stop", args });
+          const t = trades.find((x) => x.id === args.p.tradeId)!;
+          Object.assign(t, { stop: args.p.stop, risk: args.p.risk, r: args.p.r, r_status: "ok", stop_source: "typed", rev: t.rev + 1 });
+          return json(t.rev);
+        }
+        case "import_trades":
+          calls.stops.push({ name: "import_trades", args });
+          return json(uuid(60));
         case "save_grading_draft":
           if ((drafts.get(args.p_trade)?.rev ?? 0) !== args.p_rev) {
             res.statusCode = 409;
@@ -172,12 +210,39 @@ export async function gradingServer() {
     drafts,
     get snapshot() { return snapshot; },
     failDraftRead() { failDraftRead = true; },
+    /** Saved risk rules: every column, as the settings pages read them. */
+    riskSettings() {
+      fixture.trading_settings = [{
+        rev: 3, instruments_rev: 1, time_zone: "UTC", anchor_zone: null, max_risk_pct: 1, discretion_risk_pct: 0.5, daily_stop_pct: -2, max_trades_per_day: null,
+        max_open_risk_pct: null, drawdown_trigger_pct: -5, drawdown_reduced_pct: 0.5, drawdown_restore_fraction: 0.5, order_type: "any", stop_never_widened: true,
+        sessions: [], execution_windows: [], news: null, risk_cap_mistake_tag_id: null,
+      }];
+    },
+    /** Another tab saved first: this page's revision is now stale. */
+    settingsChangedElsewhere() {
+      (fixture.trading_settings![0] as { rev: number }).rev++;
+    },
+    reads,
+    /** Hold matching reads until the returned function is called. */
+    holdReads(match: (read: string) => boolean) {
+      let release = () => {};
+      hold = { match, until: new Promise<void>((r) => { release = r; }) };
+      return () => { hold = null; release(); };
+    },
     noAccounts() {
       fixture.accounts = [];
     },
     shellAccounts() {
       fixture.accounts = [...rows.accounts!, { ...rows.accounts![0], id: weekly.second, name: "Sterling", currency: "GBP" },
         { ...rows.accounts![0], id: uuid(39), name: "Euro", currency: "EUR" }];
+    },
+    /** Three imported trades: an ordinary unconfirmed stop, one that looks moved, and a winner with none. */
+    importedStops() {
+      const imported = { ...tradeRow(trade), source: "ctrader", stop_source: "inferred" };
+      const none = { stop: null, stop_source: null, risk: null, r: null, r_status: "no-stop", result: null } as unknown as Partial<typeof imported>;
+      trades.splice(0, trades.length, imported,
+        { ...imported, id: stopTrades.moved, opened_at: "2026-11-18T08:30:00Z", closed_at: "2026-11-18T09:15:00Z", stop: 1.0849, risk: 100, r: 19.5 },
+        { ...imported, id: stopTrades.none, opened_at: "2026-11-17T08:30:00Z", closed_at: "2026-11-17T09:15:00Z", ...none });
     },
     interruptibleTrade() {
       Object.assign(trades[0]!, { stop: null, risk: null, r: null, r_status: "no-stop" });

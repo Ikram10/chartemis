@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { ChartLine } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Edit rules · Progress Tracker" };
 export default function ProgressEditRoute() {
   return (
     <JournalFrame active="progress" title="Progress Tracker" icon={<ChartLine />} privacyOnly>
-      <Suspense fallback={<div aria-busy className="card-surface h-[360px]"><span className="sr-only">Loading your rules</span></div>}>
+      <Suspense fallback={<PanelSkeleton shape="form" label="Loading your rules" className="h-[360px]" />}>
         <Loaded />
       </Suspense>
     </JournalFrame>

@@ -3,9 +3,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { LiveTradesPanel, NoTrades } from "@/components/trades/live-trade-table";
-import type { ParamsInput } from "@/lib/analytics/filter-params";
+import { filterFromParams, type ParamsInput } from "@/lib/analytics/filter-params";
+import { ConfirmShownStops } from "@/components/trades/confirm-shown-stops";
+import { NoRWinnersLine } from "@/components/trades/no-r-winners";
+import { pairLabel } from "@/lib/format";
 import { MAX_TRADES_READ } from "@/lib/trades/data";
-import { countUnconfirmedStops } from "@/lib/trades/moved-stops";
+import type { TradeListRow } from "@/lib/trades/mapping";
+import { bulkStops, noRWinners } from "@/lib/trades/moved-stop-rows";
+import { countUnconfirmedStops, loadMovedStops } from "@/lib/trades/moved-stops";
+import { confirmStops } from "@/lib/trades/stop-actions";
 import { CappedScope, FiltersUnavailable, tradesForView, TradesFrame } from "./periods-page";
 
 /** Trades (Phase 4B, P1-5): the Table view on real trades with pagination, sorting, search & unit modes. */
@@ -23,10 +29,26 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   const { trades: all, capped, accounts, timeZone, rows: trades, failed, scope } = await tradesForView("/trades", searchParams);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
   if (failed) return <FiltersUnavailable />;
-  if (!trades.length) return <NoMatches />;
+  // Before the empty state, so the result of Confirm all stays when it empties the list.
+  const confirmAll =
+    filterFromParams(await searchParams).stopConfirmed === false ? (
+      <Suspense fallback={<div aria-hidden className="card-surface h-16" />}>
+        <ConfirmAll rows={trades} timeZone={timeZone} activeAccounts={accounts.flatMap((a) => (a.status === "active" ? [a.id] : []))} />
+      </Suspense>
+    ) : null;
+  if (!trades.length)
+    return (
+      <div className="flex flex-col gap-3 sm:gap-4">
+        {confirmAll}
+        <NoMatches />
+      </div>
+    );
+  const winners = noRWinners(trades);
   const currencyOf = Object.fromEntries(accounts.map((a) => [a.id, a.currency]));
   const startBalanceOf = Object.fromEntries(accounts.map((a) => [a.id, a.baseBalance]));
   return (
+    <div className="flex flex-col gap-3 sm:gap-4">
+      {confirmAll}
     <LiveTradesPanel
       premium
       rows={trades}
@@ -37,11 +59,32 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
       notice={
         <>
           <CappedScope capped={capped} scope={scope} />
-          <Suspense fallback={null}>
-            <StopsNotice accountIds={accounts.map((a) => a.id)} />
-          </Suspense>
+          {confirmAll ? null : (
+            <Suspense fallback={null}>
+              <StopsNotice accountIds={accounts.map((a) => a.id)} />
+            </Suspense>
+          )}
+          {winners ? <NoRWinnersLine n={winners} /> : null}
         </>
       }
+    />
+    </div>
+  );
+}
+
+/**
+ * Confirm all (premium plan D4, part 2), on `stop=unconfirmed` only: the check behind Check stops says
+ * which of these trades it judged and which look moved, and only the rest are offered.
+ */
+async function ConfirmAll({ rows, timeZone, activeAccounts }: { rows: readonly TradeListRow[]; timeZone: string; activeAccounts: readonly string[] }) {
+  const { rows: moved, checkedIds } = await loadMovedStops("/trades");
+  const { ready, ...left } = bulkStops(rows, { checked: new Set(checkedIds), moved: new Set(moved.map((m) => m.id)), activeAccounts: new Set(activeAccounts) });
+  const when = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return (
+    <ConfirmShownStops
+      {...left}
+      ready={ready.map((t) => ({ id: t.id, rev: t.rev!, label: `${when.format(new Date(t.openedAt))} · ${pairLabel(t.symbol)} ${t.direction}`, entry: t.entry, stop: t.stop!, r: t.r }))}
+      confirm={confirmStops}
     />
   );
 }
@@ -55,6 +98,10 @@ async function StopsNotice({ accountIds }: { accountIds: readonly string[] }) {
       {n} imported {n === 1 ? "stop is" : "stops are"} unconfirmed ·{" "}
       <Link href={"/trades/stops" as Route} className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center text-foreground underline underline-offset-2 hover:no-underline">
         Check stops
+      </Link>{" "}
+      ·{" "}
+      <Link href={"/trades?stop=unconfirmed" as Route} className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center text-foreground underline underline-offset-2 hover:no-underline">
+        Show them
       </Link>
     </p>
   );

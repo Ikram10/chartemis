@@ -15,7 +15,7 @@ const OCHRE_CHIP =
   "type-label inline-flex items-center gap-1.5 rounded-sm chip-warn px-2 py-1 tabular-nums";
 const NOTE = "type-label text-muted-foreground tabular-nums";
 
-function Restriction({ row, sessionLabel }: { row: CalendarRow; sessionLabel: (id: string | null) => string }) {
+export function Restriction({ row, sessionLabel }: { row: CalendarRow; sessionLabel: (id: string | null) => string }) {
   const r = row.restriction;
   if (r.kind === "session-blocked") {
     // Q37: outside every session the release blocks nothing, so it asks nothing of you either (rules audit D3).
@@ -71,7 +71,7 @@ export interface EventCalendarProps {
   readonly uncovered?: string | null;
 }
 
-const fmtRange = (from: string, to: string) => {
+export const fmtRange = (from: string, to: string) => {
   const f = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return `${f(from)} – ${f(to)}`;
 };

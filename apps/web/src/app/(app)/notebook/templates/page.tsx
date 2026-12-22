@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { ArrowLeft, FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -27,7 +28,7 @@ export default function TemplatesPage() {
             Back to Notebook
           </Link>
         </div>
-        <Suspense fallback={<div aria-hidden className="card-surface mx-auto h-96 w-full max-w-4xl" />}>
+        <Suspense fallback={<PanelSkeleton className="mx-auto h-96 w-full max-w-4xl" />}>
           <Body />
         </Suspense>
       </div>

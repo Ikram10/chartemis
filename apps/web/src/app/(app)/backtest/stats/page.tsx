@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";
@@ -36,7 +37,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 export default function CohortStatsRoute({ searchParams }: { searchParams: Search }) {
   return (
     <BacktestFrame title="Rule set stats" active="session">
-      <Suspense fallback={<div aria-busy className="card-surface h-[480px]"><span className="sr-only">Loading the rule set</span></div>}>
+      <Suspense fallback={<PanelSkeleton shape="chart" label="Loading the rule set" className="h-[480px]" />}>
         <Body searchParams={searchParams} />
       </Suspense>
     </BacktestFrame>

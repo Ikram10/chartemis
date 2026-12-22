@@ -54,6 +54,8 @@ export interface AnalyticsTrade extends StatTrade {
   readonly insights?: readonly string[];
   /** Ids of the rules its stored grade marked missed (from the grade's snapshot, N05); absent when not graded or not read. */
   readonly missedRuleIds?: readonly string[];
+  /** False: an imported stop read from a closing row that you haven't confirmed (0037); true: yours or the broker's; null or absent with no stop, or not read. */
+  readonly stopConfirmed?: boolean | null;
 }
 
 /** The trade's net as an amount for sums (a trade with no R adds 0 to the R sum; never average it). */

@@ -64,6 +64,11 @@ export interface LiveReportsViewProps {
   readonly scope: { readonly trades: number; readonly rangeLabel: string } | null;
   /** Plain lines about what the figures leave out (a cap, a failed read, a reset). */
   readonly notes?: readonly string[];
+  /**
+   * S5A: the premium Performance tab (default off). Signed-in Reports and the lab twin pass it; the twin
+   * also needs the lab's premium switch, and the legacy lab never shows it.
+   */
+  readonly performancePreview?: boolean;
 }
 
 /**
@@ -71,7 +76,7 @@ export interface LiveReportsViewProps {
  * selects. Shared by the real pages and their lab twin (`/lab/app-shell/reports/*`), so both draw the
  * same thing. A narrowed set under 10 trades is greyed and says so (5A).
  */
-export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsViewProps) {
+export function LiveReportsView({ value, body, scope, notes = [], performancePreview = false }: LiveReportsViewProps) {
   const trades = value.figures.stats.trades;
   return (
     <ReportsProvider value={value}>
@@ -94,7 +99,7 @@ export function LiveReportsView({ value, body, scope, notes = [] }: LiveReportsV
         ) : null}
         <Greyed when={isSmallSample(trades) && !OWN_SET.has(body.tab) && !BUCKET_TABS.some((b) => b.id === body.tab) && !TOOL_TABS.some((b) => b.id === body.tab)}>
           {body.tab === "performance" ? (
-            <PerformanceTab />
+            <PerformanceTab preview={performancePreview} />
           ) : body.tab === "overview" ? (
             <OverviewTab />
           ) : body.tab === "models" ? (

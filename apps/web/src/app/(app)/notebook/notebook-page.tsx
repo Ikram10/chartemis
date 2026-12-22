@@ -8,11 +8,12 @@ import { requireUser } from "@/lib/auth/user";
 import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { Suspense, type ReactNode } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
-import { dayOf, NotebookFrame, WEEKLY_FOLDER, type NotebookView } from "@/components/notebook/live-notebook";
+import { NotebookFrame, type NotebookView } from "@/components/notebook/live-notebook";
+import { dayOf, WEEKLY_FOLDER } from "@/components/notebook/shared";
 import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
-import { EmptyState } from "@/components/states";
+import { EmptyState, PanelSkeleton } from "@/components/states";
 import { saveNotebookDay } from "@/lib/journal/actions";
 import { createFolder, createNote, deleteFolder, deleteNote, emptyNoteTrash, findTradeNote, saveFolder, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadJournalDay, loadNote, loadNotebook, loadTradeNoteRow, type NotebookData } from "@/lib/notebook/data";
@@ -45,8 +46,8 @@ function NotebookSkeleton() {
   return (
     // The S3B shape: the 312px Notes pane beside the document from 960px, the document alone below.
     <div aria-hidden className="grid grid-cols-1 items-start gap-4 min-[960px]:grid-cols-[312px_minmax(0,1fr)]">
-      <div className="card-surface h-[32rem] max-[959px]:hidden" />
-      <div className="card-surface h-[32rem] rounded-[12px]" />
+      <PanelSkeleton className="h-[32rem] max-[959px]:hidden" />
+      <PanelSkeleton className="h-[32rem]" />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { riskSummaryLines, tradesPerDayText, type SummaryBalance } from "@/lib/settings/risk-summary";
 import { useSettings } from "./store";
@@ -12,7 +13,7 @@ const EXAMPLE: SummaryBalance = { id: "example", name: "An example 100,000 balan
  * The Risk page's summary rail (V1.1 P1-2): what your rules mean in money on an account's balance
  * now, updated as you type. Sticky beside the form from `xl`; under it below that.
  */
-export function RiskSummary({ balances }: { balances: readonly SummaryBalance[] | null }) {
+export function RiskSummary({ balances, premium = false }: { balances: readonly SummaryBalance[] | null; /** S4 preview: beside the form from 960px, sticky only when it fits. */ premium?: boolean }) {
   const risk = useSettings((s) => s.settings.risk);
   const list = balances && balances.length ? balances : [EXAMPLE];
   const [pick, setPick] = useState(list[0]!.id);
@@ -24,7 +25,14 @@ export function RiskSummary({ balances }: { balances: readonly SummaryBalance[] 
   const money = (n: number) => (hidden ? MASK : formatMoney(n, account.symbol, { signed: false }));
 
   return (
-    <aside aria-labelledby="risk-summary-title" className="card-surface flex flex-col gap-3 p-5 xl:sticky xl:top-4">
+    <aside
+      aria-labelledby="risk-summary-title"
+      data-risk-rail={premium ? "" : undefined}
+      className={cn(
+        "card-surface flex flex-col gap-3 p-5",
+        premium ? "[@media(min-width:960px)_and_(min-height:720px)]:sticky [@media(min-width:960px)_and_(min-height:720px)]:top-4" : "xl:sticky xl:top-4",
+      )}
+    >
       <div className="flex flex-col gap-1">
         <h2 id="risk-summary-title" className="type-card-title">
           In money
@@ -32,7 +40,11 @@ export function RiskSummary({ balances }: { balances: readonly SummaryBalance[] 
         {list.length > 1 ? (
           <label className="type-label flex flex-col gap-1 text-muted-foreground">
             On
-            <select value={account.id} onChange={(e) => setPick(e.target.value)} className="type-body h-8 rounded-md border border-input bg-surface px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <select value={account.id} onChange={(e) => setPick(e.target.value)} className={cn(
+                "type-body rounded-md border border-input bg-surface px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                premium ? "h-[38px] max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base" : "h-8",
+              )}
+            >
               {list.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

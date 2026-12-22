@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import "server-only";
 import { tagLabel } from "@/lib/tags/label";
 import { unstable_rethrow } from "next/navigation";
@@ -9,7 +10,7 @@ import { RiskCapTagPicker } from "./risk-cap-tag";
 
 /** While the card loads: its own height, so the page doesn't jump. */
 export function RiskCapTagSkeleton() {
-  return <div aria-hidden className="card-surface h-[132px]" />;
+  return <PanelSkeleton className="h-[132px]" />;
 }
 
 /** Reads your Mistakes tags and the current choice; the picker saves it. A failed read stays in the card. */

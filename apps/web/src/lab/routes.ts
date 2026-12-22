@@ -1382,9 +1382,40 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Review the premium palette on fixture data.",
   },
   {
+    path: "/lab/progress?design=premium" as Route,
+    title: "Premium Progress (S6)",
+    description: "Streak and period score, today's checklist and the history side by side; each day marked by how it ended.",
+  },
+  {
+    path: "/lab/progress?design=premium&w=375" as Route,
+    title: "Premium Progress at 375px",
+    description: "The same on a phone, stacked, with each rule as its own block.",
+  },
+  {
+    path: "/lab/progress/states" as Route,
+    title: "Progress, mixed days",
+    description: "Sample days with missed, partly met and unscored days.",
+  },
+  {
+    path: "/lab/progress/states?design=premium" as Route,
+    title: "Premium Progress, every mark",
+    description: "Sample days that show every mark in the history.",
+  },
+  {
     path: "/lab/app-shell/reports/performance?design=premium" as Route,
     title: "Variant C · Reports performance",
     description: "Review the premium palette on fixture data.",
+  },
+  {
+    path: "/lab/app-shell/reports/performance?design=premium&w=375" as Route,
+    title: "S5A · Reports performance at 375px",
+    description: "Both charts stacked, the Section picker in place of the tab strip.",
+    width: 375,
+  },
+  {
+    path: "/lab/app-shell/reports/performance?design=premium&symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13" as Route,
+    title: "S5A · Reports performance, EUR/USD shorts 2–13 Nov",
+    description: "The filtered fixture: a small sample, the same filters as the legacy twin.",
   },
   {
     path: "/lab/system/controls?design=premium" as Route,
@@ -1418,6 +1449,43 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Variant C · Settings risk at 375px",
     description: "PR 4 mobile check for Settings risk.",
     width: 375,
+  },
+  {
+    path: "/lab/settings/sessions?design=premium&w=375" as Route,
+    title: "S8 · Premium sessions at 375px",
+    description: "Each session a card, times under its name.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/sessions/problem?design=premium" as Route,
+    title: "S8 · Premium sessions, a problem",
+    description: "An overlapping session, shown inside its card.",
+  },
+  {
+    path: "/lab/settings/news?design=premium" as Route,
+    title: "S8 · Premium news",
+    description: "One row per release, with what your rules do in the rail.",
+  },
+  {
+    path: "/lab/settings/news?design=premium&w=375" as Route,
+    title: "S8 · Premium news at 375px",
+    description: "The same on a phone.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/risk/empty?design=premium" as Route,
+    title: "S4 · Settings risk, new user",
+    description: "Every rule off; one Start from London/NY FX action; wide like the populated page.",
+  },
+  {
+    path: "/lab/settings/risk?design=premium&scenario=elsewhere" as Route,
+    title: "S4 · Settings risk, problem on another page",
+    description: "Not saved: a problem on Sessions & windows, with its link (the scenario's own fixture store).",
+  },
+  {
+    path: "/lab/settings/risk?design=premium&scenario=accounts" as Route,
+    title: "S4 · Settings risk, two balances",
+    description: "The In money picker; changing it changes only the illustration.",
   },
   {
     path: "/lab/collapsed?design=premium" as Route,
@@ -1504,6 +1572,26 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/app-shell/with-trades/states?design=premium" as Route,
     title: "V4A · Dashboard summary edge states",
     description: "V4A edge states: clean 64px/closed/review/unavailable Today strips and empty/low-sample/negative/no-loss/missing-R/outlier/mixed-currency KPIs.",
+  },
+  {
+    path: "/lab/app-shell/day?design=premium" as Route,
+    title: "S7 · Premium Today, Prepare",
+    description: "The plan with labels in one column, the Today card in groups, the calendar as dated blocks and the screenshots in their own card.",
+  },
+  {
+    path: "/lab/app-shell/day?design=premium&w=375" as Route,
+    title: "S7 · Premium Today at 375px",
+    description: "The same on a phone.",
+  },
+  {
+    path: "/lab/app-shell/day/friday" as Route,
+    title: "Real Today, a Friday",
+    description: "The sample week read on Fri 11 Dec: nothing left today, two days behind it.",
+  },
+  {
+    path: "/lab/app-shell/day/friday?design=premium" as Route,
+    title: "S7 · Premium Today, a Friday",
+    description: "Today leads with no release, and the days before it are folded away.",
   },
   {
     path: "/lab/app-shell/today/states?design=premium" as Route,

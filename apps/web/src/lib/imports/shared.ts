@@ -1,3 +1,5 @@
+import type { ImportedStopCheck, NoRWinners } from "@/lib/trades/moved-stop-rows";
+
 /** What the browser sees of an import: plain data, no file rows beyond what the preview lists. */
 
 export interface PreviewTrade {
@@ -18,6 +20,8 @@ export interface PreviewTrade {
   readonly keptStop?: boolean;
   /** For a position already in the journal: the stop it has now (kept unless another is typed). */
   readonly currentStop?: number | null;
+  /** The file's stop looks moved (premium plan D4): why, and what a typed one would change. A question, never a block. */
+  readonly moved?: ImportedStopCheck;
 }
 
 export interface PreviewProblem {
@@ -39,7 +43,7 @@ export interface ImportPreviewView {
 
 export type PreviewResult = { readonly ok: true; readonly preview: ImportPreviewView } | { readonly ok: false; readonly message: string };
 export type ImportResult =
-  | { readonly ok: true; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number }
+  | { readonly ok: true; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number; /** Winners saved with no R, and why; null with none. */ readonly noRWinners: NoRWinners | null }
   | { readonly ok: false; readonly message: string };
 export type UndoResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 

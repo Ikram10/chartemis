@@ -1,3 +1,4 @@
+import { PanelSkeleton } from "@/components/states";
 import { Plus } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
@@ -21,7 +22,7 @@ export default function AddTradePage({ searchParams }: PageProps<"/add-trade">) 
     <AppShell active={null} variant="app">
       <div className="flex flex-col gap-6">
         <PageHeader title="Add trade" icon={<Plus />} soon dateRange="" account={null} viewMode={<UnitControl pathname="/add-trade" />} />
-        <Suspense fallback={<div aria-hidden className="card-surface h-96" />}>
+        <Suspense fallback={<PanelSkeleton shape="form" className="h-96" />}>
           <Form searchParams={searchParams} />
         </Suspense>
       </div>

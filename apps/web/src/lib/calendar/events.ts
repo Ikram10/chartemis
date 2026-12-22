@@ -44,6 +44,8 @@ export interface WeekCalendar {
   /** Mon–Fri of the week shown, "YYYY-MM-DD". */
   readonly from: string;
   readonly to: string;
+  /** The date now in your zone; before `from` at a weekend. */
+  readonly today: string;
   readonly days: readonly CalendarDay[];
   /** Releases that week with no rule of yours. */
   readonly unruled: number;
@@ -147,8 +149,19 @@ export function weekCalendar(stored: readonly StoredEvent[], settings: TradingSe
   return {
     from,
     to,
+    today,
     days: [...days.entries()].map(([date, rows]) => ({ date, label: dayLabel(date), today: date === today, rows })),
     unruled,
+  };
+}
+
+/** The week around today: the days before it, today (kept even with none of your releases), and the days after. */
+export function splitWeek(week: WeekCalendar): { readonly earlier: readonly CalendarDay[]; readonly today: CalendarDay | null; readonly later: readonly CalendarDay[] } {
+  const inWeek = week.today >= week.from && week.today <= week.to;
+  return {
+    earlier: week.days.filter((d) => d.date < week.today),
+    today: inWeek ? (week.days.find((d) => d.today) ?? { date: week.today, label: dayLabel(week.today), today: true, rows: [] }) : null,
+    later: week.days.filter((d) => d.date > week.today),
   };
 }
 

@@ -5,12 +5,13 @@ import { LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { focusSoon } from "@/components/editing/editing";
 import { uid } from "@/components/models-next/store";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { clockText, Issues, SaveBar, TimeInput } from "./parts";
+import { clockText, Issues, NameInput, SaveBar, TimeInput } from "./parts";
+import { PremiumSessions } from "./sessions-premium";
 import { issueFor, useIssues, useSettings } from "./store";
 
 const DAY = 24 * 60;
@@ -23,35 +24,11 @@ function zones(): string[] {
   }
 }
 
-/** A name typed in place, committed when you leave the field. */
-function NameInput({ id, value, label, onCommit, invalid, describedBy }: { id: string; value: string; label: string; onCommit: (v: string) => void; invalid?: boolean; describedBy?: string }) {
-  return (
-    <Input
-      id={id}
-      key={value}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      defaultValue={value}
-      onBlur={(e) => {
-        const v = e.target.value.replace(/\s+/g, " ").trim();
-        if (!v) e.target.value = value;
-        else if (v !== value) onCommit(v);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") (e.target as HTMLInputElement).value = value;
-      }}
-      className="h-8 w-44"
-    />
-  );
-}
-
 /** Minute ranges of a block on the 24-hour clock, split at midnight. */
 const ranges = (start: number, end: number): [number, number][] => (end > start ? [[start, end]] : [[start, DAY], [0, end]]);
 
 /** The day at a glance: sessions on a 24-hour bar of your clock, windows on a lane beneath, overlaps in ochre. */
-function Timeline({ sessions, windows, flagged }: { sessions: readonly SessionSetting[]; windows: readonly ExecutionWindowSetting[]; flagged: ReadonlySet<string> }) {
+function Timeline({ sessions, windows, flagged, quiet = false }: { sessions: readonly SessionSetting[]; windows: readonly ExecutionWindowSetting[]; flagged: ReadonlySet<string>; /** The times are in the cards below, so the caption is for screen readers only. */ quiet?: boolean }) {
   return (
     <figure className="flex flex-col gap-1.5" aria-label="Your sessions on a 24-hour clock">
       <div className="relative h-8 overflow-hidden rounded-md bg-raised" aria-hidden>
@@ -87,7 +64,7 @@ function Timeline({ sessions, windows, flagged }: { sessions: readonly SessionSe
           <span key={h}>{String(h % 24).padStart(2, "0")}:00</span>
         ))}
       </div>
-      <figcaption className="flex flex-wrap gap-x-4 gap-y-1 type-label text-muted-foreground">
+      <figcaption className={quiet ? "sr-only" : "flex flex-wrap gap-x-4 gap-y-1 type-label text-muted-foreground"}>
         {sessions.map((s) => (
           <span key={s.id} className={cn("tabular-nums", flagged.has(s.id) && "text-warn")}>
             <span className="text-foreground">{s.label}</span> {clockText(s.start)}–{clockText(s.end)}
@@ -122,6 +99,8 @@ export function SessionsSettingsPage() {
   const settings = useSettings((s) => s.settings);
   const template = useSettings((s) => s.template);
   const change = useSettings((s) => s.change);
+  // S8: a lab-only preview (`?design=premium`); signed-in Sessions never shows it.
+  const premium = useLabPremiumPreview();
   const applyTemplate = useSettings((s) => s.applyTemplate);
   const issues = useIssues().settings;
   const allZones = useMemo(() => zones().map((z) => ({ value: z, label: z.replaceAll("_", " ") })), []);
@@ -182,6 +161,29 @@ export function SessionsSettingsPage() {
     set((s) => ({ ...s, executionWindows: s.executionWindows.filter((y) => y.id !== w.id) }), `${w.label} removed.`);
     focusSoon(after);
   };
+
+  if (premium) {
+    return (
+      <PremiumSessions
+        settings={settings}
+        sessions={sessions}
+        issues={issues}
+        timeline={<Timeline sessions={sessions} windows={settings.executionWindows} flagged={flagged} quiet />}
+        zones={allZones}
+        anchorable={anchorable}
+        fallbackAnchor={fallbackAnchor}
+        template={template ? { label: template.label, start: () => applyTemplate("sessions") } : null}
+        slotOf={freeSlot}
+        set={set}
+        updateSession={updateSession}
+        updateWindow={updateWindow}
+        addSession={addSession}
+        removeSession={removeSession}
+        addWindow={addWindow}
+        removeWindow={removeWindow}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

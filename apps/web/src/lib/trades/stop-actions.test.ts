@@ -10,7 +10,7 @@ vi.mock("@/lib/auth/user", () => ({ requireUser: (...a: unknown[]) => requireUse
 vi.mock("@/lib/grading/data", () => ({ loadGradingData: (...a: unknown[]) => loadGradingData(...a) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ rpc: (...a: unknown[]) => rpc(...a) }) }));
 
-const { confirmStop, correctStop } = await import("./stop-actions");
+const { confirmStop, confirmStops, correctStop } = await import("./stop-actions");
 
 const ID = "11111111-1111-4111-8111-111111111111";
 // A long EUR/USD trade: 1 lot, $10 a pip, +$190 gross, $10 commission, so net $180.
@@ -96,5 +96,33 @@ describe("stop provenance actions (0037)", () => {
   it("shows a stale rev from SQL as a conflict", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "40001", message: "Changed elsewhere" } });
     expect(await correctStop(ID, 3, "1.0840")).toMatchObject({ ok: false, conflict: true });
+  });
+});
+
+describe("confirmStops (Confirm all shown)", () => {
+  const other = "22222222-2222-4222-8222-222222222222";
+  it("confirms each shown trade on the revision it was shown at, and says how many", async () => {
+    rpc.mockResolvedValue({ data: 2, error: null });
+    expect(await confirmStops([{ id: ID, rev: 3 }, { id: other, rev: 1 }])).toEqual({ ok: true, confirmed: 2 });
+    expect(rpc).toHaveBeenCalledWith("confirm_trade_stops", { p_stops: [{ id: ID, rev: 3 }, { id: other, rev: 1 }] });
+    expect(revalidatePath).toHaveBeenCalledWith("/trades");
+  });
+  it("sends at most 500 at a time and adds the counts up", async () => {
+    rpc.mockImplementation(async (_n: string, a: { p_stops: unknown[] }) => ({ data: a.p_stops.length, error: null }));
+    const many = Array.from({ length: 501 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, rev: 1 }));
+    expect(await confirmStops(many)).toEqual({ ok: true, confirmed: 501 });
+    expect(rpc.mock.calls.map((c) => c[1].p_stops.length)).toEqual([500, 1]);
+  });
+  it("refuses an empty, oversized, repeated or unreadable list before writing", async () => {
+    for (const bad of [[], "x", null, [{ id: "nope", rev: 1 }], [{ id: ID, rev: 0 }], [{ id: ID, rev: 1 }, { id: ID, rev: 1 }], Array.from({ length: 20_001 }, () => ({ id: ID, rev: 1 }))]) {
+      expect((await confirmStops(bad)).ok).toBe(false);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("a later part that fails still reports what was confirmed", async () => {
+    rpc.mockResolvedValueOnce({ data: 500, error: null }).mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "x" } });
+    const many = Array.from({ length: 501 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, rev: 1 }));
+    expect(await confirmStops(many)).toMatchObject({ ok: false, confirmed: 500 });
+    expect(revalidatePath).toHaveBeenCalledWith("/trades");
   });
 });

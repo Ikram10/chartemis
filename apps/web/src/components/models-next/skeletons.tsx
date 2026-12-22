@@ -20,13 +20,13 @@ export function ModelsListSkeleton() {
       <div aria-hidden className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <Skeleton className="h-6 w-32" />
-          <Skeleton className="h-9 w-56 rounded-md" />
+          <Skeleton variant="outline" className="h-9 w-56 rounded-md" />
         </div>
         <div className="flex flex-col">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex min-h-12 items-center justify-between gap-3 border-t border-border py-2">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-[18px] w-80" />
+              <Skeleton className="my-[5px] h-2.5 w-48" />
+              <Skeleton className="my-1 h-2.5 w-80" />
             </div>
           ))}
         </div>
@@ -42,19 +42,19 @@ export function ModelPageSkeleton() {
       <Loading what="the model" />
       <div aria-hidden className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-8 w-56" />
+          <Skeleton className="my-[3px] h-2.5 w-16" />
+          <Skeleton variant="outline" className="h-8 w-56" />
         </div>
-        <Skeleton className="h-5 w-96" />
+        <Skeleton className="my-[5px] h-2.5 w-96" />
         <div className="flex gap-6 border-b border-border pb-2">
           {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-5 w-16" />
+            <Skeleton key={i} className="my-[5px] h-2.5 w-16" />
           ))}
         </div>
         <div className="card-surface flex flex-col gap-3 p-5">
           <Skeleton className="h-6 w-48" />
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-8 w-full" />
+            <Skeleton variant="outline" key={i} className="h-8 w-full" />
           ))}
         </div>
       </div>
@@ -68,12 +68,12 @@ export function TagLibrarySkeleton() {
     <div className="flex flex-col gap-4">
       <Loading what="your tags" />
       <div aria-hidden className="flex flex-col gap-4">
-        <Skeleton className="h-9 w-full" />
+        <Skeleton variant="outline" className="h-9 w-full" />
         {[0, 1].map((i) => (
           <div key={i} className="card-surface flex flex-col gap-3 p-5">
-            <Skeleton className="h-7 w-64" />
+            <Skeleton variant="outline" className="h-7 w-64" />
             {[0, 1, 2].map((j) => (
-              <Skeleton key={j} className="h-8 w-full" />
+              <Skeleton variant="outline" key={j} className="h-8 w-full" />
             ))}
           </div>
         ))}

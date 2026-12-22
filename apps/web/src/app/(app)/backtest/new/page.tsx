@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { SessionForm } from "@/components/backtest/session-form";
-import { EmptyState } from "@/components/states";
+import { EmptyState, PanelSkeleton } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { saveSession } from "@/lib/backtest/actions";
@@ -22,7 +22,7 @@ export const metadata: Metadata = { title: "New session · Backtesting" };
 export default function NewSessionRoute() {
   return (
     <BacktestFrame title="New session" active="session" unit={false}>
-      <Suspense fallback={<div aria-busy className="card-surface h-[640px] w-full max-w-[720px]"><span className="sr-only">Loading the form</span></div>}>
+      <Suspense fallback={<PanelSkeleton shape="form" label="Loading the form" className="h-[640px] w-full max-w-[720px]" />}>
         <Form />
       </Suspense>
     </BacktestFrame>

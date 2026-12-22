@@ -62,10 +62,18 @@ describe("filter keys never collide with your labels (ui-reviewer, 29 Nov)", () 
     expect(filterFromParams({}).hours).toEqual([]);
   });
 
+  it("reads stop=unconfirmed and stop=confirmed, and drops anything else", () => {
+    expect(filterFromParams({ stop: "unconfirmed" }).stopConfirmed).toBe(false);
+    expect(filterFromParams({ stop: "confirmed" }).stopConfirmed).toBe(true);
+    expect(filterFromParams({ stop: "nonsense" }).stopConfirmed).toBeUndefined();
+    expect(asksForFilters({ stop: "unconfirmed" })).toBe(true);
+    expect(carriedQuery({ stop: "unconfirmed" })).toBe("stop=unconfirmed");
+  });
+
   it("marks either-or groups single and keeps pick-one tag categories single", () => {
     const s = buildFilterSpec({ ...SRC, tagCategories: [{ id: "c1", label: "Trend", pickOne: true, tags: [] }] });
     const groups = s.flatMap((c) => c.groups);
-    expect(groups.filter((g) => g.single).map((g) => g.id)).toEqual(["side", "has_r", "hold", "graded", "tag:c1", "disc", "rule_break", "hard_miss", "a_plus"]);
+    expect(groups.filter((g) => g.single).map((g) => g.id)).toEqual(["side", "has_r", "stop", "hold", "graded", "tag:c1", "disc", "rule_break", "hard_miss", "a_plus"]);
   });
 });
 

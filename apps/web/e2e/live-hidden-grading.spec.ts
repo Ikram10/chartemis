@@ -1,6 +1,8 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { CTRADER_COLUMNS } from "@chartemis/core";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
+import { endpoint, gradingServer, replayTrade, session, sessionCookie, stopTrades, trade, weekly } from "./grading-server";
 
 // The production build must use the same placeholders as CI. One worker owns the loopback port.
 test.describe.configure({ mode: "default" });
@@ -16,6 +18,39 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 test.afterEach(async () => { await db?.close(); });
 
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440]) {
+    test(`live Settings Risk shows the premium rows and autosaves in ${theme} at ${width}px`, async ({ page }) => {
+      db.riskSettings();
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/settings/risk");
+      await expect(page.getByRole("main").locator("[data-risk-preview=s4]")).toBeVisible();
+      const rail = page.getByRole("complementary", { name: "In money" });
+      await expect(rail).toContainText("$1,019.50");
+      // The separate Mistakes tag card stays after Drawdown.
+      const drawdown = (await page.getByRole("region", { name: "Drawdown" }).boundingBox())!;
+      const tag = (await page.getByRole("heading", { name: /tag/i }).last().boundingBox())!;
+      expect(tag.y).toBeGreaterThan(drawdown.y + drawdown.height);
+      const risk = page.getByRole("spinbutton", { name: "Risk per trade, %", exact: true });
+      await risk.fill("0.75");
+      await risk.press("Enter");
+      await expect(rail).toContainText("$764.6");
+      await expect.poll(() => db.calls.settings.length).toBe(1);
+      expect(db.calls.settings[0]).toMatchObject({ p_rev: 3 });
+      expect(JSON.stringify(db.calls.settings[0]!.p_settings)).toContain("0.75");
+      // Another tab wins: the page says so and never overwrites it.
+      db.settingsChangedElsewhere();
+      await page.getByRole("switch", { name: "Orders", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Show the latest" })).toBeVisible();
+      // The save cleared every page's cache: a lab page with an address part must still be rebuilt.
+      expect((await page.request.get("/lab/app-shell/trade/16-nov")).status()).toBe(200);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+    });
+  }
+}
+
 // Keep all live route tests on the same worker: they share the loopback Supabase port.
 const answer = (page: Page, rule: string, choice = "Met") =>
   page.getByRole("radiogroup", { name: rule }).getByRole("radio", { name: choice, exact: true });
@@ -26,6 +61,85 @@ async function maskedDraft(page: Page, width: number) {
   await expect(page.getByRole("region", { name: /^Screenshots/ })).toContainText("Screenshots hidden");
   expect(db.calls).toMatchObject({ lists: 0, signed: 0, batches: 0, saves: 0 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+/** Progress's 13-week trade read: the only one asking for each trade's costs and model by opening time. */
+const isHistory = (read: string) => read.startsWith("trades?") && read.includes("awaiting") === false && read.includes("commission,swap,model_id,discretionary,source,r_status");
+
+test("live Today opens without waiting for the 13-week history, and each read runs once", async ({ page }) => {
+  db.weeklyReview();
+  const release = db.holdReads(isHistory);
+  try {
+    await page.goto("/today", { waitUntil: "commit" });
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+    // The plan is there while the history is still being read for the streak.
+    await expect(main.getByRole("button", { name: /Save|Start/ }).first()).toBeVisible();
+    await expect(main.locator("[data-slot=panel-skeleton]")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await page.waitForLoadState("networkidle");
+  const count = (match: (read: string) => boolean) => db.reads.filter(match).length;
+  expect(count(isHistory)).toBe(1);
+  expect(count((r) => r.startsWith("progress_rules?"))).toBe(1);
+  expect(count((r) => r.startsWith("instruments?"))).toBe(1);
+});
+
+test("live Trades keeps its rows on screen while a filter refreshes", async ({ page }) => {
+  db.weeklyReview();
+  await page.goto("/trades");
+  const main = page.getByRole("main");
+  const rows = main.locator('[data-trades-table-records] a[href^="/trades/"]:visible');
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+  await page.waitForLoadState("networkidle");
+  const asked = db.reads.length;
+  const release = db.holdReads((r) => r.startsWith("trades?"));
+  try {
+    await main.getByRole("button", { name: /^Filters/ }).click();
+    await page.getByRole("dialog").getByText("Long", { exact: true }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: /^(Apply|Show)/ }).click();
+    // The filter is applied and its read is on hold; the old rows stay.
+    await expect.poll(() => db.reads.length).toBeGreaterThan(asked);
+    await page.waitForTimeout(600);
+    expect(await rows.count()).toBe(before);
+    await expect(main.locator("[data-slot=panel-skeleton]")).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440, 1920]) {
+    test(`live Reports Performance shows the premium layout in ${theme} at ${width}px`, async ({ page }) => {
+      db.weeklyReview();
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/reports/performance");
+      const body = page.getByRole("main").locator("[data-perf-preview=s5a]");
+      await expect(body).toBeVisible();
+      await expect(body.getByRole("heading", { name: /^Net result/ })).toBeVisible();
+      const charts = body.locator("[data-perf-chart]");
+      const [a, b] = [(await charts.nth(0).boundingBox())!, (await charts.nth(1).boundingBox())!];
+      if (width === 1920) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+      else expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+      const sections = body.locator("[data-perf-sections]");
+      if (width === 375) await sections.getByRole("combobox", { name: "Section" }).selectOption("days");
+      else {
+        await expect(sections.getByRole("tab")).toHaveText(["Summary", "Trades", "Trading days"]);
+        await sections.getByRole("tab", { name: "Trading days" }).click();
+      }
+      // The old panel stays for a moment while the tabs change.
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toHaveCount(1);
+      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toContainText(/day/i);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+      // Fixture links never reach a signed-in page.
+      expect(await page.locator('main a[href^="/lab"]').count()).toBe(0);
+    });
+  }
 }
 
 for (const theme of ["midnight", "marble"]) {
@@ -625,6 +739,83 @@ test.describe("signed-in Trades touch controls", () => {
     await main.locator(`a[href="/trades/${trade}"]:visible`).tap();
     await expect(page).toHaveURL(`/trades/${trade}`);
   });
+});
+
+// Both read a value that lived in a browser-only file, which the server can't use.
+test("signed-in Notebook: a day with trades opens in the Daily Journal", async ({ page }) => {
+  await page.goto("/notebook/day/2026-11-19");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: /19 Nov/ }).first()).toBeVisible();
+  await expect(main.getByRole("region", { name: "Day summary" })).toContainText("+1.95R");
+});
+
+test("signed-in Notebook: the Weekly reviews folder opens", async ({ page }) => {
+  await page.goto("/notebook/folder/weekly");
+  await expect(page.getByRole("main").getByRole("heading", { name: "Weekly reviews" }).first()).toBeVisible();
+});
+
+for (const width of [375, 1440]) {
+  test(`live unconfirmed stops are previewed, then confirmed together, at ${width}px`, async ({ page }) => {
+    db.importedStops();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/trades");
+    await expect(page.getByRole("main").getByText("1 winning trade has no R")).toContainText("1 with no usable stop");
+    await page.getByRole("link", { name: "Show them" }).click();
+    await expect(page).toHaveURL(/stop=unconfirmed/);
+    const bar = page.getByRole("region", { name: "Unconfirmed stops" });
+    // The moved-looking one is never offered.
+    await expect(bar).toContainText("Left out: 1 that looks moved.");
+    await bar.getByRole("button", { name: "Confirm 1 stop" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(1);
+    await expect(dialog).toContainText("19 Nov 2026");
+    expect(db.calls.stops).toEqual([]);
+    await dialog.getByRole("button", { name: "Confirm 1 stop" }).click();
+    await expect(bar.getByRole("status")).toHaveText("1 stop confirmed.");
+    expect(db.calls.stops).toEqual([{ name: "confirm_trade_stops", args: { p_stops: [{ id: trade, rev: 1 }] } }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+
+  test(`live import asks about a moved stop and saves the typed one at ${width}px`, async ({ page }) => {
+    db.importedStops();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/import?account=${weekly.account}`);
+    const header = CTRADER_COLUMNS.join(",");
+    const line = (id: number, stop: string) => `${id},EURUSD,Buy,3,2026-11-19T10:42:00,1.08425,2026-11-19T11:57:00,1.08625,600,-15,0,585,${stop},1.08625,,,,ctrader`;
+    const picker = page.getByLabel("cTrader history export (CSV)");
+    if (await page.getByText("Choose account").isVisible()) {
+      await page.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: "Live" }).click();
+    }
+    // A file chosen before the page is interactive is lost, so choose it until the preview answers.
+    await expect(async () => {
+      await picker.setInputFiles({ name: "history.csv", mimeType: "text/csv", buffer: Buffer.from([header, line(901, "1.08420"), line(902, "1.08420"), line(903, "")].join("\n")) });
+      await expect(page.getByText("2 stops look moved.")).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await expect(page.getByText("2 stops look moved.")).toContainText("2 not answered");
+    const typed = page.getByRole("textbox", { name: /Initial stop for EUR\/USD/ }).first();
+    await typed.fill("1.08325");
+    await expect(page.getByText(/R \+39\.00R/)).toContainText("+1.95R");
+    await page.getByRole("button", { name: /Keep file stop/ }).nth(1).click();
+    await expect(page.getByText("2 stops look moved.")).toContainText("You've answered each one.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page.getByRole("main").getByText("1 winning trade has no R")).toBeVisible();
+    const saved = db.calls.stops.find((c) => c.name === "import_trades")!.args.p_import as { trades: { positionId: string; stop: number | null }[] };
+    expect(saved.trades.map((t) => [t.positionId, t.stop])).toEqual([["901", 1.08325], ["902", 1.0842], ["903", null]]);
+    expect(db.calls.stops.at(-1)).toMatchObject({ name: "confirm_trade_stops", args: { p_stops: [{ position_id: "901", stop: 1.08325 }, { position_id: "902", stop: 1.0842 }] } });
+  });
+}
+
+test("live Check stops types a missing initial stop with its R shown first", async ({ page }) => {
+  db.importedStops();
+  await page.goto("/trades/stops");
+  const none = page.getByRole("region", { name: "1 trade needs its initial stop" });
+  await none.getByLabel("The stop you opened with").fill("1.084");
+  await expect(none).toContainText("R none → +1.95R");
+  await none.getByRole("button", { name: "Save stop" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "initial stop saved" })).toBeFocused();
+  expect(db.calls.stops[0]).toMatchObject({ name: "set_trade_stop", args: { p: { tradeId: stopTrades.none, stop: 1.084 } } });
 });
 
 test("an expired session locks unsaved trade notes until the same account returns", async ({ page, context, baseURL }) => {

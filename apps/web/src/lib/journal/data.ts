@@ -6,11 +6,11 @@ import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { backtestTypeIds } from "@/lib/accounts/selection";
 import { requireUser } from "@/lib/auth/user";
 import type { EquityEvent } from "@/lib/grading/equity";
-import { closedShare, heatMapFrom, progressHeatMap, progressSummary, ruleSummaries, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
-import { loadTradingSettings } from "@/lib/settings/data";
+import { closedShare, heatMapFrom, progressHeatMap, progressSummary, ruleSummaries, type ProgressCheckRow, type ProgressView, type RuleId, type RuleSummary } from "@/lib/progress/view";
+import { readTradingSettings } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/trades/ledger";
-import { progressDays, ruleRows, type JournalTrade } from "./progress-days";
+import { progressDays, ruleRows, todayJournalBy, type JournalTrade } from "./progress-days";
 
 /** Days scored on Progress: the last 13 weeks, today included. */
 export const DAYS_SCORED = 91;
@@ -144,10 +144,15 @@ export type DayStatus =
   | { readonly settings: null }
   | { readonly settings: TradingSettings; readonly today: string; readonly entry: JournalDay; readonly summary: TodaySummary; readonly carried: CarriedLine | null };
 
-/** Today's entry and trades only: the Dashboard banner's light read (no history, no write). */
-export const loadDayStatus = cache(async (pathname: string): Promise<DayStatus> => {
+/** Today's entry and trades only: the light read (no history, no write). The path only names where a sign-in returns to. */
+export async function loadDayStatus(pathname: string): Promise<DayStatus> {
   await requireUser(pathname);
-  const saved = await loadTradingSettings(pathname);
+  return readDayStatus();
+}
+
+/** One read per request, shared by the page, its title and the shell (D10). */
+const readDayStatus = cache(async (): Promise<DayStatus> => {
+  const saved = await readTradingSettings();
   if (!saved.settings) return { settings: null };
   const tz = saved.settings.timeZone;
   const now = new Date();
@@ -168,17 +173,20 @@ export const loadDayStatus = cache(async (pathname: string): Promise<DayStatus> 
 });
 
 /**
- * Today and Progress on your own data (4D-i): the day journal, the five Progress rules (added on
+ * Progress on your own data (4D-i): the day journal, the five Progress rules (added on
  * first use, Q14 pattern, after the sign-in check) and the last 13 weeks scored on read (Ikram,
  * 27 Nov: results are never stored). Across all your accounts: the journal is one per day.
  * Without saved settings there is no time zone, so nothing is read ("set your zone first").
  */
-export const loadJournal = cache(async (pathname: string): Promise<JournalData> => {
-  const day = await loadDayStatus(pathname);
-  if (!day.settings) return { settings: null };
-  const settings = day.settings;
+export async function loadJournal(pathname: string): Promise<JournalData> {
+  await requireUser(pathname);
+  return readJournal();
+}
+
+/** Your Progress rules, one read per request. The caller has checked the user. */
+const readProgressRules = cache(async (): Promise<readonly (ProgressRuleSetting & { readonly rev: number })[]> => {
   const supabase = await createClient();
-  // The five rules are added on first use only (Q14 pattern): a read, and the write only when one is missing.
+  // The six rules are added on first use only (Q14 pattern): a read, and the write only when one is missing.
   let ruleRowsDb = await supabase.from("progress_rules").select("key, enabled, limit_time, rev").order("key");
   if (!ruleRowsDb.error && (ruleRowsDb.data?.length ?? 0) < PROGRESS_RULE_KEYS.length) {
     const seeded = await supabase.rpc("ensure_progress_rules");
@@ -186,9 +194,60 @@ export const loadJournal = cache(async (pathname: string): Promise<JournalData> 
     ruleRowsDb = await supabase.from("progress_rules").select("key, enabled, limit_time, rev").order("key");
   }
   if (ruleRowsDb.error || !ruleRowsDb.data) throw new Error("Could not read your Progress rules");
-  const rules = ruleRowsDb.data
+  return ruleRowsDb.data
     .filter((r): r is typeof r & { key: ProgressRuleKey } => (PROGRESS_RULE_KEYS as readonly string[]).includes(r.key))
     .map((r) => ({ key: r.key, enabled: r.enabled, limitTime: r.limit_time, rev: r.rev }));
+});
+
+/** Q142: your journal start is the first day you saved an entry (before it, Journal by is "not recorded"). */
+const readJournalStart = cache(async (): Promise<string | null> => {
+  const supabase = await createClient();
+  const first = await supabase.from("daily_entries").select("day").order("day").limit(1).maybeSingle();
+  if (first.error) throw new Error("Could not read your journal");
+  return first.data?.day ?? null;
+});
+
+export type TodayData =
+  | { readonly settings: null }
+  | (Extract<DayStatus, { settings: TradingSettings }> & {
+      readonly now: string;
+      /** Today's Journal by check; null when it is off or couldn't be read (the plan and close still work). */
+      readonly journalBy: ProgressCheckRow | null;
+    });
+
+/**
+ * Today's own read (D10): the day, and its Journal by check worked out by the same code as Progress
+ * for today alone, so the page never waits for the 13-week history.
+ */
+export async function loadToday(pathname: string): Promise<TodayData> {
+  const day = await loadDayStatus(pathname);
+  if (!day.settings) return { settings: null };
+  const now = new Date();
+  let journalBy: ProgressCheckRow | null = null;
+  try {
+    const [rules, journalStart] = await Promise.all([readProgressRules(), readJournalStart()]);
+    journalBy = todayJournalBy({
+      timeZone: day.settings.timeZone,
+      today: day.today,
+      now,
+      journalStart,
+      rules,
+      risk: day.settings.risk,
+      entry: day.entry.rev ? day.entry : null,
+      openedAt: day.summary.rows.map((t) => t.openedAt),
+    });
+  } catch (e) {
+    unstable_rethrow(e);
+  }
+  return { ...day, now: now.toISOString(), journalBy };
+}
+
+const readJournal = cache(async (): Promise<JournalData> => {
+  const day = await readDayStatus();
+  if (!day.settings) return { settings: null };
+  const settings = day.settings;
+  const supabase = await createClient();
+  const rules = await readProgressRules();
   let progress: ProgressView | null = null;
   try {
     progress = await progressView(supabase, settings, day.today, rules);
@@ -210,9 +269,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
   // D8, Q145: the same accounts as today's count: active and not backtest.
   const accounts = await journalAccounts();
   const accountIds = accounts.map((a) => a.id);
-  // Q142: your journal start is the first day you saved an entry (before it, Journal by is "not recorded").
-  const first = await supabase.from("daily_entries").select("day").order("day").limit(1).maybeSingle();
-  if (first.error) throw new Error("Could not read your journal");
+  const journalStart = await readJournalStart();
   const [entries, trades, closed, txs] = await Promise.all([
     readAll((f, t) => supabase.from("daily_entries").select("day, plan_first_saved_at, closed_at").gte("day", from).order("day").range(f, t)).then(must),
     accountIds.length
@@ -270,7 +327,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     today,
     now,
     from,
-    journalStart: first.data?.day ?? null,
+    journalStart,
     rules,
     risk: settings.risk,
     entries: entries.map((e) => ({ day: e.day, planFirstSavedAt: e.plan_first_saved_at, closedAt: e.closed_at })),
@@ -312,7 +369,7 @@ async function progressView(supabase: Client, settings: TradingSettings, today: 
     today: todayDay,
     summaries: ruleSummaries(rows, days, todayDay, averages),
     summary: progressSummary(days),
-    heatMap: progressHeatMap(days, heatMapFrom(from, first.data?.day ?? null, today), today, from, "before the last 13 weeks"),
+    heatMap: progressHeatMap(days, heatMapFrom(from, journalStart, today), today, from, "before the last 13 weeks"),
     periodLabel: "last 13 weeks",
     editHref: "/progress/edit",
     footnote: "",
