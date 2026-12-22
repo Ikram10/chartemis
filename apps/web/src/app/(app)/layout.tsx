@@ -1,4 +1,4 @@
-import { SavedNotesHost } from "@/components/notebook/use-saved-doc";
+import { LiveNoteSaves } from "@/components/notebook/use-saved-doc";
 import { LiveShellProvider } from "@/components/shell/use-premium-design";
 import { LiveGradeProvider } from "@/components/shell/pending-grade";
 import { loadPendingGradeCount } from "@/lib/grading/shell-count";
@@ -16,9 +16,9 @@ export default function SignedInLayout({ children }: LayoutProps<"/">) {
     <LiveShellProvider value>
       <LiveGradeProvider pending={loadPendingGradeCount()}>
         <SessionSettingsProvider settings={loadIndicatorSettings()}>
-          <StreakProvider streak={loadShellStreak()}>{children}</StreakProvider>
-          {/* A note that didn't save after you left it (the Notebook's save coordinator, S3 Live). */}
-          <SavedNotesHost />
+          <LiveNoteSaves>
+            <StreakProvider streak={loadShellStreak()}>{children}</StreakProvider>
+          </LiveNoteSaves>
         </SessionSettingsProvider>
       </LiveGradeProvider>
     </LiveShellProvider>

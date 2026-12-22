@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { DocView } from "./save-coordinator";
+import { DELETED, type DocView } from "./save-coordinator";
 
 const LINE = "type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 pointer-coarse:min-h-11";
 
@@ -29,7 +29,7 @@ export function SaveStatusLine({ view, onRetry, className }: { view: DocView<unk
         <>
           {" "}
           <button type="button" onClick={onRetry} className={LINE}>
-            Try again
+            {view.message === DELETED ? "Save as a new note" : "Try again"}
           </button>
         </>
       ) : null}
@@ -45,7 +45,6 @@ export function ConflictPanel({
   view,
   copyText,
   onUseSaved,
-  onKeepMine,
   onLoadSaved,
   onRestore,
   saved,
@@ -54,9 +53,7 @@ export function ConflictPanel({
   view: DocView<unknown>;
   copyText: () => string;
   /** Take the saved version (the local text is dropped). */
-  onUseSaved: () => void;
-  /** Save the local text over the saved version, deliberately. Null: the saved version isn't loaded yet. */
-  onKeepMine: (() => void) | null;
+  onUseSaved: (() => void) | null;
   /** Load the saved version to compare (a reload). */
   onLoadSaved: (() => void) | null;
   /** The note already there is in the trash: restore it first. */
@@ -65,6 +62,7 @@ export function ConflictPanel({
   saved?: ReactNode;
   noun?: string;
 }) {
+  const [loading, startLoading] = useTransition();
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   if (view.phase !== "conflict") return null;
   return (
@@ -91,17 +89,12 @@ export function ConflictPanel({
             Restore the saved {noun}
           </Button>
         ) : null}
-        {onKeepMine ? (
-          <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onKeepMine}>
-            Keep mine
-          </Button>
-        ) : null}
         {onLoadSaved ? (
-          <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onLoadSaved}>
-            Show the saved version
+          <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" disabled={loading} onClick={() => startLoading(onLoadSaved)}>
+            {loading ? "Loading saved version…" : "Show the saved version"}
           </Button>
         ) : null}
-        <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" onClick={onUseSaved}>
+        <Button size="sm" variant="outline" className="bg-surface max-sm:min-h-11 pointer-coarse:min-h-11" disabled={!onUseSaved || loading} onClick={onUseSaved ?? undefined}>
           Use the saved version
         </Button>
       </div>
@@ -110,7 +103,7 @@ export function ConflictPanel({
           {copied === "yes" ? "Copied. Paste it anywhere to keep it." : "Couldn't copy: select the text in the editor and copy it."}
         </p>
       ) : null}
-      <p className="type-label text-muted-foreground">Keep mine replaces the saved version with your text. Use the saved version drops your text from this tab.</p>
+      <p className="type-label text-muted-foreground">Choosing the saved version discards your text from this tab.</p>
       {saved}
     </section>
   );

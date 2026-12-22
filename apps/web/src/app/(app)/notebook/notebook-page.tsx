@@ -13,13 +13,12 @@ import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteAc
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/states";
-import { saveDailyEntry } from "@/lib/journal/actions";
+import { saveNotebookDay } from "@/lib/journal/actions";
 import { createFolder, createNote, deleteFolder, deleteNote, emptyNoteTrash, findTradeNote, saveFolder, saveNote, setNoteFavorite, setNoteTrashed } from "@/lib/notebook/actions";
 import { loadJournalDay, loadNote, loadNotebook, loadTradeNoteRow, type NotebookData } from "@/lib/notebook/data";
 import { isUuid } from "@/lib/notebook/input";
 
 const FOLDER_ACTIONS = { createFolder, createNote, saveFolder, deleteFolder, emptyTrash: emptyNoteTrash };
-const NOTE_ACTIONS: NoteActions = { saveNote, setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote, findTradeNote };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -60,6 +59,7 @@ const tradesOfDay = (data: NotebookData, day: string) => data.dayTrades.filter((
 /** One Notebook page: the frame with the open note (or none) for this view. */
 export async function NotebookBody({ pathname, view }: { pathname: string; view: NotebookView }) {
   const [user, data] = await Promise.all([requireUser(pathname), loadNotebook(pathname)]);
+  const NOTE_ACTIONS: NoteActions = { saveNote: saveNote.bind(null, user.id), setFavorite: setNoteFavorite, setTrashed: setNoteTrashed, deleteNote, findTradeNote };
   let pane: ReactNode;
   if (view.kind === "folder") {
     const known = view.key === "all" || view.key === "favorites" || view.key === "trash" || view.key === WEEKLY_FOLDER || data.folders.some((f) => f.id === view.key);
@@ -137,7 +137,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
           trades={tradesOfDay(data, view.day)}
           templates={data.templates}
           defaultTemplateId={dayFolder(data).defaultTemplateId}
-          saveDay={saveDailyEntry}
+          saveDay={saveNotebookDay.bind(null, user.id)}
           noSettings={!data.timeZone}
           breakevenR={data.dayBreakevenR}
           timeZone={data.timeZone}
@@ -149,8 +149,7 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
   return (
     // S3 Live: the approved S3A document and S3B navigation (Ikram, 21 Dec 2026), on your own data.
     <NotebookFrame data={data} view={view} actions={FOLDER_ACTIONS} premiumDocument unifiedNavigation>
-      <SaveIdentity userId={user.id} />
-      {pane}
+      <SaveIdentity userId={user.id}>{pane}</SaveIdentity>
     </NotebookFrame>
   );
 }

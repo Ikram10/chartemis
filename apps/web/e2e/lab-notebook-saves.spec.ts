@@ -59,6 +59,7 @@ test.describe("Notebook saves across navigation (S3 Live, proposal §10.3)", () 
     await typeInNote(page, " mine");
     const choose = page.getByRole("region", { name: "Choose a version" });
     await expect(choose).toBeVisible({ timeout: 3000 });
+    await expect(choose.getByRole("button", { name: "Keep mine" })).toHaveCount(0);
     await choose.getByRole("button", { name: "Copy my text" }).click();
     await expect(choose.getByRole("status")).toHaveText(/Copied/);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("mine");
@@ -66,6 +67,9 @@ test.describe("Notebook saves across navigation (S3 Live, proposal §10.3)", () 
     await page.waitForTimeout(1200);
     await expect(page.getByRole("textbox", { name: "Note", exact: true })).toContainText("mine more");
     await expect(choose).toBeVisible();
+    await choose.getByRole("button", { name: "Use the saved version" }).click();
+    await expect(choose).toBeHidden();
+    await expect(page.getByRole("textbox", { name: "Note", exact: true })).not.toContainText("mine more");
   });
 
   test("leaving the page with an unsaved edit asks first", async ({ page }) => {

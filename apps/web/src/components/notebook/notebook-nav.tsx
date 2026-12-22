@@ -47,6 +47,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useForgetDeletedNotes } from "./use-saved-doc";
 import { Input } from "@/components/ui/input";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
 import type { NotebookData } from "@/lib/notebook/data";
@@ -287,6 +288,7 @@ function NotebookNavSurface({
   onSelectNote,
   searchInputRef,
 }: NavSurfaceProps) {
+  const forgetDeletedNotes = useForgetDeletedNotes();
   const router = useRouter();
   const baseId = useId();
   const [busy, startBusy] = useTransition();
@@ -920,7 +922,7 @@ function NotebookNavSurface({
           description={`${confirmState.count} ${confirmState.count === 1 ? "note is" : "notes are"} deleted for good. This can't be undone.`}
           action="Empty trash"
           busy={busy}
-          onConfirm={() => handleRunMutation(() => actions.emptyTrash())}
+          onConfirm={() => handleRunMutation(() => actions.emptyTrash(), () => forgetDeletedNotes(data.notes))}
         />
       ) : null}
     </nav>
