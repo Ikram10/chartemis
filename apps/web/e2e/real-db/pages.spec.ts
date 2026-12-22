@@ -24,6 +24,29 @@ for (const path of PAGES) {
   });
 }
 
+/** A trade saved between the two reads: its new fills must never split its old result, for a long history or a short one. */
+for (const [who, read] of [["veteran", "rpc/history_fills"], ["trader", "trade_legs?"]] as const) {
+  test(`the Dashboard says so when a trade changes while it loads (${who})`, async ({ signIn, world }) => {
+    const page = await signIn(who);
+    const note = page.getByText("Your fills couldn't be read just now");
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(note).toHaveCount(0);
+    let saved: Promise<unknown> | null = null;
+    const stop = world.failReads((r) => {
+      if (r.includes(read)) saved ??= world.db.query("update public.trades set updated_at = clock_timestamp(), rev = rev + 1 where id = $1", [tradeId(USERS[who], 20)]);
+      return false;
+    });
+    await page.goto("/");
+    await expect(note).toBeVisible();
+    stop();
+    expect(saved).not.toBeNull();
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(note).toHaveCount(0);
+  });
+}
+
 /** Readiness plan 3.3: a longer history is a longer answer, never more requests. */
 for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts"]) {
   test(`${path} makes no more reads with 1,000 trades than with 40`, async ({ signIn, world }) => {

@@ -1,27 +1,33 @@
 -- Adds a throwaway account with 5,000 graded trades to your own user, to time the real pages (readiness
--- plan 3.3). STAGING ONLY. Unlike history_speed.sql this one stays until speed_data_remove.sql is run.
+-- plan 3.3). STAGING ONLY, and only through `node supabase/scripts/speed-data.mjs add`. Unlike
+-- history_speed.sql, what it adds stays until `speed-data.mjs remove`.
 --
---   pnpm exec supabase db query --remote -f supabase/scripts/speed_data_add.sql
---
--- Leave out --yes, so the CLI names the project and asks first. Everything it adds hangs off one account,
--- model, tag group and instrument, all named "Speed test"; nothing you already have is changed. It refuses
--- when they are already there, or when more than one user has accounts.
+-- Everything has a fixed id (5beed000-…) and hangs off one account, model, tag group and instrument, all named
+-- "Speed test". Nothing you already have is changed. It refuses when any of it is already there, when a name
+-- is taken, or when more than one user has accounts; it adds everything or nothing.
 
 do $add$
 declare
   a uuid;
-  acc uuid := gen_random_uuid();
-  inst uuid := gen_random_uuid();
-  mdl uuid := gen_random_uuid();
-  cat uuid := gen_random_uuid();
-  tag_1 uuid := gen_random_uuid();
-  tag_2 uuid := gen_random_uuid();
+  acc constant uuid := '5beed000-0000-4000-8000-000000000001';
+  inst constant uuid := '5beed000-0000-4000-8000-000000000003';
+  mdl constant uuid := '5beed000-0000-4000-8000-000000000002';
+  cat constant uuid := '5beed000-0000-4000-8000-000000000004';
+  tag_1 constant uuid := '5beed000-0000-4000-8000-000000000005';
+  tag_2 constant uuid := '5beed000-0000-4000-8000-000000000006';
   n constant integer := 5000;
   groups jsonb;
 begin
+  if current_setting('chartemis.speed_data', true) is distinct from 'staging' then raise exception 'REFUSED: run this through supabase/scripts/speed-data.mjs'; end if;
   if (select count(distinct x.user_id) from public.accounts x) <> 1 then raise exception 'REFUSED: expected exactly one user with accounts'; end if;
   select x.user_id into a from public.accounts x limit 1;
-  if exists (select 1 from public.accounts x where x.user_id = a and x.name = 'Speed test') then raise exception 'REFUSED: the speed test data is already there'; end if;
+  if exists (select 1 from public.accounts x where x.id = acc) or exists (select 1 from public.models x where x.id = mdl) or exists (select 1 from public.instruments x where x.id = inst) or exists (select 1 from public.tag_categories x where x.id = cat) then
+    raise exception 'REFUSED: the speed test data is already there';
+  end if;
+  if exists (select 1 from public.accounts x where x.user_id = a and x.name = 'Speed test') or exists (select 1 from public.models x where x.user_id = a and (x.slug = 'speed-test' or x.name = 'Speed test'))
+    or exists (select 1 from public.instruments x where x.user_id = a and x.symbol = 'SPEEDTEST') or exists (select 1 from public.tag_categories x where x.user_id = a and x.label = 'Speed test') then
+    raise exception 'REFUSED: something of yours is already called Speed test';
+  end if;
 
   insert into public.accounts (id, user_id, account_type_id, name, currency, initial_balance, base_balance, start_date)
   select acc, a, t.id, 'Speed test', coalesce((select x.currency from public.accounts x join public.account_types y on y.id = x.account_type_id where x.user_id = a and not y.is_backtest group by x.currency order by count(*) desc limit 1), 'USD'), 100000, 100000, current_date - 4000
@@ -54,4 +60,4 @@ begin
 end;
 $add$;
 
-select 'SPEED_DATA ADDED' as result, count(*) as trades from public.trades t join public.accounts x on x.id = t.account_id where x.name = 'Speed test';
+select 'SPEED_DATA ADDED' as result, count(*) as trades from public.trades t where t.account_id = '5beed000-0000-4000-8000-000000000001';

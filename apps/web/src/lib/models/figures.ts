@@ -4,7 +4,7 @@ import { cache } from "react";
 import { loadSelection } from "@/lib/accounts/data";
 import { disciplineOf, ruleStats, sectionRate } from "@/lib/grading/figures";
 import { excursionBreaks } from "@/lib/grading/data-flag";
-import { gradedR, scoreIn, sectionsOf } from "@/lib/grading/snapshot-groups";
+import { gradedR, scoreIn, usableSectionsOf } from "@/lib/grading/snapshot-groups";
 import { isVerdict } from "@/lib/grading/stored";
 import { createClient } from "@/lib/supabase/server";
 import { loadTradeHistory } from "@/lib/trades/history-read";
@@ -77,13 +77,14 @@ export const loadModelFigures = cache(async (timeZone: string): Promise<Readonly
     const graded = trades.flatMap((t) => {
       const g = t.grade;
       if (!g || g.schema !== 1 || g.discretionary || g.snapshot_model_id !== modelId || !isVerdict(g.verdict)) return [];
-      const groups = sectionsOf(g.groups);
-      const r = gradedR(g.r);
+      const groups = usableSectionsOf(g.groups);
+      // An R that can't be read counts for Discipline and never for a cost in R.
+      const r = gradedR(g.r) ?? null;
       const score = scoreIn(g.score);
-      // An unreadable grade is left out, as in Reports, never read wrong (non-negotiable 3).
-      return groups && r !== undefined && score ? [{ t, verdict: g.verdict, aPlus: g.a_plus, score, snapshot: { groups, r, gradedAt: g.graded_at, discretionary: false, model: { id: modelId } } }] : [];
+      return groups ? [{ t, verdict: g.verdict, aPlus: g.a_plus, score, snapshot: { groups, r, gradedAt: g.graded_at, discretionary: false, model: { id: modelId } } }] : [];
     });
-    const shown = [...graded].sort((a, b) => (a.t.opened_at < b.t.opened_at ? 1 : -1)).slice(0, MODEL_TRADES_SHOWN);
+    // The list shows a score, so a grade without a readable one is in the figures above but not in it.
+    const shown = graded.flatMap((g) => (g.score ? [{ ...g, score: g.score }] : [])).sort((a, b) => (a.t.opened_at < b.t.opened_at ? 1 : -1)).slice(0, MODEL_TRADES_SHOWN);
     // Only the trades listed carry a laurel, so only their fills are checked.
     const broken = await excursionBreaks(shown.map((g) => g.t));
     const sectionIds = [...new Set(graded.flatMap((g) => g.snapshot.groups.filter((x) => x.graded).map((x) => x.id)))];
