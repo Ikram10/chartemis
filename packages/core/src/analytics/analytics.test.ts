@@ -287,6 +287,13 @@ describe("filter", () => {
     expect(filterTrades(t, { hasR: false })).toHaveLength(1);
   });
 
+  it("finds unconfirmed imported stops, and never counts an unread or missing one as either", () => {
+    const stops = [trade("2026-11-02", 1, { stopConfirmed: false }), trade("2026-11-03", 1, { stopConfirmed: true }), trade("2026-11-04", null, { stopConfirmed: null }), trade("2026-11-05", 1)];
+    expect(filterTrades(stops, { stopConfirmed: false }).map((x) => x.day)).toEqual(["2026-11-02"]);
+    expect(filterTrades(stops, { stopConfirmed: true }).map((x) => x.day)).toEqual(["2026-11-03"]);
+    expect(filterTrades(stops, {})).toHaveLength(4);
+  });
+
   it("matches tags, sides, models, windows (null = none) and day ranges", () => {
     expect(filterTrades(t, { tags: { setups: ["a", "b"] } })).toHaveLength(1);
     expect(filterTrades(t, { hasR: false, discretionary: "exclude" })).toHaveLength(1);

@@ -214,7 +214,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
     (f, t) => {
       const q = supabase
         .from("trades")
-        .select("id, account_id, backtest_session_id, instrument_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason, entry, stop, mae, mfe, r_status")
+        .select("id, account_id, backtest_session_id, instrument_id, symbol, opened_at, closed_at, net, gross, commission, swap, r, risk, lots, pips, direction, planned_r, model_id, discretionary, session, window, exit_reason, entry, stop, stop_source, mae, mfe, r_status")
         .in("account_id", ids);
       return (scope.kind === "backtest" && scope.session ? q.eq("backtest_session_id", scope.session) : q)
         .is("archived_at", null)
@@ -312,6 +312,7 @@ async function read(pathname: string, scope: DatasetScope): Promise<Dataset> {
         executionStars: review?.execution_stars ?? null,
         // N05 (`rule_missed=`, evidence): the rules a readable, rule-following grade missed, as rule costs read them.
         missedRuleIds: missedOf(grades.get(t.id)),
+        stopConfirmed: t.stop === null || !t.stop_source ? null : t.stop_source !== "inferred",
       };
     });
   // Risk as graded, from a schema 1 snapshot only; anything but a finite number reads as unknown.

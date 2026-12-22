@@ -15,19 +15,9 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatR } from "@/lib/format";
 import { parsePrice } from "@/lib/grading/engine";
-import { correctionPreview, type MovedStopRow } from "@/lib/trades/moved-stop-rows";
+import { correctionPreview, movedStopReason, type MissingStopRow, type MovedStopRow } from "@/lib/trades/moved-stop-rows";
 import type { StopActions } from "@/components/trade/stop-source";
 import { StopPreviewText } from "@/components/trade/stop-source";
-
-const pct = (x: number) => `${x < 0.01 ? x.toFixed(3) : x.toFixed(2)}%`;
-
-/** Why this stop is asked about, as plain figures. */
-function reason(row: MovedStopRow): string {
-  const c = row.check;
-  if (c.reason === "under-one-step") return `The stop is ${c.steps.toFixed(1)} price steps from entry, under one, so it was probably moved.`;
-  const cap = c.thresholdPct * 2;
-  return `It risked ${pct(c.riskPct)} of balance. ${row.basis === "graded" ? "The risk cap saved with its grade" : "Your smallest allowed risk"} is ${pct(cap)}, so a stop this tight was probably moved.`;
-}
 
 type Done = "confirmed" | "corrected";
 
@@ -36,6 +26,7 @@ export function CheckStops({
   checked,
   unconfirmed,
   unconfirmedChecked,
+  missing = [],
   actions,
 }: {
   rows: readonly MovedStopRow[];
@@ -45,6 +36,8 @@ export function CheckStops({
   unconfirmed: number;
   /** Of those, how many were among the trades checked. */
   unconfirmedChecked: number;
+  /** Trades with no usable stop, winners first. */
+  missing?: readonly MissingStopRow[];
   actions: StopActions;
 }) {
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -60,6 +53,7 @@ export function CheckStops({
   const unchecked = Math.max(0, unconfirmed - unconfirmedChecked);
   const currentBasis = open.some((r) => r.basis === "current");
   return (
+    <div className="flex flex-col gap-8">
     <section aria-labelledby="stops-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id="stops-title" className="type-section-title flex items-center gap-2">
@@ -72,7 +66,10 @@ export function CheckStops({
         <p className="type-body text-muted-foreground">Correct sets the stop the trade opened with. Confirm stop keeps the file&apos;s stop as right. Nothing changes until you choose.</p>
         {others ? (
           <p className="type-label text-muted-foreground">
-            {others} other imported {others === 1 ? "stop is" : "stops are"} unconfirmed but {others === 1 ? "doesn't" : "don't"} look moved; confirm {others === 1 ? "it" : "them"} on each trade.
+            {others} other imported {others === 1 ? "stop is" : "stops are"} unconfirmed but {others === 1 ? "doesn't" : "don't"} look moved.{" "}
+            <Link href={"/trades?stop=unconfirmed" as Route} className="text-foreground underline underline-offset-2 hover:no-underline">
+              Review and confirm them together
+            </Link>
           </p>
         ) : null}
         {unchecked ? (
@@ -106,6 +103,172 @@ export function CheckStops({
         </ul>
       ) : null}
     </section>
+    <MissingStops rows={missing} actions={actions} />
+    </div>
+  );
+}
+
+/**
+ * Trades with no usable stop: no stop means no R, so a winner here is left out of every R figure. The
+ * stop typed is the one the trade opened with, saved as Correct is, with its R shown first.
+ */
+function MissingStops({ rows, actions }: { rows: readonly MissingStopRow[]; actions: StopActions }) {
+  const [done, setDone] = useState<Record<string, Done>>({});
+  const [said, setSaid] = useState("");
+  const [seen, setSeen] = useState<readonly MissingStopRow[]>(rows);
+  const shown = mergeRows(seen, rows, done);
+  if (shown !== seen) setSeen(shown);
+  if (!shown.length) return null;
+  const open = shown.filter((r) => !done[r.id]);
+  const winners = open.filter((r) => r.winner).length;
+  return (
+    <section id="no-stop" aria-labelledby="no-stop-title" className="flex scroll-mt-24 flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="no-stop-title" className="type-section-title">
+          {open.length ? `${open.length} ${open.length === 1 ? "trade needs its" : "trades need their"} initial stop` : "Every trade checked has a stop"}
+        </h2>
+        {open.length ? (
+          <p className="type-body text-muted-foreground">
+            With no usable stop a trade has no R, so it is left out of every figure in R.{winners ? ` ${winners} of these ${winners === 1 ? "is a winner" : "are winners"}.` : ""}
+          </p>
+        ) : null}
+      </div>
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
+      <ul className="flex flex-col gap-3">
+        {shown.map((row) => (
+          <MissingRow
+            key={row.id}
+            row={row}
+            actions={actions}
+            done={Boolean(done[row.id])}
+            onDone={() => {
+              setDone((d) => ({ ...d, [row.id]: "corrected" }));
+              setSaid(`${row.label}: initial stop saved.`);
+            }}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function MissingRow({ row, actions, done, onDone }: { row: MissingStopRow; actions: StopActions; done: boolean; onDone: () => void }) {
+  const router = useRouter();
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ message: string; conflict?: boolean } | null>(null);
+  const id = useId();
+  const doneRef = useRef<HTMLLIElement>(null);
+  const preview = value.trim() ? correctionPreview(row, parsePrice(value)) : null;
+  useEffect(() => {
+    if (done) doneRef.current?.focus();
+  }, [done]);
+
+  if (done) return <SavedRow ref={doneRef} id={row.id} label={row.label} words="initial stop saved" regrade={row.graded} />;
+  return (
+    <li className="card-surface flex flex-col gap-3 p-4">
+      <RowHead id={row.id} label={row.label} entry={row.entry} stop={row.fileStop} digits={row.preview.priceDigits} />
+      <p className="type-body text-warn">
+        {row.fileStop === null ? "No stop on this trade." : Math.abs(row.fileStop - row.entry) < 1e-9 ? "Its stop equals the entry, so it was probably moved to breakeven." : "Its stop is on the profit side of entry, so it was probably moved."}
+      </p>
+      {row.typed ? (
+        <div>
+          <Link href={`/trades/${row.id}/edit` as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Edit trade
+          </Link>
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!preview?.ok || busy) return;
+            setBusy(true);
+            setProblem(null);
+            const res = await actions.correct(row.id, row.rev, value).catch(() => ({ ok: false as const, message: "That didn't work. Check your connection and try again.", conflict: false }));
+            setBusy(false);
+            if (!res.ok) return setProblem({ message: res.message, conflict: res.conflict });
+            onDone();
+            router.refresh();
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor={`${id}-stop`} className="type-label">
+              The stop you opened with
+            </label>
+            <Input
+              id={`${id}-stop`}
+              inputMode="decimal"
+              className="h-9 w-36 font-mono"
+              value={value}
+              aria-describedby={[`${id}-preview`, problem ? `${id}-problem` : null].filter(Boolean).join(" ")}
+              aria-invalid={(preview && !preview.ok) || problem ? true : undefined}
+              onChange={(e) => setValue(e.target.value)}
+            />
+            <Button type="submit" size="sm" variant="outline" disabled={busy || !preview?.ok}>
+              Save stop
+            </Button>
+          </div>
+          <StopPreviewText id={`${id}-preview`} r={null} preview={preview} graded={row.graded} />
+          {problem ? <RowProblem id={`${id}-problem`} problem={problem} onReload={() => router.refresh()} /> : null}
+        </form>
+      )}
+    </li>
+  );
+}
+
+function RowHead({ id, label, entry, stop, digits }: { id: string; label: string; entry: number; stop: number | null; digits: number }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <Link href={`/trades/${id}` as Route} className="type-card-title underline-offset-4 hover:underline">
+        {label}
+      </Link>
+      <span className="type-label text-muted-foreground tabular-nums">
+        Entry <span className="font-mono text-foreground">{entry.toFixed(digits)}</span>
+        {stop === null ? null : (
+          <>
+            {" "}
+            · File stop <span className="font-mono text-foreground">{stop.toFixed(digits)}</span>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function SavedRow({ ref, id, label, words, regrade }: { ref: React.Ref<HTMLLIElement>; id: string; label: string; words: string; regrade: boolean }) {
+  return (
+    <li ref={ref} tabIndex={-1} className="card-surface flex flex-wrap items-center justify-between gap-3 p-4 outline-none focus-visible:outline-2 focus-visible:outline-ring">
+      <span className="type-body">
+        <Link href={`/trades/${id}` as Route} className="underline underline-offset-4">
+          {label}
+        </Link>
+        : {words}.
+      </span>
+      {regrade ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="type-label text-muted-foreground">Stop changed since graded</span>
+          <Link href={`/grade/${id}` as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
+            Grade again
+          </Link>
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function RowProblem({ id, problem, onReload }: { id: string; problem: { message: string; conflict?: boolean }; onReload: () => void }) {
+  return (
+    <p id={id} role="alert" className="type-label flex flex-wrap items-center gap-2 text-warn">
+      {problem.message}
+      {problem.conflict ? (
+        <Button type="button" size="sm" variant="outline" onClick={onReload}>
+          Reload
+        </Button>
+      ) : null}
+    </p>
   );
 }
 
@@ -145,40 +308,14 @@ function StopRow({ row, actions, state, onDone }: { row: MovedStopRow; actions: 
     router.refresh();
   };
 
-  if (state) {
-    return (
-      <li ref={doneRef} tabIndex={-1} className="card-surface flex flex-wrap items-center justify-between gap-3 p-4 outline-none focus-visible:outline-2 focus-visible:outline-ring">
-        <span className="type-body">
-          <Link href={`/trades/${row.id}` as Route} className="underline underline-offset-4">
-            {row.label}
-          </Link>
-          {state === "confirmed" ? ": stop confirmed." : ": stop corrected."}
-        </span>
-        {state === "corrected" && row.graded ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="type-label text-muted-foreground">Stop changed since graded</span>
-            <Link href={`/grade/${row.id}` as Route} className={buttonVariants({ size: "sm", variant: "outline" })}>
-              Grade again
-            </Link>
-          </span>
-        ) : null}
-      </li>
-    );
-  }
+  if (state) return <SavedRow ref={doneRef} id={row.id} label={row.label} words={state === "confirmed" ? "stop confirmed" : "stop corrected"} regrade={state === "corrected" && row.graded} />;
 
   return (
     <li className="card-surface flex flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <Link href={`/trades/${row.id}` as Route} className="type-card-title underline-offset-4 hover:underline">
-          {row.label}
-        </Link>
-        <span className="type-label text-muted-foreground tabular-nums">
-          Entry <span className="font-mono text-foreground">{row.entry.toFixed(d)}</span> · File stop <span className="font-mono text-foreground">{row.stop.toFixed(d)}</span>
-        </span>
-      </div>
+      <RowHead id={row.id} label={row.label} entry={row.entry} stop={row.stop} digits={d} />
       <p className="type-body text-warn">
         {row.r !== null ? `Now ${formatR(row.r)}. ` : ""}
-        {reason(row)}
+        {movedStopReason(row)}
       </p>
       {editing ? (
         <form
@@ -228,24 +365,15 @@ function StopRow({ row, actions, state, onDone }: { row: MovedStopRow; actions: 
           </Button>
         </div>
       )}
-      {problem ? (
-        <p id={problemId} role="alert" className="type-label flex flex-wrap items-center gap-2 text-warn">
-          {problem.message}
-          {problem.conflict ? (
-            <Button type="button" size="sm" variant="outline" onClick={() => router.refresh()}>
-              Reload
-            </Button>
-          ) : null}
-        </p>
-      ) : null}
+      {problem ? <RowProblem id={problemId} problem={problem} onReload={() => router.refresh()} /> : null}
     </li>
   );
 }
 
 /** The server's rows in place, with rows saved here kept where they were after the server drops them. */
-function mergeRows(seen: readonly MovedStopRow[], rows: readonly MovedStopRow[], done: Readonly<Record<string, Done>>): readonly MovedStopRow[] {
+function mergeRows<T extends { readonly id: string }>(seen: readonly T[], rows: readonly T[], done: Readonly<Record<string, Done>>): readonly T[] {
   const fresh = new Map(rows.map((r) => [r.id, r]));
-  const out: MovedStopRow[] = [];
+  const out: T[] = [];
   for (const r of seen) {
     const now = fresh.get(r.id);
     if (now) out.push(now);

@@ -37,6 +37,46 @@ export async function confirmStop(id: unknown, rev: unknown): Promise<StopResult
   return { ok: true };
 }
 
+/** `confirm_trade_stops` takes at most this many at once (0037). */
+const CONFIRM_CHUNK = 500;
+/** The Trades table reads at most this many trades. */
+const CONFIRM_MAX = 20_000;
+
+export type ConfirmStopsResult =
+  | { readonly ok: true; readonly confirmed: number }
+  | { readonly ok: false; readonly message: string; /** Saved before the failure. */ readonly confirmed: number };
+
+/**
+ * Confirm the stops listed in the preview (Confirm all shown), each on the revision it was shown at: one
+ * changed since is left unconfirmed, so the count can be lower than the list. Changes no figure.
+ */
+export async function confirmStops(list: unknown): Promise<ConfirmStopsResult> {
+  await requireUser("/trades");
+  const bad = { ok: false, message: UNREADABLE, confirmed: 0 } as const;
+  if (!Array.isArray(list) || !list.length || list.length > CONFIRM_MAX) return bad;
+  const stops: { id: string; rev: number }[] = [];
+  const seen = new Set<string>();
+  for (const x of list as { id?: unknown; rev?: unknown }[]) {
+    if (!x || !isUuid(x.id) || seen.has(x.id) || typeof x.rev !== "number" || !Number.isSafeInteger(x.rev) || x.rev < 1) return bad;
+    seen.add(x.id);
+    stops.push({ id: x.id, rev: x.rev });
+  }
+  const supabase = await createClient();
+  let confirmed = 0;
+  let failure: string | null = null;
+  for (let i = 0; i < stops.length && failure === null; i += CONFIRM_CHUNK) {
+    const { data, error } = await supabase.rpc("confirm_trade_stops", { p_stops: stops.slice(i, i + CONFIRM_CHUNK) });
+    if (error || typeof data !== "number") failure = refused(error ?? {}).message;
+    else confirmed += data;
+  }
+  if (confirmed) {
+    revalidatePath("/trades");
+    revalidatePath("/trades/[id]", "page");
+    revalidatePath("/");
+  }
+  return failure === null ? { ok: true, confirmed } : { ok: false, message: failure, confirmed };
+}
+
 /** Correct an imported trade's stop to the one it opened with. */
 export async function correctStop(id: unknown, rev: unknown, stopText: unknown): Promise<StopResult> {
   await requireUser("/trades");

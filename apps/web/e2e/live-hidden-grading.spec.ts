@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
+import { CTRADER_COLUMNS } from "@chartemis/core";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
+import { endpoint, gradingServer, replayTrade, session, sessionCookie, stopTrades, trade, weekly } from "./grading-server";
 
 // The production build must use the same placeholders as CI. One worker owns the loopback port.
 test.describe.configure({ mode: "default" });
@@ -625,4 +626,68 @@ test.describe("signed-in Trades touch controls", () => {
     await main.locator(`a[href="/trades/${trade}"]:visible`).tap();
     await expect(page).toHaveURL(`/trades/${trade}`);
   });
+});
+
+for (const width of [375, 1440]) {
+  test(`live unconfirmed stops are previewed, then confirmed together, at ${width}px`, async ({ page }) => {
+    db.importedStops();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/trades");
+    await expect(page.getByRole("main").getByText("1 winning trade has no R")).toContainText("1 with no usable stop");
+    await page.getByRole("link", { name: "Show them" }).click();
+    await expect(page).toHaveURL(/stop=unconfirmed/);
+    const bar = page.getByRole("region", { name: "Unconfirmed stops" });
+    // The moved-looking one is never offered.
+    await expect(bar).toContainText("Left out: 1 that looks moved.");
+    await bar.getByRole("button", { name: "Confirm 1 stop" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(1);
+    await expect(dialog).toContainText("19 Nov 2026");
+    expect(db.calls.stops).toEqual([]);
+    await dialog.getByRole("button", { name: "Confirm 1 stop" }).click();
+    await expect(bar.getByRole("status")).toHaveText("1 stop confirmed.");
+    expect(db.calls.stops).toEqual([{ name: "confirm_trade_stops", args: { p_stops: [{ id: trade, rev: 1 }] } }]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+
+  test(`live import asks about a moved stop and saves the typed one at ${width}px`, async ({ page }) => {
+    db.importedStops();
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/import?account=${weekly.account}`);
+    const header = CTRADER_COLUMNS.join(",");
+    const line = (id: number, stop: string) => `${id},EURUSD,Buy,3,2026-11-19T10:42:00,1.08425,2026-11-19T11:57:00,1.08625,600,-15,0,585,${stop},1.08625,,,,ctrader`;
+    const picker = page.getByLabel("cTrader history export (CSV)");
+    if (await page.getByText("Choose account").isVisible()) {
+      await page.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: "Live" }).click();
+    }
+    // A file chosen before the page is interactive is lost, so choose it until the preview answers.
+    await expect(async () => {
+      await picker.setInputFiles({ name: "history.csv", mimeType: "text/csv", buffer: Buffer.from([header, line(901, "1.08420"), line(902, "1.08420"), line(903, "")].join("\n")) });
+      await expect(page.getByText("2 stops look moved.")).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await expect(page.getByText("2 stops look moved.")).toContainText("2 not answered");
+    const typed = page.getByRole("textbox", { name: /Initial stop for EUR\/USD/ }).first();
+    await typed.fill("1.08325");
+    await expect(page.getByText(/R \+39\.00R/)).toContainText("+1.95R");
+    await page.getByRole("button", { name: /Keep file stop/ }).nth(1).click();
+    await expect(page.getByText("2 stops look moved.")).toContainText("You've answered each one.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(page.getByRole("main").getByText("1 winning trade has no R")).toBeVisible();
+    const saved = db.calls.stops.find((c) => c.name === "import_trades")!.args.p_import as { trades: { positionId: string; stop: number | null }[] };
+    expect(saved.trades.map((t) => [t.positionId, t.stop])).toEqual([["901", 1.08325], ["902", 1.0842], ["903", null]]);
+    expect(db.calls.stops.at(-1)).toMatchObject({ name: "confirm_trade_stops", args: { p_stops: [{ position_id: "901", stop: 1.08325 }, { position_id: "902", stop: 1.0842 }] } });
+  });
+}
+
+test("live Check stops types a missing initial stop with its R shown first", async ({ page }) => {
+  db.importedStops();
+  await page.goto("/trades/stops");
+  const none = page.getByRole("region", { name: "1 trade needs its initial stop" });
+  await none.getByLabel("The stop you opened with").fill("1.084");
+  await expect(none).toContainText("R none → +1.95R");
+  await none.getByRole("button", { name: "Save stop" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "initial stop saved" })).toBeFocused();
+  expect(db.calls.stops[0]).toMatchObject({ name: "set_trade_stop", args: { p: { tradeId: stopTrades.none, stop: 1.084 } } });
 });
