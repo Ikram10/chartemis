@@ -13,6 +13,7 @@ import { InfoTip } from "@/components/info-tip";
 import { EmptyKpiRow } from "@/components/dashboard/live-kpis";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
+import { Unread } from "@/components/unread";
 import { mixedReason } from "@/lib/accounts/selection";
 import type { Currency } from "@/lib/accounts/model";
 
@@ -26,7 +27,7 @@ export const EmptyKpis = EmptyKpiRow;
 export function FiguresUnavailable({ label = "Figures", what = "Your figures" }: { label?: string; what?: string }) {
   return (
     <section aria-label={label} className="card-surface p-5">
-      <p className="type-body text-muted-foreground">{what} couldn&apos;t be read just now. Reload the page to try again.</p>
+      <Unread what={what} />
     </section>
   );
 }

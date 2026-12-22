@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test, USERS } from "./fixtures";
-import { isoDay, lastWeekday, tradeId } from "./seed";
+import { isoDay, lastWeekday, saveAccount, tradeId } from "./seed";
 
 /** The everyday journeys, each checked in the database as well as on the page. */
 
@@ -191,3 +191,41 @@ test("change a setting: it is stored and survives a reload", async ({ signIn, wo
   await expect(risk).toHaveValue("0.75");
 });
 
+
+test("the account page and Today agree after losses, a payout and a reset", async ({ signIn, world, baseURL }) => {
+  const id = await saveAccount(world.db, USERS.trader, "FTMO sum check", "prop_challenge", {
+    daily_loss_pct: 5, daily_loss_basis: "start_of_day_balance", daily_reset_time: "00:00", daily_reset_tz: "Europe/Prague",
+    max_loss_pct: 10, max_loss_kind: "static", min_trading_days: 4,
+  });
+  // Two losing days before today: $3,050 in all.
+  const day = lastWeekday(), before = lastWeekday(day);
+  for (const [n, at, net] of [[21, before, -2000], [22, day, -1050]] as const) {
+    await world.sql(
+      `insert into trades (id, user_id, account_id, instrument_id, symbol, discretionary, direction, trade_type, opened_at, closed_at, entry, exit, lots, stop, no_stop, risk, gross, commission, swap, net, r, r_status, result, pips, source, stop_source, hand_edited, rev)
+       select ('d' || substr(id::text, 2))::uuid, user_id, $2, instrument_id, symbol, true, direction, trade_type, $3::timestamptz, $3::timestamptz + interval '1 hour', entry, exit, lots, stop, no_stop, risk, $4, 0, 0, $4, -1, 'ok', 'loss', pips, 'manual', 'typed', false, 1
+       from trades where id = $1`,
+      [trade(n), id, `${isoDay(at)}T10:00:00Z`, net],
+    );
+  }
+  const page = await signIn("trader");
+  // The header shows this account alone.
+  await page.context().addCookies([{ name: "chartemis.accounts", value: id, url: baseURL! }]);
+  const accountPage = async () => {
+    await page.goto(`/settings/accounts/${id}`);
+    return page.getByRole("main");
+  };
+  await expect(await accountPage()).toContainText("$96,950");
+  await expect(page.getByRole("main")).toContainText("2 days · minimum 4");
+  await page.goto("/settings/accounts");
+  await expect(page.getByRole("row").filter({ hasText: "FTMO sum check" })).toContainText("$96,950");
+  // $3,050 is gone from the $10,000 the account may lose in all: both pages say $6,950 is left.
+  await expect(await accountPage()).toContainText("$6,950");
+  await page.goto("/today");
+  await expect(page.getByRole("main")).toContainText("$6,950");
+
+  await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [USERS.trader.id, id, isoDay(day)]);
+  await expect(await accountPage()).toContainText("$96,000");
+  await expect(page.getByRole("main")).toContainText("A payout lowers the balance");
+  await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'reset', 100, $3)", [USERS.trader.id, id, isoDay(day + 86_400_000)]);
+  await expect(await accountPage()).toContainText("$100,000");
+});

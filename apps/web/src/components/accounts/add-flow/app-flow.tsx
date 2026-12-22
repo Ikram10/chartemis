@@ -50,7 +50,7 @@ export function AppAddFlowProvider({ init, browserToday, children }: { init: Flo
 export function AppAccountStatus({
   account,
   subtitle,
-  view,
+  standing,
   canPromote,
   blueprintNames,
   notice,
@@ -58,7 +58,8 @@ export function AppAccountStatus({
 }: {
   account: AccountForm;
   subtitle: string;
-  view: ChallengeView;
+  /** Where the account stands now; null when no firm rules apply (a backtest account), "unread" when its trades couldn't be read. */
+  standing: { readonly view: ChallengeView; readonly noTrades: boolean } | "unread" | null;
   canPromote: boolean;
   blueprintNames: readonly string[];
   notice?: string;
@@ -76,14 +77,14 @@ export function AppAccountStatus({
     <AccountStatus
       account={account}
       subtitle={subtitle}
-      view={view}
+      view={standing === "unread" ? "unread" : (standing?.view ?? null)}
       editHref={`/settings/accounts/${account.id}/edit`}
       promoteHref={`/settings/accounts/${account.id}/promote`}
       canPromote={canPromote}
       blueprintNames={blueprintNames}
       onSaveBlueprint={onSaveBlueprint}
       notice={notice}
-      noTrades
+      noTrades={standing !== "unread" && (standing?.noTrades ?? false)}
       riskHref="/settings/risk"
       riskNotSet={riskNotSet}
     />

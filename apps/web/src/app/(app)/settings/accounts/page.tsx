@@ -8,6 +8,7 @@ import { addAccountType, renameAccountType, setAccountStatus } from "@/lib/accou
 import { loadAccounts, loadAccountTypes } from "@/lib/accounts/data";
 import { loadForUser } from "@/lib/auth/user";
 import { personalRules } from "@/lib/accounts/model";
+import { accountStandings } from "@/lib/dashboard/views";
 import { loadTradingSettings } from "@/lib/settings/data";
 
 export const metadata: Metadata = { title: "Accounts · Settings" };
@@ -36,12 +37,14 @@ async function Accounts() {
   const {
     data: [types, accounts],
   } = await loadForUser("/settings/accounts", () => Promise.all([loadAccountTypes(), loadAccounts()]));
+  const standings = await accountStandings("/settings/accounts", accounts);
+  const balanceOf = new Map(standings?.map((s) => [s.account.id, s.view.balance]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const rows = accounts.map((account) => ({
     account,
     typeName: typeName.get(account.typeId) ?? "",
-    // No trades exist yet, so the balance is still the initial balance.
-    balance: account.initialBalance,
+    // A backtest account has no balance of its own: each session runs from its base balance (Q190).
+    balance: standings ? (balanceOf.get(account.id) ?? account.baseBalance) : null,
   }));
   const rowActions = Object.fromEntries(accounts.map((a) => [a.id, <ArchiveControl key={a.id} id={a.id} name={a.name} status={a.status} onSetStatus={setAccountStatus} />]));
   return (
