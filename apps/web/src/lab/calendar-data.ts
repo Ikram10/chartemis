@@ -20,6 +20,8 @@ const SAMPLES: readonly [CalendarSourceId, string][] = [
 
 export const LAB_CALENDAR_EVENTS = SAMPLES.flatMap(([id, text]) => CALENDAR_PARSERS[id](text).events);
 export const LAB_WEEK = weekCalendar(LAB_CALENDAR_EVENTS, LAB_SETTINGS, new Date("2026-12-09T10:00:00Z"));
+/** The same week read on Fri 11 Dec: nothing left today, and two days behind it. */
+export const LAB_WEEK_FRIDAY = weekCalendar(LAB_CALENDAR_EVENTS, LAB_SETTINGS, new Date("2026-12-11T10:00:00Z"));
 export const LAB_WEEK_NOTE = "Sample week built from real schedules fetched 28 Nov, shown as if today were Wed 9 Dec.";
 
 /** Wed 9 Dec 2026, 10:00 UK: the Dashboard's Today card on a day with an FOMC and a BoC decision. */

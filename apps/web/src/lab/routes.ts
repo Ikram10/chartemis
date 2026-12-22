@@ -1574,6 +1574,26 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "V4A edge states: clean 64px/closed/review/unavailable Today strips and empty/low-sample/negative/no-loss/missing-R/outlier/mixed-currency KPIs.",
   },
   {
+    path: "/lab/app-shell/day?design=premium" as Route,
+    title: "S7 · Premium Today, Prepare",
+    description: "The plan with labels in one column, the Today card in groups, the calendar as dated blocks and the screenshots in their own card.",
+  },
+  {
+    path: "/lab/app-shell/day?design=premium&w=375" as Route,
+    title: "S7 · Premium Today at 375px",
+    description: "The same on a phone.",
+  },
+  {
+    path: "/lab/app-shell/day/friday" as Route,
+    title: "Real Today, a Friday",
+    description: "The sample week read on Fri 11 Dec: nothing left today, two days behind it.",
+  },
+  {
+    path: "/lab/app-shell/day/friday?design=premium" as Route,
+    title: "S7 · Premium Today, a Friday",
+    description: "Today leads with no release, and the days before it are folded away.",
+  },
+  {
     path: "/lab/app-shell/today/states?design=premium" as Route,
     title: "V4A · Today strip warning states",
     description: "V4A compact Today strip expanding naturally for hit limits, multi-account room and stop-trading warnings.",

@@ -1,7 +1,7 @@
 import { CALENDAR_PARSERS, TRADING_TEMPLATE_LONDON_NY as T, type CalendarSourceId } from "@chartemis/core";
 import { BEA_ICS, BLS_ICS_SYNTHETIC, BOC_ICS, CENSUS_HTML, ECB_HTML, FED_JSON, STATCAN_HTML } from "@chartemis/core/calendar/samples";
 import { describe, expect, it } from "vitest";
-import { dayBounds, nextNewsToday, releaseName, todayNewsLines, tradingWeek, weekCalendar } from "./events";
+import { dayBounds, nextNewsToday, releaseName, splitWeek, todayNewsLines, tradingWeek, weekCalendar } from "./events";
 
 const SAMPLES: [CalendarSourceId, string][] = [
   ["bls", BLS_ICS_SYNTHETIC],
@@ -44,6 +44,26 @@ describe("the week's calendar under your news rules", () => {
     const ecb = rows.find((r) => r.currency === "EUR")!;
     expect([ecb.name, ecb.times, ecb.usualTime]).toEqual(["ECB rate decision", ["13:15"], true]);
     expect(rows.find((r) => r.name === "Retail Sales")!.restriction).toMatchObject({ kind: "no-entries", from: "13:15", to: "13:45", cancelPendingAt: "13:15" });
+  });
+});
+
+describe("splitWeek (Today first, the days before it folded away)", () => {
+  const at = (iso: string) => splitWeek(weekCalendar(ALL, T, new Date(iso)));
+  it("today leads and later days follow", () => {
+    const s = at("2026-12-09T08:00:00Z");
+    expect([s.earlier.length, s.today?.label, s.today?.rows.length, s.later.map((d) => d.label)]).toEqual([0, "Wed 9 Dec", 2, ["Thu 10 Dec"]]);
+  });
+  it("a day with none of your releases still shows as today, and the days before it are earlier", () => {
+    const s = at("2026-12-11T08:00:00Z");
+    expect([s.earlier.map((d) => d.label), s.today, s.later]).toEqual([["Wed 9 Dec", "Thu 10 Dec"], { date: "2026-12-11", label: "Fri 11 Dec", today: true, rows: [] }, []]);
+  });
+  it("at the weekend the coming week has no today", () => {
+    const s = at("2026-12-05T08:00:00Z");
+    expect([s.earlier, s.today, s.later.length]).toEqual([[], null, 2]);
+  });
+  it("today follows your zone, not UTC", () => {
+    const week = weekCalendar(ALL, { ...T, timeZone: "America/New_York" }, new Date("2026-12-10T03:00:00Z"));
+    expect(splitWeek(week).today?.date).toBe("2026-12-09");
   });
 });
 
