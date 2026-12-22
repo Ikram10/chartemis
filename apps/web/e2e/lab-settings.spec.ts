@@ -12,6 +12,7 @@ const ROUTES = [
   "/lab/settings/rules-fees/commissions",
   "/lab/settings/rules-fees/commissions/add",
   "/lab/settings/import-history",
+  "/lab/settings/backup",
   "/lab/app-shell",
   "/lab/app-shell/accounts",
   "/lab/app-shell/with-account",

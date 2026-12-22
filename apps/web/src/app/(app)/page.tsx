@@ -1,6 +1,9 @@
 import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
+import Link from "next/link";
+import { backupReminder } from "@/lib/backup/format";
+import { loadLastBackup } from "@/lib/backup/last";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
@@ -73,9 +76,14 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         </Suspense>
       }
       today={
-        <Suspense fallback={<PanelSkeleton shape="line" className="h-16" />}>
-          <DashboardToday />
-        </Suspense>
+        <div className="flex flex-col gap-2 empty:hidden">
+          <Suspense fallback={<PanelSkeleton shape="line" className="h-16" />}>
+            <DashboardToday />
+          </Suspense>
+          <Suspense fallback={null}>
+            <BackupLine />
+          </Suspense>
+        </div>
       }
       period="All time"
       context={
@@ -114,6 +122,27 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 }
 
 const data = async () => (await loadForUser("/", loadSelection)).data;
+
+/** One quiet line once you have trades and your last backup is over a week old (readiness plan 2.1). */
+async function BackupLine() {
+  const [last, { trades, failed }] = await Promise.all([
+    loadLastBackup("/").catch((e: unknown) => {
+      unstable_rethrow(e);
+      return "unread" as const;
+    }),
+    accountTrades(),
+  ]);
+  if (last === "unread" || failed || ![...trades.values()].some((t) => t.trades.length > 0)) return null;
+  const reminder = backupReminder(last, new Date());
+  return reminder ? (
+    <p className="type-label px-1 text-muted-foreground">
+      {reminder} ·{" "}
+      <Link href={"/settings/backup" as Route} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Back up your journal
+      </Link>
+    </p>
+  ) : null;
+}
 
 async function Notice() {
   const { selection } = await data();
