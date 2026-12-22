@@ -1,5 +1,5 @@
 import type { Metadata, Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";
 import { BacktestCompare } from "@/components/backtest/backtest-lab";

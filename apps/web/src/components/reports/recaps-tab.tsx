@@ -2,7 +2,7 @@
 
 import { Check, ChevronRight } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";

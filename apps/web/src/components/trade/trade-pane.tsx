@@ -2,7 +2,7 @@
 
 import { CandlestickChart } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { LegacyLevelsFlag, NoStopFlag } from "@/components/flags";

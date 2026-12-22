@@ -1,7 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
 import "server-only";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarDays, Plus, Upload } from "lucide-react";
 import { StreamedContext } from "@/components/shell/page-title";
 import { TradesContext } from "@/components/shell/title-contexts";

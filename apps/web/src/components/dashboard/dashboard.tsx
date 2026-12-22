@@ -3,7 +3,7 @@
 
 import { Check, Circle } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePageCurrency } from "@/components/currency-context";
 import { buttonVariants } from "@/components/ui/button";
 import { LAB_DASHBOARD, LAB_JOURNALED } from "@/lab/dashboard-figures";

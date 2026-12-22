@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { StarRating } from "@/components/star-rating";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { cn } from "@/lib/utils";

@@ -2,7 +2,7 @@
 
 import { CalendarDays, Check, ChevronDown, Circle, Download, Flag, Square } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Button } from "@/components/ui/button";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
 import { cn } from "@/lib/utils";

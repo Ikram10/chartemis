@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Star } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DesignSwitch } from "@/lab/design-switch";

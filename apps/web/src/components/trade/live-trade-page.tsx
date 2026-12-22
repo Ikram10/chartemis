@@ -3,7 +3,7 @@
 import { PanelSkeleton } from "@/components/states";
 import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { InfoTip } from "@/components/info-tip";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";

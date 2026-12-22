@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { checkExcursionFills, keptRules, letterGrade, processOutcome, tradeResult } from "@chartemis/core";
 import { AlertTriangle, ChevronDown, Lock } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";

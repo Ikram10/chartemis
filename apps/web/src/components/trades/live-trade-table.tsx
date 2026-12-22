@@ -3,7 +3,7 @@
 import { instrumentWords, type Instrument } from "@chartemis/core";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";

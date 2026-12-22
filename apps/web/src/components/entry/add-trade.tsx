@@ -3,7 +3,7 @@
 import { positionSize, type StopRejection } from "@chartemis/core";
 import { ArrowLeft, CircleAlert, Copy, Plus, Trash2, Upload } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";

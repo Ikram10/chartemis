@@ -1,7 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
 import { ArrowLeft, FileText } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";

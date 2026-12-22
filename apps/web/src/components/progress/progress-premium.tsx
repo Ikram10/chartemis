@@ -2,7 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { ScoreSparkline } from "@/components/charts/score-sparkline";
 import { DayStateLegend, DayStateMark, HeatMap } from "@/components/heat-map";

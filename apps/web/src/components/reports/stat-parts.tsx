@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
 import { resultOf } from "@/components/result-badge";

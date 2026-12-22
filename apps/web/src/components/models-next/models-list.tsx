@@ -6,7 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { activeRules } from "@chartemis/core";
 import { ArrowDown, ArrowUp, ChevronDown, GripVertical, MoreVertical, Plus, Trash2 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { InfoTip } from "@/components/info-tip";

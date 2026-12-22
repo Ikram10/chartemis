@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ArrowRight, CalendarClock, Check, Circle, Eye } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { RuleMarks } from "@/components/review/rule-marks";
 import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { buttonVariants } from "@/components/ui/button";

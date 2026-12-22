@@ -5,7 +5,7 @@ import { EXIT_REASON_WORDS } from "@/lib/backtest/exit-words";
 import { noRateText, sizingKindText } from "@/lib/backtest/quick-words";
 import { HelpCircle, ImageIcon, Plus, TriangleAlert, X } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { isTypingTarget } from "@/components/grading/keys";
 import { RValue } from "@/components/r-value";
