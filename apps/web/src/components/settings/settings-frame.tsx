@@ -3,7 +3,8 @@
 import { ArrowLeft, Bell, CandlestickChart, Clock, FileClock, Landmark, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, type ComponentProps, type ReactNode } from "react";
 import { AppShell, type ShellVariant } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { usePremiumDesign } from "@/components/shell/use-premium-design";
@@ -120,16 +121,24 @@ function MenuItem({
   );
 }
 
+/** Only the lab recovery links depend on the query. Keep the rest of Settings mounted. */
+function LabRecoveryItem({ recovery, ...props }: ComponentProps<typeof MenuItem> & { recovery: Route }) {
+  const scenario = useSearchParams().get("scenario");
+  return <MenuItem {...props} href={scenario === "elsewhere" ? recovery : props.href} />;
+}
+
 function SettingsMenu({
   active,
   collapsed,
   variant,
   inDrawer = false,
+  labLinks,
 }: {
   active: SettingsId;
   collapsed: boolean;
   variant: ShellVariant;
   inDrawer?: boolean;
+  labLinks?: Partial<Record<SettingsId, Route>>;
 }) {
   const premium = usePremiumDesign();
   const backLink = (
@@ -178,11 +187,19 @@ function SettingsMenu({
           <div key={group[0]!.id} className={cn("flex w-full flex-col gap-1", premium && collapsed && "items-center")}>
             {i > 0 ? <hr className={cn("my-2 w-full self-stretch", premium ? "border-hairline" : "border-border")} /> : null}
             <ul className={cn("flex w-full flex-col gap-1", premium && collapsed && "items-center")}>
-              {group.map((item) => (
-                <li key={item.id} className={premium && !collapsed ? "w-full" : undefined}>
-                  <MenuItem item={item} href={variant === "app" ? item.appHref : item.labHref} active={item.id === active} collapsed={collapsed} premium={premium} />
-                </li>
-              ))}
+              {group.map((item) => {
+                const props = { item, href: variant === "app" ? item.appHref : item.labHref, active: item.id === active, collapsed, premium };
+                const recovery = variant === "lab" && labLinks?.[item.id];
+                return (
+                  <li key={item.id} className={premium && !collapsed ? "w-full" : undefined}>
+                    {recovery ? (
+                      <Suspense fallback={<MenuItem {...props} />}>
+                        <LabRecoveryItem {...props} recovery={recovery} />
+                      </Suspense>
+                    ) : <MenuItem {...props} />}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -200,6 +217,7 @@ export function SettingsFrame({
   actions,
   variant,
   now,
+  labLinks,
   children,
 }: {
   active: SettingsId;
@@ -213,6 +231,7 @@ export function SettingsFrame({
   variant: ShellVariant;
   /** The lab's fixed clock. Real pages use the live UK time. */
   now?: SessionNow;
+  labLinks?: Partial<Record<SettingsId, Route>>;
   children: ReactNode;
 }) {
   return (
@@ -220,7 +239,7 @@ export function SettingsFrame({
       active={null}
       now={now}
       variant={variant}
-      nav={(collapsed, options) => <SettingsMenu active={active} collapsed={collapsed} variant={variant} inDrawer={options?.inDrawer} />}
+      nav={(collapsed, options) => <SettingsMenu labLinks={labLinks} active={active} collapsed={collapsed} variant={variant} inDrawer={options?.inDrawer} />}
     >
       <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-5xl" : "max-w-[44rem]")}>
         <header className="flex flex-wrap items-start justify-between gap-4">
