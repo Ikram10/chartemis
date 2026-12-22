@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BackupPanel } from "@/components/settings/backup-panel";
+import { ScreenshotSpace } from "@/components/settings/screenshot-space";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { PanelSkeleton } from "@/components/states";
+import { loadScreenshotSpace } from "@/lib/attachments/space";
 import { backupReminder } from "@/lib/backup/format";
 import { loadLastBackup } from "@/lib/backup/last";
 import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
@@ -15,8 +17,15 @@ export default function BackupPage() {
       <Suspense fallback={<PanelSkeleton className="h-60" />}>
         <Panel />
       </Suspense>
+      <Suspense fallback={<PanelSkeleton className="h-32" />}>
+        <Space />
+      </Suspense>
     </SettingsFrame>
   );
+}
+
+async function Space() {
+  return <ScreenshotSpace space={await loadScreenshotSpace("/settings/backup")} />;
 }
 
 async function Panel() {

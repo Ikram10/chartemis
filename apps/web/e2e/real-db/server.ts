@@ -127,8 +127,8 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
         const type = String(req.headers["content-type"]);
         const sent = type.startsWith("multipart/") ? [...(await new Response(raw, { headers: { "Content-Type": type } }).formData()).values()].find((v): v is File => v instanceof File)! : null;
         const bytes = sent ? Buffer.from(await sent.arrayBuffer()) : raw;
-        const insert = "insert into storage.objects (bucket_id, name, metadata) values ('attachments', $1, $2::jsonb)";
-        const row = [name, JSON.stringify({ size: bytes.length, mimetype: sent?.type ?? type })];
+        const insert = "insert into storage.objects (bucket_id, name, metadata, owner_id) values ('attachments', $1, $2::jsonb, $3)";
+        const row = [name, JSON.stringify({ size: bytes.length, mimetype: sent?.type ?? type }), claimsOf(req)?.sub ?? null];
         if (secret) await db.query(`${insert} on conflict (bucket_id, name) do update set metadata = excluded.metadata`, row);
         else await as(insert, row);
         files.set(name, bytes);

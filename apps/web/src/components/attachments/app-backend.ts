@@ -2,18 +2,20 @@
 
 import { attachmentFileProblem, type AttachmentMime } from "@chartemis/core";
 import { deleteAttachment, listAttachments, prepareAttachment, registerAttachment } from "@/lib/attachments/actions";
+import { shrinkScreenshot } from "@/lib/attachments/shrink";
 import type { AttachmentBackend } from "@/lib/attachments/types";
 import { createClient } from "@/lib/supabase/client";
 
 /**
  * The app's attachments: the file goes from this browser straight to your folder in the private
- * bucket (signed in, so the Storage policies apply), then the server records it through 0025.
+ * bucket, made smaller first when it is over 1 MB (signed in, so the Storage policies apply), then the server records it through 0025.
  */
 export const APP_ATTACHMENTS: AttachmentBackend = {
   list: (owner) => listAttachments(owner),
-  upload: async (owner, file, options) => {
-    const problem = attachmentFileProblem(file);
+  upload: async (owner, chosen, options) => {
+    const problem = attachmentFileProblem(chosen);
     if (problem) return { ok: false, message: problem };
+    const file = await shrinkScreenshot(chosen);
     const prepared = await prepareAttachment(owner, { type: file.type, size: file.size });
     if (!prepared.ok) return prepared;
     const supabase = createClient();
