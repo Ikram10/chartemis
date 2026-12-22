@@ -51,8 +51,8 @@ begin
     'score', jsonb_build_object('basis', 'sections', 'passed', case when i % 4 = 0 then 2 else 3 end, 'total', 3), 'model', jsonb_build_object('id', mdl, 'name', 'Speed test', 'passMark', 0.6),
     'groups', jsonb_set(case when i % 4 = 0 then jsonb_set(groups, array['1', 'rules', (i % 7)::text, 'result'], '"missed"') else groups end, '{0,title}', to_jsonb('Section, wording ' || i % 100))), 'ok', now()
   from generate_series(1, n) i;
-  insert into public.trade_legs (user_id, trade_id, account_id, side, at, price, lots, sort)
-  select a, t.id, acc, x.side, case x.sort when 0 then t.opened_at else t.closed_at end, case x.sort when 0 then t.entry else t.exit end, 1, x.sort
+  insert into public.trade_legs (id, user_id, trade_id, account_id, side, at, price, lots, sort)
+  select md5(t.id::text || '-' || x.sort)::uuid, a, t.id, acc, x.side, case x.sort when 0 then t.opened_at else t.closed_at end, case x.sort when 0 then t.entry else t.exit end, 1, x.sort
   from public.trades t, (values ('buy', 0), ('sell', 1)) x(side, sort) where t.account_id = acc;
   insert into public.tag_categories (id, user_id, label, kind) values (cat, a, 'Speed test', 'custom');
   insert into public.tags (id, user_id, category_id, value) values (tag_1, a, cat, 'one'), (tag_2, a, cat, 'two');
