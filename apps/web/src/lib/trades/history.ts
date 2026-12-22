@@ -166,7 +166,7 @@ export function readBalanceHistory(data: Json | null): { readonly trades: readon
   return { more, trades: trades.map((raw) => (list(raw).length === BALANCE_COLUMNS.length ? named<BalanceTrade>(list(raw), BALANCE_COLUMNS) : bad())) };
 }
 
-/** `history_fills`'s answer: each trade's fills in time order, by trade id (an empty list when it has none). */
+/** `history_fills`'s answer: each trade's fills in time order, by trade id (an empty list when it has none). A trade past the limit has no entry, so callers check that every trade they need is here. */
 export function readFillHistory(data: Json | null): ReadonlyMap<string, readonly HistoryFill[]> {
   return new Map(
     frame(data).trades.map((raw) => {
