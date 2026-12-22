@@ -1431,6 +1431,28 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     width: 375,
   },
   {
+    path: "/lab/settings/sessions?design=premium&w=375" as Route,
+    title: "S8 · Premium sessions at 375px",
+    description: "Each session a card, times under its name.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/sessions/problem?design=premium" as Route,
+    title: "S8 · Premium sessions, a problem",
+    description: "An overlapping session, shown inside its card.",
+  },
+  {
+    path: "/lab/settings/news?design=premium" as Route,
+    title: "S8 · Premium news",
+    description: "One row per release, with what your rules do in the rail.",
+  },
+  {
+    path: "/lab/settings/news?design=premium&w=375" as Route,
+    title: "S8 · Premium news at 375px",
+    description: "The same on a phone.",
+    width: 375,
+  },
+  {
     path: "/lab/settings/risk/empty?design=premium" as Route,
     title: "S4 · Settings risk, new user",
     description: "Every rule off; one Start from London/NY FX action; wide like the populated page.",

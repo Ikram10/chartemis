@@ -4,7 +4,9 @@ import { groupReleases, NEWS_CATALOGUE, newsRestriction, wallTime, zonedWallTime
 import { Pick } from "@/components/settings/form-parts";
 import { Switch } from "@/components/ui/switch";
 import { focusSoon } from "@/components/editing/editing";
+import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { Issues, NumberInput, SaveBar } from "./parts";
+import { FIELD, FormAndRail, Panel, SettingRow } from "./settings-premium";
 import { issueFor, useIssues, useSettings } from "./store";
 
 const MODES: readonly { value: NewsMode; label: string }[] = [
@@ -50,6 +52,8 @@ export function NewsSettingsPage() {
   const settings = useSettings((s) => s.settings);
   const template = useSettings((s) => s.template?.settings.news ?? null);
   const change = useSettings((s) => s.change);
+  // S8: a lab-only preview (`?design=premium`); signed-in News never shows it.
+  const premium = useLabPremiumPreview();
   const issues = useIssues().settings;
   const news = settings.news;
   const set = (recipe: (n: TradingSettings["news"]) => TradingSettings["news"], label: string) => change("news", (s) => ({ ...s, news: recipe(s.news) }), label);
@@ -81,6 +85,152 @@ export function NewsSettingsPage() {
     const from = byStart[Math.max(0, at - 1)]?.id;
     return blocks && from ? { fromSessionId: from, blocksSessionId: blocks } : null;
   };
+
+  if (premium) {
+    const lead = issueFor(issues, "news.cancel");
+    return (
+      <FormAndRail
+        name="news"
+        form={
+          <>
+            <SaveBar scope="news" presentation="premium" templateNote="Replaces your news rules with the template's. You can undo it." />
+            <Panel
+              id="releases"
+              title="Releases"
+              tip="Releases are known by their names, never by a calendar's impact label. When two apply at once, a session block wins over a window, and a window over a warning."
+            >
+              <ul>
+                {NEWS_CATALOGUE.map((entry) => {
+                  const rule = news.releases.find((r) => r.key === entry.key);
+                  const own = issueFor(issues, `news:${entry.key}`);
+                  return (
+                    <SettingRow
+                      key={entry.key}
+                      id={`news-${entry.key}`}
+                      title={entry.label}
+                      description={entry.currencies.join(", ")}
+                      on={!!rule}
+                      onToggle={(on) => setRelease(entry.key, on ? startRule(entry.key) : null, on ? `${entry.label} on.` : `${entry.label}: no rule.`)}
+                      issues={own}
+                      issuesId={`news-${entry.key}-issues`}
+                    >
+                      {rule ? (
+                        <span className="flex flex-wrap items-center gap-2">
+                          {rule.mode === "window" ? (
+                            <span className="flex items-center gap-1">
+                              <span aria-hidden className="type-body text-muted-foreground">±</span>
+                              <NumberInput
+                                label={`${entry.label}: minutes either side`}
+                                step={1}
+                                min={1}
+                                value={rule.minutes}
+                                invalid={own.length > 0}
+                                describedBy={`news-${entry.key}-issues`}
+                                onCommit={(v) => setRelease(entry.key, { minutes: v }, `${entry.label}: ±${v} min.`)}
+                                suffix="min"
+                                className={FIELD}
+                              />
+                            </span>
+                          ) : null}
+                          <span className="w-56 max-w-full max-sm:w-full">
+                            <Pick
+                              id={`news-mode-${entry.key}`}
+                              label={`${entry.label}: rule`}
+                              value={rule.mode}
+                              options={MODES}
+                              onChange={(mode) =>
+                                setRelease(
+                                  entry.key,
+                                  { mode, minutes: mode === "window" ? (rule.minutes ?? template?.releases.find((r) => r.mode === "window")?.minutes ?? 15) : null },
+                                  `${entry.label}: ${MODES.find((m) => m.value === mode)!.label.toLowerCase()}.`,
+                                )
+                              }
+                            />
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="type-label text-muted-foreground">No rule</span>
+                      )}
+                    </SettingRow>
+                  );
+                })}
+              </ul>
+            </Panel>
+            <Panel id="news-orders" title="Pending orders and late releases">
+              <ul>
+                <SettingRow
+                  id="cancel-lead"
+                  title="Cancel unfilled limit orders"
+                  description="Before a release you block or keep entries away from, or at the blocked session's start if that is earlier. Warnings never cancel anything."
+                  on={news.cancelPendingMinutesBefore !== null}
+                  onToggle={(on) => {
+                    set((x) => ({ ...x, cancelPendingMinutesBefore: on ? (templateLead ?? 15) : null }), on ? "Cancel limits before releases on." : "Cancel limits rule off.");
+                    if (on) focusSoon("cancel-lead-input");
+                  }}
+                  issues={lead}
+                  issuesId="cancel-issues"
+                >
+                  <NumberInput
+                    id="cancel-lead-input"
+                    label="Minutes before a release you block"
+                    step={1}
+                    min={0}
+                    value={news.cancelPendingMinutesBefore}
+                    disabled={news.cancelPendingMinutesBefore === null}
+                    invalid={lead.length > 0}
+                    describedBy="cancel-issues"
+                    onCommit={(v) => set((x) => ({ ...x, cancelPendingMinutesBefore: v }), `Cancel limits ${v} min before.`)}
+                    suffix="min before"
+                    className={FIELD}
+                  />
+                </SettingRow>
+                <SettingRow
+                  id="late-release"
+                  title="Late releases"
+                  description={`A blocking release at or after one session's start blocks another. Otherwise it blocks the session it falls in, when that session allows entries.${sessionOptions.length ? "" : " Add your sessions first, under Sessions & windows."}`}
+                  on={late !== null}
+                  disabled={late === null && firstLate() === null}
+                  onToggle={(on) => set((x) => ({ ...x, lateRelease: on ? firstLate() : null }), on ? "Late-release rule on." : "Late-release rule off.")}
+                  issues={issueFor(issues, "news.late")}
+                  issuesId="late-issues"
+                />
+              </ul>
+              {late ? (
+                <div className="grid grid-cols-1 gap-3 @min-[480px]/form:grid-cols-2">
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <label htmlFor="late-from" className="type-label text-muted-foreground">Released from the start of</label>
+                    <Pick id="late-from" label="From the start of" value={late.fromSessionId} options={sessionOptions} onChange={(v) => set((x) => ({ ...x, lateRelease: { ...late, fromSessionId: v } }), "Late-release rule changed.")} />
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    <label htmlFor="late-blocks" className="type-label text-muted-foreground">Blocks</label>
+                    <Pick id="late-blocks" label="Blocks" value={late.blocksSessionId} options={entrySessions} onChange={(v) => set((x) => ({ ...x, lateRelease: { ...late, blocksSessionId: v } }), "Late-release rule changed.")} />
+                  </span>
+                </div>
+              ) : null}
+            </Panel>
+          </>
+        }
+        rail={
+          <Panel id="news-sample" title="What your rules do" tip="Sample releases at their usual times, shown in your time. This is not a calendar.">
+            <ul className="flex flex-col">
+              {SAMPLES.map((sample) => {
+                const when = sampleIn(settings, sample);
+                return (
+                  <li key={sample.key} className="flex flex-col gap-0.5 border-t border-hairline py-3 last:pb-0">
+                    <span className="type-label text-muted-foreground tabular-nums">
+                      {when.day} · {when.time} · {sample.currency}
+                    </span>
+                    <span className="type-body font-medium">{sample.name}</span>
+                    <span className="type-body text-muted-foreground">{describe(settings, sample, when)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        }
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
