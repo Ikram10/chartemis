@@ -33,6 +33,9 @@ begin
     if tc.prosecdef or tc.provolatile <> 's' or not ('search_path=""' = any (tc.proconfig)) then raise exception 'FAILED: % must be stable, invoker, with an empty search path', tc.proname; end if;
     if not has_function_privilege('authenticated', tc.oid, 'execute') or has_function_privilege('anon', tc.oid, 'execute') then raise exception 'FAILED: wrong grants on %', tc.proname; end if;
   end loop;
+  if not (select p.proconfig @> array['work_mem=16MB'] from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'history_trades') then
+    raise exception 'FAILED: history_trades is missing 0043''s work_mem';
+  end if;
   -- 0043: grades, tags and fills are read in one pass, whatever the statistics say.
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('history_trades', 'history_fills') and p.proconfig @> array['enable_nestloop=off', 'jit=off']) <> 2 then
     raise exception 'FAILED: a history read is missing 0043''s settings';
