@@ -1,4 +1,4 @@
--- Checks for migration 0042 (compact history reads). One DO block: it creates two throwaway users, runs
+-- Checks for migrations 0042 and 0043 (compact history reads). One DO block: it creates two throwaway users, runs
 -- every check, then ALWAYS raises an exception, so Postgres rolls everything back.
 --
 -- Run against staging:
@@ -33,6 +33,10 @@ begin
     if tc.prosecdef or tc.provolatile <> 's' or not ('search_path=""' = any (tc.proconfig)) then raise exception 'FAILED: % must be stable, invoker, with an empty search path', tc.proname; end if;
     if not has_function_privilege('authenticated', tc.oid, 'execute') or has_function_privilege('anon', tc.oid, 'execute') then raise exception 'FAILED: wrong grants on %', tc.proname; end if;
   end loop;
+  -- 0043: grades, tags and fills are read in one pass, whatever the statistics say.
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('history_trades', 'history_fills') and p.proconfig @> array['enable_nestloop=off', 'jit=off']) <> 2 then
+    raise exception 'FAILED: a history read is missing 0043''s settings';
+  end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('history_trades', 'history_balances', 'history_fills')) <> 3 then
     raise exception 'FAILED: a 0042 function is missing or overloaded';
   end if;
