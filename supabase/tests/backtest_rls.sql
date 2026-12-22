@@ -519,6 +519,19 @@ begin
     'trades', jsonb_build_array((file -> 'trades' -> 0) || jsonb_build_object('id', gen_random_uuid(), 'positionId', '8000009', 'legs', jsonb_build_array(
       trade -> 'legs' -> 0, (trade -> 'legs' -> 1) || '{"dedupeKey": "8000009|x"}')))));
   if (select count(*) from public.trades where import_id = imp2 and backtest_session_id = s1) <> 1 then raise exception 'FAILED: the second session import'; end if;
+  -- An archived session is read-only for Undo too, until it is restored (set directly, so its rev stays).
+  perform set_config('role', 'postgres', true);
+  update public.backtest_sessions set archived_at = now() where id = s1;
+  perform set_config('role', 'authenticated', true);
+  msg := null;
+  begin
+    perform public.undo_import(imp2);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'This session is archived. Restore it to undo this import.' then raise exception 'FAILED: Undo in an archived session (%)', msg; end if;
+  if (select count(*) from public.trades where import_id = imp2) <> 1 then raise exception 'FAILED: the refused Undo removed a trade'; end if;
+  perform set_config('role', 'postgres', true);
+  update public.backtest_sessions set archived_at = null where id = s1;
+  perform set_config('role', 'authenticated', true);
   perform public.undo_import(imp2);
   if exists (select 1 from public.trades where import_id = imp2) or not exists (select 1 from public.backtest_sessions where id = s1) then
     raise exception 'FAILED: Undo of a session import';

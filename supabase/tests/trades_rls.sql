@@ -371,6 +371,18 @@ begin
   -- The re-import with nothing added is now the newest open one; undoing it removes nothing.
   select id into imp2 from public.imports where undone_at is null order by seq desc limit 1;
   perform public.undo_import(imp2);
+  -- A grade you started on a trade it would remove is never thrown away: Undo waits for it.
+  perform public.save_grading_draft((select id from public.trades where position_id = '7000001'), '{"note": "started"}', 0);
+  msg := null;
+  begin
+    perform public.undo_import(imp1);
+  exception when check_violation then msg := sqlerrm; end;
+  if msg is distinct from 'You started grading a trade from this import. Save or discard that draft first.' then raise exception 'FAILED: Undo with a started grade (%)', msg; end if;
+  if (select count(*) from public.grading_drafts d join public.trades t on t.id = d.trade_id where t.import_id = imp1 and t.position_id = '7000001') <> 1
+    or (select undone_at from public.imports where id = imp1) is not null then
+    raise exception 'FAILED: the refused Undo lost the draft, its trade or the import';
+  end if;
+  perform public.delete_grading_draft(d.trade_id, d.rev) from public.grading_drafts d;
   perform public.undo_import(imp1);
   if exists (select 1 from public.trades where source = 'ctrader') then raise exception 'FAILED: undo left imported trades'; end if;
 
