@@ -90,6 +90,8 @@ function condition(column: string, filter: string): string {
     const values = splitList(arg.slice(1, -1)).map((v) => (v.startsWith('"') ? v.slice(1, -1) : v));
     sql = values.length ? `${column} in (${values.map(literal).join(",")})` : "false";
   } else if (op === "is" && ["null", "true", "false"].includes(arg)) sql = `${column} is ${arg}`;
+  // As PostgREST: `*` stands for `%`, and can't be escaped.
+  else if (op === "like" || op === "ilike") sql = `${column} ${op} ${literal(arg.replaceAll("*", "%"))}`;
   else if (OPERATORS[op]) sql = `${column} ${OPERATORS[op]} ${literal(arg)}`;
   else throw new RestError("PGRST100", `unknown filter ${filter}`);
   return negated ? `not (${sql})` : sql;

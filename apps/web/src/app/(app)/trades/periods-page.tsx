@@ -255,7 +255,7 @@ async function dayInsights(pathname: string, rows: readonly TradeListRow[], jour
   }
 }
 
-/** The trades without the oldest Monday-start week among them. */
+/** The trades after the oldest Monday-start week the history read reaches. */
 function withoutOldestWeek(rows: readonly TradeListRow[], timeZone: string): TradeListRow[] {
   const monday = (t: TradeListRow) => {
     const key = dayKeyOf(t, timeZone);
@@ -263,10 +263,12 @@ function withoutOldestWeek(rows: readonly TradeListRow[], timeZone: string): Tra
     d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
     return d.toISOString().slice(0, 10);
   };
-  // Trades are read newest-open first, so anything older than the oldest open read may be missing:
-  // every week up to and including the one that open falls in is left out.
-  const oldestOpen = rows.map((t) => t.openedAt).sort()[0]!;
-  const cut = monday({ ...rows[0]!, closedAt: oldestOpen, openedAt: oldestOpen });
+  // The history keeps the newest closes, so a trade closed before its oldest one may be missing: every
+  // week up to and including that close's is left out. Missed and sample trades are read whole, so
+  // they never say where the cut is.
+  const oldest = rows.filter((t) => t.tradeType === "live" && t.closedAt).sort((a, b) => Date.parse(a.closedAt!) - Date.parse(b.closedAt!))[0];
+  if (!oldest) return [...rows];
+  const cut = monday(oldest);
   const kept = rows.filter((t) => monday(t) > cut);
   return kept.length ? kept : [...rows];
 }

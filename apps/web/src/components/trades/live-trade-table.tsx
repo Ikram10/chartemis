@@ -895,6 +895,7 @@ export function LiveTradesPanel({
             </div>
             <ExportCsvButton
               rows={sorted}
+              waiting={notes.state === SEARCHING}
               timeZone={timeZone}
               currencyOf={currencyOf}
               className={

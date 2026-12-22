@@ -121,7 +121,7 @@ const ID_CHUNK = 100;
 /** The reasons typed on missed rules, by trade (few rows): a failed read only leaves them out of the ratings' tooltips. */
 async function loadReasons(): Promise<ReadonlyMap<string, Record<string, string>>> {
   const supabase = await createClient();
-  const rows = await readAll((f, t) => supabase.from("trade_rule_results").select("trade_id, rule_id, reason").not("reason", "is", null).order("trade_id").order("rule_id").range(f, t));
+  const rows = await readAll((f, t) => supabase.from("trade_rule_results").select("trade_id, rule_id, reason").not("reason", "is", null).order("trade_id").order("rule_id").range(f, t), HISTORY_LIMIT);
   const out = new Map<string, Record<string, string>>();
   for (const x of rows ?? []) if (x.reason) out.set(x.trade_id, { ...out.get(x.trade_id), [x.rule_id]: x.reason });
   return out;
@@ -137,7 +137,7 @@ async function readTrades(pathname: string, accountIds: readonly string[]): Prom
   const supabase = await createClient();
   const [history, others, reasons, { entries, library }] = await Promise.all([
     loadTradeHistory(accountIds),
-    readAll((f, t) => supabase.from("trades").select("*").in("account_id", [...accountIds]).neq("trade_type", "live").is("archived_at", null).order("opened_at", { ascending: false }).order("id").range(f, t)),
+    readAll((f, t) => supabase.from("trades").select("*").in("account_id", [...accountIds]).neq("trade_type", "live").is("archived_at", null).order("opened_at", { ascending: false }).order("id").range(f, t), HISTORY_LIMIT),
     loadReasons(),
     loadLibrary(pathname),
   ]);
