@@ -1,7 +1,7 @@
 import type { Json } from "@/lib/supabase/database.types";
 
 /**
- * Reads the two compact history functions of migration 0042 back into rows with the names and values the
+ * Reads the three compact history functions of migration 0042 back into rows with the names and values the
  * tables hold. Pure and strict about the frame (a wrong one throws: figures never come from half a
  * history), and it leaves judging a grade's snapshot to its readers, as a direct read does.
  */
@@ -75,6 +75,15 @@ export interface BalanceTrade {
   readonly pips: number | null;
   readonly direction: string;
   readonly planned_r: number | null;
+}
+
+/** A fill, as the drawdown and the insights read it. */
+export interface HistoryFill {
+  readonly side: string;
+  readonly at: string;
+  readonly price: number;
+  readonly lots: number;
+  readonly sort: number;
 }
 
 /** In the order 0042 sends them. */
@@ -155,4 +164,18 @@ export function readTradeHistory(data: Json | null): { readonly trades: readonly
 export function readBalanceHistory(data: Json | null): { readonly trades: readonly BalanceTrade[]; readonly more: boolean } {
   const { more, trades } = frame(data);
   return { more, trades: trades.map((raw) => (list(raw).length === BALANCE_COLUMNS.length ? named<BalanceTrade>(list(raw), BALANCE_COLUMNS) : bad())) };
+}
+
+/** `history_fills`'s answer: each trade's fills in time order, by trade id (an empty list when it has none). */
+export function readFillHistory(data: Json | null): ReadonlyMap<string, readonly HistoryFill[]> {
+  return new Map(
+    frame(data).trades.map((raw) => {
+      const [id, fills] = list(raw);
+      if (typeof id !== "string") return bad();
+      return [id, list(fills).map((f) => {
+        const [side, at, price, lots, sort] = list(f);
+        return typeof side === "string" && typeof at === "string" && typeof price === "number" && typeof lots === "number" && typeof sort === "number" ? { side, at, price, lots, sort } : bad();
+      })] as const;
+    }),
+  );
 }

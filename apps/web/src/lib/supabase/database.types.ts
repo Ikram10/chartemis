@@ -1939,6 +1939,10 @@ export type Database = {
         Args: { p_accounts: string[]; p_limit?: number }
         Returns: Json
       }
+      history_fills: {
+        Args: { p_accounts: string[]; p_limit?: number; p_session?: string }
+        Returns: Json
+      }
       history_trades: {
         Args: { p_accounts: string[]; p_limit?: number; p_session?: string }
         Returns: Json

@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { BALANCE_COLUMNS, HISTORY_COLUMNS, readBalanceHistory, readTradeHistory, type HistoryGrade } from "../../src/lib/trades/history";
+import { BALANCE_COLUMNS, HISTORY_COLUMNS, readBalanceHistory, readFillHistory, readTradeHistory, type HistoryGrade } from "../../src/lib/trades/history";
 import { asUser, createDatabase } from "./database";
 import { expect, test } from "@playwright/test";
 import { saveAccount, seedHistory, seedUser, tradeId } from "./seed";
@@ -100,6 +100,15 @@ test("the balance read has every closed trade, oldest first", async () => {
   expect(trades).toEqual(rows.map(({ x }) => Object.fromEntries(BALANCE_COLUMNS.map((c) => [c, x[c]]))));
 });
 
+test("each trade's fills come back in time order", async () => {
+  const fills = readFillHistory((await as<{ x: never }>(ana, "select public.history_fills($1::uuid[]) x", [[live]]))[0]!.x);
+  const rows = await as<{ trade_id: string; x: object }>(ana, "select l.trade_id, jsonb_build_object('side', side, 'at', at, 'price', price, 'lots', l.lots, 'sort', sort) x from public.trade_legs l join public.trades t on t.id = l.trade_id where t.account_id = $1 and t.archived_at is null order by at, sort, l.id", [live]);
+  const wanted = new Map<string, object[]>();
+  for (const r of rows) wanted.set(r.trade_id, [...(wanted.get(r.trade_id) ?? []), r.x]);
+  expect(fills.size).toBe(TRADES - 1);
+  expect(fills).toEqual(wanted);
+});
+
 test("a history past the limit says so, and keeps the newest", async () => {
   const all = await history(ana, [live]);
   const some = await history(ana, [live], 100);
@@ -118,6 +127,7 @@ test("only your own accounts, whatever is asked for", async () => {
   expect(await history(ana, [empty])).toEqual({ trades: [], more: false });
   await expect(as(null, "select public.history_trades($1::uuid[])", [[live]])).rejects.toThrow("permission denied");
   await expect(as(null, "select public.history_balances($1::uuid[])", [[live]])).rejects.toThrow("permission denied");
+  await expect(as(null, "select public.history_fills($1::uuid[])", [[live]])).rejects.toThrow("permission denied");
 });
 
 test("one session's history holds that session's trades only", async () => {

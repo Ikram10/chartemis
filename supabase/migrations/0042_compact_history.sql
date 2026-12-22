@@ -2,7 +2,7 @@
 --
 -- A page's figures need every closed trade with its grade. Read through the API that is one request per
 -- 1,000 trades and one per 100 grades, each grade with its whole snapshot (about 5 KB): 690 requests and
--- 126 MB for 20,000 trades, against 5 GB a month on the free plan. These two functions answer in one
+-- 126 MB for 20,000 trades, against 5 GB a month on the free plan. These three functions answer in one
 -- request each. They only hand rows over: every figure is still worked out in packages/core.
 --
 -- - history_trades: closed live trades with their grade and tags, newest first. Grades on the same rules
@@ -10,9 +10,10 @@
 --   its set and one letter per rule. lib/trades/history.ts puts them back together, exactly as graded
 --   (non-negotiable 3); a snapshot it can't read is still told apart from a good one.
 -- - history_balances: only the columns balances, limits and headline figures read, oldest first.
+-- - history_fills: the fills of the same trades as history_trades, for the drawdown taken fill by fill.
 --
--- Both are `security invoker` and select-only: row-level security on trades, trade_reviews and trade_tags
--- decides what comes back, as for any read. They return one jsonb value, so the API's 1,000-row cap can't
+-- All are `security invoker` and select-only: row-level security on trades, trade_legs, trade_reviews and
+-- trade_tags decides what comes back, as for any read. They return one jsonb value, so the API's 1,000-row cap can't
 -- cut a history short; one more trade than asked for is sent as `more: true`, never silently dropped.
 
 create function public.history_trades(p_accounts uuid[], p_session uuid default null, p_limit integer default 20000)
@@ -111,7 +112,36 @@ as $$
   )
 $$;
 
+-- Each trade: its id, then its fills in time order as [side, at, price, lots, sort].
+create function public.history_fills(p_accounts uuid[], p_session uuid default null, p_limit integer default 20000)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with picked as materialized (
+    select t.id, t.closed_at from public.trades t
+    where t.account_id = any (p_accounts) and (p_session is null or t.backtest_session_id = p_session)
+      and t.archived_at is null and t.trade_type = 'live' and t.closed_at is not null and t.net is not null
+    order by t.closed_at desc, t.id
+    limit least(greatest(coalesce(p_limit, 20000), 1), 20000) + 1
+  ), kept as materialized (
+    select p.* from picked p order by p.closed_at desc, p.id limit least(greatest(coalesce(p_limit, 20000), 1), 20000)
+  )
+  select pg_catalog.jsonb_build_object(
+    'more', (select count(*) from picked) > (select count(*) from kept),
+    'trades', (
+      select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_array(k.id, (
+        select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_array(l.side, l.at, l.price, l.lots, l.sort) order by l.at, l.sort, l.id), '[]')
+        from public.trade_legs l where l.trade_id = k.id)) order by k.closed_at desc, k.id), '[]')
+      from kept k)
+  )
+$$;
+
 revoke execute on function public.history_trades(uuid[], uuid, integer) from public, anon;
 revoke execute on function public.history_balances(uuid[], integer) from public, anon;
+revoke execute on function public.history_fills(uuid[], uuid, integer) from public, anon;
 grant execute on function public.history_trades(uuid[], uuid, integer) to authenticated;
 grant execute on function public.history_balances(uuid[], integer) to authenticated;
+grant execute on function public.history_fills(uuid[], uuid, integer) to authenticated;
