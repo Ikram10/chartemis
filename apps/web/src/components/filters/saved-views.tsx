@@ -2,7 +2,7 @@
 
 import { Bookmark, ChevronDown, Trash2 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";

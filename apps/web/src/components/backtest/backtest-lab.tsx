@@ -3,7 +3,7 @@
 import { useViewMode } from "@/lib/view-mode";
 import type { DriftRow } from "@chartemis/core";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Flag, Minus, Trash2, TriangleAlert } from "lucide-react";

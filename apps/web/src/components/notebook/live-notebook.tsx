@@ -2,7 +2,7 @@
 
 import { ArrowLeft, CalendarCheck, CalendarDays, Ellipsis, History, FilePlus, FileText, Folder, FolderPlus, ListChecks, NotebookPen, PanelLeft, PanelLeftOpen, Search, Star, Trash2, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { RatingCell } from "@/components/trades/rating-cell";

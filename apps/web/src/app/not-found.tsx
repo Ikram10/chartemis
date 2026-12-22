@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ProblemMessage } from "@/components/shell/page-problem";
 import { buttonVariants } from "@/components/ui/button";

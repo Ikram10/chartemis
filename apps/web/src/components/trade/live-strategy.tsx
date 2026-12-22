@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { TagChip } from "@/components/tag-chip";
 import type { LiveTrade } from "@/lib/trades/trade-page";
 import { GradeSummaryCard, gradeDataFlag } from "./grade-summary";

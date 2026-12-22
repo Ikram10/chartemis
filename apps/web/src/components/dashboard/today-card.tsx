@@ -3,7 +3,7 @@
 import { PanelSkeleton } from "@/components/states";
 import { wallTime, type TradingSettings } from "@chartemis/core";
 import { ArrowRight, ChevronRight, Eye } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { Route } from "next";
 import { useSyncExternalStore } from "react";
 import { OpenPnl, type OpenPnlActions } from "@/components/accounts/open-pnl";

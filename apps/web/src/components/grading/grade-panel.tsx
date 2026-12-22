@@ -23,7 +23,7 @@ import {
 } from "@chartemis/core";
 import { Check, EyeOff, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { verdictLabel } from "@/lib/grading/labels";

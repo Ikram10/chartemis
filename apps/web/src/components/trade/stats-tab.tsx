@@ -2,7 +2,7 @@
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { ChevronDown } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { RunningPnlSparkline } from "@/components/charts/running-pnl-chart";
 import { NoStopFlag, RuleBreakBadge } from "@/components/flags";

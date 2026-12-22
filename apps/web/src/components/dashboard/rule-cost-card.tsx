@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { isSmallRuleSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "@/components/sample-size";
 import { signedR } from "@/components/reports/stat-parts";
 import type { CostlyRule } from "@/lib/dashboard/rule-cost";

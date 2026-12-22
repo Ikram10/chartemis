@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, NotebookPen } from "lucide-react";
 import { useState } from "react";
 import { resultOf } from "@/components/result-badge";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";

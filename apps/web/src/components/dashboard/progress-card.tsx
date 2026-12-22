@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { HeatMap, type HeatMapCell } from "@/components/heat-map";
 import { buttonVariants } from "@/components/ui/button";
 

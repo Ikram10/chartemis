@@ -1,7 +1,7 @@
 import { Target } from "lucide-react";
 import { PageTitle } from "@/components/shell/page-title";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";

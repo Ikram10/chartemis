@@ -3,7 +3,7 @@ import { roundTo } from "../format";
 import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS } from "../../lab/app-shell-trades-list";
 import { FIXTURE_SUMMARY } from "../../lab/fixtures";
 import type { TradeListRow } from "./mapping";
-import { periodFigures, tradingDays, tradingWeeks } from "./periods";
+import { monthPage, periodFigures, tradingDays, tradingWeeks } from "./periods";
 import { disciplineOfRatings } from "@/lib/grading/view";
 import { tradingWeeks as labWeeks } from "@/lab/trades-data";
 
@@ -48,6 +48,37 @@ describe("Day and Week on the fixture month reproduce fixtures.md", () => {
     expect(day.curve[0]).toMatchObject({ money: 0, r: null });
     expect(day.curve.at(-1)!.money).toBeCloseTo(day.figures.netMoney!, 6);
     expect(day.curve.at(-1)!.r).toBeCloseTo(day.figures.netR!, 10);
+  });
+});
+
+describe("one month at a time (readiness plan 3.4)", () => {
+  const items = ["2026-11-02", "2026-10-30", "2026-10-05", "2026-07-06"].map((key) => ({ key }));
+  const at = (asked?: string) => {
+    const p = monthPage(items, asked);
+    return [p.month, p.items.length, p.earlier, p.later];
+  };
+
+  it("opens on the newest month and links the nearest months with trades", () => {
+    expect(at()).toEqual(["2026-11", 1, "2026-10", null]);
+    expect(at("2026-10")).toEqual(["2026-10", 2, "2026-07", "2026-11"]);
+    expect(at("2026-07")).toEqual(["2026-07", 1, null, "2026-10"]);
+  });
+
+  it("falls back to the nearest earlier month, else the newest", () => {
+    expect(at("2026-09")[0]).toBe("2026-07");
+    expect(at("2026-01")[0]).toBe("2026-11");
+    expect(at("soon")[0]).toBe("2026-11");
+    expect(monthPage([], "2026-10")).toEqual({ items: [], month: "", earlier: null, later: null });
+  });
+
+  it("every day is on exactly one page", () => {
+    const seen: string[] = [];
+    for (let m: string | null | undefined; m !== null; ) {
+      const p = monthPage(items, m);
+      seen.push(...p.items.map((i) => i.key));
+      m = p.earlier;
+    }
+    expect(seen).toEqual(items.map((i) => i.key));
   });
 });
 

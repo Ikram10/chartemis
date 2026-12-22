@@ -3,7 +3,7 @@
 import { dayResult, instrumentWords, noteText, templateToDoc, type Instrument, type NoteDoc } from "@chartemis/core";
 import { ArrowUpRight, Ellipsis, FolderInput, RotateCcw, Star, Trash2 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
@@ -562,7 +562,7 @@ function DayStrip({
   const l = live.filter((t) => t.result === "loss").length;
   // A day's result is decided on its summed net R (Q46), with the band the selected accounts share, as Trades does.
   const result = dayResult(live.filter((t) => t.rStatus === "ok").map((t) => t.r), breakevenR);
-  const tradesHref = links?.tradesDay ? links.tradesDay(day) : `/trades/day#day-${day}`;
+  const tradesHref = links?.tradesDay ? links.tradesDay(day) : `/trades/day?month=${day.slice(0, 7)}#day-${day}`;
   const todayHref = links?.today ?? "/today";
 
   if (premium) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Crosshair, ImageUp } from "lucide-react";
 import { AutoFailFlag } from "@/components/flags";
 import { StarRating } from "@/components/star-rating";

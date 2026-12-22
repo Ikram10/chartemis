@@ -7,7 +7,7 @@ const day = isoDay(lastWeekday());
 
 /** Every main page, opened by someone with 1,000 trades. */
 const PAGES = [
-  "/", "/today", "/today/close", "/trades", "/trades?view=day", "/trades?view=week", `/trades/${graded}`, `/trades/${graded}/edit`, "/notebook", `/notebook/day/${day}`, `/notebook/trade/${graded}`,
+  "/", "/today", "/today/close", "/trades", "/trades/day", "/trades/week", `/trades/${graded}`, `/trades/${graded}/edit`, "/notebook", `/notebook/day/${day}`, `/notebook/trade/${graded}`,
   "/progress", "/review", "/reports", "/reports/performance", "/reports/grades", "/models", "/models/slq", "/backtest", "/backtest/compare", "/import", "/add-trade",
   "/settings/accounts", "/settings/risk", "/settings/sessions", "/settings/news", "/settings/instruments", "/settings/tags", "/settings/import-history",
 ];
@@ -48,7 +48,7 @@ for (const [who, read] of [["veteran", "rpc/history_fills"], ["trader", "trade_l
 }
 
 /** Readiness plan 3.3: a longer history is a longer answer, never more requests. */
-for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts"]) {
+for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts", "/trades", "/trades/day", "/trades/week", "/notebook"]) {
   test(`${path} makes no more reads with 1,000 trades than with 40`, async ({ signIn, world }) => {
     const reads: Record<string, number> = { trader: 0, veteran: 0 };
     for (const who of ["trader", "veteran"] as const) {
@@ -65,6 +65,107 @@ for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq"
     expect(reads.veteran).toBeLessThanOrEqual(reads.trader!);
   });
 }
+
+/** Readiness plan 3.4: a long history never fills a page. */
+test("no page draws more than 5,000 elements with 1,000 trades", async ({ signIn }) => {
+  const page = await signIn("veteran");
+  for (const path of ["/", "/trades", "/trades/day", "/trades/week", "/notebook", "/grade", "/reports", "/reports/day-time", "/models/slq", "/progress"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.querySelectorAll("*").length), path).toBeLessThan(5000);
+  }
+});
+
+test("Day & time still plots every trade, and names the one under the pointer", async ({ signIn, world }) => {
+  const [{ n }] = (await world.sql<{ n: number }>("select count(*)::int n from trades where user_id = $1 and trade_type = 'live' and closed_at is not null and r is not null and backtest_session_id is null and archived_at is null", [USERS.veteran.id])) as [{ n: number }];
+  const page = await signIn("veteran");
+  await page.goto("/reports/day-time");
+  const plot = page.getByRole("img", { name: /by open time for/ });
+  await plot.scrollIntoViewIfNeeded();
+  await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+  const drawn = await plot.locator("[data-marks]").evaluateAll((paths) => paths.map((p) => p.getAttribute("d") ?? ""));
+  expect(drawn.reduce((sum, d) => sum + (d.match(/M/g) ?? []).length, 0)).toBe(n);
+  await expect(plot.getByText("2R", { exact: true })).toBeVisible();
+  // The first win's circle starts at its left edge, 4.7 px from its centre.
+  const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
+    const [x, y] = p.getAttribute("d")!.slice(1).split("a")[0]!.split(",").map(Number) as [number, number];
+    const box = p.ownerSVGElement!.getBoundingClientRect();
+    return { x: box.left + x + 4.7, y: box.top + y };
+  });
+  await page.mouse.move(at.x, at.y);
+  await expect(plot.getByText(/^\+\d+\.\d\dR$/)).toBeVisible();
+});
+
+test("Trades Day shows a month, reaches earlier ones, and opens a day another month holds", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  await page.goto("/trades/day?side=long");
+  const main = page.getByRole("main");
+  const first = main.locator("article[id^=day-]").first();
+  const newest = (await first.getAttribute("id"))!.slice(4, 11);
+  await main.getByRole("link", { name: /^Show earlier: / }).click();
+  await expect(main.getByRole("link", { name: /^Show later: / })).toBeVisible();
+  await expect(page).toHaveURL(/side=long/);
+  // The month is named, and the keyboard follows it: the pressed link is a month away now.
+  const heading = main.locator("[data-month-heading]");
+  await expect(heading).toHaveText(/^[A-Z][a-z]+ 20\d\d$/);
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  const months = await main.locator("article[id^=day-]").evaluateAll((els) => [...new Set(els.map((e) => e.id.slice(4, 11)))]);
+  expect(months).toHaveLength(1);
+  expect(months[0]! < newest).toBe(true);
+  // A whole month, where the newest may have only begun.
+  expect(await page.evaluate(() => document.querySelectorAll("*").length)).toBeLessThan(5000);
+  const old = (await world.sql<{ d: string }>("select to_char(max(closed_at) at time zone 'Europe/London', 'YYYY-MM-DD') d from trades where user_id = $1 and closed_at < now() - interval '200 days'", [USERS.veteran.id]))[0]!.d;
+  await page.goto(`/trades/day#day-${old}`);
+  await expect(page).toHaveURL(new RegExp(`month=${old.slice(0, 7)}#day-${old}$`));
+  await expect(main.locator(`#day-${old}`)).toHaveAttribute("data-expanded", "true");
+  expect(world.takeErrors()).toEqual([]);
+});
+
+test("insights that fail say so and try again", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  await page.goto(`/trades/${tradeId(USERS.veteran, 20)}`);
+  await page.waitForLoadState("networkidle");
+  const stop = world.failReads((r) => r.includes("history_"));
+  await page.getByRole("button", { name: "Insights", exact: true }).click();
+  await expect(page.getByText("They couldn't be worked out just now.")).toBeVisible();
+  stop();
+  world.takeErrors();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: /^Insights \d/ })).toBeVisible();
+});
+
+test("the Trades search finds words in notes, however old the trade", async ({ signIn, world }) => {
+  const id = tradeId(USERS.veteran, 900);
+  const [folder] = await world.sql<{ id: string }>("select id from note_folders where user_id = $1 and kind = 'trade'", [USERS.veteran.id]);
+  test.skip(!folder, "no Trade Notes folder seeded");
+  await world.sql("insert into notes (id, user_id, folder_id, trade_id, title, body, body_text) values (gen_random_uuid(), $1, $2, $3, 'Zebra_50% sweep', '{\"type\":\"doc\",\"content\":[]}', 'waited for the quokka')", [USERS.veteran.id, folder!.id, id]);
+  const page = await signIn("veteran");
+  await page.goto("/trades");
+  const search = page.getByRole("searchbox", { name: /Search trades/ });
+  for (const words of ["quokka", "eur/usd QUOKKA", "zebra_50%"]) {
+    await search.fill(words);
+    await expect(page.getByText(/^1 of [\d,]+ matching$/)).toBeVisible();
+    await expect(page.locator(`[data-trades-table-records] a[href="/trades/${id}"]:visible`).first()).toBeVisible();
+  }
+  await search.fill("zebraX50");
+  await expect(page.getByText(/^0 of [\d,]+ matching$/)).toBeVisible();
+  await world.sql("delete from notes where trade_id = $1", [id]);
+  expect(world.takeErrors()).toEqual([]);
+});
+
+test("a trade's insights load when they are opened", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  const reads: string[] = [];
+  const stop = world.failReads((r) => { reads.push(r); return false; });
+  await page.goto(`/trades/${graded}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Insights", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Insights \d/ })).toBeVisible();
+  stop();
+  expect(reads.some((r) => r.includes("rpc/history_trades"))).toBe(true);
+  expect(world.takeErrors()).toEqual([]);
+});
 
 test("Grade opens with 1,000 trades, and its queue agrees with the menu, the oldest ungraded included", async ({ signIn, world }) => {
   const page = await signIn("veteran");
@@ -142,4 +243,33 @@ test("another user reads none of it, and signed-out requests are refused", async
   const before = await world.sql("select net from trades where id = $1", [graded]);
   await fetch(`${ENDPOINT}/rest/v1/trades?id=eq.${graded}`, { method: "PATCH", headers, body: JSON.stringify({ net: 1 }) });
   expect(await world.sql("select net from trades where id = $1", [graded])).toEqual(before);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test("a tapped trade stays named on Day & time, and Insights fits the screen", async ({ signIn }) => {
+    const page = await signIn("veteran");
+    await page.goto("/reports/day-time");
+    const plot = page.getByRole("img", { name: /by open time for/ });
+    await plot.scrollIntoViewIfNeeded();
+    await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+    const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
+      const [x, y] = p.getAttribute("d")!.slice(1).split("a")[0]!.split(",").map(Number) as [number, number];
+      const box = p.ownerSVGElement!.getBoundingClientRect();
+      return { x: box.left + x + 4.7, y: box.top + y };
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    const named = plot.getByText(/^\+\d+\.\d\dR$/);
+    await expect(named).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(named).toBeVisible();
+    if (process.env.ZZ_OUT) await page.screenshot({ path: `${process.env.ZZ_OUT}/tap-375.png` });
+
+    await page.goto(`/trades/${tradeId(USERS.veteran, 20)}`);
+    await page.getByRole("button", { name: "Insights", exact: true }).click();
+    const box = (await page.getByText("Insights · from your fills").locator("xpath=ancestor::*[@data-slot='popover-content'][1]").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  });
 });

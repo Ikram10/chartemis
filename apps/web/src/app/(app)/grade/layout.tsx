@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { QueueGate } from "@/components/grading/queue-gate";
 import { LiveGradingProvider } from "@/components/grading/live-grading-provider";

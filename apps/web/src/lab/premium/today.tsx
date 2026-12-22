@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { FIXTURE_TRADES } from "@/lab/fixtures";
 import { LAB_NOW_UK } from "@/lab/start-my-day-data";
 import type { LAB_NOW } from "@/components/dashboard/dashboard-page";

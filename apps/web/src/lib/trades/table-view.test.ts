@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TradeListRow } from "./mapping";
+import { packRows, unpackRows } from "./pack-rows";
 import { filterTradeRows, paginateRows, ratingRank, sortTradeRows } from "./table-view";
 
 function row(overrides: Partial<TradeListRow> & { id: string }): TradeListRow {
@@ -43,6 +44,23 @@ describe("LiveTradeTable helpers (P1-5)", () => {
     expect(filterTradeRows(rows, "chased").map((r) => r.id)).toEqual(["2"]);
     expect(filterTradeRows(rows, "mes breakout").map((r) => r.id)).toEqual(["3"]);
     expect(filterTradeRows(rows, "   ").length).toBe(3);
+  });
+
+  it("matches a word found in a trade's note on the server, together with the row's own words", () => {
+    const rows = [row({ id: "1", symbol: "EURUSD" }), row({ id: "2", symbol: "USDCAD" })];
+    const inNotes = new Map([["cpi", new Set(["1", "2"])]]);
+    expect(filterTradeRows(rows, "cpi").map((r) => r.id)).toEqual([]);
+    expect(filterTradeRows(rows, "cpi", inNotes).map((r) => r.id)).toEqual(["1", "2"]);
+    expect(filterTradeRows(rows, "eur/usd CPI", inNotes).map((r) => r.id)).toEqual(["1"]);
+  });
+
+  it("rows packed for the browser come back exactly, with repeated values sent once", () => {
+    const rating = { grades: [{ star: 1, title: "Bias", numeral: null, passed: true }], dataFlag: false } as unknown as TradeListRow["rating"];
+    const rows = [row({ id: "1", rating, tagValues: ["a", "b"], net: null }), row({ id: "2", rating: structuredClone(rating), stopSource: null }), row({ id: "3" })];
+    const packed = packRows(rows);
+    expect(packed.shared).toHaveLength(2);
+    expect(unpackRows(JSON.parse(JSON.stringify(packed)))).toEqual(rows);
+    expect(unpackRows(packRows([]))).toEqual([]);
   });
 
   it("sorts by Net in $, %, and pips modes with nulls sinking last", () => {

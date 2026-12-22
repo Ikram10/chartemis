@@ -20,7 +20,8 @@ export interface TradeListRow {
   readonly r: number | null;
   readonly rStatus: "ok" | "no-stop" | "invalid-stop" | "no-pip-value" | "missed";
   readonly result: "win" | "breakeven" | "loss" | null;
-  readonly source: "manual" | "ctrader";
+  /** Absent where not read (the list from the history). */
+  readonly source?: "manual" | "ctrader";
   readonly stop: number | null;
   readonly entry: number;
   /** ISO instant; null on a missed trade. */
@@ -45,7 +46,7 @@ export interface TradeListRow {
   readonly setupTag?: string | null;
   /** All tag values on the stored grade (P1-5 quick search). */
   readonly tagValues?: readonly string[];
-  /** Plain-text title + body snippet from the trade's note, if written (P1-5 quick search). */
+  /** A note's text where the row carries it (the lab); the live table asks the server instead (`searchTradeNotes`). */
   readonly noteText?: string | null;
   /** Where the stop came from (0037) and the revision read, for Confirm all shown; absent where not read. */
   readonly stopSource?: string | null;

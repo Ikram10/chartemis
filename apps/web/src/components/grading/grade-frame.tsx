@@ -8,7 +8,7 @@
 import { isBreakeven } from "@chartemis/core";
 import { ArrowLeft, Check } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";

@@ -182,6 +182,30 @@ export function tradingDays(rows: readonly TradeListRow[], accounts: readonly Pe
     });
 }
 
+/** The month a day or week is listed under: a week goes with its Monday. */
+const monthOf = (x: { readonly key: string }) => x.key.slice(0, 7);
+
+export interface MonthPage<T> {
+  readonly items: readonly T[];
+  /** "2026-11" */
+  readonly month: string;
+  /** The nearest months with trades on either side; null at an end. */
+  readonly earlier: string | null;
+  readonly later: string | null;
+}
+
+/**
+ * One month of days or weeks (readiness plan 3.4), so a long history never fills the page: the month
+ * asked for, else the nearest earlier one with trades, else the newest. `items` come newest first.
+ */
+export function monthPage<T extends { readonly key: string }>(items: readonly T[], asked?: string): MonthPage<T> {
+  const months = [...new Set(items.map(monthOf))];
+  const found = asked && /^\d{4}-\d{2}$/.test(asked) ? months.findIndex((m) => m <= asked) : -1;
+  const at = Math.max(found, 0);
+  const month = months[at] ?? "";
+  return { items: items.filter((x) => monthOf(x) === month), month, earlier: months[at + 1] ?? null, later: months[at - 1] ?? null };
+}
+
 /** Monday-start weeks, newest first. */
 export function tradingWeeks(rows: readonly TradeListRow[], accounts: readonly PeriodAccount[], timeZone: string): LiveWeek[] {
   const byWeek = new Map<string, TradeListRow[]>();

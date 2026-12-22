@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { UnitControl } from "@/components/accounts/header-controls";
 import { AppShell } from "@/components/shell/app-shell";
 import { TradeInsights } from "@/components/insights/trade-insights";
-import { Skeleton } from "@/components/ui/skeleton";
+import { tradeInsights } from "@/lib/insights/actions";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
 import { TradeNoteBody } from "@/components/notebook/note-panes";
 import { SaveIdentity } from "@/components/notebook/use-saved-doc";
@@ -74,9 +74,7 @@ async function Trade({ params, searchParams }: PageProps<"/trades/[id]">) {
       viewMode={<UnitControl pathname={`/trades/${trade.id}`} />}
       attachments={<AppAttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
       insights={
-        <Suspense fallback={<Skeleton variant="outline" aria-hidden className="h-8 w-28" />}>
-          <TradeInsights tradeId={trade.id} pathname={`/trades/${trade.id}`} />
-        </Suspense>
+        trade.tradeType === "live" && !trade.backtestSessionId ? <TradeInsights load={tradeInsights.bind(null, trade.id)} /> : undefined
       }
       notes={
         note ? (

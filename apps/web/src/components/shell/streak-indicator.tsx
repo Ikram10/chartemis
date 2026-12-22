@@ -7,7 +7,7 @@
  * Nothing shows before the first day of a streak, and nothing while it loads.
  */
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { createContext, Suspense, use, useContext, type ReactNode } from "react";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
 import { cn } from "@/lib/utils";

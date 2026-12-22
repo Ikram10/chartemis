@@ -3,7 +3,7 @@
 import type { SetupKey } from "@chartemis/core";
 import { Check, Circle } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { DashboardCard } from "@/components/dashboard/dashboard-card";

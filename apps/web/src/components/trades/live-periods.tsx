@@ -1,15 +1,16 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/ui/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { instrumentWords, type Insight, type Instrument } from "@chartemis/core";
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, roundTo } from "@/lib/format";
@@ -331,7 +332,7 @@ export function LiveDayCard({
         </div>
 
         <div id={`${id}-trades`} hidden={!open} className="border-t border-hairline pt-4">
-          <LiveTradeTable
+          {open ? <LiveTradeTable
             rows={day.rows}
             timeZone={table.timeZone}
             currencyOf={table.currencyOf}
@@ -341,7 +342,7 @@ export function LiveDayCard({
             opened="time"
             bare
             premiumPeriod="s2b"
-          />
+          /> : null}
         </div>
       </article>
     );
@@ -376,7 +377,7 @@ export function LiveDayCard({
         <PeriodStatsGrid f={day.figures} />
       </div>
       <div id={`${id}-trades`} hidden={!open}>
-        <LiveTradeTable rows={day.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} startBalanceOf={table.startBalanceOf} opened="time" bare />
+        {open ? <LiveTradeTable rows={day.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} startBalanceOf={table.startBalanceOf} opened="time" bare /> : null}
       </div>
     </article>
   );
@@ -580,7 +581,7 @@ export function LiveWeekCard({
         </div>
 
         <div id={`${id}-trades`} hidden={!open} className="border-t border-hairline pt-4">
-          <LiveTradeTable
+          {open ? <LiveTradeTable
             rows={week.rows}
             timeZone={table.timeZone}
             currencyOf={table.currencyOf}
@@ -590,7 +591,7 @@ export function LiveWeekCard({
             opened="day-time"
             bare
             premiumWeek
-          />
+          /> : null}
         </div>
       </article>
     );
@@ -648,7 +649,7 @@ export function LiveWeekCard({
         </div>
       </div>
       <div id={`${id}-trades`} hidden={!open}>
-        <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} startBalanceOf={table.startBalanceOf} opened="day-time" bare />
+        {open ? <LiveTradeTable rows={week.rows} timeZone={table.timeZone} currencyOf={table.currencyOf} startBalanceOf={table.startBalanceOf} opened="day-time" bare /> : null}
       </div>
     </article>
   );
@@ -666,14 +667,17 @@ export function LiveMiniCalendar({
   days,
   dayHref,
   dayQuery = "",
+  shownMonth = null,
   today,
   selectedDay = null,
   onSelectDay,
   premium = false,
   variant = "s2a",
 }: {
-  days: readonly LiveDay[];
+  days: readonly CalendarDay[];
   dayHref: string;
+  /** The month to open on; the newest with trades when absent. */
+  shownMonth?: string | null;
   /** Optional query string (e.g. `design=premium` and active URL filters) preserved on premium Calendar links. */
   dayQuery?: string;
   today?: string;
@@ -696,7 +700,7 @@ export function LiveMiniCalendar({
     return out;
   }, [days]);
   const [selected, setSelected] = useState<string | null>(() => {
-    const targetMonth = selectedDay?.slice(0, 7);
+    const targetMonth = selectedDay?.slice(0, 7) ?? shownMonth;
     return targetMonth && months.includes(targetMonth) ? targetMonth : null;
   });
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
@@ -714,6 +718,13 @@ export function LiveMiniCalendar({
     }
   }
   if (!months.length) return null;
+  // The Day view lists one month at a time and opens on the newest: any other month is named in the link.
+  const hrefOfDay = (key: string) => {
+    const q = new URLSearchParams(dayQuery);
+    q.delete("month");
+    if (key.slice(0, 7) !== months[0]) q.set("month", key.slice(0, 7));
+    return `${dayHref}${q.size ? `?${q}` : ""}#day-${key}` as Route;
+  };
   const idx = selected && months.includes(selected) ? months.indexOf(selected) : 0;
   const month = months[idx]!;
   const hasPrev = idx < months.length - 1;
@@ -804,7 +815,7 @@ export function LiveMiniCalendar({
                           <TooltipTrigger
                             render={
                               <Link
-                                href={`${dayHref}${dayQuery ? `?${dayQuery}` : ""}#day-${day.key}` as Route}
+                                href={hrefOfDay(day.key)}
                                 data-calendar-day-link={day.key}
                                 data-selected={isSelected ? "true" : undefined}
                                 onFocus={() => setFocusedKey(day.key)}
@@ -951,6 +962,37 @@ export function LiveMiniCalendar({
   );
 }
 
+/** What the calendar needs of a day: every traded day is in it, whatever month the cards show. */
+export type CalendarDay = Pick<LiveDay, "key" | "dateLabel" | "figures">;
+
+/** Where the cards' month sits in the whole history. `shown` is null on the page's own newest month. */
+export interface MonthLinks {
+  /** The month the cards show. */
+  readonly month: string | null;
+  readonly shown: string | null;
+  readonly earlier: string | null;
+  readonly earlierHref: Route | null;
+  readonly later: string | null;
+  readonly laterHref: Route | null;
+}
+
+const monthLabel = (month: string) => new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+
+/** The link's words, saying the month is on its way once it is pressed. */
+function MonthLinkText({ month, word }: { month: string; word: "earlier" | "later" }) {
+  const { pending } = useLinkStatus();
+  return <span className={pending ? "text-muted-foreground" : undefined}>{pending ? `Opening ${monthLabel(month)}…` : `Show ${word}: ${monthLabel(month)}`}</span>;
+}
+
+function MonthLink({ href, month, word, onOpen, className }: { href: Route | null; month: string | null; word: "earlier" | "later"; onOpen: () => void; className?: string }) {
+  if (!href || !month) return null;
+  return (
+    <Link href={href} onNavigate={onOpen} data-month-link={word} className={buttonVariants({ variant: "secondary", className: cn("self-center max-sm:min-h-11 max-sm:w-full pointer-coarse:min-h-11", className) })}>
+      <MonthLinkText month={month} word={word} />
+    </Link>
+  );
+}
+
 /** The one hero of the Day and Week views: net over the trades shown (all time, newest 500). */
 export function AllTimeHero({
   f,
@@ -1085,8 +1127,14 @@ export function LivePeriodsView({
   dayHref,
   insights,
   premium = false,
+  calendarDays,
+  months,
 }: {
   view: "day" | "week";
+  /** Every traded day for the calendar, when `days` holds one month of them. */
+  calendarDays?: readonly CalendarDay[];
+  /** Set when the cards are one month of a longer history. */
+  months?: MonthLinks;
   days: readonly LiveDay[];
   weeks: readonly LiveWeek[];
   total: PeriodFigures;
@@ -1128,6 +1176,35 @@ export function LivePeriodsView({
     };
   }, [premiumPeriod, view, validDayKeys]);
 
+  // After Show earlier or later, the month's heading takes the focus: the pressed link is off screen or gone.
+  const monthHeading = useRef<HTMLHeadingElement>(null);
+  const paged = useRef(false);
+  const onPage = () => {
+    paged.current = true;
+  };
+  useEffect(() => {
+    if (!paged.current) return;
+    paged.current = false;
+    monthHeading.current?.focus();
+  }, [months?.month]);
+
+  // A link to a day another month holds (an old bookmark, typed by hand) opens that month.
+  const router = useRouter();
+  const inCalendar = calendarDays ?? days;
+  useEffect(() => {
+    if (view !== "day" || !calendarDays) return;
+    const go = () => {
+      const key = window.location.hash.startsWith("#day-") ? window.location.hash.slice(5) : null;
+      if (!key || validDayKeys.has(key) || !calendarDays.some((d) => d.key === key)) return;
+      const q = new URLSearchParams(window.location.search);
+      q.set("month", key.slice(0, 7));
+      router.replace(`${window.location.pathname}?${q}#day-${key}` as Route);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, [view, calendarDays, validDayKeys, router]);
+
   if (premiumPeriod) {
     return (
       <Mixed.Provider value={total.currency === null}>
@@ -1147,7 +1224,9 @@ export function LivePeriodsView({
               <Suspense
                 fallback={
                   <LiveMiniCalendar
-                    days={days}
+                    key={months?.shown}
+                    days={inCalendar}
+                    shownMonth={months?.shown}
                     dayHref={dayHref}
                     today={today}
                     selectedDay={selectedDay}
@@ -1158,7 +1237,9 @@ export function LivePeriodsView({
                 }
               >
                 <LiveMiniCalendarWithParams
-                  days={days}
+                  key={months?.shown}
+                  days={inCalendar}
+                  shownMonth={months?.shown}
                   dayHref={dayHref}
                   today={today}
                   selectedDay={selectedDay}
@@ -1169,6 +1250,14 @@ export function LivePeriodsView({
               </Suspense>
             </aside>
             <div className="flex min-w-0 flex-col gap-3 sm:gap-5 @[900px]:pointer-fine:col-start-1 @[900px]:pointer-fine:row-start-1">
+              {months?.month && (months.earlier || months.later) ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 ref={monthHeading} tabIndex={-1} data-month-heading className="type-section-title scroll-mt-28 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {monthLabel(months.month)}
+                  </h2>
+                  <MonthLink word="later" href={months.laterHref} month={months.later} onOpen={onPage} />
+                </div>
+              ) : null}
               {view === "day"
                 ? days.map((d, i) => (
                     <LiveDayCard
@@ -1194,6 +1283,7 @@ export function LivePeriodsView({
                       onSelectDay={toggleSelectedDay}
                     />
                   ))}
+              <MonthLink word="earlier" href={months?.earlierHref ?? null} month={months?.earlier ?? null} onOpen={onPage} />
             </div>
           </div>
         </div>

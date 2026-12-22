@@ -6,7 +6,7 @@
  * it. Confirming changes no figure and no saved grade.
  */
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

@@ -7,7 +7,7 @@
  * as graded until you grade again.
  */
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { InfoTip } from "@/components/info-tip";

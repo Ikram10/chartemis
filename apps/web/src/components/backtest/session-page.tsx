@@ -1,6 +1,6 @@
 import { Unread } from "@/components/unread";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import type { SessionResult } from "@/lib/backtest/actions";

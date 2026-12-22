@@ -131,7 +131,7 @@ export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "stop", "hold
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
-function toSearch(input: ParamsInput): URLSearchParams {
+export function toSearch(input: ParamsInput): URLSearchParams {
   if (input instanceof URLSearchParams) return input;
   const out = new URLSearchParams();
   for (const [k, v] of Object.entries(input)) {

@@ -65,7 +65,7 @@ export async function seedHistory(db: PGlite, { user, live }: Seeded, opts: { tr
   // The two tags this model needs before a grade can be saved.
   const picks = await run<{ id: string }>(db, user, "select id from public.tags where value in ('slq london sweep asia', 'pro trend')");
   const graded: TradingModel = {
-    id: model!.id, name: model!.name, passMark: model!.pass_mark,
+    id: model!.id, name: model!.name, passMark: Number(model!.pass_mark),
     groups: groups.map((g) => ({
       id: g.id, title: g.title, graded: g.graded, archived: false,
       rules: rules.filter((r) => r.group_id === g.id).map((r) => ({ id: r.id, text: r.text, kind: r.kind, appliesTo: r.applies_to, mistakeTagId: r.mistake_tag_id, archived: false })),

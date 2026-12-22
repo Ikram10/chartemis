@@ -1,7 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
 import "server-only";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarDays, Plus, Upload } from "lucide-react";
 import { StreamedContext } from "@/components/shell/page-title";
 import { TradesContext } from "@/components/shell/title-contexts";
@@ -26,12 +26,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { journalRows, loadTrades, MAX_TRADES_READ } from "@/lib/trades/data";
 import { NoMatches } from "@/components/filters/filter-scope";
 import type { TradeListRow } from "@/lib/trades/mapping";
-import { dayKeyOf, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
+import { dayKeyOf, monthPage, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedJournalTrades, scopedTrades } from "@/lib/analytics/scope";
 import { narrowRows } from "@/lib/analytics/narrow";
 import { unstable_rethrow } from "next/navigation";
-import { asksForFilters, buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
+import { asksForFilters, buildFilterSpec, carriedQuery, toSearch, type ParamsInput } from "@/lib/analytics/filter-params";
 import { evidenceRefOf, evidenceTradeIds, mistakesCategoryOf } from "@/lib/evidence/live";
 import { loadLibrary } from "@/lib/models/data";
 
@@ -193,7 +193,15 @@ export function FiltersUnavailable() {
 
 
 
-/** Day or Week on the selected accounts' trades (newest 500), in the user's zone. */
+/** The same view on another month, keeping its filters and dates. */
+function monthHref(pathname: string, params: ParamsInput, month: string | null): Route | null {
+  if (!month) return null;
+  const q = new URLSearchParams(toSearch(params));
+  q.set("month", month);
+  return `${pathname}?${q}` as Route;
+}
+
+/** Day or Week on the selected accounts' trades, in the user's zone: the totals and calendar over all of them, the cards one month at a time. */
 export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"; searchParams: Promise<ParamsInput> }) {
   const { trades: all, capped, accounts, selection, timeZone, rows: read, failed, scope } = await tradesForView(TRADES_VIEWS[view], searchParams);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
@@ -203,13 +211,21 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
   // shown is whole (server-code-reviewer, 27 Nov).
   const trades = capped ? withoutOldestWeek(read, timeZone) : read;
   const periodAccounts = selection.accounts.map((a) => ({ id: a.id, currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance }));
-  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, trades, Boolean(journalTag(await searchParams))) : undefined;
+  const params = await searchParams;
+  const asked = toSearch(params).get("month") ?? undefined;
+  const days = tradingDays(trades, periodAccounts, timeZone);
+  const day = monthPage(days, asked);
+  const week = monthPage(view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : [], asked);
+  const { month, earlier, later } = view === "day" ? day : week;
+  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, day.items.flatMap((d) => d.rows), Boolean(journalTag(params))) : undefined;
   return (
     <LivePeriodsView
       premium
       view={view}
-      days={tradingDays(trades, periodAccounts, timeZone)}
-      weeks={view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : []}
+      days={view === "day" ? day.items : []}
+      weeks={week.items}
+      calendarDays={days.map(({ key, dateLabel, figures }) => ({ key, dateLabel, figures }))}
+      months={{ month, shown: asked ? month : null, earlier, earlierHref: monthHref(TRADES_VIEWS[view], params, earlier), later, laterHref: monthHref(TRADES_VIEWS[view], params, later) }}
       total={periodFigures(trades, periodAccounts)}
       capped={capped}
       scope={scope ? `${capped ? `newest ${MAX_TRADES_READ.toLocaleString("en-GB")} · ` : ""}${scope.label}` : undefined}
@@ -239,7 +255,7 @@ async function dayInsights(pathname: string, rows: readonly TradeListRow[], jour
   }
 }
 
-/** The trades without the oldest Monday-start week among them. */
+/** The trades after the oldest Monday-start week the history read reaches. */
 function withoutOldestWeek(rows: readonly TradeListRow[], timeZone: string): TradeListRow[] {
   const monday = (t: TradeListRow) => {
     const key = dayKeyOf(t, timeZone);
@@ -247,10 +263,12 @@ function withoutOldestWeek(rows: readonly TradeListRow[], timeZone: string): Tra
     d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
     return d.toISOString().slice(0, 10);
   };
-  // Trades are read newest-open first, so anything older than the oldest open read may be missing:
-  // every week up to and including the one that open falls in is left out.
-  const oldestOpen = rows.map((t) => t.openedAt).sort()[0]!;
-  const cut = monday({ ...rows[0]!, closedAt: oldestOpen, openedAt: oldestOpen });
+  // The history keeps the newest closes, so a trade closed before its oldest one may be missing: every
+  // week up to and including that close's is left out. Missed and sample trades are read whole, so
+  // they never say where the cut is.
+  const oldest = rows.filter((t) => t.tradeType === "live" && t.closedAt).sort((a, b) => Date.parse(a.closedAt!) - Date.parse(b.closedAt!))[0];
+  if (!oldest) return [...rows];
+  const cut = monday(oldest);
   const kept = rows.filter((t) => monday(t) > cut);
   return kept.length ? kept : [...rows];
 }
