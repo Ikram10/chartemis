@@ -1382,6 +1382,26 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Review the premium palette on fixture data.",
   },
   {
+    path: "/lab/progress?design=premium" as Route,
+    title: "Premium Progress (S6)",
+    description: "Streak and period score, today's checklist and the history side by side; each day marked by how it ended.",
+  },
+  {
+    path: "/lab/progress?design=premium&w=375" as Route,
+    title: "Premium Progress at 375px",
+    description: "The same on a phone, stacked, with each rule as its own block.",
+  },
+  {
+    path: "/lab/progress/states" as Route,
+    title: "Progress, mixed days",
+    description: "Sample days with missed, partly met and unscored days.",
+  },
+  {
+    path: "/lab/progress/states?design=premium" as Route,
+    title: "Premium Progress, every mark",
+    description: "Sample days that show every mark in the history.",
+  },
+  {
     path: "/lab/app-shell/reports/performance?design=premium" as Route,
     title: "Variant C · Reports performance",
     description: "Review the premium palette on fixture data.",
