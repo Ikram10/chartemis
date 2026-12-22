@@ -18,6 +18,7 @@
     "e2e": "pnpm --filter @chartemis/web e2e",
     "e2e:db": "pnpm --filter @chartemis/web e2e:db",
     "screens": "pnpm build && pnpm --filter @chartemis/web screens",
+    "restore": "node apps/web/scripts/restore-backup.mjs",
     "db:types": "supabase gen types typescript --remote --schema public > apps/web/src/lib/supabase/database.types.ts"
   },
   "devDependencies": {

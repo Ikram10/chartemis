@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, CandlestickChart, Clock, FileClock, Landmark, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, Bell, CandlestickChart, Clock, FileClock, Landmark, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -25,6 +25,7 @@ export type SettingsId =
   | "notebook"
   | "tags"
   | "import-history"
+  | "backup"
   | "connections";
 
 interface Item {
@@ -59,6 +60,7 @@ const GROUPS: readonly (readonly Item[])[] = [
     { id: "notebook", label: "Notebook", icon: NotebookPen },
     { id: "tags", label: "Tags", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
     { id: "import-history", label: "Import history", icon: FileClock, labHref: "/lab/settings/import-history", appHref: "/settings/import-history" as Route },
+    { id: "backup", label: "Backup", icon: Archive, labHref: "/lab/settings/backup" as Route, appHref: "/settings/backup" as Route },
   ],
   [{ id: "connections", label: "Connections", icon: Plug }],
 ];

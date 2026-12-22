@@ -10,3 +10,6 @@ coverage/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Backups hold a whole journal: never in this public repository.
+chartemis-backup*.zip

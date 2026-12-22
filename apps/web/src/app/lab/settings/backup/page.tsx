@@ -1,0 +1,16 @@
+"use client";
+
+import { BackupPanel } from "@/components/settings/backup-panel";
+import { SettingsShell } from "@/components/settings/settings-shell";
+
+export default function LabSettingsBackup() {
+  return (
+    <SettingsShell active="backup" title="Backup" description="A copy of your journal that you keep yourself.">
+      <BackupPanel
+        last="Last backup 9 days ago, on Mon 9 Nov 2026, 08:12. Make a new one each week."
+        due
+        download={async (everything) => ({ ok: true, added: everything ? 26 : 4, earlier: everything ? 0 : 22, missing: 0, bytes: everything ? 14_200_000 : 2_300_000, confirm: async () => true })}
+      />
+    </SettingsShell>
+  );
+}
