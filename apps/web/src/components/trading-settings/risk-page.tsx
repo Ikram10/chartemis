@@ -4,7 +4,7 @@ import { type RiskSettings } from "@chartemis/core";
 import { LayoutTemplate } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import type { SummaryBalance } from "@/lib/settings/risk-summary";
 import { focusSoon } from "@/components/editing/editing";
 import { NumberInput, RuleRow, SaveBar } from "./parts";
@@ -64,8 +64,8 @@ export function RiskSettingsPage({ balances = null, children }: { balances?: rea
   const nothingOn = Object.values(risk).every((v) => v === null || v === "any" || v === false);
   const dd = risk.drawdown;
   const field = (f: string) => issueFor(issues, f);
-  // S4: a lab-only preview (`?design=premium` on /lab/settings/risk); signed-in Risk never sees it.
-  const premium = useLabPremiumPreview();
+  // S4 Live: signed-in Risk and the lab preview (`?design=premium`); the unflagged lab keeps the old page.
+  const premium = usePremiumDashboard();
 
   if (premium)
     return (

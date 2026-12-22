@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { LabRouteProvider } from "@/components/shell/lab-route";
 import { SessionSettingsProvider } from "@/components/shell/session-settings";
 import { StreakProvider } from "@/components/shell/streak-indicator";
@@ -26,7 +27,10 @@ export default function LabLayout({ children }: LayoutProps<"/lab">) {
       <SessionSettingsProvider settings={{ timeZone, anchorZone, sessions }}>
         <LabDesign />
         <LabPendingGradeProvider defaultCount={DEFAULT_QUEUE.length} practiceCount={PRACTICE_QUEUE.length}>
-          <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>{children}</StreakProvider>
+          {/* The boundary lets Next rebuild a lab page with an address part after a save clears the cache; without it, a 500. */}
+          <StreakProvider streak={{ ...streak, href: "/lab/progress" }}>
+            <Suspense>{children}</Suspense>
+          </StreakProvider>
         </LabPendingGradeProvider>
       </SessionSettingsProvider>
     </LabRouteProvider>

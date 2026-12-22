@@ -61,7 +61,7 @@ const attachment = (id: string) => ({
 });
 
 export async function gradingServer() {
-  const calls = { lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[] };
+  const calls = { settings: [] as { p_settings: Record<string, unknown>; p_rev: number }[], lists: 0, uploads: 0, registered: 0, signed: 0, batches: 0, saves: 0, evidence: [] as URLSearchParams[] };
   const fixture = { ...rows };
   const savedReviews = new Set<string>();
   const drafts = new Map<string, { trade_id: string; body: GradeDraft; rev: number }>();
@@ -101,6 +101,19 @@ export async function gradingServer() {
     if (pathname.startsWith("/storage/v1/object/attachments/")) {
       calls.uploads++;
       return json({ Key: pathname });
+    }
+    if (pathname === "/rest/v1/rpc/save_trading_settings") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const args = JSON.parse(body);
+      calls.settings.push(args);
+      const row = fixture.trading_settings![0] as { rev: number };
+      if (args.p_rev !== row.rev) {
+        res.statusCode = 409;
+        return json({ code: "40001", message: "Changed elsewhere" });
+      }
+      row.rev++;
+      return json(row.rev);
     }
     if (pathname.startsWith("/rest/v1/rpc/")) {
       let body = "";
@@ -172,6 +185,18 @@ export async function gradingServer() {
     drafts,
     get snapshot() { return snapshot; },
     failDraftRead() { failDraftRead = true; },
+    /** Saved risk rules: every column, as the settings pages read them. */
+    riskSettings() {
+      fixture.trading_settings = [{
+        rev: 3, instruments_rev: 1, time_zone: "UTC", anchor_zone: null, max_risk_pct: 1, discretion_risk_pct: 0.5, daily_stop_pct: -2, max_trades_per_day: null,
+        max_open_risk_pct: null, drawdown_trigger_pct: -5, drawdown_reduced_pct: 0.5, drawdown_restore_fraction: 0.5, order_type: "any", stop_never_widened: true,
+        sessions: [], execution_windows: [], news: null, risk_cap_mistake_tag_id: null,
+      }];
+    },
+    /** Another tab saved first: this page's revision is now stale. */
+    settingsChangedElsewhere() {
+      (fixture.trading_settings![0] as { rev: number }).rev++;
+    },
     noAccounts() {
       fixture.accounts = [];
     },
