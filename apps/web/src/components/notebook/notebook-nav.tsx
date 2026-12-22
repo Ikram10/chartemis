@@ -32,6 +32,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { RatingCell } from "@/components/trades/rating-cell";
+import { Unread } from "@/components/unread";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,6 +81,8 @@ export interface NotebookNavFolderItem {
   readonly label: string;
   readonly Icon: LucideIcon;
   readonly count: number;
+  /** Its contents couldn't be read: said in the folder, with no count. */
+  readonly unread?: boolean;
 }
 
 export interface NotebookNavFolderActions {
@@ -533,8 +536,8 @@ function NotebookNavSurface({
                 {f.label}
               </span>
               <span className="type-label shrink-0 tabular-nums text-muted-foreground">
-                {f.count.toLocaleString()}
-                <span className="sr-only"> {f.count === 1 ? "note" : "notes"}</span>
+                {f.unread ? "—" : f.count.toLocaleString()}
+                <span className="sr-only"> {f.unread ? "not read" : f.count === 1 ? "note" : "notes"}</span>
               </span>
             </button>
           )}
@@ -739,7 +742,7 @@ function NotebookNavSurface({
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2 px-2 py-5 text-center">
-                <p className="type-label text-muted-foreground">
+                {f.unread ? <Unread what={`Your ${f.label.toLowerCase()}`} /> : <p className="type-label text-muted-foreground">
                   {trimmedDeferred
                     ? `No notes match “${trimmedDeferred}”.`
                     : f.key === "trash"
@@ -747,7 +750,7 @@ function NotebookNavSurface({
                       : f.key === WEEKLY_FOLDER_KEY
                         ? "No weekly reviews yet. A week can be reviewed from its Friday."
                         : `No notes in ${f.label}.`}
-                </p>
+                </p>}
                 {trimmedDeferred ? (
                   <Button
                     type="button"

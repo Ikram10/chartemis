@@ -17,6 +17,9 @@ export const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 export const tradeId = (user: TestUser, n: number) => `a${user.id.slice(-1)}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
+/** The columns of a cTrader history export. */
+export const CTRADER_HEADER = "Position ID,Symbol,Side,Volume,Open time,Open price,Close time,Close price,Profit,Commission,Swap,Net profit,Stop loss,Take profit,Exit reason,Opened via,EA,Platform";
+
 export interface Seeded {
   readonly user: TestUser;
   readonly live: string;

@@ -1,3 +1,4 @@
+import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
@@ -283,7 +284,7 @@ async function Widgets({ searchParams }: { searchParams: PageProps<"/">["searchP
             journal && journal.settings && journal.progress ? (
               <ProgressCardBody cells={journal.progress.heatMap} today={journal.progress.today.score} todayHref="/today" norm={scoreTrend(journal.progress.days, journal.progress.today).average} />
             ) : (
-              <p className="type-body text-muted-foreground">Your progress couldn&apos;t be read just now. Reload the page to try again.</p>
+              <Unread what="Your progress" />
             )
           }
         />
@@ -320,7 +321,7 @@ async function DashboardToday() {
       day = await loadDayStatus("/");
     } catch (e) {
       unstable_rethrow(e);
-      return null;
+      return <FiguresUnavailable label="Today" what="Your day" />;
     }
     if (!day.settings) return null;
     const closed = day.entry.closedAt !== null;

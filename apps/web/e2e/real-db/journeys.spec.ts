@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test, USERS } from "./fixtures";
-import { isoDay, lastWeekday, saveAccount, tradeId } from "./seed";
+import { CTRADER_HEADER, isoDay, lastWeekday, saveAccount, tradeId } from "./seed";
 
 /** The everyday journeys, each checked in the database as well as on the page. */
 
@@ -76,14 +76,12 @@ test("grade a trade: verdict, rules and tags are stored and the queue moves on",
   await expect(page.getByRole("heading", { level: 1 }).first()).not.toHaveText(first);
 });
 
-const HEADER = "Position ID,Symbol,Side,Volume,Open time,Open price,Close time,Close price,Profit,Commission,Swap,Net profit,Stop loss,Take profit,Exit reason,Opened via,EA,Platform";
-
 test("import a cTrader file, import it again, then undo it", async ({ signIn, world }) => {
   const on = isoDay(lastWeekday());
   const row = (id: string, side: string, lots: number, open: string, entry: number, close: string, exit: number, profit: number, commission: number, swap: number, stop: number, target: number) =>
     [id, "EURUSD.raw", side, lots, `${on}T${open}`, entry, `${on}T${close}`, exit, profit, commission, swap, profit + commission + swap, stop, target, "", "", "", "ctrader"].join(",");
   const file = [
-    HEADER,
+    CTRADER_HEADER,
     row("9001", "Sell", 5, "10:42:00", 1.08425, "11:57:00", 1.08225, 1000, -25, 0, 1.08525, 1.08225),
     // One position closed in two parts.
     row("9002", "Buy", 2.5, "15:00:00", 1.08, "15:30:00", 1.082, 500, -12.5, -3, 1.079, 1.084),

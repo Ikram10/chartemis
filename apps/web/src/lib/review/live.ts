@@ -67,7 +67,7 @@ export type LiveReview =
  * One week's review on your own data (audit P1-2), on the accounts Today and Progress read (every
  * active live account, Q145, Q152), whatever the header selects. Null `monday` = the newest week you
  * can review. Throws on a failed read of the trades, the rules or the reviews; a failed Progress read
- * leaves the day marks out and says so.
+ * leaves the day marks and the journal figures out, and says so.
  */
 export async function loadWeekReview(pathname: string, monday: string | null): Promise<LiveReview> {
   const journal = await loadJournal(pathname);
@@ -78,7 +78,6 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
   if (week > latest) return { kind: "not-yet", latest };
   const [dataset, rules, rows] = await Promise.all([loadDataset(pathname, JOURNAL_SCOPE), loadReviewRules(pathname), loadSavedRows()]);
   const notes: string[] = [];
-  if (!journal.progress) notes.push("Your journal couldn’t be read just now, so the days don’t show whether they were journaled.");
   if (dataset.unreadableGrades) notes.push(`${dataset.unreadableGrades} ${dataset.unreadableGrades === 1 ? "grade" : "grades"} couldn’t be read, so the rule figures leave ${dataset.unreadableGrades === 1 ? "it" : "them"} out.`);
 
   const byWeek = new Map(rows.map((r) => [r.week_start, r] as const));
@@ -116,7 +115,7 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
     monday: week,
     recap,
     recapHref: due ? `/reports/recaps/${recapId("weekly", week)}` : null,
-    days: journal.progress?.days ?? [],
+    days: journal.progress?.days ?? null,
     rules,
     saved: saved ? savedOf(saved, tz) : null,
     latest,
@@ -175,10 +174,10 @@ export interface RuleToWatch {
 
 /**
  * The Today card's "Rule to watch": the rule picked in last week's review (still an active rule), with
- * one mark per trade graded on it this week. Null with none, or on a failed read
- * (the card never fails for it).
+ * one mark per trade graded on it this week. Null with none picked; "unread" on a failed read
+ * (the card says so and shows the rest).
  */
-export async function loadRuleToWatch(pathname: string, today: string): Promise<RuleToWatch | null> {
+export async function loadRuleToWatch(pathname: string, today: string): Promise<RuleToWatch | "unread" | null> {
   try {
     const monday = mondayOf(today);
     const rows = await loadSavedRows();
@@ -196,7 +195,7 @@ export async function loadRuleToWatch(pathname: string, today: string): Promise<
     return { text: rule.text, model: rule.model, line: watchLine(watchProgress(rule.id, graded)), marks: ruleMarks(rule.id, graded), href: reviewHref(last.week_start) };
   } catch (e) {
     unstable_rethrow(e);
-    return null;
+    return "unread";
   }
 }
 

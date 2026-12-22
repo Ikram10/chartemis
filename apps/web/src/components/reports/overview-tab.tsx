@@ -169,7 +169,7 @@ export function OverviewTab() {
  * ahead of the full table. Each keeps its count; under 10 trades a figure is greyed.
  */
 function DecisionStrip() {
-  const { figures: f } = useReports();
+  const { figures: f, balanceUnread } = useReports();
   const { mode } = useShownAmountMode();
   const s = f.stats;
   const dd = f.drawdown;
@@ -184,7 +184,7 @@ function DecisionStrip() {
     {
       label: "Max drawdown",
       value: dd ? <PlainText className={hidePct ? undefined : "text-terracotta"}>{hidePct ? MASK : signedPct(dd.maxPct)}</PlainText> : <PlainText>—</PlainText>,
-      sub: dd ? `${dd.from} → ${dd.trough}` : "needs one currency",
+      sub: dd ? `${dd.from} → ${dd.trough}` : balanceUnread ? "balance couldn't be read" : "needs one currency",
       hint: "Deepest realised fall from a peak, fill by fill, ÷ the peak.",
     },
     { label: "Trades", value: <PlainText>{String(s.trades)}</PlainText>, sub: small ? "low sample: under 10" : "in the period", hint: "Closed trades the filters select." },
@@ -211,7 +211,7 @@ function DecisionStrip() {
  */
 export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const { mode, currency } = useShownAmountMode();
-  const { figures: f, startBalance } = useReports();
+  const { figures: f, startBalance, balanceUnread } = useReports();
   const oneCurrency = startBalance !== null && currency !== "mixed" && currency !== null;
   const symbol = currency && currency !== "mixed" ? CURRENCY_SYMBOL[currency] : "$";
   // Privacy hides % of balance as well as money (Q49).
@@ -340,7 +340,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
               </Row>
             </>
           ) : (
-            <Row label="Max drawdown, realised" hint="Needs one currency and your balance.">
+            <Row label="Max drawdown, realised" hint={balanceUnread ? "Your balance couldn't be read. Reload the page to try again." : "Needs one currency."}>
               —
             </Row>
           )}
