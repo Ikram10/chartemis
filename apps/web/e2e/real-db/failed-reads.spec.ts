@@ -114,3 +114,20 @@ test("Backtesting names the sessions instead of calling every trade ungraded", a
   await world.sql("delete from backtest_sessions where id = $1", [session!.id]);
   await world.db.exec("set session_replication_role = default");
 });
+
+test("a sleeping database says so at sign-in, and never sends you to Google", async ({ signIn, world, baseURL }) => {
+  const page = await signIn("trader");
+  const wake = world.sleep();
+  try {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(page.getByText("The database is asleep.")).toBeVisible();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+    expect(page.url()).toBe(`${baseURL}/sign-in`);
+    await expect(page.getByRole("link", { name: "your Supabase projects" })).toHaveAttribute("href", "https://supabase.com/dashboard/projects");
+  } finally {
+    wake();
+    world.takeErrors();
+  }
+});

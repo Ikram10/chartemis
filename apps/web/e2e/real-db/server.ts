@@ -56,6 +56,8 @@ export interface RealDatabase {
   readonly takeErrors: () => string[];
   /** Fails matching reads until the returned function is called. */
   readonly failReads: (match: (request: string) => boolean) => () => void;
+  /** Every address answers as a paused Supabase project does, until the returned function wakes it. */
+  readonly sleep: () => () => void;
   readonly close: () => Promise<void>;
 }
 
@@ -67,6 +69,7 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
   }
   const catalog = await readCatalog(db);
   const files = new Map<string, Buffer>();
+  let asleep = false;
   const metadata = new Map<string, object>();
   const errors: string[] = [];
   let failing: ((request: string) => boolean) | null = null;
@@ -90,6 +93,7 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
     const as = <T,>(sql: string, args: unknown[] = []) => asUser(db, claimsOf(req), async (tx) => (await tx.query<T>(sql, args)).rows);
     try {
       if (req.method === "OPTIONS") return void res.end();
+      if (asleep) return send(540, { message: "Project paused" });
       if (failing?.(request)) return send(500, { code: "XX000", message: "failed on purpose" });
       if (req.url!.length > MAX_URL) return send(414, { message: "Request-URI too large" });
 
@@ -206,6 +210,10 @@ export async function startDatabase(users: readonly TestUser[]): Promise<RealDat
     failReads: (match) => {
       failing = match;
       return () => (failing = null);
+    },
+    sleep: () => {
+      asleep = true;
+      return () => (asleep = false);
     },
     close: async () => {
       server.closeAllConnections();
