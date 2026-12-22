@@ -26,6 +26,7 @@ export function CheckStops({
   unconfirmed,
   unconfirmedChecked,
   missing = [],
+  missingUnread = 0,
   actions,
 }: {
   rows: readonly MovedStopRow[];
@@ -35,6 +36,8 @@ export function CheckStops({
   unconfirmedChecked: number;
   /** Trades with no usable stop, winners first. */
   missing?: readonly MissingStopRow[];
+  /** Older ones not listed (the newest 500 are). */
+  missingUnread?: number;
   actions: StopActions;
 }) {
   const [done, setDone] = useState<Record<string, Done>>({});
@@ -100,7 +103,7 @@ export function CheckStops({
         </ul>
       ) : null}
     </section>
-    <MissingStops rows={missing} actions={actions} />
+    <MissingStops rows={missing} unread={missingUnread} actions={actions} />
     </div>
   );
 }
@@ -109,7 +112,7 @@ export function CheckStops({
  * Trades with no usable stop: no stop means no R, so a winner here is left out of every R figure. The
  * stop typed is the one the trade opened with, saved as Correct is, with its R shown first.
  */
-function MissingStops({ rows, actions }: { rows: readonly MissingStopRow[]; actions: StopActions }) {
+function MissingStops({ rows, unread, actions }: { rows: readonly MissingStopRow[]; unread: number; actions: StopActions }) {
   const [done, setDone] = useState<Record<string, Done>>({});
   const [said, setSaid] = useState("");
   const [seen, setSeen] = useState<readonly MissingStopRow[]>(rows);
@@ -129,6 +132,7 @@ function MissingStops({ rows, actions }: { rows: readonly MissingStopRow[]; acti
             With no usable stop a trade has no R, so it is left out of every figure in R.{winners ? ` ${winners} of these ${winners === 1 ? "is a winner" : "are winners"}.` : ""}
           </p>
         ) : null}
+        {unread ? <p className="type-label text-warn">{unread} older {unread === 1 ? "trade isn't" : "trades aren't"} listed: these are the newest. Give some of these a stop to see more.</p> : null}
       </div>
       <p aria-live="polite" className="sr-only">
         {said}

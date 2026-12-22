@@ -17,7 +17,7 @@ export async function openTradeForGrading(id: unknown): Promise<OpenTradeResult>
   try {
     const [data, hideResults] = await Promise.all([loadGradingData(id), initialHideResults()]);
     const trade = data.trades[id];
-    if (trade?.lockedModelId) return { ok: false, message: "It belongs to a backtest session. Grade it from that session.", retry: false };
+    if (trade?.backtest) return { ok: false, message: "It is on a backtest account. Grade it from its session under Backtesting.", retry: false };
     if (trade) return { ok: true, data, hideResults };
     return { ok: false, message: data.needPipValue ? "It waits for a pip value in its account's currency (Settings → Instruments)." : "It may be removed, missed or still open.", retry: false };
   } catch (error) {

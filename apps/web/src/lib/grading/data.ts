@@ -228,6 +228,7 @@ async function buildTrades(ctx: Context, rows: readonly TradeRow[], pool: readon
       excursionIssues: excursion && !excursion.ok ? excursion.issues : [],
       loggedModelId: t.model_id,
       lockedModelId: t.backtest_session_id ? t.model_id : null,
+      backtest,
       moneySymbol: CURRENCY_SYMBOL[account.currency],
       rev: t.rev,
       breakevenR: account.breakevenR,
@@ -360,11 +361,11 @@ export async function loadGradingData(only?: string): Promise<LiveGradingData> {
 }
 
 /** The trades Check stops asks about: unconfirmed imported stops, and trades with no usable stop, on the live selection. */
-export async function loadStopTrades(pathname: string): Promise<{ readonly trades: Readonly<Record<string, GradeTrade>>; readonly rows: readonly TradeRow[]; readonly risk: RiskSettings; readonly unconfirmed: number }> {
+export async function loadStopTrades(pathname: string): Promise<{ readonly trades: Readonly<Record<string, GradeTrade>>; readonly rows: readonly TradeRow[]; readonly risk: RiskSettings; readonly unconfirmed: number; readonly unconfirmedRead: number; readonly missingUnread: number }> {
   const ctx = await loadContext(pathname);
   const pool = ctx.selection.accounts;
   const accountIds = pool.map((a) => a.id);
-  if (!accountIds.length) return { trades: {}, rows: [], risk: ctx.settings.risk, unconfirmed: 0 };
+  if (!accountIds.length) return { trades: {}, rows: [], risk: ctx.settings.risk, unconfirmed: 0, unconfirmedRead: 0, missingUnread: 0 };
   const live = () =>
     ctx.supabase.from("trades").select("*", { count: "exact" }).in("account_id", accountIds).is("archived_at", null).eq("trade_type", "live").not("closed_at", "is", null).order("opened_at", { ascending: false }).order("id").limit(STOPS_MAX);
   const [unconfirmed, missing] = await Promise.all([
@@ -374,5 +375,12 @@ export async function loadStopTrades(pathname: string): Promise<{ readonly trade
   if (unconfirmed.error || missing.error) throw new Error("Could not read your stops");
   // A trade can be both: its imported stop is unconfirmed and on the wrong side.
   const rows = [...new Map([...unconfirmed.data, ...missing.data].map((t) => [t.id, t])).values()].sort((a, b) => (a.opened_at < b.opened_at ? 1 : -1));
-  return { trades: await buildTrades(ctx, rows, pool, false), rows, risk: ctx.settings.risk, unconfirmed: unconfirmed.count ?? unconfirmed.data.length };
+  return {
+    trades: await buildTrades(ctx, rows, pool, false),
+    rows,
+    risk: ctx.settings.risk,
+    unconfirmed: unconfirmed.count ?? unconfirmed.data.length,
+    unconfirmedRead: unconfirmed.data.length,
+    missingUnread: Math.max(0, (missing.count ?? 0) - missing.data.length),
+  };
 }

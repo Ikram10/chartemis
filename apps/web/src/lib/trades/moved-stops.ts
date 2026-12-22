@@ -16,6 +16,8 @@ export interface MovedStops {
   /** Of those, how many were checked: the newest 500 (the rest are older). */
   readonly unconfirmedChecked: number;
   /** Trades with no usable stop (so no R), among those checked; winners first. */
+  /** Older trades with no usable stop, past the newest 500 listed. */
+  readonly missingUnread: number;
   readonly missing: readonly MissingStopRow[];
   /** Every trade checked, for Confirm all shown: one not here was never judged. */
   readonly checkedIds: readonly string[];
@@ -24,7 +26,7 @@ export interface MovedStops {
 const capOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
 export async function loadMovedStops(pathname = "/trades/stops"): Promise<MovedStops> {
-  const { trades: byId, rows, risk, unconfirmed } = await loadStopTrades(pathname);
+  const { trades: byId, rows, risk, unconfirmed, unconfirmedRead, missingUnread } = await loadStopTrades(pathname);
   const supabase = await createClient();
   const caps = await byTradeIds(
     rows.map((t) => t.id),
@@ -37,8 +39,9 @@ export async function loadMovedStops(pathname = "/trades/stops"): Promise<MovedS
   return {
     rows: movedStopRows(trades, provenance, risk),
     unconfirmed,
-    unconfirmedChecked: rows.filter((r) => byId[r.id] && r.source !== "manual" && r.stop_source === "inferred" && r.stop !== null).length,
+    unconfirmedChecked: unconfirmedRead,
     missing: missingStopRows(trades, provenance),
+    missingUnread,
     checkedIds: trades.map((t) => t.slug),
   };
 }

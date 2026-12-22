@@ -1,5 +1,5 @@
 import { expect, test, USERS } from "./fixtures";
-import { isoDay, lastWeekday, tradeId } from "./seed";
+import { isoDay, lastWeekday, saveAccount, tradeId } from "./seed";
 import { ENDPOINT, tokenOf } from "./server";
 
 const graded = tradeId(USERS.veteran, 20);
@@ -43,6 +43,21 @@ for (const [name, n] of [["the newest ungraded", 1], ["a recent graded", 20], ["
     expect(world.takeErrors()).toEqual([]);
   });
 }
+
+test("a trade opens for grading while an empty account is selected, and a backtest one is refused", async ({ signIn, world, baseURL }) => {
+  const empty = await saveAccount(world.db, USERS.veteran, "Empty", "personal");
+  const page = await signIn("veteran");
+  await page.context().addCookies([{ name: "chartemis.accounts", value: empty, url: baseURL! }]);
+  await page.goto("/grade");
+  await expect(page.getByRole("main").getByText("No trades to grade yet")).toBeVisible();
+  await page.goto(`/grade/${tradeId(USERS.veteran, 1)}`);
+  await expect(page.getByRole("link", { name: "Back to the trade" })).toBeVisible();
+  await world.sql("update trades set account_id = $1 where id = $2", [world.veteran.replay, tradeId(USERS.veteran, 2)]);
+  await page.goto(`/grade/${tradeId(USERS.veteran, 2)}`);
+  await expect(page.getByRole("main").getByText(/on a backtest account/)).toBeVisible();
+  await world.sql("update trades set account_id = $1 where id = $2", [world.veteran.live, tradeId(USERS.veteran, 2)]);
+  await world.sql("update accounts set status = 'archived' where id = $1", [empty]);
+});
 
 test("an old trade graded again saves and returns to its page", async ({ signIn, world }) => {
   const old = tradeId(USERS.veteran, 700);

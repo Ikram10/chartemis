@@ -26,6 +26,6 @@ export default function CheckStopsPage() {
 }
 
 async function List() {
-  const { rows, unconfirmed, unconfirmedChecked, missing } = await loadMovedStops();
-  return <CheckStops rows={rows} unconfirmed={unconfirmed} unconfirmedChecked={unconfirmedChecked} missing={missing} actions={{ confirm: confirmStop, correct: correctStop }} />;
+  const { rows, unconfirmed, unconfirmedChecked, missing, missingUnread } = await loadMovedStops();
+  return <CheckStops rows={rows} unconfirmed={unconfirmed} unconfirmedChecked={unconfirmedChecked} missing={missing} missingUnread={missingUnread} actions={{ confirm: confirmStop, correct: correctStop }} />;
 }
