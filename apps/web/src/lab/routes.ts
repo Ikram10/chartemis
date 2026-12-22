@@ -1382,6 +1382,26 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Review the premium palette on fixture data.",
   },
   {
+    path: "/lab/progress?design=premium" as Route,
+    title: "Premium Progress (S6)",
+    description: "Streak and period score, today's checklist and the history side by side; each day marked by how it ended.",
+  },
+  {
+    path: "/lab/progress?design=premium&w=375" as Route,
+    title: "Premium Progress at 375px",
+    description: "The same on a phone, stacked, with each rule as its own block.",
+  },
+  {
+    path: "/lab/progress/states" as Route,
+    title: "Progress, mixed days",
+    description: "Sample days with missed, partly met and unscored days.",
+  },
+  {
+    path: "/lab/progress/states?design=premium" as Route,
+    title: "Premium Progress, every mark",
+    description: "Sample days that show every mark in the history.",
+  },
+  {
     path: "/lab/app-shell/reports/performance?design=premium" as Route,
     title: "Variant C · Reports performance",
     description: "Review the premium palette on fixture data.",
@@ -1428,6 +1448,28 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/settings/risk?design=premium&w=375" as Route,
     title: "Variant C · Settings risk at 375px",
     description: "PR 4 mobile check for Settings risk.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/sessions?design=premium&w=375" as Route,
+    title: "S8 · Premium sessions at 375px",
+    description: "Each session a card, times under its name.",
+    width: 375,
+  },
+  {
+    path: "/lab/settings/sessions/problem?design=premium" as Route,
+    title: "S8 · Premium sessions, a problem",
+    description: "An overlapping session, shown inside its card.",
+  },
+  {
+    path: "/lab/settings/news?design=premium" as Route,
+    title: "S8 · Premium news",
+    description: "One row per release, with what your rules do in the rail.",
+  },
+  {
+    path: "/lab/settings/news?design=premium&w=375" as Route,
+    title: "S8 · Premium news at 375px",
+    description: "The same on a phone.",
     width: 375,
   },
   {

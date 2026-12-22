@@ -191,3 +191,32 @@ export function scoreTrend(days: readonly ProgressDay[], today: ProgressDay, spa
   const average = points.length ? points.reduce((s, p) => s + p.score, 0) / points.length : null;
   return { points, average };
 }
+
+/** How a day ended, for the history's marks: open while any check can still change, and none when nothing was decided. */
+export type DayState = "completed" | "partial" | "missed" | "open" | "none";
+
+export function dayState(day: Pick<ProgressDay, "score"> | undefined): DayState {
+  if (!day) return "none";
+  const { met, decided, open } = day.score;
+  if (open) return "open";
+  if (!decided) return "none";
+  return met === decided ? "completed" : met === 0 ? "missed" : "partial";
+}
+
+/** One decided day of a rule. */
+export interface RuleMark {
+  readonly date: string;
+  readonly label: string;
+  readonly met: boolean;
+}
+
+/** A rule's last decided days, oldest first: the marks behind its follow rate. Days it wasn't decided are left out, as the rate leaves them out. */
+export function ruleMarks(days: readonly ProgressDay[], rule: RuleId, count = 10): RuleMark[] {
+  return days
+    .flatMap((d) => {
+      const outcome = d.checks.find((c) => c.rule === rule)?.outcome;
+      return outcome === "met" || outcome === "missed" ? [{ date: d.date, label: d.label, met: outcome === "met" }] : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-count);
+}
