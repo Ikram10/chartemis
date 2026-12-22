@@ -87,10 +87,15 @@ test.describe("S5A premium Performance preview", () => {
     await expect(picker).toBeVisible();
     await expect(page.locator("[data-perf-sections]").getByRole("tablist")).toBeHidden();
     expect(Math.round((await picker.boundingBox())!.height)).toBe(44);
+    await picker.focus();
     await picker.selectOption("days");
     await expect(page.locator("[data-perf-sections]")).toContainText("Trading days");
     await page.setViewportSize({ width: 1024, height: 800 });
     await expect(page.getByRole("tab", { name: "Trading days", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Trading days", exact: true })).toBeFocused();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(picker).toBeFocused();
+    await expect(picker).toHaveValue("days");
     // Still two charts, never a second copy.
     await expect(charts(page)).toHaveCount(2);
   });
@@ -122,13 +127,50 @@ test.describe("S5A premium Performance preview", () => {
     await expect(chart.getByRole("button", { name: "Hide the data" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("privacy keeps money out of the data table, as out of the tooltip", async ({ page, context }) => {
-    await context.addCookies([{ name: "chartemis_review_privacy", value: "1", url: "http://127.0.0.1:3100" }]);
+  for (const position of ["alone", "first", "second"]) {
+    test(`expectancy sample follows the metric and matches the tooltip (${position})`, async ({ page }) => {
+      const secondary = position === "second";
+      await open(page, PREMIUM, { width: 1920, height: 1080 });
+      const chart = charts(page).nth(1);
+      if (secondary) await chart.getByRole("button", { name: "Add metric" }).click();
+      await chart.getByRole("combobox", { name: secondary ? "Second chart: second metric" : "Second chart: metric" }).click();
+      await page.getByRole("option", { name: "Expectancy (R)" }).click();
+      if (position === "first") await chart.getByRole("button", { name: "Add metric" }).click();
+      await chart.getByRole("button", { name: "Show the data" }).click();
+      const table = chart.getByRole("table");
+      const headers = table.getByRole("columnheader");
+      const index = secondary ? 3 : 2;
+      await expect(headers).toHaveCount(position === "alone" ? 4 : 5);
+      await expect(headers.nth(index)).toHaveText("Expectancy (R)");
+      await expect(headers.nth(index + 1)).toHaveText("Trades with R for expectancy");
+      await chart.locator(".recharts-bar-rectangle").first().hover();
+      const count = await table.locator("tbody tr").first().getByRole("cell").nth(index).innerText();
+      await expect(chart.locator(".recharts-tooltip-wrapper")).toContainText("expectancy of " + count);
+    });
+  }
+
+  test("privacy updates an open tooltip and the data table", async ({ page }) => {
     await open(page, PREMIUM, { width: 1920, height: 1080 });
+    await page.getByRole("radio", { name: /Account currency/ }).click();
     const chart = charts(page).nth(1);
     await chart.getByRole("button", { name: "Show the data" }).click();
-    await expect(chart.getByRole("table")).toBeVisible();
-    await expect(chart.getByRole("table")).not.toContainText("$");
+    const table = chart.getByRole("table");
+    const amount = await table.locator("tbody tr").first().getByRole("cell").last().innerText();
+    expect(amount).toContain("$");
+    await chart.locator(".recharts-bar-rectangle").first().hover();
+    const tooltip = chart.locator(".recharts-tooltip-wrapper");
+    await expect(tooltip).toContainText(amount);
+    // Keep the pointer on the bar while activating the privacy control.
+    await page.getByRole("button", { name: /Privacy/ }).evaluate((el: HTMLElement) => el.click());
+    await expect(tooltip).toBeVisible();
+    const value = table.locator("tbody tr").first().getByRole("cell").last();
+    await expect(value).toHaveText(/^[+−-]?\d+(?:\.\d+)?R$/);
+    await expect(tooltip).toContainText(await value.innerText());
+    await expect(table).not.toContainText("$");
+    const numeric = amount.replace(/[^0-9.]/g, "");
+    for (const content of [await chart.innerHTML(), await chart.ariaSnapshot()]) {
+      expect(content.replaceAll(",", "")).not.toContain(numeric);
+    }
   });
 
   test("the filtered fixture: the same lead card and counts as the legacy twin", async ({ page }) => {

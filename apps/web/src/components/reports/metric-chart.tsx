@@ -116,12 +116,14 @@ export function MetricChart({
   const [second, setSecond] = useState<PerformanceMetric | null>(null);
   const [grouping, setGrouping] = useState<Grouping>("day");
   const [table, setTable] = useState(false);
+  const showExpectancyCount = metric === "expectancy" || second === "expectancy";
   const axisTick = preview ? { ...tick, fontSize: 12 } : tick;
   const series = figures.series[grouping];
   const data = series.map((p) => ({ label: p.label, r: p.net.r, trades: p.trades, expectancyTrades: p.expectancyTrades, a: valueOf(p, metric, mode, base), b: second ? valueOf(p, second, mode, base) : null }));
   const kind = metricOf(metric, pips).kind;
   const fa = formatterFor(metric, unit);
   const fb = second ? formatterFor(second, unit) : null;
+  const countHeader = <th scope="col" className="px-3 py-2 text-right font-medium">Trades with R for expectancy</th>;
   const aValues = data.flatMap((d) => (d.a === null ? [] : [d.a]));
   const aAxis = kind === "amount" ? axisFor(unit, aValues) : niceAxis(aValues);
   const bValues = data.flatMap((d) => (d.b === null ? [] : [d.b]));
@@ -209,7 +211,7 @@ export function MetricChart({
                   <div className="flex flex-col gap-1 rounded-md bg-popover px-3 py-2 text-popover-foreground shadow-pop">
                     <p className="type-micro text-muted-foreground">
                       {p.label} · {p.trades} {p.trades === 1 ? "trade" : "trades"}
-                      {metric === "expectancy" || second === "expectancy" ? ` · expectancy of ${p.expectancyTrades}` : ""}
+                      {showExpectancyCount ? ` · expectancy of ${p.expectancyTrades}` : ""}
                     </p>
                     <p className="type-card-title tabular-nums">
                       {metricOf(metric, pips).label}: {p.a === null ? "—" : fa.full(p.a)}
@@ -300,11 +302,13 @@ export function MetricChart({
                     <th scope="col" className="px-3 py-2 text-right font-medium">
                       {metricOf(metric, pips).label}
                     </th>
+                    {metric === "expectancy" ? countHeader : null}
                     {second ? (
                       <th scope="col" className="px-3 py-2 text-right font-medium">
                         {metricOf(second, pips).label}
                       </th>
                     ) : null}
+                    {second === "expectancy" ? countHeader : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -315,7 +319,9 @@ export function MetricChart({
                       </th>
                       <td className="px-3 py-1.5 text-right">{d.trades}</td>
                       <td className="px-3 py-1.5 text-right">{d.a === null ? "—" : fa.full(d.a)}</td>
+                      {metric === "expectancy" ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
                       {second ? <td className="px-3 py-1.5 text-right">{d.b === null ? "—" : fb!.full(d.b)}</td> : null}
+                      {second === "expectancy" ? <td className="px-3 py-1.5 text-right">{d.expectancyTrades}</td> : null}
                     </tr>
                   ))}
                 </tbody>
