@@ -75,6 +75,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
         g("side", "Side", { options: [{ label: "Long", value: "long" }, { label: "Short", value: "short" }], single: true }),
         g("result", "Result", { options: [{ label: "Win", value: "win" }, { label: "Breakeven", value: "breakeven" }, { label: "Loss", value: "loss" }] }),
         g("has_r", "R", { options: yesNo("Has R", "No R (no stop)"), single: true }),
+        g("stop", "Imported stop", { options: [{ label: "Unconfirmed", value: "unconfirmed" }, { label: "Confirmed", value: "confirmed" }], single: true }),
         g("hold", "Intraday / Multiday", { options: [{ label: "Intraday", value: "intraday" }, { label: "Multiday", value: "multiday" }], single: true }),
         g("graded", "Graded", { options: yesNo("Graded", "Not graded"), single: true }),
         g("r", "R-multiple", { range: { unit: "R" } }),
@@ -125,7 +126,7 @@ export function buildFilterSpec(src: FilterSources): SpecCategory[] {
 }
 
 /** Every param a filter can set (the date range is separate). */
-export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight", "rule_missed"] as const;
+export const FILTER_PARAMS = ["symbol", "side", "result", "has_r", "stop", "hold", "graded", "r_min", "r_max", "lots_min", "lots_max", "tag", "weekday", "session", "window", "hour_min", "hour_max", "model", "disc", "rule_break", "hard_miss", "a_plus", "outcome", "stars", "insight", "rule_missed"] as const;
 
 export type ParamsInput = URLSearchParams | Readonly<Record<string, string | readonly string[] | undefined>>;
 
@@ -234,6 +235,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
   const nullable = (values: readonly string[]) => values.map((v) => (v === NONE ? null : v));
   const ints = (values: readonly string[], max: number) => values.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= max);
   const holds = list("hold");
+  const stops = list("stop");
   const disc = p.get("disc");
   const tags: Record<string, string[]> = {};
   for (const id of list("tag")) {
@@ -250,6 +252,7 @@ export function filterFromParams(input: ParamsInput, tagIndex: ReadonlyMap<strin
     sides: list("side").filter((s): s is "long" | "short" => s === "long" || s === "short"),
     results: list("result").filter((s): s is "win" | "breakeven" | "loss" => s === "win" || s === "breakeven" || s === "loss"),
     hasR: flag(list("has_r")),
+    stopConfirmed: stops.includes("confirmed") === stops.includes("unconfirmed") ? undefined : stops.includes("confirmed"),
     intraday: holds.includes("intraday") === holds.includes("multiday") ? undefined : holds.includes("intraday"),
     graded: flag(list("graded")),
     r: range("r"),

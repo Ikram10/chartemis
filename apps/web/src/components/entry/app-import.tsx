@@ -1,11 +1,12 @@
 "use client";
 
 import { validateStop } from "@chartemis/core";
-import { CircleAlert, FileUp, Undo2 } from "lucide-react";
+import { Check, CircleAlert, FileUp, Undo2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { NoStopFlag } from "@/components/flags";
+import { NoRWinnersLine } from "@/components/trades/no-r-winners";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,9 +15,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { SessionOption } from "@/components/entry/entry-context";
 import { importFile, previewImportFile, undoImport } from "@/lib/imports/actions";
 import { MAX_FILE_CHARS, type ImportPreviewView, type PreviewTrade } from "@/lib/imports/shared";
+import { StopPreviewText } from "@/components/trade/stop-source";
+import { correctionPreview, movedStopReason, type NoRWinners } from "@/lib/trades/moved-stop-rows";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
-import { pairLabel } from "@/lib/format";
+import { formatR, pairLabel } from "@/lib/format";
 
 const SYMBOL: Record<string, string> = { USD: "$", GBP: "£", EUR: "€" };
 const STEPS = ["In cTrader, open History.", "Pick the date range, then Export → CSV.", "Choose that file here."] as const;
@@ -24,7 +27,7 @@ const STEPS = ["In cTrader, open History.", "Pick the date range, then Export �
 type Stage =
   | { readonly kind: "choose" }
   | { readonly kind: "preview"; readonly text: string; readonly fileName: string; readonly preview: ImportPreviewView }
-  | { readonly kind: "done"; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number; readonly undone: boolean; readonly noStop: number };
+  | { readonly kind: "done"; readonly importId: string; readonly added: number; readonly closesAdded: number; readonly skipped: number; readonly undone: boolean; readonly noStop: number; readonly noRWinners: NoRWinners | null };
 
 /**
  * Import (design-direction §2.5; Phase 4B-ii): choose the account and a cTrader history export, see
@@ -59,6 +62,8 @@ export function AppImport({
   const ready = !!accountId && (!backtest || !!session);
   const [stage, setStage] = useState<Stage>({ kind: "choose" });
   const [stops, setStops] = useState<Record<string, string>>({});
+  // File stops that look moved and you kept as right (premium plan D4): saved as confirmed.
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +92,7 @@ export function AppImport({
     if (!result.preview.ok) return setError(result.preview.message);
     // A trade already in starts from the initial stop it has.
     const pv = result.preview.preview;
+    setKept(new Set());
     setStops(Object.fromEntries(pv.additions.flatMap((t) => (t.stop.kind === "needs-initial" && t.currentStop != null ? [[t.positionId, String(t.currentStop)]] : []))));
     setStage({ kind: "preview", text: result.text, fileName: file.name, preview: pv });
   };
@@ -101,12 +107,13 @@ export function AppImport({
   const doImport = async () => {
     if (stage.kind !== "preview") return;
     const typed = Object.fromEntries(Object.entries(stops).flatMap(([k, v]) => (v.trim() === "" ? [] : [[k, Number(v)]])));
+    for (const t of [...stage.preview.fresh, ...stage.preview.additions]) if (t.stop.kind === "given" && kept.has(t.positionId)) typed[t.positionId] = t.stop.stop;
     const result = await run(() => importFile(stage.text, stage.preview.accountId, stage.fileName, typed, session?.id ?? null));
     if (!result) return;
     if (!result.ok) return setError(result.message);
     // V1.1 P1-7: trades left without a stop import with the No stop flag and wait first in Grade.
     const noStop = stage.preview.fresh.filter((t) => !t.keptStop && t.stop.kind !== "given" && !(t.positionId in typed)).length;
-    setStage({ kind: "done", importId: result.importId, added: result.added, closesAdded: result.closesAdded, skipped: result.skipped, undone: false, noStop });
+    setStage({ kind: "done", importId: result.importId, added: result.added, closesAdded: result.closesAdded, skipped: result.skipped, undone: false, noStop, noRWinners: result.noRWinners });
   };
 
   const undo = async () => {
@@ -140,6 +147,7 @@ export function AppImport({
             {stage.noStop} {stage.noStop === 1 ? "trade has" : "trades have"} no stop yet. {stage.noStop === 1 ? "It waits" : "They wait"} first in Grade, where you type the stop.
           </p>
         ) : null}
+        {!stage.undone && stage.noRWinners && !session ? <NoRWinnersLine n={stage.noRWinners} /> : null}
         <div className="flex flex-wrap gap-2">
           {!stage.undone && !session && (stage.added > 0 || stage.noStop > 0) ? (
             <Link href={"/grade" as Route} className={buttonVariants()}>
@@ -189,6 +197,8 @@ export function AppImport({
       return !(Number.isFinite(n) && n > 0 && validateStop(t.direction, t.entry, n).ok);
     };
     const anyBad = [...p.fresh, ...p.additions].some(badStop);
+    const looksMoved = [...p.fresh, ...p.additions].filter((t) => t.moved);
+    const leftOpen = looksMoved.filter((t) => !kept.has(t.positionId) && !stops[t.positionId]?.trim()).length;
     const table = (caption: string, rows: readonly PreviewTrade[]) => (
       <div className="overflow-x-auto">
         <Table className="text-[13px]">
@@ -217,11 +227,27 @@ export function AppImport({
                   {t.keptStop ? (
                     <span className="type-label text-muted-foreground">Your stop is kept</span>
                   ) : t.stop.kind === "given" ? (
+                    t.moved ? (
+                      <MovedStop
+                        t={t}
+                        value={stops[t.positionId] ?? ""}
+                        kept={kept.has(t.positionId)}
+                        onValue={(v) => {
+                          setStops((s) => ({ ...s, [t.positionId]: v }));
+                          if (v.trim()) setKept((k) => new Set([...k].filter((x) => x !== t.positionId)));
+                        }}
+                        onKeep={(on) => {
+                          setKept((k) => (on ? new Set([...k, t.positionId]) : new Set([...k].filter((x) => x !== t.positionId))));
+                          if (on) setStops((s) => ({ ...s, [t.positionId]: "" }));
+                        }}
+                      />
+                    ) : (
                     <span className="flex flex-col">
                       <span className="font-mono tabular-nums">{t.stop.stop}</span>
                       {/* 0037: the file's stop is the stop at the close; it imports unconfirmed. */}
                       <span className="type-label text-muted-foreground">From a closing row · unconfirmed</span>
                     </span>
+                    )
                   ) : t.stop.kind === "none" ? (
                     <NoStopFlag />
                   ) : (
@@ -286,6 +312,12 @@ export function AppImport({
           ) : null}
           {p.netMismatches ? <p className="type-label text-warn">{p.netMismatches} rows&rsquo; Net profit doesn&rsquo;t equal Profit + Commission + Swap. Check the export.</p> : null}
         </section>
+        {looksMoved.length ? (
+          <p role="status" className="type-body text-warn">
+            {looksMoved.length} {looksMoved.length === 1 ? "stop looks" : "stops look"} moved.{" "}
+            {leftOpen ? `${leftOpen} not answered: left like that, ${leftOpen === 1 ? "it imports unconfirmed and waits" : "they import unconfirmed and wait"} on Check stops.` : "You've answered each one."}
+          </p>
+        ) : null}
         {p.fresh.length ? <section className="card-surface p-3">{table("New trades", p.fresh)}</section> : null}
         {p.additions.length ? <section className="card-surface p-3">{table("Trades already in that gain closes", p.additions)}</section> : null}
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -408,6 +440,47 @@ export function AppImport({
         <p className="type-label text-muted-foreground">Re-importing a file adds only closes that aren&rsquo;t in yet.</p>
         <p className="type-label text-muted-foreground">A history export lists closed deals only: a position still partly open comes in with its closed lots, and its later closes join it when you import again.</p>
       </aside>
+    </div>
+  );
+}
+
+/** A file stop that looks moved (premium plan D4): type the one the trade opened with, or keep the file's. */
+function MovedStop({ t, value, kept, onValue, onKeep }: { t: PreviewTrade; value: string; kept: boolean; onValue: (v: string) => void; onKeep: (on: boolean) => void }) {
+  const id = useId();
+  const moved = t.moved!;
+  const n = value.trim() ? Number(value) : null;
+  const preview = n === null ? null : correctionPreview(moved, Number.isFinite(n) ? n : null);
+  const at = `${pairLabel(t.symbol)} ${t.openWall.slice(0, 16).replace("T", " ")}`;
+  const fileStop = t.stop.kind === "given" ? t.stop.stop : null;
+  return (
+    <div className="flex min-w-64 max-w-md flex-col gap-1.5 py-2 whitespace-normal">
+      <span className="font-mono tabular-nums">{fileStop}</span>
+      <span id={`${id}-why`} className="type-label text-warn">
+        {moved.r === null ? "" : `As it is, ${formatR(moved.r)}. `}
+        {movedStopReason(moved)}
+      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          aria-label={`Initial stop for ${at}`}
+          aria-describedby={`${id}-why ${id}-preview`}
+          aria-invalid={(preview && !preview.ok) || undefined}
+          inputMode="decimal"
+          placeholder="Initial stop"
+          className="w-32 font-mono tabular-nums"
+          value={value}
+          onChange={(e) => onValue(e.target.value)}
+        />
+        <Button type="button" size="sm" variant="outline" aria-pressed={kept} aria-label={`Keep file stop for ${at}`} onClick={() => onKeep(!kept)}>
+          {kept ? <Check aria-hidden strokeWidth={2} /> : null} Keep file stop
+        </Button>
+      </div>
+      {preview ? (
+        <StopPreviewText id={`${id}-preview`} r={moved.r} preview={preview} graded={false} />
+      ) : (
+        <span id={`${id}-preview`} className="type-label text-muted-foreground">
+          {kept ? "Saved as confirmed by you." : "Or leave it: it imports unconfirmed."}
+        </span>
+      )}
     </div>
   );
 }

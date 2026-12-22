@@ -82,3 +82,18 @@ for (const theme of ["midnight", "marble"] as const) {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
   });
 }
+
+test("a winner whose stop was moved to breakeven gets its R once the initial stop is typed", async ({ page }) => {
+  await page.goto("/lab/app-shell/trades/stops");
+  const section = page.getByRole("region", { name: "1 trade needs its initial stop" });
+  await expect(section).toContainText("1 of these is a winner.");
+  await expect(section).toContainText("Its stop equals the entry");
+  await section.getByLabel("The stop you opened with").fill("1.0520");
+  await expect(section).toContainText("The stop must be on the loss side of the entry.");
+  await expect(section.getByRole("button", { name: "Save stop" })).toBeDisabled();
+  // 30 pips × 2 lots × $10 = $600 risk; net $625.
+  await section.getByLabel("The stop you opened with").fill("1.0468");
+  await expect(section).toContainText("R none → +1.04R");
+  await section.getByLabel("The stop you opened with").press("Enter");
+  await expect(page.getByRole("listitem").filter({ hasText: "initial stop saved" })).toBeFocused();
+});
