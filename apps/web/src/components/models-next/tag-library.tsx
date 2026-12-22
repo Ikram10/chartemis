@@ -144,16 +144,16 @@ function CategoryCard({
   return (
     <section aria-labelledby={titleId} className="card-surface flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 id={titleId} className="sr-only">
+        <h2 id={titleId} className="sr-only">
           {category.label}
-        </h3>
+        </h2>
         <InlineText id={`cat-label-${category.id}`} value={category.label} label="Category name" onCommit={(label) => edits.category(category, { label }, `Renamed to ${label}.`)} className="type-card-title h-9 max-w-64" />
         {category.kind !== "custom" ? <span className="rounded-sm border border-input px-1.5 type-label text-muted-foreground">{KIND_LABEL[category.kind]}</span> : null}
-        <label className="flex items-center gap-2 type-label">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-11 type-label">
           <Switch aria-label={`Pick one: ${category.label}`} checked={category.pickOne} onCheckedChange={(pickOne) => edits.category(category, { pickOne }, `${category.label}: pick one ${pickOne ? "on" : "off"}.`)} />
           Pick one
         </label>
-        <label className="flex items-center gap-2 type-label">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-11 type-label">
           <Switch aria-label={`Required: ${category.label}`} checked={category.required} onCheckedChange={(required) => edits.category(category, { required }, `${category.label}: required ${required ? "on" : "off"}.`)} />
           Required
         </label>

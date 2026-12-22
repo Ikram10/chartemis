@@ -127,7 +127,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
                     value={f.defaultTemplateId ?? ""}
                     disabled={busy}
                     onChange={(e) => run(() => actions.saveFolder(f.id, f.rev, { name: f.name, defaultTemplateId: e.target.value || null }))}
-                    className="h-9 min-w-56 rounded-md border border-[var(--control-border)] bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-9 min-w-56 pointer-coarse:h-11 rounded-md border border-[var(--control-border)] bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="">None</option>
                     {options.map((t) => (

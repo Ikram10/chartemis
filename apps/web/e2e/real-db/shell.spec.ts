@@ -34,9 +34,9 @@ test("an address that matches nothing has the logo and one way back", async ({ s
 
 test("a failed read keeps the menu, blames the right side, and Try again brings the page back", async ({ signIn, world, context }) => {
   const page = await signIn("trader");
-  const restore = world.failReads((r) => r.includes("rpc/history_trades"));
-  await page.goto("/reports/performance");
-  await expect(page.getByRole("heading", { level: 1, name: "Your reports didn't load" })).toBeVisible();
+  const restore = world.failReads((r) => r.startsWith("GET accounts"));
+  await page.goto("/grade");
+  await expect(page.getByRole("heading", { level: 1, name: "Your trades to grade didn't load" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("couldn't be read from the server");
   await expect(page.getByRole("navigation").first().getByRole("link", { name: "Dashboard" })).toBeVisible();
   await context.setOffline(true);
@@ -45,9 +45,24 @@ test("a failed read keeps the menu, blames the right side, and Try again brings 
   restore();
   world.takeErrors();
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Your reports didn't load" })).toHaveCount(0);
-  await expect(page.getByRole("main")).toContainText("Net R");
+  await expect(page.getByRole("heading", { name: "Your trades to grade didn't load" })).toHaveCount(0);
+  await expect(page.getByRole("main")).toContainText("to grade");
 });
+
+for (const [path, read] of [["/", "GET accounts"], ["/today", "GET daily_entries"], ["/trades", "GET accounts"], ["/models", "GET models"], ["/notebook", "GET note_folders"], ["/progress", "GET daily_entries"], ["/settings/risk", "GET trading_settings"]] as const) {
+  test(`Try again on ${path} reads it again`, async ({ signIn, world }) => {
+    const page = await signIn("trader");
+    const restore = world.failReads((r) => r.startsWith(read));
+    await page.goto(path);
+    const again = page.getByRole("button", { name: "Try again" });
+    await expect(again).toBeVisible();
+    restore();
+    world.takeErrors();
+    await again.click();
+    await expect(again).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).not.toContainText("didn't load");
+  });
+}
 
 test("Skip to content is the first stop, and moves past the menu", async ({ signIn }) => {
   const page = await signIn("trader");

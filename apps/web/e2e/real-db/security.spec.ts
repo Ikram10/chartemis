@@ -21,8 +21,8 @@ test("every answer forbids framing, and the app never breaks its own fuller poli
 
 test("a link to the refused page signs out only an account that isn't allowed", async ({ signIn }) => {
   const page = await signIn("trader");
-  await page.goto("/auth/refused");
-  await expect(page).toHaveTitle("Dashboard");
+  const answer = await page.request.get("/auth/refused", { maxRedirects: 0 });
+  expect(new URL(answer.headers().location!).pathname).toBe("/");
   await page.goto("/trades");
   await expect(page).toHaveURL(/\/trades/);
 });

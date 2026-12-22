@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { day, PAGES, trade } from "./access-pages";
 import { expect, test } from "./fixtures";
+import { smallTaps } from "./tap";
 
 /** Readiness plan 4.2: every signed-in page passes the WCAG check at three widths, and is easy to tap on a phone. */
 for (const path of PAGES) {
@@ -17,3 +18,16 @@ for (const path of PAGES) {
     expect(found).toEqual([]);
   });
 }
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+  // 24px is the WCAG 2.2 floor and holds everywhere. Most controls answer a 44px finger; the few that can't sit beside another control.
+  for (const path of PAGES) {
+    test(`${path.replace(trade, "<trade>").replace(day, "<day>")} has nothing too small to tap`, async ({ signIn }) => {
+      const page = await signIn("trader");
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      expect(await smallTaps(page, 11)).toEqual([]);
+    });
+  }
+});

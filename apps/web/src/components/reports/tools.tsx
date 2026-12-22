@@ -202,12 +202,12 @@ export function WhatIfReport({ view }: { view: WhatIfView }) {
           <legend className="type-label text-muted-foreground">Leave out</legend>
           <div className="flex flex-wrap gap-3">
             {v.models.map((m) => (
-              <label key={m.id} className="type-body inline-flex items-center gap-2">
+              <label key={m.id} className="type-body inline-flex pointer-coarse:min-h-11 items-center gap-2">
                 <Checkbox checked={v.controls.skip.includes(m.id)} onCheckedChange={(on) => toggleSkip(m.id, on === true)} />
                 {m.name}
               </label>
             ))}
-            <label className="type-body inline-flex items-center gap-2">
+            <label className="type-body inline-flex pointer-coarse:min-h-11 items-center gap-2">
               <Checkbox checked={v.controls.skipDiscretionary} onCheckedChange={(on) => apply({ disc: on === true })} />
               Discretionary trades
             </label>
@@ -445,7 +445,7 @@ export function CustomStatsReport({ view }: { view: CustomStatsView }) {
           <ul className="flex flex-col gap-1.5">
             {view.trades.slice(0, 100).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
-                <Link href={t.href as Route} className="rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
+                <Link href={t.href as Route} className="rounded-sm underline decoration-border underline-offset-4 outline-none pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
                   {t.day} · {pairLabel(t.symbol)} {t.direction}
                 </Link>
                 <SignedRText value={t.r} />

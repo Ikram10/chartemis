@@ -97,7 +97,7 @@ function YearGrid({ view, gross }: { view: CalendarView; gross: boolean }) {
               ) : (
                 <p className="type-label text-center font-medium">{m.label}</p>
               )}
-              <table className="w-full table-fixed text-center">
+              <table data-dense className="w-full table-fixed text-center">
                 <caption className="sr-only">
                   {m.label} {view.year}
                 </caption>

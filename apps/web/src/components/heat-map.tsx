@@ -170,7 +170,7 @@ export function HeatMap({
             </span>
           ))}
         </div>
-        <ul ref={listRef} className="grid grid-flow-col justify-start gap-1 pr-1" style={{ gridTemplateRows: `repeat(${rows}, ${cell})` }} aria-label="Activity per day">
+        <ul ref={listRef} data-dense className="grid grid-flow-col justify-start gap-1 pr-1" style={{ gridTemplateRows: `repeat(${rows}, ${cell})` }} aria-label="Activity per day">
           {Array.from({ length: lead }, (_, i) => (
             <li key={`pad-${i}`} aria-hidden className={cellClass} />
           ))}

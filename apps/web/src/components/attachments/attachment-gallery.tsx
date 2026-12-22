@@ -24,6 +24,7 @@ export function AttachmentGallery({
   columns = "auto",
   veiled = false,
   veiledCount = null,
+  heading: Heading = "h3",
   className,
 }: {
   owner: AttachmentOwner;
@@ -37,6 +38,8 @@ export function AttachmentGallery({
   veiled?: boolean;
   /** Optional pre-supplied count while veiled, avoiding a signed-URL list call. */
   veiledCount?: number | null;
+  /** Its heading level: "h2" where it follows the page title. */
+  heading?: "h2" | "h3";
   className?: string;
 }) {
   const fromContext = useAttachmentBackend();
@@ -228,7 +231,7 @@ export function AttachmentGallery({
           </div>
           <div className="flex items-center gap-1.5">
             {!full ? (
-              <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={choose}>
+              <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11" onClick={choose}>
                 <ImageUp aria-hidden strokeWidth={1.5} className="size-3.5" />
                 Add
               </Button>
@@ -237,7 +240,7 @@ export function AttachmentGallery({
               type="button"
               variant="outline"
               size="sm"
-              className="max-sm:min-h-10"
+              className="max-sm:min-h-11"
               onClick={() => {
                 setVeiledNote(null);
                 setExpandedOwner(ownerKey);
@@ -285,9 +288,9 @@ export function AttachmentGallery({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h3 id={titleId} className="type-card-title">
+          <Heading id={titleId} className="type-card-title">
             {label}
-          </h3>
+          </Heading>
           {items?.length ? (
             <span className="type-label tabular-nums text-muted-foreground">
               {items.length} of {ATTACHMENT_LIMITS.perOwner}
@@ -295,7 +298,7 @@ export function AttachmentGallery({
           ) : null}
         </div>
         {veiled ? (
-          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-10" onClick={() => setExpandedOwner(null)}>
+          <Button type="button" variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => setExpandedOwner(null)}>
             Hide
           </Button>
         ) : null}

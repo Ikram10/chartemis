@@ -159,7 +159,7 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
             href={(t === "overview" ? base : `${base}/${t}`) as Route}
             aria-current={t === tab ? "page" : undefined}
             className={cn(
-              "inline-flex h-10 items-center border-b-2 px-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex h-10 items-center border-b-2 px-1 pointer-coarse:h-11 pointer-coarse:min-w-11 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
               t === tab ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
@@ -255,7 +255,7 @@ function Trades({ entry }: { entry: ModelEntry }) {
             return (
               <tr key={trade.key} className="border-b border-border last:border-b-0">
                 <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">
-                  <Link href={trade.href as Route} className="underline-offset-4 hover:underline">
+                  <Link href={trade.href as Route} className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center underline-offset-4 hover:underline">
                     {trade.day}
                   </Link>
                 </td>
@@ -314,7 +314,7 @@ function Missed({ entry }: { entry: ModelEntry }) {
           {missed.map((trade) => (
             <tr key={trade.key} className="border-b border-border last:border-b-0">
               <td className="py-2 pr-3 last:pr-0 whitespace-nowrap">
-                <Link href={trade.href as Route} className="underline-offset-4 hover:underline">
+                <Link href={trade.href as Route} className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center underline-offset-4 hover:underline">
                   {trade.day}
                 </Link>
               </td>

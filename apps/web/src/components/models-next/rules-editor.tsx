@@ -134,7 +134,7 @@ export function InlineText({
         }
       }}
       className={cn(
-        "min-h-7 resize-none border-transparent bg-transparent px-1.5 py-1 leading-5 shadow-none [field-sizing:content] hover:border-input focus-visible:border-ring",
+        "min-h-7 resize-none pointer-coarse:min-h-11 pointer-coarse:py-3 border-transparent bg-transparent px-1.5 py-1 leading-5 shadow-none [field-sizing:content] hover:border-input focus-visible:border-ring",
         className,
       )}
     />
@@ -599,9 +599,9 @@ function GroupCard({
       <div className="flex flex-wrap items-center gap-3 border-b border-border pb-2">
         <div className="flex min-w-0 flex-1 flex-col">
           {numeral ? <span className="pl-1.5 type-label text-muted-foreground">Section {numeral}</span> : null}
-          <h3 id={titleId} className="sr-only">
+          <h2 id={titleId} className="sr-only">
             {group.title}
-          </h3>
+          </h2>
           <InlineText
             id={`group-title-${group.id}`}
             value={group.title}
