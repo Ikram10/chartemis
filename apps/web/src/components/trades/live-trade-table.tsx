@@ -911,7 +911,7 @@ export function LiveTradesPanel({
       {notice}
       {/* What the search is doing, for screen readers: always here, so each change is read out. */}
       <p className="sr-only" aria-live="polite">
-        {!query.trim() ? "" : (notes.state ?? (sorted.length ? "" : "No trades match"))}
+        {!query.trim() ? "" : (notes.state ?? (sorted.length ? "" : "Nothing matches your search"))}
       </p>
 
       {sorted.length ? (
