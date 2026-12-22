@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TradeRemovedContext } from "./trade-removed";
-import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
+import dynamic from "next/dynamic";
 import { NoStopFlag } from "@/components/flags";
 import { AppShell } from "@/components/shell/app-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,6 +32,13 @@ import { Mono, Row } from "./stat-rows";
 import { StarRating } from "@/components/star-rating";
 import { useMediaQuery, XL } from "@/lib/use-media-query";
 import { gradeDataFlag, LiveStrategyTab } from "./live-strategy";
+
+const RUNNING_HEIGHT = "h-[clamp(360px,40vh,520px)]";
+/** The chart library loads with its tab, not with every trade (readiness plan 3.5). */
+const RunningPnlChart = dynamic(() => import("@/components/charts/running-pnl-chart").then((m) => m.RunningPnlChart), {
+  ssr: false,
+  loading: () => <PanelSkeleton shape="chart" className={RUNNING_HEIGHT} />,
+});
 
 const TONE = { win: "text-laurel", loss: "text-terracotta", breakeven: "text-muted-foreground" } as const;
 const signTone = (v: number) => (v > 0 ? "text-laurel" : v < 0 ? "text-terracotta" : "");
@@ -734,7 +741,7 @@ function RunningPane({ trade, mode, symbol }: { trade: LiveTrade; mode: ViewMode
         </p>
       </div>
       {shown !== mode ? <p className="type-label text-muted-foreground">Shown in money: {trade.rStatus === "no-pip-value" ? "no R without a pip value in the account's currency" : "no R without a usable stop"}.</p> : null}
-      <RunningPnlChart points={points} unit={unit} className="h-[clamp(360px,40vh,520px)]" />
+      <RunningPnlChart points={points} unit={unit} className={RUNNING_HEIGHT} />
       <p className="type-label flex items-center gap-2 text-muted-foreground">
         <svg aria-hidden width="20" height="2" className="text-muted-foreground"><line x1="0" y1="1" x2="20" y2="1" stroke="currentColor" strokeWidth="2" strokeDasharray="4 3" /></svg>
         Straight line between fills (not the price path)

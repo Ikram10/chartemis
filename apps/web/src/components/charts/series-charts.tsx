@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -19,8 +19,12 @@ import {
   XAxis,
   YAxis,
   ZAxis,
+  usePlotArea,
+  useXAxisScale,
+  useYAxisScale,
 } from "recharts";
 import { resultOf } from "@/components/result-badge";
+import { cn } from "@/lib/utils";
 import { unitFor, type Unit } from "@/lib/view-mode";
 import { chartTheme, niceAxis, rAxis, stepOf } from "./chart-theme";
 
@@ -454,6 +458,77 @@ function ScatterTip({ active, payload, unit = R_UNIT, xFormat }: TipProps<Scatte
   );
 }
 
+/** Above this many trades each result's marks are drawn as one shape, so the page stays light; every trade is still drawn. */
+const MANY_MARKS = 300;
+/** How close the pointer must be to a mark to name it, px. */
+const REACH = 12;
+
+interface Pointed {
+  readonly point: ScatterPoint;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The size-70 symbols the chart library draws: a circle, or a diamond for a loss. */
+const CIRCLE = Math.sqrt(70 / Math.PI);
+const DIAMOND = { x: Math.sqrt((70 * Math.tan(Math.PI / 6)) / 2), y: Math.sqrt(70 / (2 * Math.tan(Math.PI / 6))) };
+const mark = (x: number, y: number, loss: boolean) =>
+  loss
+    ? `M${x.toFixed(1)},${(y - DIAMOND.y).toFixed(1)}l${DIAMOND.x.toFixed(2)},${DIAMOND.y.toFixed(2)}l${(-DIAMOND.x).toFixed(2)},${DIAMOND.y.toFixed(2)}l${(-DIAMOND.x).toFixed(2)},${(-DIAMOND.y).toFixed(2)}z`
+    : `M${(x - CIRCLE).toFixed(1)},${y.toFixed(1)}a${CIRCLE.toFixed(2)},${CIRCLE.toFixed(2)} 0 1,0 ${(2 * CIRCLE).toFixed(2)},0a${CIRCLE.toFixed(2)},${CIRCLE.toFixed(2)} 0 1,0 ${(-2 * CIRCLE).toFixed(2)},0`;
+
+/** The trades at either end of each axis. */
+function outermost(data: readonly ScatterPoint[]): ScatterPoint[] {
+  const by = (of: (p: ScatterPoint) => number) => data.reduce(([lo, hi], p) => [of(p) < of(lo) ? p : lo, of(p) > of(hi) ? p : hi] as const, [data[0]!, data[0]!] as const);
+  return [...by((p) => p.x), ...by((p) => p.value)];
+}
+
+/** Every trade's mark in three shapes (win, loss, breakeven), naming the trade nearest the pointer. */
+function ManyMarks({ groups, pointed, onPoint }: { groups: readonly { readonly result: "win" | "loss" | "breakeven"; readonly points: readonly ScatterPoint[] }[]; pointed: Pointed | null; onPoint: (p: Pointed | null) => void }) {
+  const xOf = useXAxisScale();
+  const yOf = useYAxisScale();
+  const area = usePlotArea();
+  const placed = useMemo(
+    () =>
+      groups.map(({ result, points }) => {
+        const at = points.flatMap((point): Pointed[] => {
+          const x = xOf?.(point.x);
+          const y = yOf?.(point.value);
+          return x === undefined || y === undefined ? [] : [{ point, x, y }];
+        });
+        return { result, at, path: at.map((p) => mark(p.x, p.y, result === "loss")).join("") };
+      }),
+    [groups, xOf, yOf],
+  );
+  if (!area) return null;
+  const find = (e: PointerEvent<SVGRectElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = area.x + ((e.clientX - box.left) / box.width) * area.width;
+    const y = area.y + ((e.clientY - box.top) / box.height) * area.height;
+    let best: Pointed | null = null;
+    let reach = REACH;
+    for (const { at } of placed)
+      for (const p of at) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        // The later mark is drawn on top, so it wins a tie.
+        if (d <= reach) {
+          reach = d;
+          best = p;
+        }
+      }
+    if (best?.point !== pointed?.point) onPoint(best);
+  };
+  return (
+    <g>
+      {placed.map(({ result, path }) => (
+        <path key={result} data-marks={result} d={path} fill={result === "breakeven" ? colors.surface : TONE[result]} stroke={TONE[result]} strokeWidth={result === "breakeven" ? 2 : 0} />
+      ))}
+      {pointed ? <circle cx={pointed.x} cy={pointed.y} r={CIRCLE + 3} fill="none" stroke={colors.cursor} strokeWidth={2} /> : null}
+      <rect x={area.x} y={area.y} width={area.width} height={area.height} fill="transparent" onPointerMove={find} onPointerDown={find} onPointerLeave={() => onPoint(null)} />
+    </g>
+  );
+}
+
 /**
  * Each trade against its net result. Wins are filled circles, losses are diamonds and
  * breakevens are hollow, so the result does not rest on colour alone.
@@ -477,16 +552,18 @@ function ResultScatter({
   ariaLabel: string;
   className?: string;
 }) {
-  const groups = (["win", "loss", "breakeven"] as const).map((result) => ({
-    result,
-    points: data.filter((p) => resultOf(p.r) === result),
-  }));
+  const groups = useMemo(
+    () => (["win", "loss", "breakeven"] as const).map((result) => ({ result, points: data.filter((p) => resultOf(p.r) === result) })),
+    [data],
+  );
+  const [pointed, setPointed] = useState<Pointed | null>(null);
+  const many = data.length > MANY_MARKS;
   const yAxis = axisFor(unit, data.map((p) => p.value));
 
   return (
     <div className="flex flex-col gap-3">
       <ScatterLegend />
-      <div className={className ?? "h-[220px]"} role="img" aria-label={ariaLabel}>
+      <div className={cn("relative", className ?? "h-[220px]")} role="img" aria-label={ariaLabel}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={chartTheme.margin}>
             <CartesianGrid stroke={colors.grid} />
@@ -517,8 +594,10 @@ function ResultScatter({
             />
             <ZAxis range={[70, 70]} />
             <ReferenceLine y={0} stroke={colors.cursor} />
-            <Tooltip content={<ScatterTip unit={unit} xFormat={xFormat} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
-            {groups.map(({ result, points }) => (
+            {many ? null : <Tooltip content={<ScatterTip unit={unit} xFormat={xFormat} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />}
+            {/* The axes need a series: the outermost trades, unseen, give the same ranges as every trade would. */}
+            {many ? <Scatter data={outermost(data)} shape={() => <g />} isAnimationActive={false} /> : null}
+            {many ? <ManyMarks groups={groups} pointed={pointed} onPoint={setPointed} /> : groups.map(({ result, points }) => (
               <Scatter
                 key={result}
                 name={result}
@@ -532,6 +611,14 @@ function ResultScatter({
             ))}
           </ScatterChart>
         </ResponsiveContainer>
+        {many && pointed ? (
+          <div
+            className="pointer-events-none absolute z-10 w-max"
+            style={{ left: pointed.x, top: pointed.y, transform: `translate(${pointed.point.x > (xDomain[0] + xDomain[1]) / 2 ? "calc(-100% - 12px)" : "12px"}, -50%)` }}
+          >
+            <ScatterTip active payload={[{ payload: pointed.point }]} unit={unit} xFormat={xFormat} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

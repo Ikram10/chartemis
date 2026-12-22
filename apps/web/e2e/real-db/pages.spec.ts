@@ -43,14 +43,34 @@ for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq"
   });
 }
 
-/** Readiness plan 3.4: a long history never fills a page. Reports' Day & time is left for 3.5, which thins its scatter plots. */
+/** Readiness plan 3.4: a long history never fills a page. */
 test("no page draws more than 5,000 elements with 1,000 trades", async ({ signIn }) => {
   const page = await signIn("veteran");
-  for (const path of ["/", "/trades", "/trades/day", "/trades/week", "/notebook", "/grade", "/reports", "/models/slq", "/progress"]) {
+  for (const path of ["/", "/trades", "/trades/day", "/trades/week", "/notebook", "/grade", "/reports", "/reports/day-time", "/models/slq", "/progress"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.querySelectorAll("*").length), path).toBeLessThan(5000);
   }
+});
+
+test("Day & time still plots every trade, and names the one under the pointer", async ({ signIn, world }) => {
+  const [{ n }] = (await world.sql<{ n: number }>("select count(*)::int n from trades where user_id = $1 and trade_type = 'live' and closed_at is not null and r is not null and backtest_session_id is null and archived_at is null", [USERS.veteran.id])) as [{ n: number }];
+  const page = await signIn("veteran");
+  await page.goto("/reports/day-time");
+  const plot = page.getByRole("img", { name: /by open time for/ });
+  await plot.scrollIntoViewIfNeeded();
+  await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+  const drawn = await plot.locator("[data-marks]").evaluateAll((paths) => paths.map((p) => p.getAttribute("d") ?? ""));
+  expect(drawn.reduce((sum, d) => sum + (d.match(/M/g) ?? []).length, 0)).toBe(n);
+  await expect(plot.getByText("2R", { exact: true })).toBeVisible();
+  // The first win's circle starts at its left edge, 4.7 px from its centre.
+  const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
+    const [x, y] = p.getAttribute("d")!.slice(1).split("a")[0]!.split(",").map(Number) as [number, number];
+    const box = p.ownerSVGElement!.getBoundingClientRect();
+    return { x: box.left + x + 4.7, y: box.top + y };
+  });
+  await page.mouse.move(at.x, at.y);
+  await expect(plot.getByText(/^\+\d+\.\d\dR$/)).toBeVisible();
 });
 
 test("Trades Day shows a month, reaches earlier ones, and opens a day another month holds", async ({ signIn, world }) => {
