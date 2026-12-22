@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { endpoint, gradingServer, replayTrade, session, sessionCookie, trade, weekly } from "./grading-server";
@@ -15,6 +16,37 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([sessionCookie(baseURL!), { name: hidden, value: "1", url: baseURL! }]);
 });
 test.afterEach(async () => { await db?.close(); });
+
+for (const theme of ["midnight", "marble"]) {
+  for (const width of [375, 1440]) {
+    test(`live Settings Risk shows the premium rows and autosaves in ${theme} at ${width}px`, async ({ page }) => {
+      db.riskSettings();
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      await page.goto("/settings/risk");
+      await expect(page.getByRole("main").locator("[data-risk-preview=s4]")).toBeVisible();
+      const rail = page.getByRole("complementary", { name: "In money" });
+      await expect(rail).toContainText("$1,019.50");
+      // The separate Mistakes tag card stays after Drawdown.
+      const drawdown = (await page.getByRole("region", { name: "Drawdown" }).boundingBox())!;
+      const tag = (await page.getByRole("heading", { name: /tag/i }).last().boundingBox())!;
+      expect(tag.y).toBeGreaterThan(drawdown.y + drawdown.height);
+      const risk = page.getByRole("spinbutton", { name: "Risk per trade, %", exact: true });
+      await risk.fill("0.75");
+      await risk.press("Enter");
+      await expect(rail).toContainText("$764.6");
+      await expect.poll(() => db.calls.settings.length).toBe(1);
+      expect(db.calls.settings[0]).toMatchObject({ p_rev: 3 });
+      expect(JSON.stringify(db.calls.settings[0]!.p_settings)).toContain("0.75");
+      // Another tab wins: the page says so and never overwrites it.
+      db.settingsChangedElsewhere();
+      await page.getByRole("switch", { name: "Orders", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Show the latest" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+    });
+  }
+}
 
 // Keep all live route tests on the same worker: they share the loopback Supabase port.
 const answer = (page: Page, rule: string, choice = "Met") =>

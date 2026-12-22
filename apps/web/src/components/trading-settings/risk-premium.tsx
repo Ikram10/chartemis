@@ -14,10 +14,10 @@ import { useSettings } from "./store";
 type ToggleKey = "maxRiskPct" | "discretionRiskPct" | "dailyStopPct" | "maxTradesPerDay" | "maxOpenRiskPct" | "drawdown";
 
 /**
- * S4 · Settings → Risk preview (docs/design/premium-settings-risk-proposal.md). The same rules,
+ * S4 · Settings → Risk (docs/design/premium-settings-risk-proposal.md). The same rules,
  * store, commits and validation as the legacy page; only the presentation changes: one row per
  * limit with its value and switch side by side, and the In money rail beside the form from 960px.
- * Rendered only through `useLabPremiumPreview()` in `RiskSettingsPage`.
+ * Signed-in Risk and the lab's premium preview, chosen in `RiskSettingsPage`.
  */
 export function PremiumRiskForm({
   risk,
