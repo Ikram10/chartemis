@@ -1935,6 +1935,14 @@ export type Database = {
         Returns: undefined
       }
       folder_name_problem: { Args: { p_name: string }; Returns: string }
+      history_balances: {
+        Args: { p_accounts: string[]; p_limit?: number }
+        Returns: Json
+      }
+      history_trades: {
+        Args: { p_accounts: string[]; p_limit?: number; p_session?: string }
+        Returns: Json
+      }
       hook_before_user_created: { Args: { event: Json }; Returns: Json }
       import_trades: { Args: { p_import: Json }; Returns: string }
       instrument_num_ok: {
