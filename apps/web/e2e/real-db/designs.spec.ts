@@ -54,3 +54,56 @@ test("a session renamed is stored", async ({ signIn, world }) => {
   await page.reload();
   await expect(page.locator('[data-settings-form] input[value="Morning"]').first()).toBeVisible();
 });
+
+test("a time that can't be read stays on screen, says so and isn't stored; 0930 is read as 09:30", async ({ signIn, world }) => {
+  const start = async () => (await world.sql<{ start: number }>("select (sessions->0->>'start')::int start from trading_settings where user_id = $1", [USERS.trader.id]))[0]!.start;
+  const before = await start();
+  const page = await signIn("trader");
+  await page.goto("/settings/sessions");
+  const field = page.getByRole("textbox", { name: /starts$/ }).first();
+  const shown = await field.inputValue();
+  await field.fill("25:00");
+  await field.press("Tab");
+  await expect(field).toHaveValue("25:00");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert").filter({ hasText: "Use HH:MM" })).toBeVisible();
+  expect(await start()).toBe(before);
+  await field.press("Escape");
+  await expect(field).toHaveValue(shown);
+  await expect(page.getByRole("alert").filter({ hasText: "Use HH:MM" })).toHaveCount(0);
+  await field.fill(shown.replace(":", ""));
+  await field.press("Tab");
+  await expect(field).toHaveValue(shown);
+});
+
+test("Undo by keyboard brings a removed session back and keeps its place, and a new session's name is ready to type over", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/settings/sessions");
+  const removes = page.getByRole("button", { name: /^Remove / });
+  const first = (await removes.first().getAttribute("aria-label"))!;
+  await removes.first().press("Enter");
+  await expect(page.getByRole("button", { name: first, exact: true })).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: first, exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Add session" }).press("Enter");
+  await expect(page.locator("input:focus")).toHaveValue(/^New session/);
+  await page.keyboard.type("Zed");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Remove Zed", exact: true })).toHaveCount(1);
+  const undo = page.getByRole("button", { name: /^Undo/ });
+  while (!(await undo.getAttribute("aria-disabled").then((v) => v === "true"))) await undo.press("Enter");
+  await expect(undo).toBeFocused();
+});
+
+test("a plan changed after saving no longer says Saved", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/today");
+  const plan = page.locator("textarea").first();
+  await plan.fill("Long above 1.0850");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  const status = page.getByRole("status").filter({ hasText: /saved|changes/i }).first();
+  await expect(status).toHaveText("Saved.");
+  await plan.press("End");
+  await plan.pressSequentially(" again");
+  await expect(status).toHaveText("Unsaved changes.");
+});

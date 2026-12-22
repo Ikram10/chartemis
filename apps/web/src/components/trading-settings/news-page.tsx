@@ -211,7 +211,8 @@ export function NewsSettingsPage() {
           </>
         }
         rail={
-          <Panel id="news-sample" title="What your rules do" tip="Sample releases at their usual times, shown in your time. This is not a calendar.">
+          <Panel id="news-sample" title="What your rules do" tip="Each at its usual time, shown in your time.">
+            <p className="type-label text-muted-foreground">Sample releases, not a calendar.</p>
             <ul className="flex flex-col">
               {SAMPLES.map((sample) => {
                 const when = sampleIn(settings, sample);

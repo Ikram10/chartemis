@@ -11,6 +11,7 @@
 import { instrumentIssues, settingsIssues, type Instrument, type SettingsIssue, type TradingSettings } from "@chartemis/core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
+import { useLeaveGuard } from "@/components/editing/editing";
 import { uid } from "@/components/models-next/store";
 
 export type SettingsScope = "risk" | "sessions" | "news" | "instruments";
@@ -380,6 +381,13 @@ export function SettingsProvider({
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [backend.local, value.store]);
+  // Moving between these four pages keeps every edit; anything else drops one that didn't save.
+  const unsaved = useStore(value.store, (s) => Object.values(s.status).some((x) => x === "failed" || x === "conflict" || x === "invalid"));
+  useLeaveGuard(unsaved && !backend.local, {
+    message: "A settings change isn't saved. Leave without it?",
+    allow: (href) => ["risk", "sessions", "news", "instruments"].some((p) => href.split(/[?#]/)[0] === `${backend.basePath}/${p}`) || href.startsWith("#"),
+    back: false,
+  });
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

@@ -118,6 +118,7 @@ export function PremiumSessions({
                       describedBy={`session-${x.id}-issues`}
                       onStart={(v) => updateSession(x.id, { start: v }, `${x.label} starts ${clockText(v)}.`)}
                       onEnd={(v) => updateSession(x.id, { end: v }, `${x.label} ends ${clockText(v)}.`)}
+                      removeId={`session-remove-${x.id}`}
                       onRemove={() => removeSession(x)}
                     >
                       <span className="flex min-h-11 items-center gap-2">
@@ -163,7 +164,8 @@ export function PremiumSessions({
                                   describedBy={`window-${w.id}-issues`}
                                   onStart={(v) => updateWindow(w.id, { start: v }, `${w.label} starts ${clockText(v)}.`)}
                                   onEnd={(v) => updateWindow(w.id, { end: v }, `${w.label} ends ${clockText(v)}.`)}
-                                  onRemove={() => removeWindow(w, after ? `window-name-${after.id}` : `add-window-${x.id}`)}
+                                  removeId={`window-remove-${w.id}`}
+                                  onRemove={() => removeWindow(w, after ? `window-remove-${after.id}` : `add-window-${x.id}`)}
                                 />
                                 <Issues id={`window-${w.id}-issues`} messages={mine} />
                               </li>
@@ -239,6 +241,7 @@ function TimeRow({
   describedBy,
   onStart,
   onEnd,
+  removeId,
   onRemove,
   children,
 }: {
@@ -250,6 +253,7 @@ function TimeRow({
   describedBy: string;
   onStart: (v: number) => void;
   onEnd: (v: number) => void;
+  removeId: string;
   onRemove: () => void;
   /** The session's own switch, between the times and Remove. */
   children?: ReactNode;
@@ -264,7 +268,7 @@ function TimeRow({
         <TimeInput value={end} label={`${label} ends`} invalid={invalid} describedBy={describedBy} onCommit={onEnd} className={time} />
       </div>
       <div className={cn("[grid-area:extra]", !children && "@max-[599px]/form:hidden")}>{children}</div>
-      <Button variant="ghost" size="icon-sm" className="[grid-area:remove] max-sm:size-11 pointer-coarse:size-11" aria-label={`Remove ${label}`} onClick={onRemove}>
+      <Button variant="ghost" size="icon-sm" className="[grid-area:remove] max-sm:size-11 pointer-coarse:size-11" id={removeId} aria-label={`Remove ${label}`} onClick={onRemove}>
         <Trash2 aria-hidden strokeWidth={1.5} />
       </Button>
     </div>

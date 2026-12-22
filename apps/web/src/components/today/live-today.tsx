@@ -180,6 +180,11 @@ export function LiveToday({
   }, [tab, closed, mood, sleep, confidence, note, tomorrow, closeDraftKey, savedVersion]);
 
   const [status, setStatus] = useState<string | null>(null);
+  /** Typing after a save: "Saved." no longer holds. */
+  const typed = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setStatus((s) => (s === "Saved." ? "Unsaved changes." : s));
+  };
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -405,12 +410,12 @@ export function LiveToday({
               )}
             </div>
             {template ? (
-              <FillInPlan template={template} plan={plan} onChange={setPlan} disabled={closed} busy={busy} aligned={premium} />
+              <FillInPlan template={template} plan={plan} onChange={typed(setPlan)} disabled={closed} busy={busy} aligned={premium} />
             ) : (
               <Textarea
                 aria-label="Today's plan"
                 value={plan}
-                onChange={(e) => setPlan(e.currentTarget.value)}
+                onChange={(e) => typed(setPlan)(e.currentTarget.value)}
                 disabled={closed}
                 aria-busy={busy}
                 maxLength={20_000}
@@ -524,15 +529,15 @@ export function LiveToday({
             ) : (
               <>
             <div className="flex flex-col gap-4">
-              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={setMood} disabled={closed} />
-              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={setSleep} disabled={closed} />
-              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={setConfidence} disabled={closed} />
+              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={typed(setMood)} disabled={closed} />
+              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={typed(setSleep)} disabled={closed} />
+              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={typed(setConfidence)} disabled={closed} />
             </div>
             <label className="flex flex-col gap-1.5">
               <span className="type-label text-muted-foreground">Day note</span>
               <Textarea
                 value={note}
-                onChange={(e) => setNote(e.currentTarget.value)}
+                onChange={(e) => typed(setNote)(e.currentTarget.value)}
                 disabled={closed}
                 maxLength={20_000}
                 rows={3}
@@ -544,7 +549,7 @@ export function LiveToday({
               <span className="type-label text-muted-foreground">One thing for tomorrow</span>
               <Input
                 value={tomorrow}
-                onChange={(e) => setTomorrow(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
+                onChange={(e) => typed(setTomorrow)(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault();

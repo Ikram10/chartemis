@@ -23,6 +23,14 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
 /** Focus an element once the next render has put it on the page. */
 export const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
+/** The same for a new item's name: selected, so typing replaces the placeholder name. */
+export const selectSoon = (id: string) =>
+  requestAnimationFrame(() => {
+    const field = document.getElementById(id);
+    field?.focus();
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.select();
+  });
+
 /** "24 Nov 2026" from an ISO date. */
 export const dateWords = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
