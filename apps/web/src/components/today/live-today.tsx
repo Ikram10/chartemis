@@ -11,7 +11,7 @@ import { GradeMark } from "@/components/grade-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
 import { ScalePills } from "./scale-pills";
 import { FillInPlan } from "./fill-in-plan";
@@ -99,8 +99,8 @@ export function LiveToday({
   links: TodayLinks;
 }) {
   const router = useRouter();
-  // S7: a lab-only preview of Prepare (`?design=premium`); signed-in Today never shows it.
-  const premium = useLabPremiumPreview();
+  // S7: the signed-in design of Prepare (readiness plan 5.1); the lab shows it with `?design=premium`.
+  const premium = usePremiumDashboard();
   const [rev, setRev] = useState(entry.rev);
   const [plan, setPlan] = useState(entry.plan ?? "");
   const [mood, setMood] = useState<number | null>(entry.mood);

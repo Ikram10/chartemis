@@ -11,7 +11,7 @@ import { DashboardCard } from "@/components/dashboard/dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RuleMarks } from "@/components/review/rule-marks";
 import { usePrivacy } from "@/components/settings/form-parts";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { rLeftText } from "@/lib/accounts/challenge";
 import type { NewsLine } from "@/lib/calendar/events";
@@ -115,14 +115,14 @@ export function TodayCard({
   openNowMs?: number;
   /** The rule to watch from last week's review (audit P1-2), with how it is going this week; null = none picked, "unread" when it couldn't be read. */
   watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | "unread" | null;
-  /** The Today page's premium preview (lab only): room, risk with trades left, and the rule to watch as divided groups. */
+  /** The Today page's design (S7): room, risk with trades left, and the rule to watch as divided groups. */
   sections?: boolean;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now, initialNow);
   const hidden = usePrivacy();
   const mode = useViewMode((s) => s.mode);
-  const preview = useLabPremiumPreview();
+  const preview = usePremiumDashboard();
   const grouped = sections && preview;
   // Whether there is anything to show doesn't depend on the time (only the next session does, and
   // that needs saved sessions), so a day-one Dashboard draws no placeholder that then vanishes.

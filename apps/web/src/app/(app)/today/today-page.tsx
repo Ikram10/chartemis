@@ -6,7 +6,8 @@ import { wallTime } from "@chartemis/core";
 import { Suspense } from "react";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";
 import { AppAttachmentGallery } from "@/components/attachments/app-gallery";
-import { EventCalendar, uncoveredReleases } from "@/components/calendar/event-calendar";
+import { uncoveredReleases } from "@/components/calendar/event-calendar";
+import { TodayCalendar } from "@/components/calendar/event-calendar-premium";
 import { Unread } from "@/components/unread";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { JournalFrame, NeedsZone } from "@/components/today/journal-frame";
@@ -84,13 +85,14 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               tradesToday={data.summary.trades}
               blocks={calendar?.status === "ok" ? todayNewsLines(calendar.week, data.settings.sessions).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : [])) : []}
               watch={watch}
+              sections
             /> : <Unread card what="What your accounts can still lose today" detail="Your risk, trades left and rule to watch are left out too. Check your limits with your firm before you trade." />}
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">
                 The event calendar couldn&apos;t be read. Your news rules still apply.
               </p>
             ) : calendar ? (
-              <EventCalendar week={calendar.week} sessions={data.settings.sessions} zoneLabel={`times in ${data.settings.timeZone}`} notLoaded={calendar.status === "not-loaded"}
+              <TodayCalendar week={calendar.week} sessions={data.settings.sessions} zoneLabel={`times in ${data.settings.timeZone}`} notLoaded={calendar.status === "not-loaded"}
                 uncovered={uncoveredReleases(data.settings.news.releases.map((r) => r.key))}
               />
             ) : null}

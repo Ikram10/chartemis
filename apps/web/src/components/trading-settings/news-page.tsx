@@ -4,7 +4,7 @@ import { groupReleases, NEWS_CATALOGUE, newsRestriction, wallTime, zonedWallTime
 import { Pick } from "@/components/settings/form-parts";
 import { Switch } from "@/components/ui/switch";
 import { focusSoon } from "@/components/editing/editing";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { Issues, NumberInput, SaveBar } from "./parts";
 import { FIELD, FormAndRail, Panel, SettingRow } from "./settings-premium";
 import { issueFor, useIssues, useSettings } from "./store";
@@ -52,8 +52,8 @@ export function NewsSettingsPage() {
   const settings = useSettings((s) => s.settings);
   const template = useSettings((s) => s.template?.settings.news ?? null);
   const change = useSettings((s) => s.change);
-  // S8: a lab-only preview (`?design=premium`); signed-in News never shows it.
-  const premium = useLabPremiumPreview();
+  // S8: the signed-in design (readiness plan 5.3); the lab shows it with `?design=premium`.
+  const premium = usePremiumDashboard();
   const issues = useIssues().settings;
   const news = settings.news;
   const set = (recipe: (n: TradingSettings["news"]) => TradingSettings["news"], label: string) => change("news", (s) => ({ ...s, news: recipe(s.news) }), label);

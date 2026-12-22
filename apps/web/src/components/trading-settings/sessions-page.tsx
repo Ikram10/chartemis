@@ -5,7 +5,7 @@ import { LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { focusSoon } from "@/components/editing/editing";
 import { uid } from "@/components/models-next/store";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -99,8 +99,8 @@ export function SessionsSettingsPage() {
   const settings = useSettings((s) => s.settings);
   const template = useSettings((s) => s.template);
   const change = useSettings((s) => s.change);
-  // S8: a lab-only preview (`?design=premium`); signed-in Sessions never shows it.
-  const premium = useLabPremiumPreview();
+  // S8: the signed-in design (readiness plan 5.3); the lab shows it with `?design=premium`.
+  const premium = usePremiumDashboard();
   const applyTemplate = useSettings((s) => s.applyTemplate);
   const issues = useIssues().settings;
   const allZones = useMemo(() => zones().map((z) => ({ value: z, label: z.replaceAll("_", " ") })), []);
