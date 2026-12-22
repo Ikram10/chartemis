@@ -23,13 +23,12 @@ export const accountTradesFor = cache(async (pathname: string) => {
   // and the figures say they couldn't be read.
   let trades: Awaited<ReturnType<typeof loadAccountTrades>> = new Map();
   let failed = false;
-  if (saved.settings) {
-    try {
-      trades = await loadAccountTrades(selection.accounts, saved.settings.timeZone, now);
-    } catch (e) {
-      unstable_rethrow(e);
-      failed = true;
-    }
+  try {
+    // UTC until a time zone is saved: a payout or reset can be there before any setting is.
+    trades = await loadAccountTrades(selection.accounts, saved.settings?.timeZone ?? "UTC", now);
+  } catch (e) {
+    unstable_rethrow(e);
+    failed = true;
   }
   return { user, selection, saved, now, trades, failed };
 });
