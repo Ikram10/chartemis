@@ -19,25 +19,6 @@ const unread = (error: { readonly code?: string }) => {
   return failed();
 };
 
-/**
- * Changes with every trade you save, edit, import, undo or remove: how many there are, and the last change. Null on a failed read.
- * React answers an identical read within one render from the first one, so each carries its own signal, which opts out.
- */
-async function readVersion(): Promise<string | null> {
-  const supabase = await createClient();
-  const { data, count, error } = await supabase.from("trades").select("updated_at", { count: "exact" }).order("updated_at", { ascending: false }).limit(1).abortSignal(new AbortController().signal);
-  return error || count === null ? null : `${count} ${data[0]?.updated_at ?? ""}`;
-}
-
-/** The version this request's figures started from: call it before the first read of the trades. */
-export const tradesVersion = cache(readVersion);
-
-/** Whether no trade changed since `tradesVersion`, so a later read belongs to the same trades. False when unsure. */
-export async function tradesUnchanged(): Promise<boolean> {
-  const before = await tradesVersion();
-  return before !== null && before === (await readVersion());
-}
-
 const cachedHistory = cache(async (accounts: string, session: string) => {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("history_trades", { p_accounts: accounts.split(","), p_limit: HISTORY_LIMIT, ...(session ? { p_session: session } : {}) });
@@ -49,15 +30,22 @@ const cachedHistory = cache(async (accounts: string, session: string) => {
 export const loadTradeHistory = async (accountIds: readonly string[], session = ""): Promise<{ readonly trades: readonly HistoryTrade[]; readonly more: boolean }> =>
   accountIds.length ? cachedHistory(keyOf(accountIds), session) : { trades: [], more: false };
 
-const cachedBalances = cache(async (accounts: string) => {
+async function readBalances(accounts: string): Promise<ReturnType<typeof readBalanceHistory>> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("history_balances", { p_accounts: accounts.split(","), p_limit: HISTORY_LIMIT });
   if (error) throw unread(error);
-  const { trades, more } = readBalanceHistory(data);
+  return readBalanceHistory(data);
+}
+
+const cachedBalances = cache(async (accounts: string) => {
+  const { trades, more } = await readBalances(accounts);
   // A balance needs every trade: past the limit there is none, rather than a wrong one.
   if (more) throw failed();
   return trades;
 });
+
+/** The trades as they are now, never this request's earlier answer: to check that none changed since. The oldest ones, past the limit. */
+export const readTradesNow = async (accountIds: readonly string[]): Promise<readonly BalanceTrade[]> => (await readBalances(keyOf(accountIds))).trades;
 
 /** Every closed trade behind a balance, oldest close first; a close still to come is included, so callers bound it by the time they ask about. */
 export const loadBalanceTrades = async (accountIds: readonly string[]): Promise<readonly BalanceTrade[]> => (accountIds.length ? cachedBalances(keyOf(accountIds)) : []);
