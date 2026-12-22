@@ -1,6 +1,6 @@
 import { MEMO_TEMPLATE } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
-import { compose, emptyValues, filled, parseTemplate, readValues } from "./fill-in";
+import { compose, emptyValues, filled, lineFields, parseTemplate, readValues } from "./fill-in";
 
 describe("fill-in templates", () => {
   const lines = parseTemplate(MEMO_TEMPLATE.body);
@@ -36,4 +36,14 @@ describe("fill-in templates", () => {
     expect(readValues(lines, "")).toEqual(emptyValues(lines));
     expect(readValues(lines, "Bias long, wait for the Asia sweep.")).toBeNull();
   });
+});
+
+describe("lineFields (one row of the form: its label, then each field with the words before it)", () => {
+  const row = (line: string) => lineFields(parseTemplate(line)[0]!);
+  it("a label and one field", () => expect(row("- FRVP: [levels]")).toEqual({ label: "FRVP", fields: [{ before: "", hint: "levels" }], after: "" }));
+  it("words between fields stay with the field after them", () =>
+    expect(row("- Asia range: [H] / [L] → swept: [none / high]")).toEqual({ label: "Asia range", fields: [{ before: "", hint: "H" }, { before: "/", hint: "L" }, { before: "→ swept:", hint: "none / high" }], after: "" }));
+  it("words after the last field are kept", () => expect(row("- Needed: [X] — M15 close back inside")).toEqual({ label: "Needed", fields: [{ before: "", hint: "X" }], after: "— M15 close back inside" }));
+  it("a line that starts with a field has no label", () => expect(row("[bias] today")).toEqual({ label: "", fields: [{ before: "", hint: "bias" }], after: "today" }));
+  it("a flag or dash at the ends of a label is decoration", () => expect(row("📋 MEMO — [Day]").label).toBe("MEMO"));
 });
