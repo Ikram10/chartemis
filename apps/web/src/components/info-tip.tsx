@@ -63,7 +63,7 @@ export function InfoTip({
         aria-describedby={inPage || open ? id : undefined}
         onClick={handleClick}
         className={cn(
-          "inline-flex size-6 -m-[5px] shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          "[--tap-spill:0px] inline-flex size-6 -m-[5px] shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
           className,
         )}
       >
