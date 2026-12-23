@@ -6,6 +6,7 @@
  */
 
 import { useEffect } from "react";
+import { historyGuard } from "@/lib/history-guard";
 
 /** What an action returns to an editor: done, or a message the user can act on. */
 export type EditorResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
@@ -39,8 +40,55 @@ export interface LeaveGuardOptions {
   readonly message?: string;
   /** Links that never ask (a flow's own steps). */
   readonly allow?: (href: string) => boolean;
-  /** Also guard the browser's Back button (off for a multi-step flow, whose steps are history entries). */
-  readonly back?: boolean;
+  /**
+   * Also guard the browser's Back button (off for a multi-step flow, whose steps are history entries).
+   * "outside": Back and Forward ask only when they lead somewhere `allow` doesn't cover, for pages that share their edits.
+   */
+  readonly back?: boolean | "outside";
+}
+
+/** The browser's place in this tab's history; none in a browser without the Navigation API. */
+interface HistoryPlace {
+  readonly currentEntry: { readonly index: number } | null;
+  addEventListener(type: "currententrychange", listener: (e: Event & { readonly navigationType: string | null }) => void): void;
+  removeEventListener(type: "currententrychange", listener: (e: Event & { readonly navigationType: string | null }) => void): void;
+}
+
+/**
+ * Asks before Back or Forward leads to a page outside this area. The address has already moved when the browser
+ * says so, so staying means going back the same number of steps, before the app draws the other page.
+ */
+function guardHistory(message: string, inside: (href: string) => boolean): (() => void) | undefined {
+  const place = (window as unknown as { navigation?: HistoryPlace }).navigation;
+  if (!place?.currentEntry) return undefined;
+  // Where this tab stands: a new page moves it, and so does Back or Forward once let through.
+  let at = place.currentEntry.index;
+  let returning = false;
+  const onEntry = (e: Event & { readonly navigationType: string | null }) => {
+    if (e.navigationType === "push") at = place.currentEntry?.index ?? at;
+  };
+  const onPop = (e: PopStateEvent) => {
+    if (returning) {
+      returning = false;
+      e.stopImmediatePropagation();
+      return;
+    }
+    const to = place.currentEntry?.index ?? at;
+    const steps = at - to;
+    if (!steps || inside(window.location.pathname) || window.confirm(message)) {
+      at = to;
+      return;
+    }
+    e.stopImmediatePropagation();
+    returning = true;
+    window.history.go(steps);
+  };
+  place.addEventListener("currententrychange", onEntry);
+  historyGuard.ask = onPop;
+  return () => {
+    place.removeEventListener("currententrychange", onEntry);
+    if (historyGuard.ask === onPop) historyGuard.ask = null;
+  };
 }
 
 /**
@@ -50,7 +98,8 @@ export interface LeaveGuardOptions {
 export function useLeaveGuard(dirty: boolean, { message = UNSAVED, allow, back = true }: LeaveGuardOptions = {}) {
   useEffect(() => {
     if (!dirty) return;
-    if (back) window.history.pushState(window.history.state, "", window.location.href);
+    const stopOutside = back === "outside" ? guardHistory(message, (href) => allow?.(href) ?? false) : undefined;
+    if (back === true) window.history.pushState(window.history.state, "", window.location.href);
     const onPop = () => {
       if (window.confirm(message)) {
         window.removeEventListener("popstate", onPop, true);
@@ -59,7 +108,7 @@ export function useLeaveGuard(dirty: boolean, { message = UNSAVED, allow, back =
         window.history.pushState(window.history.state, "", window.location.href);
       }
     };
-    if (back) window.addEventListener("popstate", onPop, true);
+    if (back === true) window.addEventListener("popstate", onPop, true);
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]");
@@ -73,6 +122,7 @@ export function useLeaveGuard(dirty: boolean, { message = UNSAVED, allow, back =
     window.addEventListener("beforeunload", onUnload);
     document.addEventListener("click", onClick, true);
     return () => {
+      stopOutside?.();
       window.removeEventListener("popstate", onPop, true);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("click", onClick, true);

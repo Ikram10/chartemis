@@ -52,7 +52,8 @@ export function SaveBar({
   const issues = useIssues();
   const pages = [...new Set((doc === "settings" ? issues.settings : issues.instruments).map((i) => pageOf(i.field)))];
   const elsewhere = status === "invalid" && !pages.includes(scope) ? pages[0] : undefined;
-  const failing = status === "failed" || status === "conflict" || status === "invalid";
+  const unread = useSettings((s) => Object.keys(s.unread).length > 0);
+  const failing = status === "failed" || status === "conflict" || status === "invalid" || unread;
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -73,6 +74,8 @@ export function SaveBar({
         ? problem
           ? `Save failed: ${problem}`
           : "Save failed"
+        : unread && (status === "saved" || status === "saving")
+          ? "Not saved: a time below can't be read."
         : premium && status === "saved"
           ? "Saved"
           : status === "failed" && problem
@@ -286,6 +289,16 @@ export function TimeInput({
   const [prevValue, setPrevValue] = useState(value);
   const [unread, setUnread] = useState(false);
   const errorId = useId();
+  const reportUnread = useSettings((s) => s.setUnread);
+  const reportEditing = useSettings((s) => s.setEditing);
+  // Text still being typed counts as an edit, and text that can't be read as not saved (Codex, #271).
+  const typing = !unread && text !== clockText(value);
+  useEffect(() => reportUnread(errorId, unread), [reportUnread, errorId, unread]);
+  useEffect(() => reportEditing(errorId, typing), [reportEditing, errorId, typing]);
+  useEffect(() => () => {
+    reportUnread(errorId, false);
+    reportEditing(errorId, false);
+  }, [reportUnread, reportEditing, errorId]);
   if (value !== prevValue) {
     setPrevValue(value);
     setText(clockText(value));

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test, USERS } from "./fixtures";
 
 /** Readiness plan 5.1 to 5.3: Today, Progress, Sessions and News show the approved design signed in, and still save. */
@@ -68,7 +69,18 @@ test("a time that can't be read stays on screen, says so and isn't stored; 0930 
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("alert").filter({ hasText: "Use HH:MM" })).toBeVisible();
   expect(await start()).toBe(before);
+  // The save line agrees, and leaving asks first (Codex, #271).
+  const saved = page.getByRole("status").filter({ hasText: /saved/i }).first();
+  await expect(saved).toHaveText(/^Not saved: a time below can't be read\./);
+  expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+  const asked: string[] = [];
+  page.once("dialog", (d) => { asked.push(d.message()); void d.dismiss(); });
+  await page.getByRole("link", { name: "News", exact: true }).click();
+  expect(asked).toEqual(["A time on this page can't be read, so it isn't saved. Leave without it?"]);
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  await expect(field).toHaveValue("25:00");
   await field.press("Escape");
+  await expect(saved).toHaveText(/^Saved/);
   await expect(field).toHaveValue(shown);
   await expect(page.getByRole("alert").filter({ hasText: "Use HH:MM" })).toHaveCount(0);
   await field.fill(shown.replace(":", ""));
@@ -106,4 +118,109 @@ test("a plan changed after saving no longer says Saved", async ({ signIn }) => {
   await plan.press("End");
   await plan.pressSequentially(" again");
   await expect(status).toHaveText("Unsaved changes.");
+});
+
+/** Holds the next server action on this address until released. */
+async function holdSave(page: Page, path: string) {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let started = () => {};
+  const sent = new Promise<void>((done) => (started = done));
+  await page.route((url) => url.pathname === path, async (route) => {
+    if (route.request().method() === "POST") {
+      started();
+      await held;
+    }
+    await route.continue();
+  });
+  return { release, sent };
+}
+
+test("what you type while the plan is saving stays unsaved, and a reload brings it back (Codex, #271)", async ({ signIn, world }) => {
+  const stored = async () => (await world.sql<{ plan: string }>("select plan from daily_entries where user_id = $1 order by day desc limit 1", [USERS.trader.id]))[0]?.plan;
+  const page = await signIn("trader");
+  await page.goto("/today");
+  await page.waitForLoadState("networkidle");
+  const plan = page.locator("textarea").first();
+  const save = await holdSave(page, "/today");
+  await plan.fill("probe A");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await save.sent;
+  await plan.fill("probe B");
+  save.release();
+  const status = page.getByRole("status").filter({ hasText: /saved|changes/i }).first();
+  await expect(status).toHaveText("Unsaved changes.");
+  expect(await stored()).toContain("probe A");
+  expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })))).toBe(true);
+  page.on("dialog", (d) => void d.accept());
+  await page.reload();
+  await expect(plan).toHaveValue("probe B");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(status).toHaveText("Saved.");
+  expect(await stored()).toContain("probe B");
+});
+
+test("the Close fields keep what you type during a save, and wait while the day closes (Codex, #271)", async ({ signIn, world }) => {
+  const page = await signIn("trader");
+  await page.goto("/today/close");
+  await page.waitForLoadState("networkidle");
+  const line = page.getByRole("textbox", { name: /One thing for tomorrow/ });
+  const status = page.getByRole("status").filter({ hasText: /saved|changes|clos/i }).first();
+  const save = await holdSave(page, "/today/close");
+  await line.fill("first");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await save.sent;
+  await line.fill("second");
+  save.release();
+  await expect(status).toHaveText("Unsaved changes.");
+  await expect(line).toHaveValue("second");
+  await page.unrouteAll({ behavior: "wait" });
+  const close = await holdSave(page, "/today/close");
+  await page.getByRole("button", { name: "Close day" }).click();
+  await close.sent;
+  await expect(line).toBeDisabled();
+  close.release();
+  await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
+  const [row] = await world.sql<{ tomorrow: string }>("select tomorrow from daily_entries where user_id = $1 order by day desc limit 1", [USERS.trader.id]);
+  expect(row!.tomorrow).toBe("second");
+  await page.unrouteAll({ behavior: "wait" });
+  await page.getByRole("button", { name: "Reopen" }).click();
+  await expect(line).toBeEnabled();
+});
+
+test("Back and Forward ask before leaving Settings with a change that isn't saved, never between its pages (Codex, #271)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  const asked: string[] = [];
+  let answer = false;
+  page.on("dialog", (d) => { asked.push(d.message()); void (answer ? d.accept() : d.dismiss()); });
+  await page.goto("/today");
+  await page.goto("/settings/news");
+  await page.getByRole("link", { name: /^Sessions/ }).click();
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  await page.getByRole("link", { name: "Back to app" }).click();
+  await expect(page).not.toHaveURL(/settings/);
+  const outside = new URL(page.url()).pathname;
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  const start = page.getByRole("textbox", { name: /starts$/ }).first();
+  const end = page.getByRole("textbox", { name: /ends$/ }).first();
+  const was = await start.inputValue();
+  await start.fill(await end.inputValue());
+  await start.press("Tab");
+  await expect(page.getByRole("status").filter({ hasText: /^Not saved/ }).first()).toBeVisible();
+  await page.evaluate(() => history.forward());
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  await expect(start).toBeVisible();
+  // To News and back: the same edits, so nothing asks.
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/\/settings\/news$/);
+  await page.evaluate(() => history.forward());
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  expect(asked).toHaveLength(1);
+  answer = true;
+  await page.evaluate(() => history.forward());
+  await expect(page).toHaveURL(new RegExp(`${outside}$`));
+  expect(asked).toHaveLength(2);
+  void was;
 });

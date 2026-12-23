@@ -46,7 +46,7 @@ function sharedStore(init: SettingsInit, shared: Shared): Held {
   const held = shared.held.current;
   if (held) {
     const state = held.store.getState();
-    const clean = Object.values(state.status).every((s) => s === "saved") && Object.keys(state.editing).length === 0;
+    const clean = Object.values(state.status).every((s) => s === "saved") && Object.keys(state.editing).length === 0 && Object.keys(state.unread).length === 0;
     if (!(clean && isNewer(init.revs, state.currentRevs()))) return held;
   }
   const store = createSettingsStore(init, APP_BACKEND);

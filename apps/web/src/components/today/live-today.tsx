@@ -187,6 +187,14 @@ export function LiveToday({
   };
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Close day and Reopen are two writes: the fields wait for both, so nothing is typed in between and lost. */
+  const [closing, setClosing] = useState(false);
+  const locked = closed || closing;
+  // What the fields hold now, for a save that ends after you typed more.
+  const latest = useRef({ plan, mood, sleep, confidence, note, tomorrow });
+  useEffect(() => {
+    latest.current = { plan, mood, sleep, confidence, note, tomorrow };
+  });
 
   // A newer saved entry reached the page (Reload after "Changed elsewhere", or a refresh after another
   // device saved): take its rev, so the next Save isn't refused again, and its values for every field
@@ -254,31 +262,35 @@ export function LiveToday({
           tomorrow: tomorrow.trim() ? tomorrow.trim() : null,
         };
 
-  const markSaved = () => {
-    if (tab === "prepare") {
-      savedPlan.current = plan;
+  /**
+   * Takes what was sent as saved. True when the fields still hold it; anything typed while it was saving stays
+   * a draft on the new base (the draft effects write it again), never called saved (Codex, #271).
+   */
+  const markSaved = (sent: typeof latest.current): boolean => {
+    const now = latest.current;
+    const same = tab === "prepare" ? now.plan === sent.plan : (["mood", "sleep", "confidence", "note", "tomorrow"] as const).every((k) => now[k] === sent[k]);
+    if (tab === "prepare") savedPlan.current = sent.plan;
+    else savedClose.current = { mood: sent.mood, sleep: sent.sleep, confidence: sent.confidence, note: sent.note, tomorrow: sent.tomorrow };
+    if (same)
       try {
-        window.localStorage.removeItem(planDraftKey);
+        window.localStorage.removeItem(tab === "prepare" ? planDraftKey : closeDraftKey);
       } catch {}
-    } else {
-      savedClose.current = { mood, sleep, confidence, note, tomorrow };
-      try {
-        window.localStorage.removeItem(closeDraftKey);
-      } catch {}
-    }
+    setSavedVersion((v) => v + 1);
+    return same;
   };
 
   const save = async () => {
     if (busy) return;
     setBusy(true);
     setStatus("Saving…");
+    const sent = { plan, mood, sleep, confidence, note, tomorrow };
     const res = await actions.saveEntry(day, rev, savePayload());
     setBusy(false);
     if (res.ok) {
-      markSaved();
+      const same = markSaved(sent);
       seenRev.current = res.rev;
       setRev(res.rev);
-      setStatus("Saved.");
+      setStatus(same ? "Saved." : "Unsaved changes.");
       setConflict(false);
       router.refresh();
     } else {
@@ -289,24 +301,28 @@ export function LiveToday({
   const close = async (to: boolean) => {
     if (busy) return;
     setBusy(true);
+    setClosing(true);
     setStatus(to ? "Closing the day…" : "Reopening…");
+    const sent = { plan, mood, sleep, confidence, note, tomorrow };
     let current = rev;
     if (to) {
       // What you typed on Close is saved first, so closing never drops it (and never submits an abandoned Prepare draft).
       const saved = await actions.saveEntry(day, rev, savePayload());
       if (!saved.ok) {
         setBusy(false);
+        setClosing(false);
         setStatus(saved.message);
         setConflict(!!saved.conflict);
         return;
       }
-      markSaved();
+      markSaved(sent);
       current = saved.rev;
       seenRev.current = saved.rev;
       setRev(saved.rev);
     }
     const res = await actions.setClosed(day, to, current);
     setBusy(false);
+    setClosing(false);
     if (res.ok) {
       seenRev.current = res.rev;
       setRev(res.rev);
@@ -410,13 +426,13 @@ export function LiveToday({
               )}
             </div>
             {template ? (
-              <FillInPlan template={template} plan={plan} onChange={typed(setPlan)} disabled={closed} busy={busy} aligned={premium} />
+              <FillInPlan template={template} plan={plan} onChange={typed(setPlan)} disabled={locked} busy={busy} aligned={premium} />
             ) : (
               <Textarea
                 aria-label="Today's plan"
                 value={plan}
                 onChange={(e) => typed(setPlan)(e.currentTarget.value)}
-                disabled={closed}
+                disabled={locked}
                 aria-busy={busy}
                 maxLength={20_000}
                 className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
@@ -529,16 +545,16 @@ export function LiveToday({
             ) : (
               <>
             <div className="flex flex-col gap-4">
-              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={typed(setMood)} disabled={closed} />
-              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={typed(setSleep)} disabled={closed} />
-              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={typed(setConfidence)} disabled={closed} />
+              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={typed(setMood)} disabled={locked} />
+              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={typed(setSleep)} disabled={locked} />
+              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={typed(setConfidence)} disabled={locked} />
             </div>
             <label className="flex flex-col gap-1.5">
               <span className="type-label text-muted-foreground">Day note</span>
               <Textarea
                 value={note}
                 onChange={(e) => typed(setNote)(e.currentTarget.value)}
-                disabled={closed}
+                disabled={locked}
                 maxLength={20_000}
                 rows={3}
                 className="min-h-[88px] max-h-[50vh] [field-sizing:content]"
@@ -556,7 +572,7 @@ export function LiveToday({
                     void save();
                   }
                 }}
-                disabled={closed}
+                disabled={locked}
                 maxLength={280}
                 placeholder="Wait for the New York open before any entry."
                 aria-describedby="today-tomorrow-hint"
