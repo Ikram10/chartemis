@@ -179,7 +179,17 @@ test("the Close fields keep what you type during a save, and wait while the day 
   await page.getByRole("button", { name: "Close day" }).click();
   await close.sent;
   await expect(line).toBeDisabled();
+  // Closed, but the page hasn't caught up yet: still nothing to type into.
+  let show = () => {};
+  const refreshed = new Promise<void>((done) => (show = done));
+  await page.route((url) => url.pathname === "/today/close" && url.searchParams.has("_rsc"), async (route) => {
+    await refreshed;
+    await route.continue();
+  });
   close.release();
+  await expect(page.getByText("Day closed.")).toBeVisible();
+  await expect(line).toBeDisabled();
+  show();
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
   const [row] = await world.sql<{ tomorrow: string }>("select tomorrow from daily_entries where user_id = $1 order by day desc limit 1", [USERS.trader.id]);
   expect(row!.tomorrow).toBe("second");
@@ -223,4 +233,39 @@ test("Back and Forward ask before leaving Settings with a change that isn't save
   await expect(page).toHaveURL(new RegExp(`${outside}$`));
   expect(asked).toHaveLength(2);
   void was;
+});
+
+test("Back and Forward ask while a field is still being typed in, between the Settings pages too (Codex, #271)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  const asked: string[] = [];
+  page.on("dialog", (d) => { asked.push(d.message()); void d.dismiss(); });
+  await page.goto("/settings/news");
+  await page.getByRole("link", { name: /^Sessions/ }).click();
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  await page.getByRole("link", { name: "Back to app" }).click();
+  await expect(page).not.toHaveURL(/settings/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/sessions$/);
+  const start = page.getByRole("textbox", { name: /starts$/ }).first();
+  await start.fill("25:00");
+  for (const [n, go] of [[1, 1], [2, -1]] as const) {
+    await page.evaluate((steps) => history.go(steps), go);
+    await expect.poll(() => asked.length).toBe(n);
+    await expect(page).toHaveURL(/\/settings\/sessions$/);
+    await expect(start).toHaveValue("25:00");
+  }
+  expect(new Set(asked)).toEqual(new Set(["The field you're typing in isn't saved yet. Leave without it?"]));
+  // A link is different: leaving the field for it saves a time that can be read, so nothing asks.
+  await start.press("Escape");
+  const was = await start.inputValue();
+  const next = `${was.slice(0, 3)}${was.endsWith("05") ? "10" : "05"}`;
+  await start.fill(next);
+  await page.getByRole("link", { name: "News", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/news$/);
+  await page.getByRole("link", { name: /^Sessions/ }).click();
+  await expect(start).toHaveValue(next);
+  await start.fill(was);
+  await start.press("Tab");
+  await expect(page.getByRole("status").filter({ hasText: /^Saved/ }).first()).toBeVisible();
+  expect(asked).toHaveLength(2);
 });

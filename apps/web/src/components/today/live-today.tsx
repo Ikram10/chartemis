@@ -187,9 +187,13 @@ export function LiveToday({
   };
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** Close day and Reopen are two writes: the fields wait for both, so nothing is typed in between and lost. */
-  const [closing, setClosing] = useState(false);
-  const locked = closed || closing;
+  /**
+   * Close day and Reopen: the fields wait for the writes and then for the page to show the day that way, so
+   * nothing is typed in between and lost (Codex, PR 271). `done` once the writes are in.
+   */
+  const [closing, setClosing] = useState<{ readonly to: boolean; readonly done: boolean } | null>(null);
+  if (closing?.done && closing.to === closed) setClosing(null);
+  const locked = closed || closing !== null;
   // What the fields hold now, for a save that ends after you typed more.
   const latest = useRef({ plan, mood, sleep, confidence, note, tomorrow });
   useEffect(() => {
@@ -280,7 +284,7 @@ export function LiveToday({
   };
 
   const save = async () => {
-    if (busy) return;
+    if (busy || closing) return;
     setBusy(true);
     setStatus("Saving…");
     const sent = { plan, mood, sleep, confidence, note, tomorrow };
@@ -299,9 +303,9 @@ export function LiveToday({
     }
   };
   const close = async (to: boolean) => {
-    if (busy) return;
+    if (busy || closing) return;
     setBusy(true);
-    setClosing(true);
+    setClosing({ to, done: false });
     setStatus(to ? "Closing the day…" : "Reopening…");
     const sent = { plan, mood, sleep, confidence, note, tomorrow };
     let current = rev;
@@ -310,7 +314,7 @@ export function LiveToday({
       const saved = await actions.saveEntry(day, rev, savePayload());
       if (!saved.ok) {
         setBusy(false);
-        setClosing(false);
+        setClosing(null);
         setStatus(saved.message);
         setConflict(!!saved.conflict);
         return;
@@ -322,7 +326,7 @@ export function LiveToday({
     }
     const res = await actions.setClosed(day, to, current);
     setBusy(false);
-    setClosing(false);
+    setClosing(res.ok ? { to, done: true } : null);
     if (res.ok) {
       seenRev.current = res.rev;
       setRev(res.rev);
@@ -440,7 +444,7 @@ export function LiveToday({
               />
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={save} disabled={closed} aria-disabled={busy || undefined}>
+              <Button onClick={save} disabled={closed} aria-disabled={busy || closing !== null || undefined}>
                 Save plan
               </Button>
               {statusLine}
@@ -587,17 +591,17 @@ export function LiveToday({
               {closed ? (
                 <>
                   <p className="type-label text-muted-foreground">Closed at {clockIn(entry.closedAt!, timeZone)}</p>
-                  <Button ref={reopenButton} variant="outline" onClick={() => close(false)} aria-disabled={busy || undefined}>
+                  <Button ref={reopenButton} variant="outline" onClick={() => close(false)} aria-disabled={busy || closing !== null || undefined}>
                     <RotateCcw aria-hidden strokeWidth={1.5} /> Reopen
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button variant="outline" onClick={save} aria-disabled={busy || undefined}>
+                  <Button variant="outline" onClick={save} aria-disabled={busy || closing !== null || undefined}>
                     Save
                   </Button>
                   {/* Gold only once nothing is left to grade (Grade leads before then); closing still works. */}
-                  <Button ref={closeButton} variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || undefined}>
+                  <Button ref={closeButton} variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || closing !== null || undefined}>
                     <Flag aria-hidden strokeWidth={1.5} /> Close day
                   </Button>
                 </>

@@ -400,9 +400,15 @@ export function SettingsProvider({
   const unsaved = useStore(value.store, (s) => Object.values(s.status).some((x) => x === "failed" || x === "conflict" || x === "invalid"));
   // A time that can't be read is only on its own page, so leaving that page drops it too.
   const unread = useStore(value.store, (s) => Object.keys(s.unread).length > 0);
-  useLeaveGuard((unsaved || unread) && !backend.local, {
-    message: unread ? "A time on this page can't be read, so it isn't saved. Leave without it?" : "A settings change isn't saved. Leave without it?",
-    allow: (href) => (!unread && ["risk", "sessions", "news", "instruments"].some((p) => href.split(/[?#]/)[0] === `${backend.basePath}/${p}`)) || href.startsWith("#"),
+  // So is a field still being typed in: Back and Forward leave without the blur that would save it (Codex, PR 271).
+  const typing = useStore(value.store, (s) => Object.keys(s.editing).length > 0);
+  useLeaveGuard((unsaved || unread || typing) && !backend.local, {
+    message: unread
+      ? "A time on this page can't be read, so it isn't saved. Leave without it?"
+      : typing
+        ? "The field you're typing in isn't saved yet. Leave without it?"
+        : "A settings change isn't saved. Leave without it?",
+    allow: (href) => (!unread && !typing && ["risk", "sessions", "news", "instruments"].some((p) => href.split(/[?#]/)[0] === `${backend.basePath}/${p}`)) || href.startsWith("#"),
     back: "outside",
   });
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
