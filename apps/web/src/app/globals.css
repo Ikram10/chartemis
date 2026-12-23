@@ -206,7 +206,7 @@
       inset: min(0px, calc((100% - 44px) / 2));
     }
     /* Controls set close together: inside a tap group an area stops short of the next control, so a tap on
-       one never answers for its neighbour (Codex, #270). "chips" are 6px apart, others as little as 2px. */
+       one never answers for its neighbour (Codex, PR 270). "chips" are 6px apart, others as little as 2px. */
     [data-tap-group] {
       --tap-spill: -1px;
     }
