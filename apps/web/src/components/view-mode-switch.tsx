@@ -136,7 +136,7 @@ export function ViewModeSwitch({ value, onValueChange, currency, currencies = []
   // toggle beside the units (Ikram, 8 Dec 2026); choosing a unit turns it off.
   const privacy = mode === "privacy";
   return (
-    <span className="inline-flex items-center">
+    <span data-tap-group className="inline-flex items-center">
       <SegmentedControl
         label="View mode"
         options={options}

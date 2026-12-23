@@ -64,7 +64,7 @@ export function SettingRow({
   children?: ReactNode;
 }) {
   return (
-    <li className="border-b border-hairline py-2 last:border-b-0">
+    <li data-tap-group className="border-b border-hairline py-2 last:border-b-0">
       <div
         className={cn(
           "grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2",

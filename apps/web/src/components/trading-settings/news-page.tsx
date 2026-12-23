@@ -310,7 +310,7 @@ export function NewsSettingsPage() {
         <h2 id="news-orders" className="type-card-title">
           Pending orders and late releases
         </h2>
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tap-group className="flex flex-wrap items-center gap-2">
           <Switch
             id="cancel-lead"
             checked={news.cancelPendingMinutesBefore !== null}

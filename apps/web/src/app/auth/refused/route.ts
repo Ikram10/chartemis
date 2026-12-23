@@ -6,19 +6,19 @@ import { createClient } from "@/lib/supabase/server";
 /**
  * Ends the session of a signed-in account that is not on the allowlist. Anyone can link here, so it checks
  * again first: an account that is allowed stays signed in, and goes to the Dashboard (readiness plan 4.6).
+ * Only an account that can be named, and that the allowlist refuses, is signed out (Codex, #270).
  */
 export async function GET(request: NextRequest) {
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url));
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = data?.claims?.email;
-  if (typeof email === "string") {
-    try {
-      if (await checkAllowlist(supabase, email)) return to(HOME_PATH);
-    } catch {
-      // Not known, so nothing is ended: the page it came from asks again.
-      return to(HOME_PATH);
-    }
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    const email = data?.claims?.email;
+    // Not known, so nothing is ended: the page it came from asks again (and sends you to sign in with no session).
+    if (error || typeof email !== "string") return to(HOME_PATH);
+    if (await checkAllowlist(supabase, email)) return to(HOME_PATH);
+  } catch {
+    return to(HOME_PATH);
   }
   await supabase.auth.signOut();
   return to(NOT_ALLOWED_PATH);

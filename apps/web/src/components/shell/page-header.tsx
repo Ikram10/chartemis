@@ -158,6 +158,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
             id="page-view-controls"
             role="group"
             aria-label="Page controls"
+            data-tap-group
             className={cn("header-toolbar max-w-full print:hidden max-sm:w-full", !viewOpen && "max-sm:hidden")}
             // Esc folds the controls away again, back on the View button (a popover inside closes first).
             onKeyDown={(e) => {

@@ -83,7 +83,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
           </div>
           <ul className="flex flex-col gap-3">
             {offers.map((o) => (
-              <li key={o.key} className="flex flex-col gap-2 rounded-md bg-raised p-4">
+              <li data-tap-group="chips" key={o.key} className="flex flex-col gap-2 rounded-md bg-raised p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-col">
                     <span className="text-sm font-medium">{o.name}</span>
@@ -235,7 +235,7 @@ function TemplateRow({ template, actions }: { template: NoteTemplate; actions: T
       router.refresh();
     });
   return (
-    <div className={cn("flex flex-col gap-3 rounded-md p-4", editing ? "bg-surface ring-1 ring-[var(--control-border)]" : "bg-raised")}>
+    <div data-tap-group="chips" className={cn("flex flex-col gap-3 rounded-md p-4", editing ? "bg-surface ring-1 ring-[var(--control-border)]" : "bg-raised")}>
       {editing ? (
         <form
           className="flex flex-col gap-3"

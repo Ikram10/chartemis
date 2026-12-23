@@ -35,6 +35,11 @@ test("the refused page signs out an account that isn't allowed, and leaves one i
   expect(await answer()).toBe("/");
   expect(await signedIn()).toBe(true);
   restore();
+  // Who it is can't be read: not a reason to sign anyone out either (Codex, #270).
+  const working = world.failReads((r) => r.includes("/auth/v1/user"));
+  expect(await answer()).toBe("/");
+  expect(await signedIn()).toBe(true);
+  working();
   world.takeErrors();
   await world.sql("delete from allowlist where email = $1", [USERS.outsider.email]);
   try {

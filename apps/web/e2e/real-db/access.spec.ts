@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { day, PAGES, trade } from "./access-pages";
 import { expect, test } from "./fixtures";
-import { smallTaps } from "./tap";
+import { smallTaps, stolenTaps } from "./tap";
 
 /** Readiness plan 4.2: every signed-in page passes the WCAG check at three widths, and is easy to tap on a phone. */
 for (const path of PAGES) {
@@ -28,6 +28,10 @@ test.describe("on a touch screen", () => {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       expect(await smallTaps(page, 11)).toEqual([]);
+      // A tap on a control's own drawing never answers for its neighbour, on a phone or a tablet.
+      expect(await stolenTaps(page)).toEqual([]);
+      await page.setViewportSize({ width: 1024, height: 850 });
+      expect(await stolenTaps(page)).toEqual([]);
     });
   }
 });

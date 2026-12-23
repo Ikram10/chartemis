@@ -181,7 +181,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
                     )}
                   </button>
                 )}
-                <ul id={`reports-nav-${g.title}`} aria-label={g.title} className={cn("flex flex-col gap-0.5", !open && "hidden")}>
+                <ul data-tap-group id={`reports-nav-${g.title}`} aria-label={g.title} className={cn("flex flex-col gap-0.5", !open && "hidden")}>
                   {g.entries.map((e) => (
                     <li key={e.key}>
                       <Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} className={linkClass(e.active)}>

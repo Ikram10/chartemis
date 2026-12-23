@@ -69,6 +69,10 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
               <StopsNotice accountIds={accounts.map((a) => a.id)} />
             </Suspense>
           )}
+        </>
+      }
+      viewNotice={
+        <>
           {/* A linked list of every journal account (scope) isn't checked: the check reads the header's accounts. */}
           {scope ? null : <Suspense fallback={null}>
             <MovedStopsLine pathname="/trades" trades={trades.filter((t) => t.tradeType === "live").map((t) => ({ id: t.id, r: t.r, unconfirmed: t.source !== "manual" && t.stopSource === "inferred" }))} />
