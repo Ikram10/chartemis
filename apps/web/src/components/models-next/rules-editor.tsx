@@ -294,6 +294,7 @@ function RuleRow({
 
   return (
     <li
+      data-tap-group
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(

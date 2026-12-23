@@ -15,7 +15,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
 import { bulkStops, noRWinners } from "@/lib/trades/moved-stop-rows";
 import { countUnconfirmedStops, loadMovedStops } from "@/lib/trades/moved-stops";
 import { confirmStops } from "@/lib/trades/stop-actions";
-import { CappedScope, FiltersUnavailable, tradesForView, TradesFrame } from "./periods-page";
+import { CappedScope, FiltersUnavailable, ReasonsUnread, tradesForView, TradesFrame } from "./periods-page";
 
 /** Trades (Phase 4B, P1-5): the Table view on real trades with pagination, sorting, search & unit modes. */
 export const metadata: Metadata = { title: "Trades" };
@@ -29,7 +29,7 @@ export default function TradesPage({ searchParams }: PageProps<"/trades">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
-  const { trades: all, capped, accounts, timeZone, rows: trades, failed, scope } = await tradesForView("/trades", searchParams);
+  const { trades: all, capped, accounts, timeZone, rows: trades, failed, scope, reasonsUnread } = await tradesForView("/trades", searchParams);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
   if (failed) return <FiltersUnavailable />;
   // Before the empty state, so the result of Confirm all stays when it empties the list.
@@ -63,11 +63,16 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
       notice={
         <>
           <CappedScope capped={capped} scope={scope} />
+          {reasonsUnread ? <ReasonsUnread /> : null}
           {confirmAll ? null : (
             <Suspense fallback={null}>
               <StopsNotice accountIds={accounts.map((a) => a.id)} />
             </Suspense>
           )}
+        </>
+      }
+      viewNotice={
+        <>
           {/* A linked list of every journal account (scope) isn't checked: the check reads the header's accounts. */}
           {scope ? null : <Suspense fallback={null}>
             <MovedStopsLine pathname="/trades" trades={trades.filter((t) => t.tradeType === "live").map((t) => ({ id: t.id, r: t.r, unconfirmed: t.source !== "manual" && t.stopSource === "inferred" }))} />

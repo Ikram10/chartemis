@@ -776,7 +776,7 @@ function NotebookNavSurface({
       className="flex min-h-0 flex-1 flex-col gap-2"
     >
       {/* Header row */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline pb-2">
+      <div data-tap-group className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline pb-2">
         <span className="type-card-title text-sm font-semibold text-foreground">Notes</span>
         <div className="flex items-center gap-1">
           {newNoteTarget ? (

@@ -1158,7 +1158,7 @@ export function GradePanel({
   // With no usable stop, the stop field comes before the quick picks, so the one step this trade needs is in view (ux-review).
   const needsStop = t.rResult.kind !== "ok" && !stopSet;
   const quickPicks = v.model ? (
-            <section aria-labelledby="quick-picks" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
+            <section data-tap-group="chips" aria-labelledby="quick-picks" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
               <h2 id="quick-picks" className="type-card-title">
                 Quick picks
               </h2>
@@ -1492,7 +1492,7 @@ export function GradePanel({
 
         {/* Right: model, rules, tags, emotion. */}
         <div className="flex flex-col gap-4">
-          <section aria-label="Model" className="card-surface flex flex-col gap-3 p-4">
+          <section data-tap-group="chips" aria-label="Model" className="card-surface flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <div
@@ -1744,7 +1744,7 @@ export function GradePanel({
             </section>
           ) : null}
 
-          <section aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4 lg:hidden">
+          <section data-tap-group="chips" aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4 lg:hidden">
             <h2 id="grade-emotion" className="type-card-title">
               Emotion <span className="type-label font-normal text-muted-foreground">· optional</span>
             </h2>
