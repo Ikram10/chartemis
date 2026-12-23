@@ -131,3 +131,17 @@ test("a sleeping database says so at sign-in, and never sends you to Google", as
     world.takeErrors();
   }
 });
+
+test("Trades says when the reasons typed on missed rules couldn't be read (Codex, #268)", async ({ signIn, world }) => {
+  const page = await signIn("trader");
+  const unread = page.getByText("The reasons you typed on missed rules couldn't be read.");
+  for (const path of ["/trades", "/trades/day"]) {
+    await failing(world, (r) => r.startsWith("GET trade_rule_results?select=trade_id,rule_id,reason"), async () => {
+      await page.goto(path);
+      await expect(unread).toBeVisible();
+    });
+    await page.reload();
+    await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+    await expect(unread).toHaveCount(0);
+  }
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -484,7 +484,7 @@ function outermost(data: readonly ScatterPoint[]): ScatterPoint[] {
 }
 
 /** Every trade's mark in three shapes (win, loss, breakeven), naming the trade nearest the pointer. */
-function ManyMarks({ groups, pointed, onPoint }: { groups: readonly { readonly result: "win" | "loss" | "breakeven"; readonly points: readonly ScatterPoint[] }[]; pointed: Pointed | null; onPoint: (p: Pointed | null) => void }) {
+function ManyMarks({ groups, pointed, onPoint, inOrderRef }: { /** Every mark placed, earliest along the axis first: what the arrow keys step through. */ inOrderRef: { current: readonly Pointed[] };  groups: readonly { readonly result: "win" | "loss" | "breakeven"; readonly points: readonly ScatterPoint[] }[]; pointed: Pointed | null; onPoint: (p: Pointed | null) => void }) {
   const xOf = useXAxisScale();
   const yOf = useYAxisScale();
   const area = usePlotArea();
@@ -500,6 +500,9 @@ function ManyMarks({ groups, pointed, onPoint }: { groups: readonly { readonly r
       }),
     [groups, xOf, yOf],
   );
+  useEffect(() => {
+    inOrderRef.current = placed.flatMap((g) => g.at).sort((a, b) => a.point.x - b.point.x || a.point.value - b.point.value);
+  }, [placed, inOrderRef]);
   if (!area) return null;
   const find = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -568,13 +571,51 @@ function ResultScatter({
   }
   const many = data.length > MANY_MARKS;
   const yAxis = axisFor(unit, data.map((p) => p.value));
+  // Past MANY_MARKS the chart has no marks of its own to tab to: the plot is one stop, and the keys below
+  // step through its trades, each read out (Codex, #269).
+  const inOrderRef = useRef<readonly Pointed[]>([]);
+  const hintId = useId();
+  const step = (e: KeyboardEvent<HTMLDivElement>) => {
+    const all = inOrderRef.current;
+    if (!all.length) return;
+    const at = pointed ? all.findIndex((p) => p.point === pointed.point) : -1;
+    const jump = Math.max(1, Math.round(all.length / 10));
+    const to = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, PageDown: at + jump, PageUp: at - jump, Home: 0, End: all.length - 1 }[e.key];
+    if (e.key === "Escape") setPointed(null);
+    if (to === undefined) return;
+    e.preventDefault();
+    setPointed(all[Math.min(all.length - 1, Math.max(0, to))]!);
+  };
+  const keys = many
+    ? {
+        role: "application",
+        "aria-roledescription": "chart",
+        "aria-describedby": hintId,
+        tabIndex: 0,
+        onKeyDown: step,
+        onFocus: (e: FocusEvent<HTMLDivElement>) => {
+          if (e.currentTarget.matches(":focus-visible")) setPointed((p) => p ?? inOrderRef.current[0] ?? null);
+        },
+        onBlur: () => setPointed(null),
+      }
+    : { role: "img" };
 
   return (
     <div className="flex flex-col gap-3">
       <ScatterLegend />
-      <div className={cn("relative", className ?? "h-[220px]")} role="img" aria-label={ariaLabel}>
+      {many ? (
+        <>
+          <span id={hintId} className="sr-only">
+            Arrow keys step through the trades, Page Up and Page Down jump, Home and End go to the first and last.
+          </span>
+          <span aria-live="polite" className="sr-only">
+            {pointed ? `${pointed.point.label}, ${xFormat(pointed.point.x)}, ${unit.full(pointed.point.value)}` : ""}
+          </span>
+        </>
+      ) : null}
+      <div className={cn("relative rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring", className ?? "h-[220px]")} {...keys} aria-label={ariaLabel}>
         <ResponsiveContainer width="100%" height="100%" onResize={() => setPointed(null)}>
-          {/* With one shape per result there are no marks to step through: the tables above hold the figures. */}
+          {/* One shape per result: the plot around it takes the keys. */}
           <ScatterChart margin={chartTheme.margin} {...(many ? { accessibilityLayer: false, tabIndex: -1 } : {})}>
             <CartesianGrid stroke={colors.grid} />
             <XAxis
@@ -607,7 +648,7 @@ function ResultScatter({
             {many ? null : <Tooltip content={<ScatterTip unit={unit} xFormat={xFormat} />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />}
             {/* The axes need a series: the outermost trades, unseen, give the same ranges as every trade would. */}
             {many ? <Scatter data={outermost(data)} shape={() => <g />} isAnimationActive={false} /> : null}
-            {many ? <ManyMarks groups={groups} pointed={pointed} onPoint={setPointed} /> : groups.map(({ result, points }) => (
+            {many ? <ManyMarks inOrderRef={inOrderRef} groups={groups} pointed={pointed} onPoint={setPointed} /> : groups.map(({ result, points }) => (
               <Scatter
                 key={result}
                 name={result}

@@ -206,6 +206,19 @@ export function monthPage<T extends { readonly key: string }>(items: readonly T[
   return { items: items.filter((x) => monthOf(x) === month), month, earlier: months[at + 1] ?? null, later: months[at - 1] ?? null };
 }
 
+/**
+ * The Monday from which a capped history is whole. It keeps the newest closes, so a trade closed before
+ * its oldest one may be missing: that close's week, and every one before it, isn't whole. Pass the whole
+ * read, before any filter. Missed and sample trades are read whole, so they never say where it stops.
+ */
+export function firstWholeWeek(read: readonly { readonly closedAt: string | Date | null; readonly tradeType?: string }[], timeZone: string): string | null {
+  let oldest = Infinity;
+  for (const t of read) if ((t.tradeType ?? "live") === "live" && t.closedAt) oldest = Math.min(oldest, new Date(t.closedAt).getTime());
+  if (oldest === Infinity) return null;
+  const day = dateKeyIn(new Date(oldest), timeZone);
+  return shiftKey(day, 7 - weekdayOf(day));
+}
+
 /** Monday-start weeks, newest first. */
 export function tradingWeeks(rows: readonly TradeListRow[], accounts: readonly PeriodAccount[], timeZone: string): LiveWeek[] {
   const byWeek = new Map<string, TradeListRow[]>();

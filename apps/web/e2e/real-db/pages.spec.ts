@@ -80,7 +80,7 @@ test("Day & time still plots every trade, and names the one under the pointer", 
   const [{ n }] = (await world.sql<{ n: number }>("select count(*)::int n from trades where user_id = $1 and trade_type = 'live' and closed_at is not null and r is not null and backtest_session_id is null and archived_at is null", [USERS.veteran.id])) as [{ n: number }];
   const page = await signIn("veteran");
   await page.goto("/reports/day-time");
-  const plot = page.getByRole("img", { name: /by open time for/ });
+  const plot = page.getByRole("application", { name: /by open time for/ });
   await plot.scrollIntoViewIfNeeded();
   await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
   const drawn = await plot.locator("[data-marks]").evaluateAll((paths) => paths.map((p) => p.getAttribute("d") ?? ""));
@@ -94,6 +94,27 @@ test("Day & time still plots every trade, and names the one under the pointer", 
   });
   await page.mouse.move(at.x, at.y);
   await expect(plot.getByText(/^\+\d+\.\d\dR$/)).toBeVisible();
+});
+
+test("the keyboard steps through every trade of a large Day & time plot (Codex, #269)", async ({ signIn }) => {
+  const page = await signIn("veteran");
+  await page.goto("/reports/day-time");
+  for (const name of [/by open time for/, /by .*(duration|held|hold)/i]) {
+    const plot = page.getByRole("application", { name });
+    await plot.scrollIntoViewIfNeeded();
+    await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+    const named = plot.locator("xpath=..").locator("[aria-live=polite]");
+    await expect(named).toHaveText("");
+    await plot.press("End");
+    await expect(named).toHaveText(/, .+, [+−]?\d+\.\d\dR$/);
+    const last = await named.textContent();
+    await plot.press("ArrowLeft");
+    await expect(named).not.toHaveText(last!);
+    await plot.press("ArrowRight");
+    await expect(named).toHaveText(last!);
+    await plot.press("Escape");
+    await expect(named).toHaveText("");
+  }
 });
 
 test("Trades Day shows a month, reaches earlier ones, and opens a day another month holds", async ({ signIn, world }) => {
@@ -251,7 +272,7 @@ test.describe("on a phone", () => {
   test("a tapped trade stays named on Day & time, and Insights fits the screen", async ({ signIn }) => {
     const page = await signIn("veteran");
     await page.goto("/reports/day-time");
-    const plot = page.getByRole("img", { name: /by open time for/ });
+    const plot = page.getByRole("application", { name: /by open time for/ });
     await plot.scrollIntoViewIfNeeded();
     await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
     const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
@@ -272,4 +293,26 @@ test.describe("on a phone", () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(375);
   });
+});
+
+test("a note search asked again is searched again, and nothing is exported from the old answer (Codex, #268)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/trades");
+  await page.waitForLoadState("networkidle");
+  const search = page.getByRole("searchbox", { name: /^Search trades/ });
+  const searching = page.getByText("searching notes…").first();
+  await search.fill("zzznowhere");
+  await expect(page.getByText(/^0 of \d+ matching$/)).toBeVisible();
+  await search.fill("");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/trades", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await search.fill("zzznowhere");
+  await expect(searching).toBeAttached();
+  await expect(page.getByRole("button", { name: /Export CSV/ })).toBeDisabled();
+  release();
+  await expect(searching).toHaveCount(0);
 });

@@ -3,7 +3,7 @@ import { roundTo } from "../format";
 import { LAB_LIST_ACCOUNT, LAB_LIST_ROWS } from "../../lab/app-shell-trades-list";
 import { FIXTURE_SUMMARY } from "../../lab/fixtures";
 import type { TradeListRow } from "./mapping";
-import { monthPage, periodFigures, tradingDays, tradingWeeks } from "./periods";
+import { dayKeyOf, firstWholeWeek, monthPage, periodFigures, tradingDays, tradingWeeks } from "./periods";
 import { disciplineOfRatings } from "@/lib/grading/view";
 import { tradingWeeks as labWeeks } from "@/lab/trades-data";
 
@@ -150,5 +150,24 @@ describe("a period that mixes units (V1.2 P0-2)", () => {
     expect(mixed.mixedSteps).toEqual(["tick", "point"]);
     const same = periodFigures([a!, b!], [LAB_LIST_ACCOUNT]);
     expect([same.mixedUnits, same.mixedSteps]).toEqual([[], []]);
+  });
+});
+
+describe("a capped history shows whole weeks only (Codex, #268)", () => {
+  const trade = (closedAt: string | null, tradeType = "live") => ({ closedAt, tradeType });
+
+  it("starts at the Monday after the oldest close, whatever order or kind of trade is read", () => {
+    // Wed 7 Oct 2026 is the oldest close: its week isn't whole, so the first whole one starts on the 12th.
+    expect(firstWholeWeek([trade("2026-12-09T10:00:00Z"), trade("2026-10-07T10:00:00Z"), trade("2026-09-01T10:00:00Z", "missed"), trade(null)], "UTC")).toBe("2026-10-12");
+    // Late on a Sunday in New York it is already Monday in UTC.
+    expect(firstWholeWeek([trade("2026-10-12T01:00:00Z")], "America/New_York")).toBe("2026-10-12");
+    expect(firstWholeWeek([trade("2026-10-12T01:00:00Z")], "UTC")).toBe("2026-10-19");
+    expect(firstWholeWeek([trade(null)], "UTC")).toBeNull();
+  });
+
+  it("keeps a filtered trade in every week after that one", () => {
+    const from = firstWholeWeek([trade("2026-10-07T10:00:00Z"), trade("2026-12-02T10:00:00Z"), trade("2026-12-09T10:00:00Z")], "UTC")!;
+    const picked = [LAB_LIST_ROWS[0]!, LAB_LIST_ROWS[1]!].map((t, i) => ({ ...t, closedAt: i ? "2026-12-02T10:00:00Z" : "2026-12-09T10:00:00Z" }));
+    expect(picked.filter((t) => dayKeyOf(t, "UTC") >= from)).toHaveLength(2);
   });
 });
