@@ -206,3 +206,25 @@ test("another user reads none of it, and signed-out requests are refused", async
   await fetch(`${ENDPOINT}/rest/v1/trades?id=eq.${graded}`, { method: "PATCH", headers, body: JSON.stringify({ net: 1 }) });
   expect(await world.sql("select net from trades where id = $1", [graded])).toEqual(before);
 });
+
+test("a note search asked again is searched again, and nothing is exported from the old answer (Codex, #268)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/trades");
+  await page.waitForLoadState("networkidle");
+  const search = page.getByRole("searchbox", { name: /^Search trades/ });
+  const searching = page.getByText("searching notes…").first();
+  await search.fill("zzznowhere");
+  await expect(page.getByText(/^0 of \d+ matching$/)).toBeVisible();
+  await search.fill("");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/trades", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await search.fill("zzznowhere");
+  await expect(searching).toBeAttached();
+  await expect(page.getByRole("button", { name: /Export CSV/ })).toBeDisabled();
+  release();
+  await expect(searching).toHaveCount(0);
+});

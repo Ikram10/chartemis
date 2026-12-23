@@ -773,6 +773,8 @@ function useNoteSearch(query: string, search: SearchNotes | undefined) {
     return () => {
       current = false;
       clearTimeout(timer);
+      // The same words asked again later are searched again: a note may have changed since (Codex, #268).
+      setAnswer(null);
     };
   }, [asked, search]);
   const done = answer?.asked === asked ? answer : null;

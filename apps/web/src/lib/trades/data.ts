@@ -118,12 +118,16 @@ const TRADES_PAGE = 500;
 export const MAX_TRADES_READ = HISTORY_LIMIT;
 const ID_CHUNK = 100;
 
-/** The reasons typed on missed rules, by trade (few rows): a failed read only leaves them out of the ratings' tooltips. */
-async function loadReasons(): Promise<ReadonlyMap<string, Record<string, string>>> {
+/** Reasons are counted per rule, not per trade: far past what any history holds, so none is cut off (Codex, #268). */
+const MAX_REASONS = 50 * HISTORY_LIMIT;
+
+/** The reasons typed on missed rules, by trade; null when they couldn't be read, which the list says. */
+async function loadReasons(): Promise<ReadonlyMap<string, Record<string, string>> | null> {
   const supabase = await createClient();
-  const rows = await readAll((f, t) => supabase.from("trade_rule_results").select("trade_id, rule_id, reason").not("reason", "is", null).order("trade_id").order("rule_id").range(f, t), HISTORY_LIMIT);
+  const rows = await readAll((f, t) => supabase.from("trade_rule_results").select("trade_id, rule_id, reason").not("reason", "is", null).order("trade_id").order("rule_id").range(f, t), MAX_REASONS).catch(() => null);
+  if (!rows) return null;
   const out = new Map<string, Record<string, string>>();
-  for (const x of rows ?? []) if (x.reason) out.set(x.trade_id, { ...out.get(x.trade_id), [x.rule_id]: x.reason });
+  for (const x of rows) if (x.reason) out.set(x.trade_id, { ...out.get(x.trade_id), [x.rule_id]: x.reason });
   return out;
 }
 
@@ -132,8 +136,8 @@ async function loadReasons(): Promise<ReadonlyMap<string, Record<string, string>
  * the compact history the page's figures already read (0042), and the missed and sample ones, which it
  * leaves out, by a read of their own.
  */
-async function readTrades(pathname: string, accountIds: readonly string[]): Promise<{ readonly rows: TradeListRow[]; readonly capped: boolean }> {
-  if (!accountIds.length) return { rows: [], capped: false };
+async function readTrades(pathname: string, accountIds: readonly string[]): Promise<{ readonly rows: TradeListRow[]; readonly capped: boolean; readonly reasonsUnread: boolean }> {
+  if (!accountIds.length) return { rows: [], capped: false, reasonsUnread: false };
   const supabase = await createClient();
   const [history, others, reasons, { entries, library }] = await Promise.all([
     loadTradeHistory(accountIds),
@@ -148,12 +152,12 @@ async function readTrades(pathname: string, accountIds: readonly string[]): Prom
   const modelName = (id: string) => names.get(id) ?? null;
   const tagOf = new Map(library.flatMap((c) => c.tags.map((t) => [t.id, { value: t.value, category: c.label }] as const)));
   const rows = [
-    ...history.trades.map((t) => listRowOf(t, { modelName, tagOf, reasons, broken })),
+    ...history.trades.map((t) => listRowOf(t, { modelName, tagOf, reasons: reasons ?? new Map(), broken })),
     ...others.map((t) => ({ ...tradeFromRow(t, t.model_id ? modelName(t.model_id) : null), graded: false, rating: null })),
   ];
   const opened = new Map(rows.map((t) => [t.id, Date.parse(t.openedAt)]));
   rows.sort((a, b) => opened.get(b.id)! - opened.get(a.id)! || b.id.localeCompare(a.id));
-  return { rows, capped: history.more };
+  return { rows, capped: history.more, reasonsUnread: reasons === null };
 }
 
 /** The same rows with each trade's source and revision, which confirming its stop needs and the history leaves out. */
@@ -220,5 +224,5 @@ export const loadTrades = cache(async (pathname: string) => {
   const saved = await loadTradingSettings(pathname);
   // Each trade's size unit and price step (V1.2 P0-2), so a mix is never summed.
   const trades = withSpecs(data.rows, saved.instruments);
-  return { trades, capped: data.capped, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
+  return { trades, capped: data.capped, reasonsUnread: data.reasonsUnread, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
 });
