@@ -7,7 +7,7 @@ const day = isoDay(lastWeekday());
 
 /** Every main page, opened by someone with 1,000 trades. */
 const PAGES = [
-  "/", "/today", "/today/close", "/trades", "/trades?view=day", "/trades?view=week", `/trades/${graded}`, `/trades/${graded}/edit`, "/notebook", `/notebook/day/${day}`, `/notebook/trade/${graded}`,
+  "/", "/today", "/today/close", "/trades", "/trades/day", "/trades/week", `/trades/${graded}`, `/trades/${graded}/edit`, "/notebook", `/notebook/day/${day}`, `/notebook/trade/${graded}`,
   "/progress", "/review", "/reports", "/reports/performance", "/reports/grades", "/models", "/models/slq", "/backtest", "/backtest/compare", "/import", "/add-trade",
   "/settings/accounts", "/settings/risk", "/settings/sessions", "/settings/news", "/settings/instruments", "/settings/tags", "/settings/import-history",
 ];
@@ -48,7 +48,7 @@ for (const [who, read] of [["veteran", "rpc/history_fills"], ["trader", "trade_l
 }
 
 /** Readiness plan 3.3: a longer history is a longer answer, never more requests. */
-for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts"]) {
+for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq", "/progress", "/review", "/settings/accounts", "/trades", "/trades/day", "/trades/week", "/notebook"]) {
   test(`${path} makes no more reads with 1,000 trades than with 40`, async ({ signIn, world }) => {
     const reads: Record<string, number> = { trader: 0, veteran: 0 };
     for (const who of ["trader", "veteran"] as const) {
@@ -65,6 +65,69 @@ for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq"
     expect(reads.veteran).toBeLessThanOrEqual(reads.trader!);
   });
 }
+
+/** Readiness plan 3.4: a long history never fills a page. Reports' Day & time is left for 3.5, which thins its scatter plots. */
+test("no page draws more than 5,000 elements with 1,000 trades", async ({ signIn }) => {
+  const page = await signIn("veteran");
+  for (const path of ["/", "/trades", "/trades/day", "/trades/week", "/notebook", "/grade", "/reports", "/models/slq", "/progress"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.querySelectorAll("*").length), path).toBeLessThan(5000);
+  }
+});
+
+test("Trades Day shows a month, reaches earlier ones, and opens a day another month holds", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  await page.goto("/trades/day?side=long");
+  const main = page.getByRole("main");
+  const first = main.locator("article[id^=day-]").first();
+  const newest = (await first.getAttribute("id"))!.slice(4, 11);
+  await main.getByRole("link", { name: /^Show earlier: / }).click();
+  await expect(main.getByRole("link", { name: /^Show later: / })).toBeVisible();
+  await expect(page).toHaveURL(/side=long/);
+  const months = await main.locator("article[id^=day-]").evaluateAll((els) => [...new Set(els.map((e) => e.id.slice(4, 11)))]);
+  expect(months).toHaveLength(1);
+  expect(months[0]! < newest).toBe(true);
+  // A whole month, where the newest may have only begun.
+  expect(await page.evaluate(() => document.querySelectorAll("*").length)).toBeLessThan(5000);
+  const old = (await world.sql<{ d: string }>("select to_char(max(closed_at) at time zone 'Europe/London', 'YYYY-MM-DD') d from trades where user_id = $1 and closed_at < now() - interval '200 days'", [USERS.veteran.id]))[0]!.d;
+  await page.goto(`/trades/day#day-${old}`);
+  await expect(page).toHaveURL(new RegExp(`month=${old.slice(0, 7)}#day-${old}$`));
+  await expect(main.locator(`#day-${old}`)).toHaveAttribute("data-expanded", "true");
+  expect(world.takeErrors()).toEqual([]);
+});
+
+test("the Trades search finds words in notes, however old the trade", async ({ signIn, world }) => {
+  const id = tradeId(USERS.veteran, 900);
+  const [folder] = await world.sql<{ id: string }>("select id from note_folders where user_id = $1 and kind = 'trade'", [USERS.veteran.id]);
+  test.skip(!folder, "no Trade Notes folder seeded");
+  await world.sql("insert into notes (id, user_id, folder_id, trade_id, title, body, body_text) values (gen_random_uuid(), $1, $2, $3, 'Zebra_50% sweep', '{\"type\":\"doc\",\"content\":[]}', 'waited for the quokka')", [USERS.veteran.id, folder!.id, id]);
+  const page = await signIn("veteran");
+  await page.goto("/trades");
+  const search = page.getByRole("searchbox", { name: /Search trades/ });
+  for (const words of ["quokka", "eur/usd QUOKKA", "zebra_50%"]) {
+    await search.fill(words);
+    await expect(page.getByText(/^1 of [\d,]+ matching$/)).toBeVisible();
+    await expect(page.locator(`[data-trades-table-records] a[href="/trades/${id}"]:visible`).first()).toBeVisible();
+  }
+  await search.fill("zebraX50");
+  await expect(page.getByText(/^0 of [\d,]+ matching$/)).toBeVisible();
+  await world.sql("delete from notes where trade_id = $1", [id]);
+  expect(world.takeErrors()).toEqual([]);
+});
+
+test("a trade's insights load when they are opened", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  const reads: string[] = [];
+  const stop = world.failReads((r) => { reads.push(r); return false; });
+  await page.goto(`/trades/${graded}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Insights", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Insights \d/ })).toBeVisible();
+  stop();
+  expect(reads.some((r) => r.includes("rpc/history_trades"))).toBe(true);
+  expect(world.takeErrors()).toEqual([]);
+});
 
 test("Grade opens with 1,000 trades, and its queue agrees with the menu, the oldest ungraded included", async ({ signIn, world }) => {
   const page = await signIn("veteran");
@@ -142,4 +205,26 @@ test("another user reads none of it, and signed-out requests are refused", async
   const before = await world.sql("select net from trades where id = $1", [graded]);
   await fetch(`${ENDPOINT}/rest/v1/trades?id=eq.${graded}`, { method: "PATCH", headers, body: JSON.stringify({ net: 1 }) });
   expect(await world.sql("select net from trades where id = $1", [graded])).toEqual(before);
+});
+
+test("a note search asked again is searched again, and nothing is exported from the old answer (Codex, #268)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/trades");
+  await page.waitForLoadState("networkidle");
+  const search = page.getByRole("searchbox", { name: /^Search trades/ });
+  const searching = page.getByText("searching notes…").first();
+  await search.fill("zzznowhere");
+  await expect(page.getByText(/^0 of \d+ matching$/)).toBeVisible();
+  await search.fill("");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/trades", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await search.fill("zzznowhere");
+  await expect(searching).toBeAttached();
+  await expect(page.getByRole("button", { name: /Export CSV/ })).toBeDisabled();
+  release();
+  await expect(searching).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, X }
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { NoStopFlag } from "@/components/flags";
 import { usePageSteps } from "@/components/steps-context";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,11 +14,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { formatR, pairLabel, rangeLabel, roundTo } from "@/lib/format";
+import { unpackRows, type Packed } from "@/lib/trades/pack-rows";
 import { noStopReason, type TradeListRow } from "@/lib/trades/mapping";
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_SORT,
   filterTradeRows,
+  searchWords,
   PAGE_SIZES,
   paginateRows,
   sortTradeRows,
@@ -752,6 +754,39 @@ export function LiveTradeTable({
   );
 }
 
+/** What a note search answers: the trades whose note holds each word, or null when notes couldn't be read. */
+type SearchNotes = (words: string[]) => Promise<Record<string, string[]> | null>;
+
+const SEARCHING = "searching notes…";
+
+/** Which trades' notes hold the typed words, asked shortly after typing stops; the last answer only. */
+function useNoteSearch(query: string, search: SearchNotes | undefined) {
+  const asked = searchWords(query).join(" ");
+  const [answer, setAnswer] = useState<{ readonly asked: string; readonly found: ReadonlyMap<string, ReadonlySet<string>> | null } | null>(null);
+  useEffect(() => {
+    if (!search || !asked) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      const found = await search(asked.split(" ")).catch(() => null);
+      if (current) setAnswer({ asked, found: found && new Map(Object.entries(found).map(([w, ids]) => [w, new Set(ids)])) });
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+      // The same words asked again later are searched again: a note may have changed since (Codex, #268).
+      setAnswer(null);
+    };
+  }, [asked, search]);
+  const done = answer?.asked === asked ? answer : null;
+  return { inNotes: done?.found ?? undefined, state: !search || !asked ? null : !done ? SEARCHING : done.found ? null : "your notes couldn't be searched" };
+}
+
+/** The panel on rows packed for the trip to the browser. */
+export function PackedTradesPanel({ packed, ...rest }: Omit<Parameters<typeof LiveTradesPanel>[0], "rows"> & { packed: Packed }) {
+  const rows = useMemo(() => unpackRows(packed), [packed]);
+  return <LiveTradesPanel rows={rows} {...rest} />;
+}
+
 /**
  * Full interactive Trades table view (P1-5): summary bar, symbol/model/note quick search, clickable
  * column sorting, pagination (25/50/100 rows), and CSV export matching the active search.
@@ -767,12 +802,15 @@ export function LiveTradesPanel({
   gradeBasePath = "/grade",
   tradeHref,
   gradeHref,
+  searchNotes,
   premium = false,
 }: {
   rows: readonly TradeListRow[];
   timeZone: string;
   currencyOf: Readonly<Record<string, string>>;
   startBalanceOf?: Readonly<Record<string, number>>;
+  /** Finds the words in your trade notes on the server; without it the search covers the rows alone. */
+  searchNotes?: SearchNotes;
   countLabel?: string;
   notice?: ReactNode;
   tradeBasePath?: string;
@@ -790,7 +828,9 @@ export function LiveTradesPanel({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
 
-  const filtered = useMemo(() => filterTradeRows(rows, query), [rows, query]);
+  const notes = useNoteSearch(query, searchNotes);
+  const { inNotes } = notes;
+  const filtered = useMemo(() => filterTradeRows(rows, query, inNotes), [rows, query, inNotes]);
   const sorted = useMemo(() => sortTradeRows(filtered, sort, mode, startBalanceOf), [filtered, sort, mode, startBalanceOf]);
   const paged = useMemo(() => paginateRows(sorted, page, pageSize), [sorted, page, pageSize]);
 
@@ -814,7 +854,7 @@ export function LiveTradesPanel({
         currencyOf={currencyOf}
         startBalanceOf={startBalanceOf}
         rows={sorted}
-        countLabel={query.trim() ? `${sorted.length} of ${rows.length} matching` : countLabel}
+        countLabel={query.trim() ? `${sorted.length} of ${rows.length} matching${notes.state ? ` · ${notes.state}` : ""}` : countLabel}
         premium={premium}
         action={
           <div className={cn("flex flex-wrap items-center gap-2", premium && "max-sm:w-full")}>
@@ -857,6 +897,7 @@ export function LiveTradesPanel({
             </div>
             <ExportCsvButton
               rows={sorted}
+              waiting={notes.state === SEARCHING}
               timeZone={timeZone}
               currencyOf={currencyOf}
               className={
@@ -955,7 +996,7 @@ export function LiveTradesPanel({
       ) : (
         <div className="card-surface flex flex-col items-start gap-2 p-6">
           <p className="type-body font-medium">
-            {premium && !query.trim() ? "No trades match the active filters." : `No trades match “${query.trim()}”.`}
+            {notes.state === SEARCHING ? "Searching your notes…" : premium && !query.trim() ? "No trades match the active filters." : `No trades match “${query.trim()}”.`}
           </p>
           {query.trim() || !premium ? (
             <Button

@@ -2,17 +2,19 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { NoMatches } from "@/components/filters/filter-scope";
-import { LiveTradesPanel, NoTrades } from "@/components/trades/live-trade-table";
+import { NoTrades, PackedTradesPanel } from "@/components/trades/live-trade-table";
 import { filterFromParams, type ParamsInput } from "@/lib/analytics/filter-params";
 import { ConfirmShownStops } from "@/components/trades/confirm-shown-stops";
 import { NoRWinnersLine } from "@/components/trades/no-r-winners";
 import { pairLabel } from "@/lib/format";
-import { MAX_TRADES_READ } from "@/lib/trades/data";
+import { MAX_TRADES_READ, withRevisions } from "@/lib/trades/data";
+import { packRows } from "@/lib/trades/pack-rows";
+import { searchTradeNotes } from "@/lib/trades/note-search";
 import type { TradeListRow } from "@/lib/trades/mapping";
 import { bulkStops, noRWinners } from "@/lib/trades/moved-stop-rows";
 import { countUnconfirmedStops, loadMovedStops } from "@/lib/trades/moved-stops";
 import { confirmStops } from "@/lib/trades/stop-actions";
-import { CappedScope, FiltersUnavailable, tradesForView, TradesFrame } from "./periods-page";
+import { CappedScope, FiltersUnavailable, ReasonsUnread, tradesForView, TradesFrame } from "./periods-page";
 
 /** Trades (Phase 4B, P1-5): the Table view on real trades with pagination, sorting, search & unit modes. */
 export const metadata: Metadata = { title: "Trades" };
@@ -26,7 +28,7 @@ export default function TradesPage({ searchParams }: PageProps<"/trades">) {
 }
 
 async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
-  const { trades: all, capped, accounts, timeZone, rows: trades, failed, scope } = await tradesForView("/trades", searchParams);
+  const { trades: all, capped, accounts, timeZone, rows: trades, failed, scope, reasonsUnread } = await tradesForView("/trades", searchParams);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
   if (failed) return <FiltersUnavailable />;
   // Before the empty state, so the result of Confirm all stays when it empties the list.
@@ -49,9 +51,10 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
       {confirmAll}
-    <LiveTradesPanel
+    <PackedTradesPanel
       premium
-      rows={trades}
+      packed={packRows(trades)}
+      searchNotes={searchTradeNotes}
       timeZone={timeZone}
       currencyOf={currencyOf}
       startBalanceOf={startBalanceOf}
@@ -59,6 +62,7 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
       notice={
         <>
           <CappedScope capped={capped} scope={scope} />
+          {reasonsUnread ? <ReasonsUnread /> : null}
           {confirmAll ? null : (
             <Suspense fallback={null}>
               <StopsNotice accountIds={accounts.map((a) => a.id)} />
@@ -78,7 +82,7 @@ async function List({ searchParams }: { searchParams: Promise<ParamsInput> }) {
  */
 async function ConfirmAll({ rows, timeZone, activeAccounts }: { rows: readonly TradeListRow[]; timeZone: string; activeAccounts: readonly string[] }) {
   const { rows: moved, checkedIds } = await loadMovedStops("/trades");
-  const { ready, ...left } = bulkStops(rows, { checked: new Set(checkedIds), moved: new Set(moved.map((m) => m.id)), activeAccounts: new Set(activeAccounts) });
+  const { ready, ...left } = bulkStops(await withRevisions(rows), { checked: new Set(checkedIds), moved: new Set(moved.map((m) => m.id)), activeAccounts: new Set(activeAccounts) });
   const when = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <ConfirmShownStops

@@ -26,12 +26,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { journalRows, loadTrades, MAX_TRADES_READ } from "@/lib/trades/data";
 import { NoMatches } from "@/components/filters/filter-scope";
 import type { TradeListRow } from "@/lib/trades/mapping";
-import { dayKeyOf, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
+import { dayKeyOf, firstWholeWeek, monthPage, periodFigures, tradingDays, tradingWeeks } from "@/lib/trades/periods";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { scopedJournalTrades, scopedTrades } from "@/lib/analytics/scope";
 import { narrowRows } from "@/lib/analytics/narrow";
 import { unstable_rethrow } from "next/navigation";
-import { asksForFilters, buildFilterSpec, carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
+import { asksForFilters, buildFilterSpec, carriedQuery, toSearch, type ParamsInput } from "@/lib/analytics/filter-params";
 import { evidenceRefOf, evidenceTradeIds, mistakesCategoryOf } from "@/lib/evidence/live";
 import { loadLibrary } from "@/lib/models/data";
 
@@ -120,7 +120,7 @@ export async function tradesForView(pathname: string, searchParams: Promise<Para
   const { accounts, timeZone, capped } = dataset;
   const rows = await journalRows(pathname, trades);
   return {
-    accounts, timeZone, capped, rows, trades: dataset.trades, selection: resolveSelection(accounts, "all"),
+    accounts, timeZone, capped, rows, trades: dataset.trades, selection: resolveSelection(accounts, "all"), reasonsUnread: false,
     scope: { label: `${range.label} · Monday to Friday · Active live accounts` }, failed: false,
   };
 }
@@ -183,6 +183,24 @@ export function CappedScope({ capped, scope }: { capped: boolean; scope: Narrowe
   );
 }
 
+/** Every trade chosen closed in or before the oldest week the read reaches, which may not be whole. */
+function BeforeWholeWeeks() {
+  return (
+    <p className="type-body card-surface p-6 text-muted-foreground" role="status">
+      These trades closed before the oldest full week this page can show. The Table lists them.
+    </p>
+  );
+}
+
+/** The reasons typed on missed rules couldn't be read: said, so their absence never reads as none typed. */
+export function ReasonsUnread() {
+  return (
+    <p className="type-label text-warn" role="status">
+      The reasons you typed on missed rules couldn&apos;t be read. Reload the page to try again.
+    </p>
+  );
+}
+
 export function FiltersUnavailable() {
   return (
     <p className="type-body card-surface p-6 text-muted-foreground" role="status">
@@ -193,23 +211,42 @@ export function FiltersUnavailable() {
 
 
 
-/** Day or Week on the selected accounts' trades (newest 500), in the user's zone. */
+/** The same view on another month, keeping its filters and dates. */
+function monthHref(pathname: string, params: ParamsInput, month: string | null): Route | null {
+  if (!month) return null;
+  const q = new URLSearchParams(toSearch(params));
+  q.set("month", month);
+  return `${pathname}?${q}` as Route;
+}
+
+/** Day or Week on the selected accounts' trades, in the user's zone: the totals and calendar over all of them, the cards one month at a time. */
 export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"; searchParams: Promise<ParamsInput> }) {
-  const { trades: all, capped, accounts, selection, timeZone, rows: read, failed, scope } = await tradesForView(TRADES_VIEWS[view], searchParams);
+  const { trades: all, capped, accounts, selection, timeZone, rows: read, failed, scope, reasonsUnread } = await tradesForView(TRADES_VIEWS[view], searchParams);
   if (!all.length) return <NoTrades canAdd={accounts.some((a) => a.status === "active")} />;
   if (failed) return <FiltersUnavailable />;
   if (!read.length) return <NoMatches />;
   // Past the cap the oldest week read may be missing trades: it is left out, so every week and day
-  // shown is whole (server-code-reviewer, 27 Nov).
-  const trades = capped ? withoutOldestWeek(read, timeZone) : read;
+  // shown is whole (server-code-reviewer, 27 Nov). Where the read stops is told by all of it, never by
+  // what the filters leave (Codex, #268).
+  const from = capped ? firstWholeWeek(all, timeZone) : null;
+  const trades = from ? read.filter((t) => dayKeyOf(t, timeZone) >= from) : read;
+  if (!trades.length) return <BeforeWholeWeeks />;
   const periodAccounts = selection.accounts.map((a) => ({ id: a.id, currency: a.currency, breakevenR: a.breakevenR, startBalance: a.baseBalance }));
-  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, trades, Boolean(journalTag(await searchParams))) : undefined;
-  return (
+  const params = await searchParams;
+  const asked = toSearch(params).get("month") ?? undefined;
+  const days = tradingDays(trades, periodAccounts, timeZone);
+  const day = monthPage(days, asked);
+  const week = monthPage(view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : [], asked);
+  const { month, earlier, later } = view === "day" ? day : week;
+  const insights = view === "day" ? await dayInsights(TRADES_VIEWS.day, day.items.flatMap((d) => d.rows), Boolean(journalTag(params))) : undefined;
+  const list = (
     <LivePeriodsView
       premium
       view={view}
-      days={tradingDays(trades, periodAccounts, timeZone)}
-      weeks={view === "week" ? tradingWeeks(trades, periodAccounts, timeZone) : []}
+      days={view === "day" ? day.items : []}
+      weeks={week.items}
+      calendarDays={days.map(({ key, dateLabel, figures }) => ({ key, dateLabel, figures }))}
+      months={{ shown: asked ? month : null, earlier, earlierHref: monthHref(TRADES_VIEWS[view], params, earlier), later, laterHref: monthHref(TRADES_VIEWS[view], params, later) }}
       total={periodFigures(trades, periodAccounts)}
       capped={capped}
       scope={scope ? `${capped ? `newest ${MAX_TRADES_READ.toLocaleString("en-GB")} · ` : ""}${scope.label}` : undefined}
@@ -222,6 +259,14 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
       dayHref={TRADES_VIEWS.day}
       insights={insights}
     />
+  );
+  return reasonsUnread ? (
+    <div className="flex flex-col gap-3">
+      <ReasonsUnread />
+      {list}
+    </div>
+  ) : (
+    list
   );
 }
 
@@ -237,20 +282,4 @@ async function dayInsights(pathname: string, rows: readonly TradeListRow[], jour
     unstable_rethrow(e);
     return undefined;
   }
-}
-
-/** The trades without the oldest Monday-start week among them. */
-function withoutOldestWeek(rows: readonly TradeListRow[], timeZone: string): TradeListRow[] {
-  const monday = (t: TradeListRow) => {
-    const key = dayKeyOf(t, timeZone);
-    const d = new Date(`${key}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    return d.toISOString().slice(0, 10);
-  };
-  // Trades are read newest-open first, so anything older than the oldest open read may be missing:
-  // every week up to and including the one that open falls in is left out.
-  const oldestOpen = rows.map((t) => t.openedAt).sort()[0]!;
-  const cut = monday({ ...rows[0]!, closedAt: oldestOpen, openedAt: oldestOpen });
-  const kept = rows.filter((t) => monday(t) > cut);
-  return kept.length ? kept : [...rows];
 }

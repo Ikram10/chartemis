@@ -1,3 +1,6 @@
+import type { GradeSnapshot } from "@chartemis/core";
+import { gradeView, ratingOf } from "../../src/lib/grading/view";
+import { ratingOfHistory } from "../../src/lib/trades/list-rows";
 import type { PGlite } from "@electric-sql/pglite";
 import { BALANCE_COLUMNS, HISTORY_COLUMNS, readBalanceHistory, readFillHistory, readTradeHistory, type HistoryGrade } from "../../src/lib/trades/history";
 import { asUser, createDatabase } from "./database";
@@ -144,4 +147,23 @@ test("one session's history holds that session's trades only", async () => {
 
 test("a damaged answer is refused, never read as part of a history", () => {
   for (const data of [null, [], {}, { more: false, trades: [["x"]], shapes: [] }, { more: false, trades: "none", shapes: [] }, { trades: [], shapes: [] }]) expect(() => readTradeHistory(data as never)).toThrow("Could not read your trades");
+});
+
+test("a grade from the compact read draws exactly as its whole snapshot does, typed reasons included", async () => {
+  const missed = await as<{ trade_id: string; rule_id: string }>(ana, "select trade_id, rule_id from trade_rule_results where result = 'missed' order by trade_id, rule_id limit 40");
+  expect(missed.length).toBeGreaterThan(10);
+  const { trades } = await history(ana, [live]);
+  const snapshots = new Map((await as<{ trade_id: string; snapshot: GradeSnapshot | null; execution_stars: number | null; verdict: "ok" | "rule-break" | "discretionary"; a_plus: boolean }>(ana, "select trade_id, snapshot, execution_stars, verdict, a_plus from trade_reviews")).map((r) => [r.trade_id, r]));
+  const reasons = new Map<string, Record<string, string>>();
+  for (const m of missed) reasons.set(m.trade_id, { ...reasons.get(m.trade_id), [m.rule_id]: `why ${m.rule_id.slice(0, 4)}` });
+  const odd = new Set(Array.from({ length: 11 }, (_, i) => tradeId(ana as User, i + 11)));
+  let compared = 0;
+  for (const t of trades.filter((x) => x.grade && !odd.has(x.id))) {
+    const saved = snapshots.get(t.id)!;
+    const own = reasons.get(t.id);
+    const whole = { ...saved.snapshot!, groups: saved.snapshot!.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (own?.[r.id] ? { ...r, reason: own[r.id]! } : r)) })) };
+    expect(ratingOfHistory(t.grade!, own, true)).toEqual(ratingOf(gradeView(whole, { verdict: saved.verdict, aPlus: saved.a_plus }), true, saved.execution_stars));
+    compared++;
+  }
+  expect(compared).toBeGreaterThan(900);
 });

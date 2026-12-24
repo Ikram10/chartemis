@@ -12,6 +12,9 @@ import { loadTradingSettings, settingsOrEmpty } from "@/lib/settings/data";
 import { createClient } from "@/lib/supabase/server";
 import { tryLoadReviews } from "@/lib/grading/reviews";
 import { gradeView, ratingOf } from "@/lib/grading/view";
+import { HISTORY_LIMIT, loadTradeHistory } from "./history-read";
+import { readAll } from "./ledger";
+import { listRowOf } from "./list-rows";
 import { tradeFromRow, type TradeListRow } from "./mapping";
 import { excursionBreaks } from "@/lib/grading/data-flag";
 import { ratesOf } from "@/lib/backtest/rates";
@@ -110,60 +113,62 @@ export async function loadTradesByIds(ids: readonly string[]): Promise<TradeList
   return rows;
 }
 
-/** Kept as a legacy constant for callers; live reads now page up to `MAX_TRADES_READ` (20,000, matching analytics). */
-export const TRADES_PAGE = 500;
-/** Safety ceiling matching `lib/analytics/dataset.ts` (`MAX_TRADES`). */
-export const MAX_TRADES_READ = 20_000;
-const QUERY_PAGE = 1000;
+const TRADES_PAGE = 500;
+/** The newest closed trades one history read holds. */
+export const MAX_TRADES_READ = HISTORY_LIMIT;
 const ID_CHUNK = 100;
 
-/** Fault-tolerant read of trade note text for quick search (P1-5): empty map on failure, never blocks the table. */
-async function tryLoadTradeNotes(tradeIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
-  const out = new Map<string, string>();
-  if (!tradeIds.length) return out;
-  try {
-    const supabase = await createClient();
-    const chunks: string[][] = [];
-    for (let i = 0; i < tradeIds.length; i += ID_CHUNK) chunks.push(tradeIds.slice(i, i + ID_CHUNK));
-    const parts = await Promise.all(
-      chunks.map((ids) =>
-        supabase.from("notes").select("trade_id, title, search_text").in("trade_id", ids).is("trashed_at", null).limit(ID_CHUNK * 2),
-      ),
-    );
-    for (const part of parts) {
-      if (part.error || !part.data) continue;
-      for (const n of part.data) {
-        if (!n.trade_id) continue;
-        const text = `${n.title ?? ""} ${n.search_text ?? ""}`.trim();
-        if (text) out.set(n.trade_id, text);
-      }
-    }
-  } catch {
-    // Search still works over symbol, model, window and tags.
-  }
+/** Reasons are counted per rule, not per trade: far past what any history holds, so none is cut off (Codex, #268). */
+const MAX_REASONS = 50 * HISTORY_LIMIT;
+
+/** The reasons typed on missed rules, by trade; null when they couldn't be read, which the list says. */
+async function loadReasons(): Promise<ReadonlyMap<string, Record<string, string>> | null> {
+  const supabase = await createClient();
+  const rows = await readAll((f, t) => supabase.from("trade_rule_results").select("trade_id, rule_id, reason").not("reason", "is", null).order("trade_id").order("rule_id").range(f, t), MAX_REASONS).catch(() => null);
+  if (!rows) return null;
+  const out = new Map<string, Record<string, string>>();
+  for (const x of rows) if (x.reason) out.set(x.trade_id, { ...out.get(x.trade_id), [x.rule_id]: x.reason });
   return out;
 }
 
-/** All selected accounts' trades, paged past PostgREST's 1,000-row cap up to `MAX_TRADES_READ + 1`. */
-async function readTrades(accountIds: readonly string[]): Promise<TradeListRow[]> {
-  if (!accountIds.length) return [];
+/**
+ * All selected accounts' trades, newest open first: the closed ones with their grades and tags from
+ * the compact history the page's figures already read (0042), and the missed and sample ones, which it
+ * leaves out, by a read of their own.
+ */
+async function readTrades(pathname: string, accountIds: readonly string[]): Promise<{ readonly rows: TradeListRow[]; readonly capped: boolean; readonly reasonsUnread: boolean }> {
+  if (!accountIds.length) return { rows: [], capped: false, reasonsUnread: false };
   const supabase = await createClient();
-  const tradeRows: Parameters<typeof tradeFromRow>[0][] = [];
-  for (let from = 0; from <= MAX_TRADES_READ; from += QUERY_PAGE) {
-    const to = Math.min(from + QUERY_PAGE - 1, MAX_TRADES_READ);
-    const page = await supabase
-      .from("trades")
-      .select("*")
-      .in("account_id", [...accountIds])
-      .is("archived_at", null)
-      .order("opened_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(from, to);
-    if (page.error || !page.data) throw new Error("Could not read your trades");
-    tradeRows.push(...page.data);
-    if (page.data.length < to - from + 1) break;
-  }
-  return listRows(tradeRows);
+  const [history, others, reasons, { entries, library }] = await Promise.all([
+    loadTradeHistory(accountIds),
+    readAll((f, t) => supabase.from("trades").select("*").in("account_id", [...accountIds]).neq("trade_type", "live").is("archived_at", null).order("opened_at", { ascending: false }).order("id").range(f, t), HISTORY_LIMIT),
+    loadReasons(),
+    loadLibrary(pathname),
+  ]);
+  if (!others) throw new Error("Could not read your trades");
+  // Q80: the laurel waits for a usable R and an MAE / MFE that keeps Q6, as on the trade page.
+  const broken = await excursionBreaks(history.trades.filter((t) => t.grade)).catch(() => null);
+  const names = new Map(entries.map((e) => [e.model.id, e.model.name]));
+  const modelName = (id: string) => names.get(id) ?? null;
+  const tagOf = new Map(library.flatMap((c) => c.tags.map((t) => [t.id, { value: t.value, category: c.label }] as const)));
+  const rows = [
+    ...history.trades.map((t) => listRowOf(t, { modelName, tagOf, reasons: reasons ?? new Map(), broken })),
+    ...others.map((t) => ({ ...tradeFromRow(t, t.model_id ? modelName(t.model_id) : null), graded: false, rating: null })),
+  ];
+  const opened = new Map(rows.map((t) => [t.id, Date.parse(t.openedAt)]));
+  rows.sort((a, b) => opened.get(b.id)! - opened.get(a.id)! || b.id.localeCompare(a.id));
+  return { rows, capped: history.more, reasonsUnread: reasons === null };
+}
+
+/** The same rows with each trade's source and revision, which confirming its stop needs and the history leaves out. */
+export async function withRevisions(rows: readonly TradeListRow[]): Promise<TradeListRow[]> {
+  const db = await createClient();
+  const read = await byTradeIds(rows.filter((t) => t.rev === undefined).map((t) => t.id), (ids) => (f, t) => db.from("trades").select("id, rev, source").in("id", ids).order("id").range(f, t));
+  const by = new Map(read.map((t) => [t.id, t]));
+  return rows.map((t) => {
+    const found = by.get(t.id);
+    return found ? { ...t, rev: found.rev, source: found.source === "ctrader" ? "ctrader" : "manual" } : t;
+  });
 }
 
 /** Hydrate exactly these matches (the weekly review's, or an Evidence sheet's, N05), without reapplying the selector or a second, open-date cap. */
@@ -189,15 +194,14 @@ async function listRows(tradeRows: Parameters<typeof tradeFromRow>[0][]): Promis
     if (models.error || !models.data) throw new Error("Could not read your trades");
     for (const m of models.data) names.set(m.id, m.name);
   }
-  // The stored grades and note snippets of the trades listed (4C-ii, P1-5): if either fails, the list still shows.
+  // The stored grades of the trades listed (4C-ii): if they can't be read, the list still shows.
   const live = tradeRows.filter((t) => t.trade_type === "live");
-  const [reviews, notes] = await Promise.all([tryLoadReviews(live.map((t) => t.id)), tryLoadTradeNotes(tradeRows.map((t) => t.id))]);
+  const reviews = await tryLoadReviews(live.map((t) => t.id));
   // Q80: the laurel waits for a usable R and an MAE / MFE that keeps Q6, as on the trade page.
   const broken = reviews ? await excursionBreaks(live.filter((t) => reviews.has(t.id))).catch(() => null) : null;
   return tradeRows.map((row) => {
     const base = tradeFromRow(row, row.model_id ? (names.get(row.model_id) ?? null) : null);
-    const noteText = notes.get(row.id) ?? null;
-    if (!reviews) return noteText ? { ...base, noteText } : base;
+    if (!reviews) return base;
     const review = reviews.get(row.id);
     const dataFlag = row.r_status !== "ok" || row.r === null || broken === null || broken.has(row.id);
     const setupTag = review?.tags.find((tg) => tg.category.toLowerCase() === "setups")?.value ?? null;
@@ -208,7 +212,6 @@ async function listRows(tradeRows: Parameters<typeof tradeFromRow>[0][]): Promis
       rating: review?.snapshot ? ratingOf(gradeView(review.snapshot, review), dataFlag, review.executionStars) : null,
       setupTag,
       tagValues,
-      noteText,
     };
   });
 }
@@ -217,9 +220,9 @@ async function listRows(tradeRows: Parameters<typeof tradeFromRow>[0][]): Promis
 export const loadTrades = cache(async (pathname: string) => {
   await requireUser(pathname);
   const { selection, accounts } = await loadSelection();
-  const { data } = await loadForUser(pathname, () => readTrades(selection.accounts.map((a) => a.id)));
+  const { data } = await loadForUser(pathname, () => readTrades(pathname, selection.accounts.map((a) => a.id)));
   const saved = await loadTradingSettings(pathname);
   // Each trade's size unit and price step (V1.2 P0-2), so a mix is never summed.
-  const trades = withSpecs(data.slice(0, MAX_TRADES_READ), saved.instruments);
-  return { trades, capped: data.length > MAX_TRADES_READ, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
+  const trades = withSpecs(data.rows, saved.instruments);
+  return { trades, capped: data.capped, reasonsUnread: data.reasonsUnread, accounts, selection, timeZone: settingsOrEmpty(saved).timeZone };
 });
