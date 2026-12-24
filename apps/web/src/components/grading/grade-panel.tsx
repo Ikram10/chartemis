@@ -21,7 +21,7 @@ import {
   type RuleResult,
   type Verdict,
 } from "@chartemis/core";
-import { Check, EyeOff, HelpCircle, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
+import { Check, EyeOff, ImageUp, Lock, Minus, TriangleAlert, Undo2, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
@@ -1224,9 +1224,9 @@ export function GradePanel({
     >
       <div className={inQueue ? QUEUE_BAR : "flex flex-wrap items-end justify-between gap-3"}>
         {inQueue ? <QueueArrows current={slug} /> : null}
-        <div className={cn("flex min-w-0 flex-col gap-1", inQueue && "max-sm:order-2 max-sm:w-full")}>
+        <div className={cn("flex min-w-0 flex-col", inQueue ? "gap-0.5 max-sm:order-2 max-sm:w-full" : "gap-1")}>
           {onSaved || inQueue ? null : <p className="type-label text-muted-foreground">Grade trades</p>}
-          <h1 id="grade-title" className="type-page-title">
+          <h1 id="grade-title" className={inQueue ? "type-section-title" : "type-page-title"}>
             {t.dateLabel} · {pairLabel(t.pair)} {t.direction.toLowerCase()}
           </h1>
           {t.previous ? (
@@ -1266,9 +1266,6 @@ export function GradePanel({
           <Button variant="outline" onClick={() => (store().undoLast(slug) ? say("Undone.") : null)} disabled={!canUndo}>
             <Undo2 aria-hidden strokeWidth={1.5} />
             Undo
-          </Button>
-          <Button variant="ghost" size="icon" data-keys-toggle aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts" onClick={() => setKeysOpen(true)}>
-            <HelpCircle aria-hidden strokeWidth={1.5} className="size-4" />
           </Button>
         </div>
         {inQueue ? <QueueMenu current={slug} className="max-sm:order-1 max-sm:ml-auto" /> : null}

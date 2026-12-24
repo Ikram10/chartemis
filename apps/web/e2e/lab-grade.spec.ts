@@ -802,11 +802,20 @@ for (const route of ["/lab/grade/19-nov/conflict", "/lab/grade/19-nov/saved-won"
 test("N2: Enter on an ordinary button in the panel activates it and never saves", async ({ page }) => {
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "All trades" }).press("Enter");
+  await expect(page.getByRole("menu", { name: "All trades" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(footer(page).getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("19 Nov");
+});
+
+test("? lists the shortcuts; no button on screen does (Ikram, 24 Dec 2026)", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Grading shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test.describe("N1: the queue at 375px", () => {

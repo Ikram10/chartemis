@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { useGradingContext } from "./grading-context";
 
 /** The bar's card: the arrows, then what it's about, then the page's controls. */
-export const QUEUE_BAR = "card-surface flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3";
+export const QUEUE_BAR = "card-surface flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2";
 
 function useQueue() {
   const { src, useGrading } = useGradingContext();

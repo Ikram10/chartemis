@@ -175,16 +175,10 @@ export function SessionGrading({
         open={!!open}
         onOpenChange={(o, details) => {
           if (o) return;
-          // Esc steps back one level, as on the grading page: Keys help first, then from a control to the panel; then it closes.
+          // Esc steps back one level, as on the grading page: from a control to the panel; then it closes.
           if (details.reason === "escape-key") {
             const panel = document.querySelector<HTMLElement>('[data-slot="sheet-content"] [aria-labelledby="grade-title"]');
             // The dialog takes the key before the panel's own handler, so the step back is taken here.
-            if (panel?.hasAttribute("data-keys-open")) {
-              details.cancel();
-              panel.querySelector<HTMLElement>("[data-keys-toggle]")?.click();
-              panel.focus({ preventScroll: true });
-              return;
-            }
             if (panel && panel.contains(document.activeElement) && document.activeElement !== panel) {
               details.cancel();
               panel.focus({ preventScroll: true });
