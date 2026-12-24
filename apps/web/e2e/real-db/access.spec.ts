@@ -31,6 +31,16 @@ test.describe("on a touch screen", () => {
       // A tap on a control's own drawing never answers for its neighbour, on a phone or a tablet.
       expect(await stolenTaps(page)).toEqual([]);
       await page.setViewportSize({ width: 1024, height: 850 });
+      // The menu folds to its rail just after the resize, and the page widens with it: measure once it has stopped.
+      let last = -1;
+      await expect
+        .poll(async () => {
+          const width = await page.locator("main").first().evaluate((el) => el.getBoundingClientRect().width);
+          const still = width === last;
+          last = width;
+          return still;
+        }, { intervals: [150] })
+        .toBe(true);
       expect(await stolenTaps(page)).toEqual([]);
     });
   }

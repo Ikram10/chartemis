@@ -123,7 +123,7 @@ for (const theme of ["midnight", "marble"]) {
       await expect(body.getByRole("heading", { name: /^Net result/ })).toBeVisible();
       const charts = body.locator("[data-perf-chart]");
       const [a, b] = [(await charts.nth(0).boundingBox())!, (await charts.nth(1).boundingBox())!];
-      if (width === 1920) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+      if (width >= 1440) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
       else expect(b.y).toBeGreaterThan(a.y + a.height - 1);
       const sections = body.locator("[data-perf-sections]");
       if (width === 375) await sections.getByRole("combobox", { name: "Section" }).selectOption("days");
