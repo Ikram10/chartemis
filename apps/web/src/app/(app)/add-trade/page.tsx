@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Add trade" };
 
 export default function AddTradePage({ searchParams }: PageProps<"/add-trade">) {
   return (
-    <AppShell active={null} variant="app">
+    <AppShell active={null} variant="app" width="form">
       <div className="flex flex-col gap-6">
         <PageHeader title="Add trade" icon={<Plus />} soon dateRange="" account={null} viewMode={<UnitControl pathname="/add-trade" />} />
         <Suspense fallback={<PanelSkeleton shape="form" className="h-96" />}>

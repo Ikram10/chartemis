@@ -6,6 +6,7 @@ import { AccountSelector } from "@/components/accounts/account-selector";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
+import { PAGE_GUTTER, PAGE_WIDTH } from "@/components/shell/page-width";
 import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
 import { StepsProvider } from "@/components/steps-context";
 import { LivePeriodsView, LiveViewTabs } from "@/components/trades/live-periods";
@@ -973,13 +974,13 @@ export function LabLiveTrades({
         data-trades-week-gutter={premiumWeek ? "s2a" : undefined}
         data-trades-day-gutter={premiumDay ? "s2b" : undefined}
         data-trades-table-gutter={premiumTable ? "s2c" : undefined}
-        className={cn(premiumTrades && "min-[2560px]:px-2")}
+        className={cn(premiumTrades && PAGE_GUTTER)}
       >
         <div
           data-trades-week-shell={premiumWeek ? "s2a" : undefined}
           data-trades-day-shell={premiumDay ? "s2b" : undefined}
           data-trades-table-shell={premiumTable ? "s2c" : undefined}
-          className={cn("flex flex-col", premiumTrades ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+          className={cn("flex flex-col", premiumTrades ? cn(PAGE_WIDTH.data, "gap-3 sm:gap-5") : "gap-6")}
         >
           <PageHeader
             title="Trades"
