@@ -1,6 +1,6 @@
 import { dateKeyIn } from "@chartemis/core";
 import type { Metadata, Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BacktestFrame } from "@/components/backtest/backtest-frame";

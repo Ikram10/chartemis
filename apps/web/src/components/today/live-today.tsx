@@ -4,7 +4,7 @@ import { adoptEntry, encodeDraft, restoreCloseDraft, restorePlanDraft } from "./
 import type { LetterGrade } from "@chartemis/core";
 import { Check, Circle, Flag, RotateCcw } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GradeMark } from "@/components/grade-mark";

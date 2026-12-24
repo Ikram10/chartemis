@@ -2,7 +2,7 @@
 
 import { computeR, validateStop, type StopRejection } from "@chartemis/core";
 import { ArrowLeft, CircleAlert, CircleCheck, FileUp, Undo2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useId, useMemo, useState } from "react";
 import { RValue } from "@/components/r-value";
 import { Button, buttonVariants } from "@/components/ui/button";

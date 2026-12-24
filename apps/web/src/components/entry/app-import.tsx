@@ -3,7 +3,7 @@
 import { validateStop } from "@chartemis/core";
 import { Check, CircleAlert, FileUp, Undo2 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useId, useRef, useState } from "react";
 import { NoStopFlag } from "@/components/flags";
 import { NoRWinnersLine } from "@/components/trades/no-r-winners";

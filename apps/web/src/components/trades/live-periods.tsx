@@ -1,7 +1,8 @@
 "use client";
 
 import type { Route } from "next";
-import Link from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -966,6 +967,8 @@ export type CalendarDay = Pick<LiveDay, "key" | "dateLabel" | "figures">;
 
 /** Where the cards' month sits in the whole history. `shown` is null on the page's own newest month. */
 export interface MonthLinks {
+  /** The month the cards show. */
+  readonly month: string | null;
   readonly shown: string | null;
   readonly earlier: string | null;
   readonly earlierHref: Route | null;
@@ -975,11 +978,17 @@ export interface MonthLinks {
 
 const monthLabel = (month: string) => new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 
-function MonthLink({ href, month, word, className }: { href: Route | null; month: string | null; word: "earlier" | "later"; className?: string }) {
+/** The link's words, saying the month is on its way once it is pressed. */
+function MonthLinkText({ month, word }: { month: string; word: "earlier" | "later" }) {
+  const { pending } = useLinkStatus();
+  return <span className={pending ? "text-muted-foreground" : undefined}>{pending ? `Opening ${monthLabel(month)}…` : `Show ${word}: ${monthLabel(month)}`}</span>;
+}
+
+function MonthLink({ href, month, word, onOpen, className }: { href: Route | null; month: string | null; word: "earlier" | "later"; onOpen: () => void; className?: string }) {
   if (!href || !month) return null;
   return (
-    <Link href={href} data-month-link={word} className={buttonVariants({ variant: "secondary", className: cn("self-center max-sm:min-h-11 max-sm:w-full pointer-coarse:min-h-11", className) })}>
-      Show {word}: {monthLabel(month)}
+    <Link href={href} onNavigate={onOpen} data-month-link={word} className={buttonVariants({ variant: "secondary", className: cn("self-center max-sm:min-h-11 max-sm:w-full pointer-coarse:min-h-11", className) })}>
+      <MonthLinkText month={month} word={word} />
     </Link>
   );
 }
@@ -1167,6 +1176,18 @@ export function LivePeriodsView({
     };
   }, [premiumPeriod, view, validDayKeys]);
 
+  // After Show earlier or later, the month's heading takes the focus: the pressed link is off screen or gone.
+  const monthHeading = useRef<HTMLHeadingElement>(null);
+  const paged = useRef(false);
+  const onPage = () => {
+    paged.current = true;
+  };
+  useEffect(() => {
+    if (!paged.current) return;
+    paged.current = false;
+    monthHeading.current?.focus();
+  }, [months?.month]);
+
   // A link to a day another month holds (an old bookmark, typed by hand) opens that month.
   const router = useRouter();
   const inCalendar = calendarDays ?? days;
@@ -1229,7 +1250,14 @@ export function LivePeriodsView({
               </Suspense>
             </aside>
             <div className="flex min-w-0 flex-col gap-3 sm:gap-5 @[900px]:pointer-fine:col-start-1 @[900px]:pointer-fine:row-start-1">
-              <MonthLink word="later" href={months?.laterHref ?? null} month={months?.later ?? null} />
+              {months?.month && (months.earlier || months.later) ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 ref={monthHeading} tabIndex={-1} data-month-heading className="type-section-title scroll-mt-28 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {monthLabel(months.month)}
+                  </h2>
+                  <MonthLink word="later" href={months.laterHref} month={months.later} onOpen={onPage} />
+                </div>
+              ) : null}
               {view === "day"
                 ? days.map((d, i) => (
                     <LiveDayCard
@@ -1255,7 +1283,7 @@ export function LivePeriodsView({
                       onSelectDay={toggleSelectedDay}
                     />
                   ))}
-              <MonthLink word="earlier" href={months?.earlierHref ?? null} month={months?.earlier ?? null} />
+              <MonthLink word="earlier" href={months?.earlierHref ?? null} month={months?.earlier ?? null} onOpen={onPage} />
             </div>
           </div>
         </div>

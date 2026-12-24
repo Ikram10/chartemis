@@ -2,7 +2,7 @@
 
 import { PIP_VALUE_DEFAULT_CURRENCY, type InstrumentChecked } from "@chartemis/core";
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useId, useState } from "react";
 import { ContractCheck } from "@/components/trading-settings/contract-check";
 import { Pick } from "@/components/settings/form-parts";

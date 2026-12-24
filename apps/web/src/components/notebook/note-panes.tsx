@@ -3,7 +3,7 @@
 import { dayResult, instrumentWords, noteText, templateToDoc, type Instrument, type NoteDoc } from "@chartemis/core";
 import { ArrowUpRight, Ellipsis, FolderInput, RotateCcw, Star, Trash2 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";

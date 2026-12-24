@@ -1,7 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
 import { Pencil } from "lucide-react";
 import type { Metadata, Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { UnitControl } from "@/components/accounts/header-controls";

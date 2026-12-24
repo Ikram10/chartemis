@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useMemo } from "react";
 import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
 import { ScoreBar, ScoreRadar, SectionBars } from "@/components/charts/score-radar";

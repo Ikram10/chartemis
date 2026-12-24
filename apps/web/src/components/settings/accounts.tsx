@@ -3,7 +3,7 @@
 import { useLeaveGuard } from "@/components/editing/editing";
 import { ChevronRight, Plus } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { EmptyState } from "@/components/states";

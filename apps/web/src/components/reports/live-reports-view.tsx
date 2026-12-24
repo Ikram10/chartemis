@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { FileUp, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { FilterScope, Greyed } from "@/components/filters/filter-scope";

@@ -3,7 +3,7 @@
 import type { RuleOutcome } from "@chartemis/core";
 import { ChevronDown, Circle, CircleCheck, CircleDashed, CircleMinus, CircleX, Clock, FileText, FileUp, Plus } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { HeatMap, type HeatMapCell } from "@/components/heat-map";
 import { AccountSelector } from "@/components/accounts/account-selector";

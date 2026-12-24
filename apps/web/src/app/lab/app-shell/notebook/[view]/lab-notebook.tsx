@@ -2,7 +2,7 @@
 
 import { ArrowLeft, NotebookPen } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AccountSelector } from "@/components/accounts/account-selector";

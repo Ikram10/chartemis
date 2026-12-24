@@ -2,7 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ScoreBar } from "@/components/charts/score-radar";
 import { EmptyCell, HeatMap } from "@/components/heat-map";
 import { InfoTip } from "@/components/info-tip";

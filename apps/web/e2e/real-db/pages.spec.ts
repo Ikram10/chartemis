@@ -66,13 +66,54 @@ for (const path of ["/", "/reports", "/reports/models", "/models", "/models/slq"
   });
 }
 
-/** Readiness plan 3.4: a long history never fills a page. Reports' Day & time is left for 3.5, which thins its scatter plots. */
+/** Readiness plan 3.4: a long history never fills a page. */
 test("no page draws more than 5,000 elements with 1,000 trades", async ({ signIn }) => {
   const page = await signIn("veteran");
-  for (const path of ["/", "/trades", "/trades/day", "/trades/week", "/notebook", "/grade", "/reports", "/models/slq", "/progress"]) {
+  for (const path of ["/", "/trades", "/trades/day", "/trades/week", "/notebook", "/grade", "/reports", "/reports/day-time", "/models/slq", "/progress"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.querySelectorAll("*").length), path).toBeLessThan(5000);
+  }
+});
+
+test("Day & time still plots every trade, and names the one under the pointer", async ({ signIn, world }) => {
+  const [{ n }] = (await world.sql<{ n: number }>("select count(*)::int n from trades where user_id = $1 and trade_type = 'live' and closed_at is not null and r is not null and backtest_session_id is null and archived_at is null", [USERS.veteran.id])) as [{ n: number }];
+  const page = await signIn("veteran");
+  await page.goto("/reports/day-time");
+  const plot = page.getByRole("application", { name: /by open time for/ });
+  await plot.scrollIntoViewIfNeeded();
+  await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+  const drawn = await plot.locator("[data-marks]").evaluateAll((paths) => paths.map((p) => p.getAttribute("d") ?? ""));
+  expect(drawn.reduce((sum, d) => sum + (d.match(/M/g) ?? []).length, 0)).toBe(n);
+  await expect(plot.getByText("2R", { exact: true })).toBeVisible();
+  // The first win's circle starts at its left edge, 4.7 px from its centre.
+  const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
+    const [x, y] = p.getAttribute("d")!.slice(1).split("a")[0]!.split(",").map(Number) as [number, number];
+    const box = p.ownerSVGElement!.getBoundingClientRect();
+    return { x: box.left + x + 4.7, y: box.top + y };
+  });
+  await page.mouse.move(at.x, at.y);
+  await expect(plot.getByText(/^\+\d+\.\d\dR$/)).toBeVisible();
+});
+
+test("the keyboard steps through every trade of a large Day & time plot (Codex, #269)", async ({ signIn }) => {
+  const page = await signIn("veteran");
+  await page.goto("/reports/day-time");
+  for (const name of [/by open time for/, /by .*(duration|held|hold)/i]) {
+    const plot = page.getByRole("application", { name });
+    await plot.scrollIntoViewIfNeeded();
+    await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+    const named = plot.locator("xpath=..").locator("[aria-live=polite]");
+    await expect(named).toHaveText("");
+    await plot.press("End");
+    await expect(named).toHaveText(/, .+, [+−]?\d+\.\d\dR$/);
+    const last = await named.textContent();
+    await plot.press("ArrowLeft");
+    await expect(named).not.toHaveText(last!);
+    await plot.press("ArrowRight");
+    await expect(named).toHaveText(last!);
+    await plot.press("Escape");
+    await expect(named).toHaveText("");
   }
 });
 
@@ -85,6 +126,11 @@ test("Trades Day shows a month, reaches earlier ones, and opens a day another mo
   await main.getByRole("link", { name: /^Show earlier: / }).click();
   await expect(main.getByRole("link", { name: /^Show later: / })).toBeVisible();
   await expect(page).toHaveURL(/side=long/);
+  // The month is named, and the keyboard follows it: the pressed link is a month away now.
+  const heading = main.locator("[data-month-heading]");
+  await expect(heading).toHaveText(/^[A-Z][a-z]+ 20\d\d$/);
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
   const months = await main.locator("article[id^=day-]").evaluateAll((els) => [...new Set(els.map((e) => e.id.slice(4, 11)))]);
   expect(months).toHaveLength(1);
   expect(months[0]! < newest).toBe(true);
@@ -95,6 +141,19 @@ test("Trades Day shows a month, reaches earlier ones, and opens a day another mo
   await expect(page).toHaveURL(new RegExp(`month=${old.slice(0, 7)}#day-${old}$`));
   await expect(main.locator(`#day-${old}`)).toHaveAttribute("data-expanded", "true");
   expect(world.takeErrors()).toEqual([]);
+});
+
+test("insights that fail say so and try again", async ({ signIn, world }) => {
+  const page = await signIn("veteran");
+  await page.goto(`/trades/${tradeId(USERS.veteran, 20)}`);
+  await page.waitForLoadState("networkidle");
+  const stop = world.failReads((r) => r.includes("history_"));
+  await page.getByRole("button", { name: "Insights", exact: true }).click();
+  await expect(page.getByText("They couldn't be worked out just now.")).toBeVisible();
+  stop();
+  world.takeErrors();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: /^Insights \d/ })).toBeVisible();
 });
 
 test("the Trades search finds words in notes, however old the trade", async ({ signIn, world }) => {
@@ -205,6 +264,35 @@ test("another user reads none of it, and signed-out requests are refused", async
   const before = await world.sql("select net from trades where id = $1", [graded]);
   await fetch(`${ENDPOINT}/rest/v1/trades?id=eq.${graded}`, { method: "PATCH", headers, body: JSON.stringify({ net: 1 }) });
   expect(await world.sql("select net from trades where id = $1", [graded])).toEqual(before);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test("a tapped trade stays named on Day & time, and Insights fits the screen", async ({ signIn }) => {
+    const page = await signIn("veteran");
+    await page.goto("/reports/day-time");
+    const plot = page.getByRole("application", { name: /by open time for/ });
+    await plot.scrollIntoViewIfNeeded();
+    await expect(plot.locator("[data-marks=win]")).toHaveAttribute("d", /^M/);
+    const at = await plot.locator("[data-marks=win]").evaluate((p: SVGPathElement) => {
+      const [x, y] = p.getAttribute("d")!.slice(1).split("a")[0]!.split(",").map(Number) as [number, number];
+      const box = p.ownerSVGElement!.getBoundingClientRect();
+      return { x: box.left + x + 4.7, y: box.top + y };
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    const named = plot.getByText(/^\+\d+\.\d\dR$/);
+    await expect(named).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(named).toBeVisible();
+    if (process.env.ZZ_OUT) await page.screenshot({ path: `${process.env.ZZ_OUT}/tap-375.png` });
+
+    await page.goto(`/trades/${tradeId(USERS.veteran, 20)}`);
+    await page.getByRole("button", { name: "Insights", exact: true }).click();
+    const box = (await page.getByText("Insights · from your fills").locator("xpath=ancestor::*[@data-slot='popover-content'][1]").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  });
 });
 
 test("a note search asked again is searched again, and nothing is exported from the old answer (Codex, #268)", async ({ signIn }) => {

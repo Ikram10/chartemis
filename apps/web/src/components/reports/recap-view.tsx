@@ -2,7 +2,7 @@
 
 import { InsightMark } from "@/components/insights/insight-mark";
 import { ArrowLeft, Target } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { Route } from "next";
 import { RuleBreakBadge } from "@/components/flags";
 import { INSIGHTS } from "@chartemis/core";

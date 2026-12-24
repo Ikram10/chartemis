@@ -23,6 +23,14 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // One link: it loads a page in advance only once you point at it (readiness plan 3.5).
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/link.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [{ name: "next/link", importNames: ["default"], message: "Use Link from @/components/ui/link." }] }],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

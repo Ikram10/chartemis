@@ -2,7 +2,7 @@
 
 import { hasUnresolvedDataFlag } from "@/lab/notebook-data";
 import { Check } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { RValue } from "@/components/r-value";
 import { resultOf } from "@/components/result-badge";
 import { StarRating } from "@/components/star-rating";

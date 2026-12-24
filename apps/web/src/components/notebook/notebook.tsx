@@ -8,7 +8,7 @@ import { letterGrade } from "@chartemis/core";
 import { PageTitle } from "@/components/shell/page-title";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Ellipsis, FilePlus, FileText, Folder, FolderPlus, NotebookPen, Star, Trash2, CalendarDays, ListChecks, Search } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TemplatePicker, TemplateText } from "@/components/start-my-day/plan-tab";
 import { EmptyState } from "@/components/states";

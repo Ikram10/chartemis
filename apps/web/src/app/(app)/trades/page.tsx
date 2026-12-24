@@ -1,5 +1,5 @@
 import type { Metadata, Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { NoTrades, PackedTradesPanel } from "@/components/trades/live-trade-table";

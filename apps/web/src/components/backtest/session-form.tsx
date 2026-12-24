@@ -2,7 +2,7 @@
 
 import { ratesNeeded, readRate, sessionProblems, sessionRiskWarning, SESSION_PROBLEMS } from "@chartemis/core";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
 import { Plus } from "lucide-react";
 import type { Metadata, Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Suspense } from "react";
 import { UnitControl } from "@/components/accounts/header-controls";
 import { AppAddTrade } from "@/components/entry/app-add-trade";

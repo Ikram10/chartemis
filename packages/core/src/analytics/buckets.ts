@@ -99,7 +99,11 @@ export function bucketBy<T extends AnalyticsTrade>(
   for (const t of trades) {
     const k = keyOf(t);
     if (k === null) none.push(t);
-    else groups.set(k, [...(groups.get(k) ?? []), t]);
+    else {
+      const group = groups.get(k);
+      if (group) group.push(t);
+      else groups.set(k, [t]);
+    }
   }
   const out = defs.flatMap((d) => {
     const rows = groups.get(d.key) ?? [];

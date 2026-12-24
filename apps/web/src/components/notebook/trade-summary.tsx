@@ -3,7 +3,7 @@
 import { instrumentWords, type Instrument } from "@chartemis/core";
 import { AlertTriangle, ArrowUpRight, ChevronDown } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useId, useState } from "react";
 import { DiscretionaryTag, ExecutionStarsDisplay, GradeMark } from "@/components/grade-mark";
 import { TagChip } from "@/components/tag-chip";

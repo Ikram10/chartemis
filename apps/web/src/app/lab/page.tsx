@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Logo } from "@/components/glyphs/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LAB_ROUTES } from "@/lab/routes";

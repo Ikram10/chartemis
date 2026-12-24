@@ -1,7 +1,7 @@
 import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { backupReminder } from "@/lib/backup/format";
 import { loadLastBackup } from "@/lib/backup/last";
 import { clearOpenPnl, saveOpenPnl } from "@/lib/accounts/open-actions";

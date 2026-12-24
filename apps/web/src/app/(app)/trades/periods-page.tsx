@@ -1,7 +1,7 @@
 import { PanelSkeleton } from "@/components/states";
 import "server-only";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarDays, Plus, Upload } from "lucide-react";
 import { StreamedContext } from "@/components/shell/page-title";
 import { TradesContext } from "@/components/shell/title-contexts";
@@ -246,7 +246,7 @@ export async function PeriodsBody({ view, searchParams }: { view: "day" | "week"
       days={view === "day" ? day.items : []}
       weeks={week.items}
       calendarDays={days.map(({ key, dateLabel, figures }) => ({ key, dateLabel, figures }))}
-      months={{ shown: asked ? month : null, earlier, earlierHref: monthHref(TRADES_VIEWS[view], params, earlier), later, laterHref: monthHref(TRADES_VIEWS[view], params, later) }}
+      months={{ month, shown: asked ? month : null, earlier, earlierHref: monthHref(TRADES_VIEWS[view], params, earlier), later, laterHref: monthHref(TRADES_VIEWS[view], params, later) }}
       total={periodFigures(trades, periodAccounts)}
       capped={capped}
       scope={scope ? `${capped ? `newest ${MAX_TRADES_READ.toLocaleString("en-GB")} · ` : ""}${scope.label}` : undefined}

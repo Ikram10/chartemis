@@ -16,7 +16,7 @@ import { LiveFilterChips } from "@/components/filters/live-filter-bar";
 import { buildFilterSpec } from "@/lib/analytics/filter-params";
 import { LAB_FILTER_SOURCES } from "@/lab/filter-data";
 import { Suspense } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { Route } from "next";
 import { LAB_LIVE_INSIGHTS_BY_DAY } from "@/lab/insights-live";
 import { FTMO_ACCOUNT, toSelectorAccount } from "@/lab/settings-data";

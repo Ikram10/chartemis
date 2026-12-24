@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { APlusLaurel } from "@/components/a-plus-laurel";

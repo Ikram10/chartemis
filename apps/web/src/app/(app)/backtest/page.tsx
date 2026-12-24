@@ -1,5 +1,5 @@
 import { Unread } from "@/components/unread";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { Route } from "next";
 import { PanelSkeleton } from "@/components/states";
 import type { Metadata } from "next";

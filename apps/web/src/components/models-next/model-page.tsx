@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { GradeMark } from "@/components/grade-mark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
 import { AmountText, pct, ratio, SignedRText } from "@/components/reports/stat-parts";

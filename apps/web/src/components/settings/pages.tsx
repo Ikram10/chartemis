@@ -1,7 +1,7 @@
 "use client";
 
 import { Info, Plus, Undo2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";

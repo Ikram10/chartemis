@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { NoRWinners } from "@/lib/trades/moved-stop-rows";
 
 /** How many winners have no R and why (premium plan D4): they are left out of every figure in R. */

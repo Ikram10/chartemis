@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronLeft, ChevronRight, Play, Share2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { Route } from "next";
 import type { Insight } from "@chartemis/core";
 import { InsightsPopover } from "@/components/insights/insight-list";
