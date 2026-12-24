@@ -327,7 +327,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/reports/what-if?target=2" as Route,
     title: "App shell: Reports What-If",
-    description: "The live What-If on the fixture month through the live builders, with Export PDF on the nav (5F-ii).",
+    description: "The live What-If on the fixture month through the live builders, with Export PDF in the toolbar (5F-ii).",
   },
   {
     path: "/lab/app-shell/reports/pivot" as Route,

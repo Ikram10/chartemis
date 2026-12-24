@@ -39,12 +39,12 @@ test("every tab is live, the tools included, with Export PDF (5F-ii)", async ({ 
   await open(page, "/lab/app-shell/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
   await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("aria-current", "page");
-  // Only the current group is open (UI upgrade PR 4); open the others first.
-  for (const group of ["Review", "Tools"]) await nav.getByRole("button", { name: new RegExp(`^${group}`) }).click();
   await expect(nav.getByRole("link", { name: "Compare" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Calendar" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Recaps/ })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Pivot grid" })).toBeVisible();
+  await nav.getByRole("button", { name: "Tools", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Pivot grid" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Export PDF" }).filter({ visible: true })).toBeEnabled();
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
@@ -61,7 +61,6 @@ test("the URL's filters narrow the figures, say so, and carry across tabs and ta
   await open(page, "/lab/app-shell/reports/tags/mistakes?side=short");
   await expect(page.getByRole("status").filter({ hasText: /^Filtered: \d+ trades? · All time/ })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Reports" });
-  await nav.getByRole("button", { name: /^Summary/ }).click();
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/lab/app-shell/reports/overview?side=short");
   await expect(page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Session" })).toHaveAttribute("href", "/lab/app-shell/reports/tags/session?side=short");
 });

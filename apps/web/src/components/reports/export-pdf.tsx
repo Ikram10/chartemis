@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
  */
 export function ExportPdfButton() {
   return (
-    <Button variant="secondary" className="print:hidden" onClick={() => window.print()}>
-      <Download aria-hidden strokeWidth={1.5} /> Export PDF
+    <Button variant="secondary" className="print:hidden" aria-label="Export PDF" title="Export PDF" onClick={() => window.print()}>
+      <Download aria-hidden strokeWidth={1.5} />
+      {/* The icon alone where the title and the toolbar share a narrow row. */}
+      <span className="sm:max-xl:hidden">Export PDF</span>
     </Button>
   );
 }

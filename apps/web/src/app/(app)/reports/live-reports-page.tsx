@@ -10,6 +10,7 @@ import { FiguresUnavailable } from "@/components/dashboard/app-dashboard";
 import { FilterChips, FilterControls } from "@/components/filters/filter-bar";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { LIVE_REPORTS_TABS, LiveReportsView, ReportsEmpty, type LiveReportsBody } from "@/components/reports/live-reports-view";
+import { ExportPdfButton } from "@/components/reports/export-pdf";
 import { ReportsLayout, ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -23,7 +24,6 @@ import { addDays, daysInMonth, filterTrades } from "@chartemis/core";
 import { COMPARE_GROUPS, compareGroupInput } from "@/lib/reports/compare";
 import { customStatsView, pivotView, whatIfControls, whatIfView } from "@/lib/reports/tools";
 import { loadToolPrices, MAX_PRICE_TRADES } from "@/lib/reports/tools-live";
-import { isToolTab } from "@/lib/reports/tabs";
 import type { LiveTrade } from "@/lib/analytics/dataset";
 import { loadInsights } from "@/lib/insights/live";
 import { accountTradesFor } from "@/lib/dashboard/views";
@@ -35,7 +35,7 @@ import { dayScores, journalDayCount, recapViews } from "@/lib/reports/live";
 import { liveBuckets, liveCalendar, liveCompare, liveRecap, liveRecapList, monthTrades, type LiveBucketBody } from "@/lib/reports/live-5d";
 import { journaledDays } from "@/lib/dashboard/live";
 import { monthFromParams } from "@/lib/dashboard/month-param";
-import { BUCKET_TABS, type BucketTab } from "@/lib/reports/tabs";
+import { BUCKET_TABS, isToolTab, REPORTS_PAGE, type BucketTab } from "@/lib/reports/tabs";
 import { reportsFigures } from "@/lib/reports/figures";
 import { loadTradingSettings } from "@/lib/settings/data";
 import { MovedStopsLine } from "@/components/trades/moved-stops-line";
@@ -74,7 +74,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
   const pathname = reportsPath(tab, category);
   return (
     <AppShell active="reports" variant="app" collapseAtLg headerAccount={<AccountControl pathname={pathname} />}>
-      <div className="flex flex-col gap-6">
+      <div className={REPORTS_PAGE}>
         <PageHeader
           title="Reports"
           icon={<ChartColumn />}
@@ -92,6 +92,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={null}
           viewMode={<UnitControl pathname={pathname} withSteps />}
+          tools={<ExportPdfButton />}
         />
         <ReportsLayout
           nav={
@@ -120,7 +121,7 @@ async function Nav({ tab, category, pathname, searchParams }: { tab: LiveTab; ca
   } catch (e) {
     unstable_rethrow(e);
   }
-  return <ReportsNav tab={tab} category={category} basePath="/reports" categories={categories} tabs={LIVE_REPORTS_TABS} query={query} exportPdf />;
+  return <ReportsNav tab={tab} category={category} basePath="/reports" categories={categories} tabs={LIVE_REPORTS_TABS} query={query} />;
 }
 
 /** The whole page's placeholder, for a page that must read before it can draw its frame (a tag report checks its category). */

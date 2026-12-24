@@ -49,7 +49,7 @@ test.describe("S5A premium Performance preview", () => {
     expect(Math.round(a.height)).toBeGreaterThanOrEqual(340);
     expect(Math.round(a.height)).toBeLessThanOrEqual(350);
 
-    await open(page, PREMIUM, { width: 1440, height: 900 });
+    await open(page, PREMIUM, { width: 1024, height: 900 });
     const stackedBody = (await page.locator("[data-perf-preview]").boundingBox())!;
     expect(stackedBody.width).toBeLessThan(1000);
     const [c, d] = [(await charts(page).nth(0).boundingBox())!, (await charts(page).nth(1).boundingBox())!];

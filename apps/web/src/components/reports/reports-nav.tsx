@@ -1,14 +1,15 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BUCKET_TABS, TOOL_TABS, type ReportsTab } from "@/lib/reports/tabs";
 import { cn } from "@/lib/utils";
-import { ExportPdfButton, PrintSlogan } from "./export-pdf";
+import { PrintSlogan } from "./export-pdf";
 
 export type { BucketTab, ReportsTab, ToolTab } from "@/lib/reports/tabs";
 
@@ -23,11 +24,12 @@ export interface ReportsNavProps {
   readonly tabs?: readonly ReportsTab[];
   /** Query to carry across tabs (the URL's filters and date range). */
   readonly query?: string;
-  /** Show Export PDF (the lab; the live pages from 5F-ii). */
-  readonly exportPdf?: boolean;
 }
 
 const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
+
+/** The groups that open as a drop-down; the others' reports are tabs of their own. */
+const MENUS: ReadonlySet<string> = new Set(["Edge", "Tools"]);
 
 interface Entry {
   readonly key: string;
@@ -37,22 +39,19 @@ interface Entry {
   readonly active: boolean;
 }
 
-const linkClass = (active: boolean) =>
+const tabClass = (active: boolean) =>
   cn(
-    "type-body flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
-    active ? "bg-raised font-medium text-foreground" : "text-muted-foreground hover:bg-raised hover:text-foreground",
+    "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 text-[13px] leading-[18px] outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    active ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground aria-expanded:text-foreground",
   );
 
-/** The groups opened this visit, so moving between reports doesn't fold them again. */
-let rememberedGroups: ReadonlySet<string> = new Set();
-
 /**
- * Reports navigation (V1.1 P1-3; P1-6 / Decision D5):
- * - Four groups on `lg+`: Summary · Edge (8 items, with one "Tags" entry whose categories sit as
- *   in-page pills inside TagReport) · Review · Tools.
- * - Below `lg`: a compact `"Report: [Name] ▾"` selector with Export PDF beside it.
+ * Reports navigation (Ikram, 24 Dec 2026): one row of tabs over the report, once the
+ * page has the 768px the longest row needs. The Edge and
+ * Tools reports sit in drop-downs, which name the open report when it is one of theirs. Tag categories
+ * stay in-page pills inside TagReport (P1-6 / D5). Narrower: a `"Report: [Name] ▾"` selector.
  */
-export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "", exportPdf = false }: ReportsNavProps) {
+export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TABS, query = "" }: ReportsNavProps) {
   const router = useRouter();
   const q = query ? `?${query}` : "";
   const shows = (t: ReportsTab) => tabs.includes(t);
@@ -82,7 +81,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     },
     {
       title: "Review",
-      entries: [entry("recaps", "Recaps & Insights"), entry("compare", "Compare")],
+      entries: [entry("compare", "Compare"), entry("recaps", "Recaps & Insights")],
     },
     {
       title: "Tools",
@@ -103,113 +102,82 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     label: e.active && activeCategoryLabel ? `Report: Tags · ${activeCategoryLabel}` : `Report: ${e.label}`,
   }));
 
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(rememberedGroups));
+  const tabLink = (e: Entry) => (
+    <li key={e.key}>
+      <Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} className={tabClass(e.active)}>
+        {e.label}
+      </Link>
+    </li>
+  );
 
   return (
     <>
-      <nav aria-label="Reports" className="relative flex flex-col gap-3 print:hidden">
-        {/* Mobile & tablet (<lg): clean selector + Export PDF instead of an overflowing 20-link strip. */}
-        <div className="flex flex-wrap items-center gap-2 lg:hidden">
-          <div className="min-w-0 flex-1">
-            <Select
-              items={selectItems}
-              value={currentEntry?.path ?? ""}
-              onValueChange={(nextPath) => {
-                if (!nextPath) return;
-                router.push(`${basePath}/${nextPath}${q}` as Route);
-              }}
-            >
-              <SelectTrigger aria-label={`Report: ${mobileLabel}`} className="h-10 w-full justify-between">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {visibleGroups.map((g) => (
-                  <SelectGroup key={g.title}>
-                    <SelectLabel>{g.title}</SelectLabel>
-                    {g.entries.map((e) => (
-                      <SelectItem key={e.key} value={e.path}>
-                        {e.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {exportPdf ? (
-            <div className="shrink-0">
-              <ExportPdfButton />
-            </div>
-          ) : null}
+      <nav aria-label="Reports" className="@container print:hidden">
+        <div className="@3xl:hidden">
+          <Select
+            items={selectItems}
+            value={currentEntry?.path ?? ""}
+            onValueChange={(nextPath) => {
+              if (!nextPath) return;
+              router.push(`${basePath}/${nextPath}${q}` as Route);
+            }}
+          >
+            <SelectTrigger aria-label={`Report: ${mobileLabel}`} className="h-10 w-full justify-between">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {visibleGroups.map((g) => (
+                <SelectGroup key={g.title}>
+                  <SelectLabel>{g.title}</SelectLabel>
+                  {g.entries.map((e) => (
+                    <SelectItem key={e.key} value={e.path}>
+                      {e.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
-        {/* Desktop (lg+): four collapsible groups in the left rail. */}
-        <div className="hidden flex-col gap-4 lg:flex">
+        <ul className="hidden flex-wrap border-b border-border @3xl:flex">
           {visibleGroups.map((g) => {
-            const current = g.entries.some((e) => e.active);
-            const open = current || opened.has(g.title);
+            if (!MENUS.has(g.title)) return g.entries.map(tabLink);
+            const current = g.entries.find((e) => e.active);
             return (
-              <div key={g.title} className="flex flex-col gap-1">
-                {current ? (
-                  <p className="type-micro flex h-7 items-center gap-1 px-2.5 text-muted-foreground">
-                    <ChevronRight aria-hidden strokeWidth={1.5} className="size-3.5 rotate-90" />
-                    {g.title}
-                  </p>
-                ) : (
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-controls={`reports-nav-${g.title}`}
-                    onClick={() =>
-                      setOpened((o) => {
-                        const next = new Set(o);
-                        if (next.has(g.title)) next.delete(g.title);
-                        else next.add(g.title);
-                        rememberedGroups = next;
-                        return next;
-                      })
-                    }
-                    className="type-micro flex h-7 items-center gap-1 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <ChevronRight aria-hidden strokeWidth={1.5} className={cn("size-3.5 transition-transform duration-(--duration-ui)", open && "rotate-90")} />
-                    {g.title}
-                    {open ? null : (
-                      <span className="ml-auto tabular-nums">
-                        <span aria-hidden>{g.entries.length}</span>
-                        <span className="sr-only">{`, ${g.entries.length} ${g.entries.length === 1 ? "report" : "reports"}`}</span>
-                      </span>
-                    )}
-                  </button>
-                )}
-                <ul data-tap-group id={`reports-nav-${g.title}`} aria-label={g.title} className={cn("flex flex-col gap-0.5", !open && "hidden")}>
-                  {g.entries.map((e) => (
-                    <li key={e.key}>
-                      <Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} className={linkClass(e.active)}>
+              <li key={g.title}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className={tabClass(current !== undefined)}>
+                    {current ? `${g.title}: ${current.label}` : g.title}
+                    <ChevronDown aria-hidden strokeWidth={1.5} className="size-3.5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-52">
+                    {g.entries.map((e) => (
+                      <DropdownMenuItem
+                        key={e.key}
+                        render={<Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} />}
+                        className={cn("min-h-9 px-2.5 text-[13px] pointer-coarse:min-h-11", e.active ? "bg-raised font-medium" : "text-muted-foreground")}
+                      >
                         {e.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
             );
           })}
-        </div>
-        {exportPdf ? (
-          <div className="hidden px-1 lg:block">
-            <ExportPdfButton />
-          </div>
-        ) : null}
+        </ul>
       </nav>
-      {exportPdf ? <PrintSlogan /> : null}
+      <PrintSlogan />
     </>
   );
 }
 
-/** The Reports frame: the sub-nav on the left from `lg`, the report beside it. */
+/** The Reports frame: the row of tabs, the report under it. */
 export function ReportsLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <div className="lg:sticky lg:top-20">{nav}</div>
+    <div className="flex min-w-0 flex-col gap-6">
+      <div>{nav}</div>
       <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>
   );
