@@ -81,13 +81,13 @@ function MenuItem({
   const Icon = item.icon;
   const classes = premium
     ? cn(
-        "flex h-11 items-center gap-3 rounded-md px-3 text-sm leading-5 font-medium outline-none transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "flex h-11 items-center gap-3 rounded-md px-3 text-[13px] leading-[18px] outline-none transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         collapsed && "w-11 justify-center px-0",
         active
-          ? "bg-(--ct-nav-active) text-foreground shadow-[inset_3px_0_0_0_var(--ct-brass)]"
+          ? "bg-(--ct-nav-active) font-medium text-foreground shadow-[inset_3px_0_0_0_var(--ct-brass)]"
           : href
-            ? "text-muted-foreground hover:bg-(--ct-state-hover) hover:text-foreground"
-            : "cursor-default text-muted-foreground",
+            ? "font-normal text-muted-foreground hover:bg-(--ct-state-hover) hover:text-foreground"
+            : "cursor-default font-normal text-muted-foreground",
       )
     : cn(
         "type-body flex h-9 items-center gap-3 rounded-md px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
@@ -149,7 +149,7 @@ function SettingsMenu({
       className={
         premium
           ? cn(
-              "mb-2 flex h-11 items-center gap-3 rounded-md px-3 text-sm leading-5 font-medium text-muted-foreground outline-none hover:bg-(--ct-state-hover) hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "mb-2 flex h-11 items-center gap-3 rounded-md px-3 text-[13px] leading-[18px] font-normal text-muted-foreground outline-none hover:bg-(--ct-state-hover) hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               collapsed && "w-11 justify-center px-0",
             )
           : cn(

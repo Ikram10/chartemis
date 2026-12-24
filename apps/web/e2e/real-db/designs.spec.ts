@@ -269,3 +269,24 @@ test("Back and Forward ask while a field is still being typed in, between the Se
   await expect(page.getByRole("status").filter({ hasText: /^Saved/ }).first()).toBeVisible();
   expect(asked).toHaveLength(2);
 });
+
+test("the Settings menu's text and rows are the same size as the main menu's", async ({ signIn }) => {
+  const page = await signIn("trader");
+  const sizes = (path: string, current: string, other: string) =>
+    page.goto(path).then(async () => {
+      const read = (name: string) =>
+        page
+          .getByRole("navigation")
+          .getByRole("link", { name, exact: true })
+          .first()
+          .evaluate((el) => {
+            const s = getComputedStyle(el);
+            return { fontSize: s.fontSize, lineHeight: s.lineHeight, fontWeight: s.fontWeight, height: s.height, gap: s.columnGap, icon: getComputedStyle(el.querySelector("svg")!).width };
+          });
+      return { current: await read(current), other: await read(other) };
+    });
+  const main = await sizes("/today", "Today", "Dashboard");
+  expect(main.current).toMatchObject({ fontSize: "13px", fontWeight: "500" });
+  expect(await sizes("/settings/news", "News", "Instruments")).toEqual(main);
+  expect((await sizes("/settings/news", "News", "Back to app")).other).toEqual(main.other);
+});
