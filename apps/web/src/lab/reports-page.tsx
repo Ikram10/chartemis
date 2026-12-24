@@ -14,6 +14,8 @@ import { PerformanceTab } from "@/components/reports/performance-tab";
 import { RecapView } from "@/components/reports/recap-view";
 import { RecapsTab } from "@/components/reports/recaps-tab";
 import { ReportsProvider } from "@/components/reports/reports-context";
+import { REPORTS_PAGE } from "@/lib/reports/tabs";
+import { ExportPdfButton } from "@/components/reports/export-pdf";
 import { ReportsLayout, ReportsNav, type ReportsTab } from "@/components/reports/reports-nav";
 import { TagReport } from "@/components/reports/tag-report";
 import { AppShell } from "@/components/shell/app-shell";
@@ -63,7 +65,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
       headerAccount={<AccountSelector accounts={LAB_SELECTOR_ACCOUNTS} value={[FTMO_ACCOUNT.id]} placement="header" />}
     >
       <ReportsProvider value={{ figures: LAB_REPORTS, startBalance: LAB_START_BALANCE, periodLabel: "Nov 2026", tradeHrefBase: "/lab/trade/", dayHrefBase: "/lab/trades/day#day-", dayAnchor: "dayOfMonth", exportSoon: true }}>
-        <div className="flex flex-col gap-6">
+        <div className={REPORTS_PAGE}>
           <PageHeader
             title="Reports"
             icon={<ChartColumn />}
@@ -71,8 +73,9 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
             filterCategories={FILTER_CATEGORIES}
             dateRange="Nov 2026"
             account="FTMO 100k · Challenge"
+            tools={<ExportPdfButton />}
           />
-          <ReportsLayout nav={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} exportPdf />}>
+          <ReportsLayout nav={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} />}>
           {tab === "performance" ? (
             <PerformanceTab />
           ) : tab === "overview" ? (

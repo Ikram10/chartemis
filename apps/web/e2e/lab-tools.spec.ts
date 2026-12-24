@@ -49,9 +49,8 @@ test("Custom stats: after a loss lists the five trades, linked", async ({ page }
 test("Tools: the three tools are reachable from the Reports sub-nav", async ({ page }) => {
   await open(page, "/lab/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
-  // Other groups fold until opened (UI upgrade PR 4).
-  await nav.getByRole("button", { name: /^Tools/ }).click();
-  await nav.getByRole("link", { name: "Pivot grid" }).click();
+  await nav.getByRole("button", { name: "Tools", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Pivot grid" }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/pivot/);
 });
 
@@ -67,7 +66,7 @@ test("Export PDF: printing hides the bars and controls and shows the export slog
   await expect(page.getByRole("button", { name: "Export PDF" })).toBeHidden();
 });
 
-test("Live twin: What-If with a target judged on exit prices, and Export PDF on the nav", async ({ page }) => {
+test("Live twin: What-If with a target judged on exit prices, and Export PDF in the toolbar", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/what-if?target=2");
   const table = page.locator("section[aria-labelledby=what-if-figures]:visible");
   await expect(table.getByRole("row", { name: /^Net R/ })).toContainText("+4.32R");

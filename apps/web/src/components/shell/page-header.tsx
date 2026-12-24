@@ -56,6 +56,8 @@ export interface PageHeaderProps {
   readonly account: ReactNode;
   /** Replaces the default unit switch, e.g. one that knows the selection's currency. */
   readonly viewMode?: ReactNode;
+  /** The last group in the toolbar: what you can do with the page, e.g. Export PDF. */
+  readonly tools?: ReactNode;
   /** Under the controls on the right, e.g. the mixed-currency note. */
   readonly actions?: ReactNode;
   /**
@@ -71,7 +73,7 @@ export interface PageHeaderProps {
  * count and a clear ✕), Date range, Account selector and the view-mode switch. Active filters show
  * as removable chips under the header.
  */
-export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, actions, controls, chips }: PageHeaderProps) {
+export function PageHeader({ breadcrumb, title, icon, context, filterCategories = [], soon = false, filtersOpen, dateRange, period, account, viewMode, tools, actions, controls, chips }: PageHeaderProps) {
   const premium = usePremiumDesign();
   const live = useLiveShell();
   const [liveLabel, setLiveLabel] = useState<string | null>(null);
@@ -230,11 +232,17 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
             ) : (
               <ViewLabelContext.Provider value={live ? setLiveLabel : null}>{viewMode}</ViewLabelContext.Provider>
             )}
+            {tools ? (
+              <>
+                <span aria-hidden className="toolbar-divider" />
+                {tools}
+              </>
+            ) : null}
           </div>
         </div>
       </div>
       {hasSecondary ? (
-        <div className="-mt-2 flex flex-col gap-3">
+        <div data-header-secondary className="-mt-2 flex flex-col gap-3">
           {chips ?? null}
           {count && !controls ? (
             <ul className="flex flex-wrap gap-2" aria-label="Active filters">

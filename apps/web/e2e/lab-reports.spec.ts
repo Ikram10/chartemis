@@ -93,17 +93,53 @@ test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }
   await expect(cross.getByRole("row", { name: /slq london sweep asia/i })).toHaveText(/slq london sweep asia\s*2\s*1/i);
 });
 
-test("the Reports sub-nav collapses tag categories into one Tags entry with in-page category pills (P1-6 / D5)", async ({ page }) => {
+test("the Reports menu collapses tag categories into one Tags entry with in-page category pills (P1-6 / D5)", async ({ page }) => {
   await open(page, "/lab/reports/overview");
   const nav = page.getByRole("navigation", { name: "Reports" });
-  // Other groups fold until opened (UI upgrade PR 4).
-  await expect(nav.getByRole("button", { name: /^Edge/ })).toHaveAttribute("aria-expanded", "false");
-  await nav.getByRole("button", { name: /^Edge/ }).click();
-  await expect(nav.locator("#reports-nav-Edge li")).toHaveCount(8);
-  await nav.getByRole("link", { name: "Tags", exact: true }).click();
+  await nav.getByRole("button", { name: "Edge", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveCount(8);
+  await page.getByRole("menuitem", { name: "Tags", exact: true }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/tags\//);
   await page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Mistakes", exact: true }).click();
   await expect(page).toHaveURL(/\/lab\/reports\/tags\/mistakes$/);
+});
+
+test("the Reports row works from the keyboard, and a drop-down names the report that is open", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  await expect(nav.getByRole("link")).toHaveText(["Performance", "Overview", "Calendar", "Compare", "Recaps & Insights"]);
+  const edge = nav.getByRole("button", { name: "Edge", exact: true });
+  await edge.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Models and rules" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(edge).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Models and rules" })).toBeFocused();
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Day & time" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/reports\/day-time$/);
+  await nav.getByRole("button", { name: "Edge: Day & time" }).click();
+  await expect(page.getByRole("menuitem", { name: "Day & time" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator("[aria-current]")).toHaveCount(0);
+});
+
+test("the Reports row stays on one line, and is one picker where it wouldn't fit", async ({ page }) => {
+  await open(page, "/lab/reports/psychology");
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  for (const width of [1064, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(nav.getByRole("link", { name: "Performance" })).toBeVisible();
+    expect((await nav.locator("ul").boundingBox())!.height, `${width}`).toBeLessThan(50);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}`).toBe(true);
+  }
+  for (const width of [768, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(nav.getByRole("link", { name: "Performance" })).toBeHidden();
+    await expect(nav.getByRole("combobox", { name: "Report: Mood & psychology" })).toBeVisible();
+  }
 });
 
 test("Tags (Mistakes): a mistake that beat clean trades is never shown as a gain", async ({ page }) => {
@@ -166,7 +202,7 @@ test("Models and rules: each model's figures, each rule's follow rate and cost; 
   await open(page, "/lab/reports/models");
   await expect(page.getByRole("heading", { name: "Traditional SMC" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "SLQ" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Reports" }).getByRole("link", { name: "Models and rules" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Reports" }).getByRole("button", { name: "Edge: Models and rules" })).toBeVisible();
   await expect(page.getByText(/Discretionary trades are left out/)).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Rule cost" }).first()).toBeVisible();
   const card = page.locator("section[aria-labelledby=model-smc]");

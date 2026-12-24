@@ -5,6 +5,8 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { NoMatches } from "@/components/filters/filter-scope";
 import { FilterBarPlaceholder, LiveFilterBar, LiveFilterChips, NoTradesPeriod } from "@/components/filters/live-filter-bar";
 import { LIVE_REPORTS_TABS, LiveReportsView, ReportsEmpty } from "@/components/reports/live-reports-view";
+import { REPORTS_PAGE } from "@/lib/reports/tabs";
+import { ExportPdfButton } from "@/components/reports/export-pdf";
 import { ReportsLayout, ReportsNav } from "@/components/reports/reports-nav";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
@@ -37,7 +39,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
   const own = tab === "compare" || tab === "recaps";
   return (
     <AppShell active="reports" variant="app" now={LAB_NOW} collapseAtLg headerAccount={selector}>
-      <div className="flex flex-col gap-6">
+      <div className={REPORTS_PAGE}>
         <PageHeader
           title="Reports"
           dateRange=""
@@ -61,8 +63,9 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           }
           account={selector}
           viewMode={<ViewModeSwitch currency="USD" />}
+          tools={<ExportPdfButton />}
         />
-        <ReportsLayout nav={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} exportPdf />}>
+        <ReportsLayout nav={<ReportsNav tab={navTab} category={category} basePath={LAB_LIVE_REPORTS_BASE} categories={LAB_LIVE_CATEGORIES.map(({ id, label }) => ({ id, label }))} tabs={LIVE_REPORTS_TABS} query={carriedQuery(params)} />}>
           {tab === "empty" ? (
             <ReportsEmpty importHref="/lab/import" addAccountHref="/lab/settings/accounts/add" hasAccount />
           ) : !live?.value || !live.body ? (

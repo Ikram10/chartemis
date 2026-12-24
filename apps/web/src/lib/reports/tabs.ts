@@ -26,3 +26,6 @@ export const TOOL_TABS: readonly { readonly id: ToolTab; readonly label: string 
 ];
 
 export const isToolTab = (t: string): t is ToolTab => TOOL_TABS.some((b) => b.id === t);
+
+/** The page column. With no filter chips, the header's empty chip row takes no space above the tabs. */
+export const REPORTS_PAGE = "flex flex-col gap-6 [&>[data-header-secondary]:empty]:hidden";
