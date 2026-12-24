@@ -14,7 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { shownSign } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RepEdgeScan, RepRecap, RepRecapInsight, RepRecapLine } from "@/lib/reports/recaps";
-import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
+import { CopyPackButton, periodTrades, type PackSource } from "@/components/copy-pack-button";
+import { recapPack } from "@/lib/review-pack/pack";
+import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR, useShownAmountMode } from "./stat-parts";
 
 const INSIGHTS_LEVEL = Object.fromEntries(Object.values(INSIGHTS).map((m) => [m.key, m.level]));
 const TONE_CLASS = { warning: "text-warn", positive: "text-laurel", info: "text-moonlight" } as const;
@@ -160,9 +162,12 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRe
  * headline figures; win rate and average R by model and by setup; rule breaks; recurring
  * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
  */
-export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /** A weekly recap's week to review (audit P1-2); null hides the button. */ reviewHref?: string | null }) {
+export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRecap; /** The period's trades for Copy for AI; no button without it. */ pack?: PackSource; /** A weekly recap's week to review (audit P1-2); null hides the button. */ reviewHref?: string | null }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
+  // Money only where this page can show it: one known currency (Q93).
+  const { mode, base, currency } = useShownAmountMode();
+  const money = base !== null && currency !== "mixed" ? currency : null;
   const anyLowSample =
     small ||
     (r.fixFirst.kind === "cost" && isSmallSample(r.fixFirst.trades)) ||
@@ -190,6 +195,7 @@ export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /*
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-6">
+            {pack ? <CopyPackButton build={async () => recapPack(r, await periodTrades(pack, r.stats.trades), { privacy: mode === "privacy", currency: money })} /> : null}
             {reviewHref ? (
               <Link href={reviewHref as Route} className={buttonVariants({ variant: "outline" })}>
                 Review this week

@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "./test";
+import { settled } from "./settled";
+
+/** The review pack (docs/phases/v2-ai.md, step 1): what Copy puts on the clipboard is what the screen shows. */
+test.beforeEach(async ({ context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+});
+
+async function copied(page: Page): Promise<string> {
+  await page.getByRole("button", { name: "Copy for AI" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Copied/ })).toBeAttached();
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+test("a trade's pack holds the page's figures and its note", async ({ page }) => {
+  await page.goto("/lab/app-shell/trade/16-nov");
+  await settled(page);
+  const text = await copied(page);
+  expect(text).toContain("EUR/USD");
+  const net = await page.getByRole("region", { name: "Net result" }).innerText();
+  const r = /[+−]\d+\.\d\dR/.exec(net)![0];
+  expect(text).toContain(`Net result: ${r}`);
+  expect(text).toContain("## My note\n>");
+});
+
+test("privacy mode leaves money and notes out of the pack", async ({ page }) => {
+  await page.goto("/lab/app-shell/trade/16-nov");
+  await settled(page);
+  expect(await copied(page)).toContain("$");
+  await page.reload();
+  await settled(page);
+  await page.getByRole("button", { name: /Privacy/ }).first().click();
+  const text = await copied(page);
+  expect(text).toContain("Privacy mode is on");
+  expect(text).not.toMatch(/\$|## My note/);
+});
+
+test("the weekly review's pack takes the review you just saved", async ({ page }) => {
+  await page.goto("/lab/review/2026-11-09/new");
+  await settled(page);
+  expect(await copied(page)).toContain("Not written yet");
+  await page.getByLabel(/^Keep/).fill("Wait for the sweep");
+  await page.getByRole("button", { name: "Save review" }).click();
+  await expect(page.getByText("Review saved.")).toBeAttached();
+  const text = await copied(page);
+  expect(text).toContain("- Keep: Wait for the sweep");
+  expect(text).toMatch(/## Trades \(\d+\)/);
+});
+
+test("a recap's pack holds its trades", async ({ page }) => {
+  await page.goto("/lab/reports/recaps/monthly-2026-11-01");
+  await settled(page);
+  const text = await copied(page);
+  expect(text).toMatch(/^# Monthly recap/);
+  expect(text).toMatch(/### 1\. /);
+});
+
+test("a blocked clipboard says so and copies nothing", async ({ page }) => {
+  await page.addInitScript(() => {
+    const no = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+    Object.defineProperty(navigator, "clipboard", { value: { write: no, writeText: no }, configurable: true });
+  });
+  await page.goto("/lab/review/2026-11-09");
+  await settled(page);
+  await page.getByRole("button", { name: "Copy for AI" }).click();
+  await expect(page.getByText("Your browser blocked copying.", { exact: false })).toBeVisible();
+});
+
+test("the button fits a phone without sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const path of ["/lab/app-shell/trade/16-nov", "/lab/review/2026-11-09", "/lab/reports/recaps/weekly-2026-11-09"]) {
+    await page.goto(path);
+    await settled(page);
+    const box = await page.getByRole("button", { name: "Copy for AI" }).boundingBox();
+    expect(box!.height, path).toBeGreaterThanOrEqual(44);
+    expect(box!.x + box!.width, path).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
+  }
+});

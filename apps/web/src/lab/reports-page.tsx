@@ -1,3 +1,4 @@
+import { labRecapPack } from "./review-pack-data";
 import { ChartColumn } from "lucide-react";
 import { tableRows } from "@/lab/trades-data";
 import { TimeScatters } from "@/components/reports/time-scatters";
@@ -108,7 +109,7 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
           ) : tab === "calendar" ? (
             <CalendarTab view={LAB_CALENDAR} statsLabel="1–19 Nov 2026" />
           ) : tab === "recaps" ? (
-            recap ? <RecapView recap={recap} reviewHref={labReviewHrefFor(recap.id)} /> : <RecapsTab recaps={LAB_RECAPS} />
+            recap ? <RecapView recap={recap} reviewHref={labReviewHrefFor(recap.id)} pack={labRecapPack(recap.id)} /> : <RecapsTab recaps={LAB_RECAPS} />
           ) : report ? (
             <TagReport report={report} categories={TAG_CATEGORIES} basePath="/lab/reports/tags/" descriptions={LAB_TAG_DESCRIPTIONS} />
           ) : null}

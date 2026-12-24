@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
+import { CopyPackButton, periodTrades, type PackSource } from "@/components/copy-pack-button";
 import { useLeaveGuard } from "@/components/editing/editing";
 import { RuleBreakBadge } from "@/components/flags";
 import { ExecutionStarsDisplay, GradeMark } from "@/components/grade-mark";
@@ -49,6 +50,7 @@ import {
   type SavedReview,
 } from "@/lib/review/week";
 import { Unread } from "@/components/unread";
+import { weekPack } from "@/lib/review-pack/pack";
 import { cn } from "@/lib/utils";
 import { useViewMode } from "@/lib/view-mode";
 
@@ -775,7 +777,7 @@ function WatchPicker({ v, value, onChange }: { v: RepWeekReview; value: string |
 }
 
 /** Your answer: Keep, Stop and Try as three prompts, and one rule to watch. Saving is explicit; a saved review reads as a note until Edit. */
-function YourReview({ v, onSave, onSavedChange }: { v: RepWeekReview; onSave?: SaveReview; onSavedChange?: (isSaved: boolean) => void }) {
+function YourReview({ v, onSave, onSavedChange }: { v: RepWeekReview; onSave?: SaveReview; onSavedChange?: (saved: SavedReview) => void }) {
   const base = useId();
   const [saved, setSaved] = useState<SavedReview | null>(v.saved);
   const [editing, setEditing] = useState(!v.saved);
@@ -821,7 +823,7 @@ function YourReview({ v, onSave, onSavedChange }: { v: RepWeekReview; onSave?: S
       return;
     }
     setSaved(res.saved);
-    onSavedChange?.(true);
+    onSavedChange?.(res.saved);
     setDraft(clean);
     setEditing(false);
     if (first) setSwept((s) => s + 1);
@@ -1110,9 +1112,13 @@ function LastWatch({ v }: { v: RepWeekReview }) {
  * concrete spotlight trades on the left, your Keep / Stop / Try and one rule to watch on the right.
  * Shared by the lab and the app.
  */
-export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSave?: SaveReview }) {
-  const [savedWeekKey, setSavedWeekKey] = useState<string | null>(null);
-  const hasSaved = v.saved !== null || savedWeekKey === `${v.monday}:${v.sampleNote ?? ""}`;
+export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview; onSave?: SaveReview; /** The week's trades for Copy for AI; no button without it. */ pack?: PackSource }) {
+  const week = `${v.monday}:${v.sampleNote ?? ""}`;
+  // The review saved on this page since it loaded: newer than `v.saved` until the page reloads.
+  const [savedHere, setSavedHere] = useState<{ readonly week: string; readonly saved: SavedReview } | null>(null);
+  const saved = savedHere?.week === week && savedHere.saved.rev >= (v.saved?.rev ?? 0) ? savedHere.saved : v.saved;
+  const hasSaved = saved !== null;
+  const privacy = useViewMode((s) => s.mode === "privacy");
 
   return (
     <div className="flex flex-col gap-5">
@@ -1123,8 +1129,9 @@ export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSav
             {v.rangeLabel} · Monday to Friday · Active live accounts{v.sampleNote ? ` · ${v.sampleNote}` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <PrivacyToggle />
+          {pack ? <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades), { privacy })} /> : null}
           {/* On a narrow screen the form sits below the week: one way straight to it (F7). */}
           <a
             href="#review-yours"
@@ -1148,9 +1155,7 @@ export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSav
           key={v.monday + (v.saved ? "s" : "n")}
           v={v}
           onSave={onSave}
-          onSavedChange={(isSaved) => {
-            if (isSaved) setSavedWeekKey(`${v.monday}:${v.sampleNote ?? ""}`);
-          }}
+          onSavedChange={(now) => setSavedHere({ week, saved: now })}
         />
       </div>
     </div>

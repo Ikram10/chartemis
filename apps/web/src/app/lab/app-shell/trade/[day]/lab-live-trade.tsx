@@ -45,6 +45,7 @@ export function LabLiveTrade({ trade, defaultTab }: { trade: LiveTrade; defaultT
         links={LAB_TRADE_LINKS}
         defaultTab={defaultTab}
         notes={notes}
+        packNote={LAB_NB_NOTES[0] ?? null}
         attachments={<AttachmentGallery owner={{ kind: "trade", id: trade.id }} />}
         insights={<InsightsPopover insights={labLiveInsightsOfTrade(trade.id)} />}
         // Edit and Remove (audit P0-1): Remove pretends to archive. The fixture trades are imported, so, as in the app, no Edit.

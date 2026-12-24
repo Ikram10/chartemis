@@ -26,6 +26,8 @@ export interface GradeView {
   /** The graded sections with their rules, then the hard rules, as graded. */
   readonly sections: readonly { readonly id: string; readonly title: string; readonly numeral: string | null; readonly rules: readonly ViewRule[] }[];
   readonly hardRules: readonly ViewRule[];
+  /** Every Check and Hard rule marked missed, in the model's order, with its group's name (ungraded groups too). */
+  readonly missed: readonly (ViewRule & { readonly section: string })[];
   readonly modelName: string;
   /** As saved (non-negotiable 2: the screens never re-decide a stored verdict). */
   readonly stored: { readonly verdict: "ok" | "rule-break" | "discretionary"; readonly aPlus: boolean; readonly basis: "sections" | "rules"; readonly passed: number; readonly total: number; readonly open?: boolean };
@@ -54,6 +56,7 @@ export function gradeView(s: GradeSnapshot, saved?: { readonly verdict: "ok" | "
     discretionary: s.discretionary,
     sections: graded.map((g) => ({ id: g.id, title: g.title, numeral: null, rules: g.rules.map(ruleOf) })),
     hardRules,
+    missed: s.groups.flatMap((g) => g.rules.filter((r) => r.kind !== "info" && r.result === "missed").map((r) => ({ ...ruleOf(r), section: g.title }))),
     modelName: s.model.name,
     stored: {
       verdict: saved?.verdict ?? (s.verdict === "open" ? "ok" : s.verdict),

@@ -2,6 +2,7 @@ import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { FileUp, Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import type { PackSource } from "@/components/copy-pack-button";
 import { FilterScope, Greyed } from "@/components/filters/filter-scope";
 import { isSmallSample } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
@@ -48,7 +49,7 @@ export type LiveReportsBody =
   | { readonly tab: "compare"; readonly spec: readonly SpecCategory[]; readonly groups: Readonly<Record<CompareGroupId, string>>; readonly sides: readonly [RepCompareSide, RepCompareSide] | null }
   | { readonly tab: "calendar"; readonly view: CalendarView; readonly statsLabel: string }
   | { readonly tab: "recaps"; readonly recaps: readonly RepRecapSummary[] }
-  | { readonly tab: "recap"; readonly recap: RepRecap; readonly markViewed: boolean }
+  | { readonly tab: "recap"; readonly recap: RepRecap; readonly markViewed: boolean; readonly pack?: PackSource }
   | (LiveBucketBody & { readonly closeHref?: string })
   | { readonly tab: "what-if"; readonly view: WhatIfView }
   | { readonly tab: "pivot"; readonly view: PivotView }
@@ -115,7 +116,7 @@ export function LiveReportsView({ value, body, scope, notes = [], performancePre
           ) : body.tab === "recap" ? (
             <>
               {body.markViewed ? <MarkRecapViewed id={body.recap.id} /> : null}
-              <RecapView recap={body.recap} reviewHref={weeklyReviewHref(body.recap.id)} />
+              <RecapView recap={body.recap} reviewHref={weeklyReviewHref(body.recap.id)} pack={body.pack} />
             </>
           ) : body.tab === "what-if" ? (
             <WhatIfReport view={body.view} />

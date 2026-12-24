@@ -18,6 +18,15 @@ export function parseRecapId(id: string): { readonly kind: RecapKind; readonly f
   return m && isDayKey(m[2]!) ? { kind: m[1] as RecapKind, from: m[2]! } : null;
 }
 
+/** The days a recap covers: a weekly one Monday to Friday (Q165), a monthly one the whole month. Null for an id that isn't one. */
+export function recapRange(id: string): { readonly kind: RecapKind; readonly from: string; readonly to: string } | null {
+  const p = parseRecapId(id);
+  if (!p) return null;
+  const end = p.kind === "weekly" ? new Date(`${p.from}T00:00:00Z`) : new Date(Date.UTC(Number(p.from.slice(0, 4)), Number(p.from.slice(5, 7)), 0));
+  if (p.kind === "weekly") end.setUTCDate(end.getUTCDate() + 4);
+  return { ...p, to: end.toISOString().slice(0, 10) };
+}
+
 export interface RepRecapSummary {
   readonly id: string;
   readonly kind: RecapKind;

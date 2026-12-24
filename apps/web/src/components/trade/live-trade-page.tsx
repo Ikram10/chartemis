@@ -32,6 +32,7 @@ import { Mono, Row } from "./stat-rows";
 import { StarRating } from "@/components/star-rating";
 import { useMediaQuery, XL } from "@/lib/use-media-query";
 import { gradeDataFlag, LiveStrategyTab } from "./live-strategy";
+import { TradePackButton, type PackNote } from "./trade-pack-button";
 
 const RUNNING_HEIGHT = "h-[clamp(360px,40vh,520px)]";
 /** The chart library loads with its tab, not with every trade (readiness plan 3.5). */
@@ -101,6 +102,7 @@ export function LiveTradePage({
   manage,
   executionStars,
   stopActions,
+  packNote,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -113,10 +115,11 @@ export function LiveTradePage({
   insights?: ReactNode;
   manage?: ReactNode;
   executionStars?: number | null;
+  packNote?: PackNote;
 }) {
   return (
     <AppShell active="trades" variant="app" collapsed>
-      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} executionStars={executionStars} stopActions={stopActions} />
+      <LiveTradeBody trade={trade} saveExcursion={saveExcursion} viewMode={viewMode} links={links} defaultTab={defaultTab} notes={notes} attachments={attachments} insights={insights} manage={manage} executionStars={executionStars} stopActions={stopActions} packNote={packNote} />
     </AppShell>
   );
 }
@@ -161,6 +164,7 @@ export function LiveTradeBody({
   manage,
   executionStars,
   stopActions,
+  packNote = null,
 }: {
   trade: LiveTrade;
   saveExcursion: SaveAction;
@@ -180,6 +184,8 @@ export function LiveTradeBody({
   insights?: ReactNode;
   /** Overrides the stored grade's 1–5 execution rating (0036); the lab passes its samples. */
   executionStars?: number | null;
+  /** The note as loaded, for Copy for AI; "unread" when it couldn't be read. */
+  packNote?: PackNote;
 }) {
   // The stored grade's rating (0036) unless the caller passes one; none on an ungraded trade.
   const stars = executionStars !== undefined ? executionStars : trade.grade ? trade.grade.executionStars : undefined;
@@ -263,6 +269,7 @@ export function LiveTradeBody({
           viewMode={viewMode}
           links={links}
           insights={insights}
+          copyPack={<TradePackButton trade={trade} note={packNote} stars={stars ?? null} />}
           manage={manage}
           removed={removed}
         />
@@ -602,7 +609,7 @@ function ResultBand({
   );
 }
 
-function Header({ trade, viewMode, links, insights, manage, removed = false }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode; manage?: ReactNode; removed?: boolean }) {
+function Header({ trade, viewMode, links, insights, copyPack, manage, removed = false }: { trade: LiveTrade; viewMode: ReactNode; links: LiveTradeLinks; insights?: ReactNode; copyPack: ReactNode; manage?: ReactNode; removed?: boolean }) {
   // Older is "previous" and newer "next", by open time; the labels say which (ux-reviewer, 27 Nov).
   const nav = (id: string | null, label: string, Icon: typeof ChevronLeft, shortcut: "older" | "newer") =>
     id ? (
@@ -645,6 +652,7 @@ function Header({ trade, viewMode, links, insights, manage, removed = false }: {
           </Link>
         )}
         {removed ? null : insights}
+        {removed ? null : copyPack}
         {viewMode}
       </div>
     </div>
