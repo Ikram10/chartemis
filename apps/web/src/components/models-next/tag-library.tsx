@@ -87,7 +87,7 @@ function ScopeMenu({
 function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: LibraryCategory; onArchive: (tag: LibraryTag) => void }) {
   const edits = useTagEdits();
   return (
-    <li className={cn("grid grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] items-center gap-2 border-b border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
+    <li className={cn("grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-2 border-b md:grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
       <InlineText id={`tag-${tag.id}`} value={tag.value} label={`${category.label} tag name`} onCommit={(value) => edits.tag(tag, { value }, `Renamed to ${value}.`)} />
       <InlineText
         id={`tag-desc-${tag.id}`}
@@ -95,7 +95,7 @@ function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: Libra
         placeholder="Add a description"
         label={`Description of ${tag.value}`}
         onCommit={(description) => edits.tag(tag, { description }, `Description of ${tag.value} saved.`)}
-        className="text-muted-foreground"
+        className="text-muted-foreground max-md:order-last max-md:col-span-full"
       />
       <ScopeMenu
         label={tag.value}
@@ -103,7 +103,7 @@ function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: Libra
         inherits={tag.models.length === 0 && tag.noModel === category.noModel}
         onChange={(s) => edits.tag(tag, s, `${tag.value}: models changed.`)}
       />
-      <span className="text-right text-[13px] tabular-nums text-muted-foreground" title="Trades carrying this tag: from your first graded trade">
+      <span className="text-right text-[13px] tabular-nums text-muted-foreground max-md:hidden" title="Trades carrying this tag: from your first graded trade">
         —
       </span>
       {tag.archived ? (
@@ -144,16 +144,16 @@ function CategoryCard({
   return (
     <section aria-labelledby={titleId} className="card-surface flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h3 id={titleId} className="sr-only">
+        <h2 id={titleId} className="sr-only">
           {category.label}
-        </h3>
+        </h2>
         <InlineText id={`cat-label-${category.id}`} value={category.label} label="Category name" onCommit={(label) => edits.category(category, { label }, `Renamed to ${label}.`)} className="type-card-title h-9 max-w-64" />
         {category.kind !== "custom" ? <span className="rounded-sm border border-input px-1.5 type-label text-muted-foreground">{KIND_LABEL[category.kind]}</span> : null}
-        <label className="flex items-center gap-2 type-label">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-11 type-label">
           <Switch aria-label={`Pick one: ${category.label}`} checked={category.pickOne} onCheckedChange={(pickOne) => edits.category(category, { pickOne }, `${category.label}: pick one ${pickOne ? "on" : "off"}.`)} />
           Pick one
         </label>
-        <label className="flex items-center gap-2 type-label">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-11 type-label">
           <Switch aria-label={`Required: ${category.label}`} checked={category.required} onCheckedChange={(required) => edits.category(category, { required }, `${category.label}: required ${required ? "on" : "off"}.`)} />
           Required
         </label>

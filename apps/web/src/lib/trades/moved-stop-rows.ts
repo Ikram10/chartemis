@@ -4,6 +4,7 @@
  * confirms the file's stop (it then reads "Confirmed by you" and is never asked again), Correct sets
  * the stop the trade opened with. Nothing here changes a figure.
  */
+import { pairLabel } from "@/lib/format";
 import { computeR, likelyMovedStop, MOVED_STOP_SHARE, smallestAllowedRiskPct, type MovedStopCheck, type RiskSettings } from "@chartemis/core";
 import type { GradeTrade } from "@/lib/grading/engine";
 import type { TradeListRow } from "./mapping";
@@ -42,7 +43,7 @@ export interface MovedStopRow {
 
 const digits = (pipSize: number) => Math.max(0, Math.round(-Math.log10(pipSize)) + 1);
 
-const rowLabel = (t: GradeTrade) => `${t.dateLabel} · ${t.openTime} · ${t.pair} ${t.direction.toLowerCase()}`;
+const rowLabel = (t: GradeTrade) => `${t.dateLabel} · ${t.openTime} · ${pairLabel(t.pair)} ${t.direction.toLowerCase()}`;
 const previewOf = (t: GradeTrade): MovedStopRow["preview"] => ({
   lots: t.lots,
   pipSize: t.pipSize,

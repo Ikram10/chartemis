@@ -10,6 +10,7 @@
  * - A trade with no R counts in the trade count and in money only. Money and % follow the
  *   selection, as the Dashboard: with accounts in different currencies there is none (Q93).
  */
+import { pairLabel } from "@/lib/format";
 import { addDays, dateKeyIn, DEFAULT_BREAKEVEN_R, dayResult, resultCounts, weekdayOf } from "@chartemis/core";
 import type { Currency } from "@/lib/accounts/model";
 import type { TradeListRow } from "./mapping";
@@ -175,7 +176,7 @@ export function tradingDays(rows: readonly TradeListRow[], accounts: readonly Pe
         if (t.r !== null) r = (r ?? 0) + t.r;
         money += t.net!;
         pips += t.pips ?? 0;
-        curve.push({ time: clock(t.closedAt!, timeZone), label: `${t.symbol} closed${closes.length > 1 ? ` (${i + 1} of ${closes.length})` : ""}`, r, money, pips });
+        curve.push({ time: clock(t.closedAt!, timeZone), label: `${pairLabel(t.symbol)} closed${closes.length > 1 ? ` (${i + 1} of ${closes.length})` : ""}`, r, money, pips });
       });
       return { key, dateLabel: longDate(key), figures: periodFigures(dayRows, accounts), rows: newestFirst, curve };
     });

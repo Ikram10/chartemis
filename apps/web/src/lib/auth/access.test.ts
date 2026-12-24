@@ -55,5 +55,10 @@ describe("safeNextPath", () => {
     expect(safeNextPath("https://evil.example")).toBe("/");
     expect(safeNextPath("//evil.example")).toBe("/");
     expect(safeNextPath("/\\evil.example")).toBe("/");
+    // Browsers drop a tab or line break inside an address (readiness plan 4.6).
+    for (const gap of ["\t", "\n", "\r"]) expect(safeNextPath(`/${gap}/evil.example`)).toBe("/");
+    expect(safeNextPath("/.//evil.example")).toBe("/");
+    expect(safeNextPath("/x/..//evil.example")).toBe("/");
+    expect(safeNextPath("/trades?view=day&from=2026-12-01#top")).toBe("/trades?view=day&from=2026-12-01#top");
   });
 });

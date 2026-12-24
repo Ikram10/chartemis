@@ -164,6 +164,7 @@ export function ExecutionStarsPicker({
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
         aria-keyshortcuts="r"
+        data-tap-group
         className="flex items-center gap-1"
       >
         {([1, 2, 3, 4, 5] as const).map((n) => {

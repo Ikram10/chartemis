@@ -134,7 +134,7 @@ export function InlineText({
         }
       }}
       className={cn(
-        "min-h-7 resize-none border-transparent bg-transparent px-1.5 py-1 leading-5 shadow-none [field-sizing:content] hover:border-input focus-visible:border-ring",
+        "min-h-7 resize-none pointer-coarse:min-h-11 pointer-coarse:py-3 border-transparent bg-transparent px-1.5 py-1 leading-5 shadow-none [field-sizing:content] hover:border-input focus-visible:border-ring",
         className,
       )}
     />
@@ -158,7 +158,10 @@ function KeptCell({ stats, kind }: { stats: RuleFigure | undefined; kind: RuleKi
  */
 function CostCell({ stats }: { stats: RuleFigure | undefined }) {
   if (!stats || stats.applied === 0 || stats.missed === 0) return <span className="type-label text-muted-foreground">{stats?.applied ? "Never missed" : "—"}</span>;
-  const small = stats.applied < SMALL_SAMPLE;
+  // The smaller side decides how far to trust the gap (Codex review W3), and both counts are shown.
+  const kept = stats.applied - stats.missed;
+  const small = Math.min(kept, stats.missed) < SMALL_SAMPLE;
+  const counts = `(missed ${stats.missed} · kept ${kept})`;
   const detail = [
     stats.keptAvgR !== null ? `kept ${signedR(stats.keptAvgR)} average` : null,
     stats.missedAvgR !== null ? `missed ${signedR(stats.missedAvgR)} average` : null,
@@ -180,10 +183,10 @@ function CostCell({ stats }: { stats: RuleFigure | undefined }) {
     cost === null
       ? `Missed ${stats.missed}`
       : cost < 0
-        ? `${signedR(cost)} (n = ${stats.missed})`
+        ? `${signedR(cost)} ${counts}`
         : cost > 0
-          ? `Outperformed when missed (n = ${stats.missed})`
-          : `No difference (n = ${stats.missed})`;
+          ? `Outperformed when missed ${counts}`
+          : `No difference ${counts}`;
   const title = [detail, cost !== null && cost > 0 ? "Execution is graded separately from outcome." : null].filter(Boolean).join(". ");
   return (
     <span title={title} className={cn("text-[13px] tabular-nums", small || cost === null || cost >= 0 ? "text-muted-foreground" : "text-foreground")}>
@@ -291,6 +294,7 @@ function RuleRow({
 
   return (
     <li
+      data-tap-group
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
@@ -596,9 +600,9 @@ function GroupCard({
       <div className="flex flex-wrap items-center gap-3 border-b border-border pb-2">
         <div className="flex min-w-0 flex-1 flex-col">
           {numeral ? <span className="pl-1.5 type-label text-muted-foreground">Section {numeral}</span> : null}
-          <h3 id={titleId} className="sr-only">
+          <h2 id={titleId} className="sr-only">
             {group.title}
-          </h3>
+          </h2>
           <InlineText
             id={`group-title-${group.id}`}
             value={group.title}

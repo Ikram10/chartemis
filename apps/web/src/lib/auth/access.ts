@@ -55,8 +55,18 @@ export function decideAccess({ pathname, signedIn, allowlisted }: AccessInput): 
   return { action: "allow" };
 }
 
-/** Only same-site paths are accepted as a post-sign-in destination. */
+/**
+ * Only same-site paths are accepted as a post-sign-in destination. Read as a browser reads it (tabs and
+ * line breaks dropped, a backslash as a slash), then compared with the app's own address.
+ */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return HOME_PATH;
-  return next;
+  if (!next?.startsWith("/")) return HOME_PATH;
+  const own = "http://chartemis.invalid";
+  try {
+    const url = new URL(next, own);
+    // "/.//elsewhere" stays on this address here, but its path alone would leave it.
+    return url.origin === own && !url.pathname.startsWith("//") ? `${url.pathname}${url.search}${url.hash}` : HOME_PATH;
+  } catch {
+    return HOME_PATH;
+  }
 }

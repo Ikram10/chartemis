@@ -464,7 +464,7 @@ export function MonthCalendar({ year, month, days, today, unit = unitFor("r"), n
           </Button>
         </div>
       )}
-      <table className="w-full table-fixed border-separate border-spacing-1">
+      <table data-dense className="w-full table-fixed border-separate border-spacing-1">
         <caption className="sr-only">
           {title}: {unit.netName} per day and per week
         </caption>

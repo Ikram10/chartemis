@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Unread } from "@/components/unread";
 import { PanelSkeleton } from "@/components/states";
 import { wallTime } from "@chartemis/core";
@@ -11,6 +12,7 @@ import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { AccountControl, currenciesOf, UnitControl, WithSteps } from "@/components/accounts/header-controls";
 import { ChallengeCardSkeleton, DashboardHint, NextStepSkeleton } from "@/components/accounts/skeletons";
 import { AppDashboard, ChallengeGrid, DashboardNextStep, EmptyKpis, FiguresUnavailable, MixedNotice } from "@/components/dashboard/app-dashboard";
+import { MovedStopsLine } from "@/components/trades/moved-stops-line";
 import { LiveKpis } from "@/components/dashboard/live-kpis";
 import { GettingStarted } from "@/components/dashboard/getting-started";
 import { TodayBanner } from "@/components/today/today-banner";
@@ -54,6 +56,8 @@ import type { Route } from "next";
 import { EvidenceLinks } from "@/components/evidence/cost-button";
 import { EvidenceSheet } from "@/components/evidence/evidence-sheet";
 import { evidenceRefOf, liveEvidenceScope, liveEvidenceView, mistakesCategoryOf } from "@/lib/evidence/live";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 /**
  * The signed-in Dashboard (the Gate D empty Dashboard plus the challenge cards). The frame draws at
@@ -187,6 +191,9 @@ async function Kpis({ searchParams }: { searchParams: PageProps<"/">["searchPara
       <Greyed when={narrowed && isSmallSample(trades.length)}>
         <LiveKpis k={kpiFigures(accounts)} />
       </Greyed>
+      <Suspense fallback={null}>
+        <MovedStopsLine pathname="/" trades={trades.map((t) => ({ id: t.id, r: t.r, unconfirmed: t.stopConfirmed === false }))} />
+      </Suspense>
     </div>
   );
 }

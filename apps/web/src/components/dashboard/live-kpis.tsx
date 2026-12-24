@@ -122,12 +122,13 @@ const GRID = KPI_GRID;
 
 /**
  * V4A KPI grid driven strictly by available content width (`@container`):
- * - < 560px: 1 column stacked, 12px gap
+ * - < 300px: 1 column stacked, 12px gap
+ * - 300px–559px (a phone): Net on its own row, then the other four 2×2 (design-direction §2.2)
  * - 560px–1079px: 2 columns, 16px gap, Net R spanning both, 144px desktop target
  * - >= 1080px: 5 equal columns, 16px gap, 144px desktop target
  */
 export const KPI_GRID_V4A =
-  "grid grid-cols-1 gap-3 @[560px]:grid-cols-2 @[560px]:gap-4 @[560px]:[&>*:first-child]:col-span-2 @[560px]:[&>[data-kpi-card]]:min-h-[144px] @[1080px]:grid-cols-5 @[1080px]:[&>*:first-child]:col-span-1";
+  "grid grid-cols-1 gap-3 @[300px]:grid-cols-2 @[300px]:[&>*:first-child]:col-span-2 @[560px]:gap-4 @[560px]:[&>[data-kpi-card]]:min-h-[144px] @[1080px]:grid-cols-5 @[1080px]:[&>*:first-child]:col-span-1";
 
 /** The row before any trade: every figure "—", never 0, each with its definition (3B). */
 export function EmptyKpiRow() {

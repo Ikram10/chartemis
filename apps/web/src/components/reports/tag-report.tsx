@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { usePageSize } from "@/components/steps-context";
 import { unitIn, useLots } from "@/lib/view-mode";
 import type { RepTagReport, RepTagRow } from "@/lib/reports/figures";
-import { shownSign } from "@/lib/format";
+import { shownSign, pairLabel } from "@/lib/format";
 import { tagLabel } from "@/lib/tags/label";
 import { CostButton } from "@/components/evidence/cost-button";
 import { AmountText, pct, PlainText, shownValue, SignedRText, signedR, useNetLabel, useShownAmountMode } from "./stat-parts";
@@ -36,7 +36,7 @@ function CategoryTabs({ current, categories, basePath, query = "" }: { current: 
           href={`${basePath}${c.id}${query ? `?${query}` : ""}`}
           aria-current={c.id === current ? "page" : undefined}
           className={cn(
-            "inline-flex h-8 items-center rounded-sm px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-8 items-center rounded-sm px-3 pointer-coarse:h-11 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
             c.id === current ? "segment-active" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -175,9 +175,9 @@ function TagMetricChart({ id, title, report, initial }: { id: string; title: str
   return (
     <section className="card-surface flex flex-col gap-3 p-5" aria-labelledby={`${id}-title`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="type-card-title">
+        <h2 id={`${id}-title`} className="type-card-title">
           {title}
-        </h3>
+        </h2>
         <Select items={items} value={metric} onValueChange={(v) => v && setMetric(v as TagMetric)}>
           <SelectTrigger aria-label={`${title}: metric`} className="h-8 w-56">
             <SelectValue />
@@ -410,7 +410,7 @@ export function TagReport({
           ) : null}
         </div>
         <div className="overflow-x-auto">
-          <Table className="text-[13px]">
+          <Table className="text-[13px]" scrollLabel="Summary table">
             <TableHeader>
               <TableRow>
                 <TableHead className="type-micro text-muted-foreground">Tag</TableHead>
@@ -492,13 +492,13 @@ export function TagReport({
           />
         </div>
         <div className="overflow-x-auto">
-          <Table className="text-[13px]">
+          <Table className="text-[13px]" scrollLabel="Tags by instrument table">
             <TableHeader>
               <TableRow>
                 <TableHead className="type-micro text-muted-foreground">Tag</TableHead>
                 {rep.symbols.map((p) => (
                   <TableHead key={p} className="type-micro pr-3 text-right text-muted-foreground">
-                    {p}
+                    {pairLabel(p)}
                   </TableHead>
                 ))}
               </TableRow>

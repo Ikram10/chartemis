@@ -798,6 +798,7 @@ export function LiveTradesPanel({
   startBalanceOf,
   countLabel,
   notice,
+  viewNotice,
   tradeBasePath = "/trades",
   gradeBasePath = "/grade",
   tradeHref,
@@ -813,6 +814,8 @@ export function LiveTradesPanel({
   searchNotes?: SearchNotes;
   countLabel?: string;
   notice?: ReactNode;
+  /** Lines that count the trades in view: hidden while a search shows only some of them (Codex, #270). */
+  viewNotice?: ReactNode;
   tradeBasePath?: string;
   gradeBasePath?: string;
   /** Optional per-row trade detail destination resolver (e.g. lab fixture slugs; null renders plain text). */
@@ -911,6 +914,7 @@ export function LiveTradesPanel({
       />
 
       {notice}
+      {query.trim() ? null : viewNotice}
       {/* What the search is doing, for screen readers: always here, so each change is read out. */}
       <p className="sr-only" aria-live="polite">
         {!query.trim() ? "" : (notes.state ?? (sorted.length ? "" : "Nothing matches your search"))}

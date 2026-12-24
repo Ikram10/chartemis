@@ -316,3 +316,22 @@ test("a note search asked again is searched again, and nothing is exported from 
   release();
   await expect(searching).toHaveCount(0);
 });
+
+test("a quick search hides the moved-stop line, which counts every trade in view (Codex, #270)", async ({ signIn, world }) => {
+  const id = tradeId(USERS.trader, 30);
+  const [was] = await world.sql<{ stop: number; risk: number; r: number }>("select stop::float8, risk::float8, r::float8 from trades where id = $1", [id]);
+  await world.sql("update trades set stop = entry - (case direction when 'long' then 1 else -1 end) * 0.00005, risk = 25, r = net / 25 where id = $1", [id]);
+  try {
+    const page = await signIn("trader");
+    await page.goto("/trades");
+    const line = page.getByText(/in view ha(s a stop|ve stops) that looks? moved/);
+    await expect(line).toBeVisible();
+    const search = page.getByRole("searchbox", { name: /^Search trades/ });
+    await search.fill("zzznomatch");
+    await expect(line).toHaveCount(0);
+    await search.fill("");
+    await expect(line).toBeVisible();
+  } finally {
+    await world.sql("update trades set stop = $2, risk = $3, r = $4 where id = $1", [id, was!.stop, was!.risk, was!.r]);
+  }
+});

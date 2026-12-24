@@ -35,7 +35,6 @@ function Streak({ streak }: { streak: ShellStreak | null }) {
   return (
     <Link
       href={streak.href as Route}
-      aria-label={`${streak.current} ${days} discipline streak, best ${streak.best}${streak.mark ? `, ${streak.mark}-day mark` : ""}. Open Progress`}
       title={`Discipline streak · best ${streak.best}`}
       className={cn(
         "type-label inline-flex h-8 items-center gap-0.5 rounded-md px-1 sm:gap-1 sm:px-2 font-medium tabular-nums text-foreground outline-none hover:bg-raised focus-visible:ring-2 focus-visible:ring-ring",
@@ -51,6 +50,8 @@ function Streak({ streak }: { streak: ShellStreak | null }) {
       {streak.current}
       <span className="font-normal text-muted-foreground sm:hidden">d</span>
       <span className="font-normal text-muted-foreground max-sm:hidden">{` ${days}`}</span>
+      {/* The spoken name starts with what is drawn, so "click 13 days" works by voice. */}
+      <span className="sr-only">{` discipline streak, best ${streak.best}${streak.mark ? `, ${streak.mark}-day mark` : ""}. Open Progress`}</span>
     </Link>
   );
 }

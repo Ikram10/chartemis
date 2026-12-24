@@ -34,7 +34,7 @@ export function LiveGradingProvider({
       screenshots: false,
       // Saved with the trade at once (4E plan decision 6), so a draft kept in the browser never holds an image.
       attachments: (tradeId, opts) => (
-        <AppAttachmentGallery key={tradeId} owner={{ kind: "trade", id: tradeId }} label="Screenshots" paste veiled={opts?.veiled} className="card-surface p-4" />
+        <AppAttachmentGallery key={tradeId} owner={{ kind: "trade", id: tradeId }} label="Screenshots" heading="h2" paste veiled={opts?.veiled} className="card-surface p-4" />
       ),
       persist: (slug, input) =>
         saveReview(slug, input.rev, {

@@ -1,21 +1,10 @@
-import type { Route } from "next";
-import Link from "@/components/ui/link";
-import { EmptyState } from "@/components/states";
-import { buttonVariants } from "@/components/ui/button";
+import { PageMissing } from "@/components/shell/page-problem";
 
-/** A trade that isn't yours, was archived, or doesn't exist: one plain message and the way back. */
+/** A trade that isn't there (or isn't yours). */
 export default function TradeNotFound() {
   return (
-    <main className="flex min-h-[60vh] items-center justify-center p-6">
-      <EmptyState
-        title="Trade not found"
-        description="It may have been archived or removed by an Undo import."
-        action={
-          <Link href={"/trades" as Route} className={buttonVariants({ variant: "outline" })}>
-            All trades
-          </Link>
-        }
-      />
-    </main>
+    <PageMissing active="trades" title="Trade not found" back={{ href: "/trades", label: "All trades" }}>
+      It may have been archived or removed by an Undo import.
+    </PageMissing>
   );
 }

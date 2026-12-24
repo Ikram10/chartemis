@@ -17,7 +17,7 @@ export function ImportHistoryList({ rows, timeZone }: { rows: readonly ImportRow
   const when = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   if (!rows.length) return <p className="type-body text-muted-foreground">No imports yet. Import a cTrader history export from Trades.</p>;
   return (
-    <Table>
+    <Table scrollLabel="Import history table">
       <caption className="sr-only">Import history, newest first</caption>
       <TableHeader>
         <TableRow>

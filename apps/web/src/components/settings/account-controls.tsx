@@ -216,8 +216,8 @@ export function AccountTypes({
             className="h-9"
           />
         </Field>
-        <span className="mt-[22px] flex h-9 items-center gap-2">
-          <label className="type-label flex items-center gap-2 text-muted-foreground">
+        <span data-tap-group className="mt-[22px] flex h-9 items-center gap-2">
+          <label className="type-label flex items-center gap-2 pointer-coarse:min-h-11 text-muted-foreground">
             Backtest
             <Switch checked={backtest} onCheckedChange={setBacktest} aria-label="This type is for backtesting" />
           </label>
@@ -305,8 +305,8 @@ export function AddTypeDialog({ onAdd, onAdded }: { onAdd?: (name: string, isBac
               className="h-9"
             />
           </Field>
-          <span className="flex items-center gap-2">
-            <label className="type-label flex items-center gap-2 text-muted-foreground">
+          <span data-tap-group className="flex items-center gap-2">
+            <label className="type-label flex items-center gap-2 pointer-coarse:min-h-11 text-muted-foreground">
               Backtest
               <Switch checked={backtest} onCheckedChange={setBacktest} aria-label="This type is for backtesting" />
             </label>

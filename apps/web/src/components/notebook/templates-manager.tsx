@@ -83,7 +83,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
           </div>
           <ul className="flex flex-col gap-3">
             {offers.map((o) => (
-              <li key={o.key} className="flex flex-col gap-2 rounded-md bg-raised p-4">
+              <li data-tap-group="chips" key={o.key} className="flex flex-col gap-2 rounded-md bg-raised p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-col">
                     <span className="text-sm font-medium">{o.name}</span>
@@ -127,7 +127,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
                     value={f.defaultTemplateId ?? ""}
                     disabled={busy}
                     onChange={(e) => run(() => actions.saveFolder(f.id, f.rev, { name: f.name, defaultTemplateId: e.target.value || null }))}
-                    className="h-9 min-w-56 rounded-md border border-[var(--control-border)] bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-9 min-w-56 pointer-coarse:h-11 rounded-md border border-[var(--control-border)] bg-surface px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="">None</option>
                     {options.map((t) => (
@@ -235,7 +235,7 @@ function TemplateRow({ template, actions }: { template: NoteTemplate; actions: T
       router.refresh();
     });
   return (
-    <div className={cn("flex flex-col gap-3 rounded-md p-4", editing ? "bg-surface ring-1 ring-[var(--control-border)]" : "bg-raised")}>
+    <div data-tap-group="chips" className={cn("flex flex-col gap-3 rounded-md p-4", editing ? "bg-surface ring-1 ring-[var(--control-border)]" : "bg-raised")}>
       {editing ? (
         <form
           className="flex flex-col gap-3"

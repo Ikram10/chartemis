@@ -1,3 +1,4 @@
+import { pairLabel } from "@/lib/format";
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
@@ -68,7 +69,7 @@ export const loadEntryHelpers = cache(async (pathname: string): Promise<{ sizing
           side: row.direction === "short" ? "Sell" : "Buy",
           lots: row.lots,
           commission: Number(row.commission) || 0,
-          label: `${row.symbol}, ${row.direction === "short" ? "short" : "long"}, ${day}`,
+          label: `${pairLabel(row.symbol)}, ${row.direction === "short" ? "short" : "long"}, ${day}`,
         }
       : null;
     return { sizing, lastTrade };

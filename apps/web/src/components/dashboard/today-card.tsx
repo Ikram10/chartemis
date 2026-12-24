@@ -143,7 +143,7 @@ export function TodayCard({
   // Whole units, rounded down so what is left is never overstated, as under All limits (ui-reviewer).
   const moneyOf = (b: Known) => (hidden ? MASK : formatMoney(Math.floor(b.money + 1e-9), CURRENCY_SYMBOL[b.currency], { signed: false, digits: 0 }));
   const accountLink = (id: string, name: string, className = "type-label text-muted-foreground") => (
-    <Link href={`${links.accounts}/${id}` as Route} className={`${className} max-w-full truncate underline-offset-4 hover:text-foreground hover:underline`}>
+    <Link href={`${links.accounts}/${id}` as Route} className={`${className} max-w-full truncate underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3 hover:text-foreground hover:underline`}>
       {name}
     </Link>
   );

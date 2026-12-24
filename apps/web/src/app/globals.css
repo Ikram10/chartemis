@@ -189,6 +189,42 @@
   --chart-grid: color-mix(in srgb, var(--ct-foreground) 6%, transparent);
 }
 
+/*
+ * Touch (readiness plan 4.2): on a touch screen every button, switch and link answers a 44px finger,
+ * drawn at its own size. The area is a pseudo-element, so nothing moves. Left out: links inside a
+ * paragraph, a control with an area of its own (after:absolute), and dense grids of days, which say so with
+ * data-dense and have the same figures in a table or list.
+ */
+@layer base {
+  @media (pointer: coarse) {
+    :where(button, summary, a:not(p a), [role="switch"], [role="checkbox"]):where(:not([data-dense] *, [class*="after:absolute"])) {
+      position: relative;
+    }
+    :where(button, summary, a:not(p a), [role="switch"], [role="checkbox"]):where(:not([data-dense] *, [class*="after:absolute"]))::before {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 44px) / 2));
+    }
+    /* Controls set close together: inside a tap group an area stops short of the next control, so a tap on
+       one never answers for its neighbour (Codex, PR 270). "chips" are 6px apart, others as little as 2px. */
+    [data-tap-group] {
+      --tap-spill: -1px;
+    }
+    [data-tap-group="chips"] {
+      --tap-spill: -3px;
+    }
+    [data-tap-group] :is(button, summary, a, [role="switch"], [role="checkbox"])::before {
+      inset: min(0px, max(var(--tap-spill), calc((100% - 44px) / 2)));
+    }
+    [data-tap-group] [class*="after:absolute"]::after {
+      inset: 0 !important;
+    }
+    [data-tap-group] [role="switch"][class*="after:absolute"]::after {
+      inset: -3px !important;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

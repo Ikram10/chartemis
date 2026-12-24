@@ -1,7 +1,6 @@
 "use client";
 
 import { DEFAULT_BREAKEVEN_R } from "@chartemis/core";
-import { Check } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +10,6 @@ import { parseDecimal, type FormIssue } from "@/lib/accounts/model";
 import { cn } from "@/lib/utils";
 import { Field, LAB_NOTE } from "./form-parts";
 
-const MARKETS = ["Forex", "Stocks", "Futures", "Options", "Crypto"] as const;
 
 export interface BreakevenAccount {
   readonly id: string;
@@ -24,7 +22,7 @@ const isValid = (text: string) => {
   return value >= 0 && value <= 1 && Number(value.toFixed(3)) === value;
 };
 
-/** Trading (`30e0efbd`): one card. Forex only for now; breakeven in R, not $ or % (design-direction §2.11). */
+/** Trading (`30e0efbd`): one card; breakeven in R, not $ or % (design-direction §2.11). */
 export function TradingSettingsView({ accounts, onSave }: { accounts: readonly BreakevenAccount[]; onSave?: (rows: { id: string; breakevenR: number }[]) => Promise<ActionResult> }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(accounts.map((a) => [a.id, String(a.breakevenR)])));
   const [checked, setChecked] = useState(false);
@@ -56,24 +54,7 @@ export function TradingSettingsView({ accounts, onSave }: { accounts: readonly B
     >
       <div className="flex flex-col gap-3">
         <h2 className="type-card-title">Markets</h2>
-        <ul className="flex flex-wrap items-center gap-2">
-          {MARKETS.map((m) =>
-            m === "Forex" ? (
-              <li key={m}>
-                <span className="type-body inline-flex h-9 items-center gap-1.5 rounded-full border border-(--control-border) bg-raised px-4 font-medium">
-                  <Check aria-hidden strokeWidth={2} className="size-4" />
-                  {m}
-                  <span className="sr-only">, selected</span>
-                </span>
-              </li>
-            ) : (
-              <li key={m} className="type-body inline-flex h-9 items-center rounded-full px-3 text-muted-foreground">
-                {m}
-              </li>
-            ),
-          )}
-          <li className="type-label text-muted-foreground">Forex only for now.</li>
-        </ul>
+        <p className="type-body text-muted-foreground">Forex, indices, commodities, crypto, stocks and futures. Set each one up under Instruments.</p>
       </div>
       <hr className="border-border" />
       <div className="flex flex-col gap-3">

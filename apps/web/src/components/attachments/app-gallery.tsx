@@ -11,6 +11,7 @@ export function AppAttachmentGallery({
   columns,
   veiled,
   veiledCount,
+  heading,
   className,
 }: {
   owner: AttachmentOwner;
@@ -19,7 +20,8 @@ export function AppAttachmentGallery({
   columns?: "auto" | 3;
   veiled?: boolean;
   veiledCount?: number | null;
+  heading?: "h2" | "h3";
   className?: string;
 }) {
-  return <AttachmentGallery owner={owner} label={label} paste={paste} columns={columns} veiled={veiled} veiledCount={veiledCount} className={className} />;
+  return <AttachmentGallery owner={owner} label={label} paste={paste} columns={columns} veiled={veiled} veiledCount={veiledCount} heading={heading} className={className} />;
 }

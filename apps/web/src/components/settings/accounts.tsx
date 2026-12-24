@@ -149,7 +149,7 @@ export function AccountsList({
                       <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                     </Link>
                     <p className="type-label text-muted-foreground">
-                      {a.firm || "Personal"} · {a.currency} · since {dateLabel(a.startDate)}
+                      {a.firm || "No firm"} · {a.currency} · since {dateLabel(a.startDate)}
                     </p>
                     <p className="type-label mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
                       <span>
@@ -562,7 +562,7 @@ export function ArchivedAccountView({
   const r = account.rules;
   const issue: FormIssue | undefined = status?.problem ? { field: "name", level: "error", message: status.text } : undefined;
   const facts: readonly [string, ReactNode][] = [
-    ["Firm", account.firm || "Personal"],
+    ["Firm", account.firm || "None"],
     ["Type", typeName],
     // Stage left the form in 3R-ii-b; an older account keeps showing its own.
     ...(account.stage ? [["Stage", account.stage] as [string, ReactNode]] : []),

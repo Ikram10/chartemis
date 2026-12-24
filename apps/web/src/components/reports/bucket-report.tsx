@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageSize } from "@/components/steps-context";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
@@ -144,7 +145,8 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
 /** The bucket table: every figure greyed under ~10 trades with its count; the card's one Low sample pill says why (V1.1 P0-5). */
 function BucketTable({ section, buckets, labelOf }: { section: BucketSection; buckets: readonly RepBucket[]; labelOf: (b: RepBucket, i: number) => string }) {
   const netLabel = useNetLabel();
-  const lots = useLots();
+  const size = usePageSize();
+  const lots = useLots(size.format);
   // A backtest page reads in R only: lots there are sized on a notional balance (6C).
   const showLots = !useROnly();
   const dash = <span className="text-muted-foreground">—</span>;
@@ -158,7 +160,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
           <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">{showLots ? "Profit factor (R)" : "Profit factor"}</TableHead>
-          {showLots ? <TableHead className="type-micro text-right text-muted-foreground">Lots</TableHead> : null}
+          {showLots ? <TableHead className="type-micro text-right text-muted-foreground">{size.unit ? `${size.units[0]!.toUpperCase()}${size.units.slice(1)}` : "Size"}</TableHead> : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -185,7 +187,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
               <TableCell className="text-right">
                 {!b.trades ? dash : b.profitFactor === null ? <span className="type-label text-muted-foreground">— no losses</span> : <PlainText className={cn(small && "text-muted-foreground")}>{ratio(b.profitFactor)}</PlainText>}
               </TableCell>
-              {showLots ? <TableCell className="text-right tabular-nums">{b.trades ? lots(b.volume) : dash}</TableCell> : null}
+              {showLots ? <TableCell className="text-right tabular-nums">{b.trades && size.unit ? lots(b.volume) : dash}</TableCell> : null}
             </TableRow>
           );
         })}
@@ -448,7 +450,7 @@ export function WinsLossesReport({ view }: { view: WinsLossesView }) {
     { label: "Session", cell: (s) => <ShareList shares={s.bySession} /> },
     { label: "Execution window", cell: (s) => <ShareList shares={s.byWindow} /> },
     { label: "Model", cell: (s) => <ShareList shares={s.byModel} /> },
-    { label: "Day of the week", cell: (s) => <ShareList shares={s.byWeekday} /> },
+    { label: "Day closed", cell: (s) => <ShareList shares={s.byWeekday} /> },
     { label: "Most frequent mistakes", cell: (s, small) => <ShareList shares={s.topMistakes} tag muted={small} /> },
   ];
   return (

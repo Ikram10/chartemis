@@ -55,7 +55,7 @@ import {
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
 import { resultLook } from "./result-style";
-import { formatR, rangeLabel } from "@/lib/format";
+import { formatR, rangeLabel, pairLabel } from "@/lib/format";
 import { formatPrice, priceDigitsOf } from "@/components/trade/price-format";
 import { cn } from "@/lib/utils";
 import { STAMP_MS, markSaved, savedJustNow } from "@/lib/grading/moment";
@@ -1158,7 +1158,7 @@ export function GradePanel({
   // With no usable stop, the stop field comes before the quick picks, so the one step this trade needs is in view (ux-review).
   const needsStop = t.rResult.kind !== "ok" && !stopSet;
   const quickPicks = v.model ? (
-            <section aria-labelledby="quick-picks" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
+            <section data-tap-group="chips" aria-labelledby="quick-picks" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
               <h2 id="quick-picks" className="type-card-title">
                 Quick picks
               </h2>
@@ -1230,7 +1230,7 @@ export function GradePanel({
             </p>
           )}
           <h1 id="grade-title" className="type-page-title">
-            {t.dateLabel} · {t.pair} {t.direction.toLowerCase()}
+            {t.dateLabel} · {pairLabel(t.pair)} {t.direction.toLowerCase()}
           </h1>
           {t.previous ? (
             <p className="type-label text-muted-foreground">
@@ -1325,19 +1325,30 @@ export function GradePanel({
       <div
         className={
           src.screenshots || src.attachments
-            ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(22rem,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(24rem,1fr)_minmax(0,46rem)]"
+            ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(22rem,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(24rem,1fr)_minmax(0,46rem)] 3xl:grid-cols-[minmax(0,1fr)_minmax(0,52rem)]"
             : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,56rem)]"
         }
       >
         {/* Left: the screenshot and the trade's numbers. */}
         {/* One width for every rail card; never taller than the screen, so its end is always reachable. */}
-        <div className="flex w-full flex-col gap-4 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] lg:max-w-[36rem] lg:overflow-y-auto [&>*]:shrink-0">
+        <div
+          className={cn(
+            "flex w-full flex-col gap-4 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] lg:max-w-[36rem] lg:overflow-y-auto [&>*]:shrink-0",
+            // Ultrawide: the screenshots take the room beside the score and the trade's numbers.
+            (src.screenshots || src.attachments) &&
+              "3xl:grid 3xl:max-w-none 3xl:grid-cols-[24rem_minmax(0,1fr)] 3xl:grid-rows-[repeat(4,auto)_1fr] 3xl:items-start [&>*]:3xl:col-start-1",
+          )}
+        >
           {/* First in the rail, so Save & next stays in view however tall the screenshots get (V1.1 P0-6). */}
           <section aria-label="Score and verdict" className="card-surface hidden shrink-0 flex-col gap-3 p-4 lg:flex">
             {scoreBlock(true)}
           </section>
           {needsStop ? null : quickPicks}
-          {src.attachments ? (allowHideResults ? src.attachments(slug, { veiled: hiddenActive }) : src.attachments(slug)) : src.screenshots ? <Screenshot veiled={hiddenActive} allowPicker={allowResumableDrafts} /> : null}
+          {src.attachments || src.screenshots ? (
+            <div className="min-w-0 3xl:!col-start-2 3xl:row-span-5 3xl:row-start-1">
+              {src.attachments ? (allowHideResults ? src.attachments(slug, { veiled: hiddenActive }) : src.attachments(slug)) : <Screenshot veiled={hiddenActive} allowPicker={allowResumableDrafts} />}
+            </div>
+          ) : null}
           <section aria-label="The trade" className="card-surface @container flex flex-col gap-3 p-4">
             {hideResults ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1481,7 +1492,7 @@ export function GradePanel({
 
         {/* Right: model, rules, tags, emotion. */}
         <div className="flex flex-col gap-4">
-          <section aria-label="Model" className="card-surface flex flex-col gap-3 p-4">
+          <section data-tap-group="chips" aria-label="Model" className="card-surface flex flex-col gap-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <div
@@ -1733,7 +1744,7 @@ export function GradePanel({
             </section>
           ) : null}
 
-          <section aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4 lg:hidden">
+          <section data-tap-group="chips" aria-labelledby="grade-emotion" className="card-surface flex flex-col gap-2 p-4 lg:hidden">
             <h2 id="grade-emotion" className="type-card-title">
               Emotion <span className="type-label font-normal text-muted-foreground">· optional</span>
             </h2>
