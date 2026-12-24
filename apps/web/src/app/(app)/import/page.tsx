@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Import trades" };
 
 export default function ImportPage({ searchParams }: PageProps<"/import">) {
   return (
-    <AppShell active={null} variant="app">
+    <AppShell active={null} variant="app" width="form">
       <div className="flex flex-col gap-6">
         <PageHeader title="Import trades" icon={<Upload />} soon dateRange="" account={null} viewMode={<UnitControl pathname="/import" />} />
         <Suspense fallback={<PanelSkeleton shape="form" className="h-64" />}>

@@ -6,7 +6,8 @@ import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AppShell } from "@/components/shell/app-shell";
-import { usePremiumDashboard } from "@/components/shell/use-premium-design";
+import { PAGE_GUTTER, PAGE_WIDTH } from "@/components/shell/page-width";
+import { useLabPremiumPreview, usePremiumDashboard } from "@/components/shell/use-premium-design";
 import type { SessionNow } from "@/components/shell/session-indicator";
 import { PageHeader } from "@/components/shell/page-header";
 import { InfoTip } from "@/components/info-tip";
@@ -158,15 +159,17 @@ export function AppDashboard({
   context?: ReactNode;
 }) {
   const premiumDashboard = usePremiumDashboard();
+  // Signed in, the shell sets the width.
+  const preview = useLabPremiumPreview();
   return (
     <AppShell active="dashboard" variant="app" now={now} headerAccount={account}>
       <div
         data-dashboard-gutter={premiumDashboard ? "v4b" : undefined}
-        className={cn(premiumDashboard && "min-[2560px]:px-2")}
+        className={cn(preview && PAGE_GUTTER)}
       >
         <div
           data-dashboard-shell={premiumDashboard ? "v4b" : undefined}
-          className={cn("flex flex-col", premiumDashboard ? "mx-auto w-full max-w-[2880px] gap-3 sm:gap-5" : "gap-6")}
+          className={cn("flex flex-col", preview && PAGE_WIDTH.data, premiumDashboard ? "gap-3 sm:gap-5" : "gap-6")}
         >
           <PageHeader title="Dashboard" icon={<LayoutDashboard />} context={context} soon={!controls} dateRange={dateRange} period={period} account={account} viewMode={viewMode} actions={notice} controls={controls} chips={chips} />
           {gettingStarted}

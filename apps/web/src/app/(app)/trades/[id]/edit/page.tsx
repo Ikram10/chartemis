@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Edit trade" };
 /** Edit a live trade you typed (roadmap P0-1, 9 Dec 2026): Add trade's form, filled from the trade. */
 export default function EditTradePage({ params }: PageProps<"/trades/[id]/edit">) {
   return (
-    <AppShell active="trades" variant="app">
+    <AppShell active="trades" variant="app" width="form">
       <div className="flex flex-col gap-6">
         <Suspense fallback={<PanelSkeleton shape="form" className="h-96" />}>
           <Form params={params} />

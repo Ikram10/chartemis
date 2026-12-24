@@ -14,6 +14,7 @@ import type { SessionNow } from "./session-indicator";
 import { ShellSessionIndicator } from "./session-settings";
 import { CommandPalette } from "./command-palette";
 import { Sidebar, type NavId } from "./sidebar";
+import { PAGE_GUTTER, PAGE_WIDTH } from "./page-width";
 import { StreakIndicator } from "./streak-indicator";
 import { TopBar } from "./top-bar";
 import { useLiveShell, usePremiumDesign } from "./use-premium-design";
@@ -105,6 +106,8 @@ export interface AppShellProps {
   readonly headerAccount?: ReactNode;
   /** Non-interactive scope pill (e.g. Backtesting) rendered in TopBar under Premium. */
   readonly headerScope?: ReactNode;
+  /** How wide the content may grow on the signed-in pages. */
+  readonly width?: keyof typeof PAGE_WIDTH;
   readonly children: ReactNode;
 }
 
@@ -112,7 +115,7 @@ export interface AppShellProps {
  * TradeZella's shell (design-direction §2.1) in the Chartemis skin: top bar, sidebar that
  * collapses to an icon rail, and the page on the background gradient.
  */
-export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, headerAccount, headerScope, children }: AppShellProps) {
+export function AppShell({ active, now, variant = "lab", collapsed: forced, collapseAtLg = false, nav, headerAccount, headerScope, width = "data", children }: AppShellProps) {
   const premium = usePremiumDesign();
   const live = useLiveShell();
   // Screen-scoped fixture selection preserved across Premium switch toggles within this AppShell mount.
@@ -333,6 +336,12 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
               <CurrencyProvider value={resolvedMeta.currency === "USD" || resolvedMeta.currency === "mixed" ? resolvedMeta.currency : null}>
                 {children}
               </CurrencyProvider>
+            ) : live ? (
+              <div className={PAGE_GUTTER}>
+                <div data-page-width={width} className={PAGE_WIDTH[width]}>
+                  {children}
+                </div>
+              </div>
             ) : (
               children
             )}

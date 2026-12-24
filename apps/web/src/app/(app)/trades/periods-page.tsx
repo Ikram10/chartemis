@@ -58,9 +58,7 @@ async function ScopedTradesFrame(props: FrameProps) {
   return (
     <AppShell active="trades" variant="app" headerAccount={journal ? undefined : <AccountControl pathname={props.pathname} />}>
       <Suspense fallback={<PanelSkeleton className="h-64" />}>
-        <div className="min-[2560px]:px-2">
-          <FrameContent {...props} />
-        </div>
+        <FrameContent {...props} />
       </Suspense>
     </AppShell>
   );
@@ -74,7 +72,7 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
   const steps = journal && pageSteps(journal.trades);
   const currency = journal && resolveSelection(journal.accounts, "all").currency;
   return (
-    <div className="mx-auto flex w-full max-w-[2880px] flex-col gap-3 sm:gap-5">
+    <div className="flex flex-col gap-3 sm:gap-5">
       <PageHeader
         title="Trades"
         icon={<CalendarDays />}
