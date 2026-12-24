@@ -68,7 +68,7 @@ Three view modes on one page: **Day**, **Week** and **Trade** (table).
 - **Trade view:** summary strip above a dense table: date/time, symbol, side, model, setup, window, net, R, stars, tags, reviewed. Column chooser, bulk actions, pagination. Row click opens the trade page.
 
 ### 2.3a Grading (Grade)
-The queue of trades to grade is a **left rail** beside the grading panel from 1280px (Ikram, 7 Dec 2026): the count, one row per trade (a check once graded, "Stop needed" with ⚠ when it has no usable stop yet), then Practice. Below 1280px it is a row of chips above the panel. A backtest session's trade has no queue: its frame leads back to the session.
+*Grading bar (Ikram, 24 Dec 2026; replaces the left rail of 7 Dec):* one card over the grading panel at every width holds previous and next, the open trade as a 20px title, "Trade 1 of 46" (then "2 graded · 44 to grade" and "Stop needed" with ⚠ when they apply), the page's controls and **All trades ▾**. That list has one line per trade: those that need a stop first, then by month with each day named once, then the ones graded this session. Results in it are neutral ink, so a loss doesn't sway the grade. On a phone the arrows and All trades share the first row. The shortcut list has no button; `?` still opens it. A backtest session's trade has no queue: its frame leads back to the session.
 
 ### 2.4 Trade page (seen — the most important screen)
 Header: previous/next arrows, symbol and date, **Mark as reviewed**, Insights, Replay (V2), Share (V2).
@@ -217,7 +217,7 @@ Recharts or visx with a shared theme: 2px lines, gold cumulative line + fading a
 
 **One motion moment per screen (design refresh Phase 4, Ikram 8 Dec 2026).** Charts are still; only these move, once each, and all are off under reduced motion:
 - **The hunt line draws in:** the cumulative R curve (Dashboard, Reports, a backtest session's Stats) is revealed left to right in 600 ms on a steady pen curve (`--ease-draw`), and the arrowhead settles at its end. No other chart animates.
-- **Grade:** Save stamps the verdict (scale 1.04 → 1, 150 ms; the panel waits 160 ms before moving on), the next trade slides in (fades on a phone), and the saved trade's queue row fills with its tick. Only after a save, never on a first visit or a reload; not in a session's grading drawer, which has its own motion.
+- **Grade:** Save stamps the verdict (scale 1.04 → 1, 150 ms; the panel waits 160 ms before moving on), the next trade slides in (fades on a phone), and the bar's graded count gets its tick. Only after a save, never on a first visit or a reload; not in a session's grading drawer, which has its own motion.
 - **Earned moments:** emptying the grading queue, and closing a day with all three steps done, pass one brass sweep across the card (1 s); it leaves no brass behind. The A+ laurel keeps its shimmer.
 
 ### 5.6 Icons

@@ -150,7 +150,7 @@ for (const theme of ["midnight", "marble"]) {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await page.goto("/grade");
-      await expect(page.getByRole("navigation", { name: "Trades to grade" })).toContainText("1 to grade");
+      await expect(page.getByText("Trade 1 of 1")).toBeVisible();
       await context.setOffline(true);
       await expect(page.getByRole("status").filter({ hasText: "Offline" })).toBeVisible();
       await answer(page, "Sample check").click();

@@ -303,20 +303,51 @@ test("keys typed in a field are text, not shortcuts", async ({ page }) => {
   await expect(met).toHaveCount(before);
 });
 
-test("from 1280px the queue is a left rail beside the panel; below it, a row above", async ({ page }) => {
+/** The bar's list of every trade in the queue (Ikram, 24 Dec 2026). */
+const allTrades = async (page: import("@playwright/test").Page) => {
+  await page.getByRole("button", { name: "All trades" }).click();
+  const list = page.getByRole("menu", { name: "All trades" });
+  await expect(list).toBeVisible();
+  return list;
+};
+
+test("the queue is one bar over the trade: previous, next and where you are, across the full width", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/lab/grade");
+  await page.goto("/lab/grade/19-nov");
   const nav = page.getByRole("navigation", { name: "Trades to grade" });
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toContainText("19 Nov 2026");
-  const rail = (await nav.boundingBox())!;
-  const panel = (await heading.boundingBox())!;
-  expect(rail.x + rail.width).toBeLessThanOrEqual(panel.x);
-  // A trade with no usable stop says so on its own line, with the warning mark.
-  await expect(nav.getByRole("link", { name: /12 Oct/ })).toContainText("Stop needed");
-  await page.setViewportSize({ width: 1100, height: 900 });
-  const row = (await nav.boundingBox())!;
-  expect(row.y + row.height).toBeLessThanOrEqual((await heading.boundingBox())!.y);
+  await expect(page.getByText("Trade 1 of 2")).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Previous trade" })).toBeDisabled();
+  const [arrows, title, score] = [(await nav.boundingBox())!, (await heading.boundingBox())!, (await page.getByRole("region", { name: "Score and verdict" }).filter({ visible: true }).boundingBox())!];
+  expect(arrows.x + arrows.width).toBeLessThanOrEqual(title.x);
+  expect(score.x).toBeLessThan(arrows.x);
+  await nav.getByRole("link", { name: "Next trade" }).click();
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  await expect(heading).toContainText("12 Oct 2026");
+  await expect(page.getByText("Trade 2 of 2")).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Next trade" })).toBeDisabled();
+  await nav.getByRole("link", { name: "Previous trade" }).focus();
+  // Enter on an arrow follows it; it never saves the grade.
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/lab\/grade\/19-nov$/);
+});
+
+test("All trades: one line each, trades that need a stop first, the open one marked, and letters never grade", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  const met = page.locator('[role=radio][aria-checked=true]', { hasText: "Met" });
+  const before = await met.count();
+  await page.getByRole("button", { name: "All trades" }).focus();
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("menu", { name: "All trades" });
+  await expect(list.getByRole("group").first()).toContainText("Stop needed");
+  await expect(list.getByRole("group", { name: "Stop needed" }).getByRole("menuitem", { name: /12 Oct 2026/ })).toBeVisible();
+  await expect(list.getByRole("group", { name: "November 2026" }).getByRole("menuitem", { name: /19 Nov 2026/ })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("a");
+  await expect(met).toHaveCount(before);
+  await list.getByRole("menuitem", { name: /12 Oct 2026/ }).click();
+  await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
+  await expect(list).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- N02 (#174): Results-hidden grading
@@ -350,10 +381,12 @@ for (const theme of THEMES) {
         for (const token of c.leaked) {
           expect(mainText, `${c.route} (${theme} ${width}px) must not leak ${token}`).not.toContain(token);
         }
-        // Queue rail / chip strip hides R on ungraded items while keeping Stop needed.
-        const nav = page.getByRole("navigation", { name: "Trades to grade" });
-        await expect(nav).not.toContainText("+1.95R");
-        await expect(nav).toContainText("Stop needed");
+        // The list of trades hides R on ungraded ones while keeping Stop needed.
+        const list = await allTrades(page);
+        await expect(list).not.toContainText("+1.95R");
+        await expect(list).toContainText("Stop needed");
+        await page.keyboard.press("Escape");
+        await expect(list).toHaveCount(0);
         // SnapshotPreview omits R while hidden.
         const details = page.locator("details").filter({ hasText: "What's saved with this grade", visible: true });
         if (await details.count()) {
@@ -432,7 +465,9 @@ test("H1 A & H2 A: keyboard H persists pre-hydration across SSR & reload, V reve
   for (const key of ["a", "s", "Space", "s", "Space", "Enter"]) await page.keyboard.press(key);
   await expect(page).toHaveURL(/\/lab\/grade\/12-oct$/);
   // Saved 19 Nov shows in queue with R and in the quiet post-save status line, while 12 Oct stays hidden.
-  await expect(page.getByRole("navigation", { name: "Trades to grade" })).toContainText("+1.95R");
+  const list = await allTrades(page);
+  await expect(list.getByRole("group", { name: "Graded this session" })).toContainText("+1.95R");
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("status").filter({ hasText: /Saved 19 Nov · \+1\.95R · All rules kept/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "The trade" })).not.toContainText("+$1,040.00");
 
@@ -767,22 +802,37 @@ for (const route of ["/lab/grade/19-nov/conflict", "/lab/grade/19-nov/saved-won"
 test("N2: Enter on an ordinary button in the panel activates it and never saves", async ({ page }) => {
   await page.goto("/lab/grade/19-nov");
   await page.getByRole("radio", { name: "SLQ", exact: true }).click();
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "All trades" }).press("Enter");
+  await expect(page.getByRole("menu", { name: "All trades" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(footer(page).getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("19 Nov");
 });
 
+test("? lists the shortcuts; no button on screen does (Ikram, 24 Dec 2026)", async ({ page }) => {
+  await page.goto("/lab/grade/19-nov");
+  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Grading shortcuts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test.describe("N1: the queue at 375px", () => {
   test.use({ viewport: { width: 375, height: 812 } });
-  test("chips stay inside the screen width, with times in HH:MM", async ({ page }) => {
+  test("the bar and its list stay inside the screen width, with times in HH:MM", async ({ page }) => {
     await page.goto("/lab/grade/19-nov");
-    const nav = page.getByRole("navigation", { name: "Trades to grade" });
-    const chip = nav.getByRole("link", { name: /12 Oct/ });
-    await expect(chip).toContainText("Stop needed");
-    await expect(chip).not.toContainText(/\d\d:\d\d:\d\d/);
-    expect((await chip.boundingBox())!.width).toBeLessThanOrEqual(343 * 0.8 + 1);
+    const list = await allTrades(page);
+    const row = list.getByRole("menuitem", { name: /12 Oct/ });
+    await expect(row).toContainText(/\d\d:\d\d/);
+    await expect(row).not.toContainText(/\d\d:\d\d:\d\d/);
+    const box = (await list.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    // Once the list has finished opening.
+    await expect.poll(async () => (await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // It opens on the trade without moving the page behind it.
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 });

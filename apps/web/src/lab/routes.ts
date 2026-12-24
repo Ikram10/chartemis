@@ -1173,7 +1173,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/grade/19-nov/hidden?w=375" as Route,
     title: "Grade: results hidden at 375px",
-    description: "N02 (issue 174): results-hidden grading on a phone with full-width queue chips and veiled screenshots.",
+    description: "N02 (issue 174): results-hidden grading on a phone with the grading bar and veiled screenshots.",
     width: 375,
   },
   {
@@ -1323,7 +1323,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/grade?w=1024" as Route,
     title: "Grade at 1024px",
-    description: "Grade panel on a 1024px tablet with a widened left rail and non-colliding prices.",
+    description: "Grade panel on a 1024px tablet with the grading bar and non-colliding prices.",
     width: 1024,
   },
   {
