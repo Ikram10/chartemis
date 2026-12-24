@@ -3,7 +3,7 @@
 import { AlertTriangle, LayoutTemplate, RotateCcw, TriangleAlert, Undo2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -52,7 +52,8 @@ export function SaveBar({
   const issues = useIssues();
   const pages = [...new Set((doc === "settings" ? issues.settings : issues.instruments).map((i) => pageOf(i.field)))];
   const elsewhere = status === "invalid" && !pages.includes(scope) ? pages[0] : undefined;
-  const failing = status === "failed" || status === "conflict" || status === "invalid";
+  const unread = useSettings((s) => Object.keys(s.unread).length > 0);
+  const failing = status === "failed" || status === "conflict" || status === "invalid" || unread;
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -73,6 +74,8 @@ export function SaveBar({
         ? problem
           ? `Save failed: ${problem}`
           : "Save failed"
+        : unread && (status === "saved" || status === "saving")
+          ? "Not saved: a time below can't be read."
         : premium && status === "saved"
           ? "Saved"
           : status === "failed" && problem
@@ -119,7 +122,7 @@ export function SaveBar({
             <LayoutTemplate aria-hidden strokeWidth={1.5} /> Start from {template.label}
           </Button>
         ) : null}
-        <Button variant="secondary" size="sm" disabled={!lastChange || status === "conflict"} onClick={() => undoLast(scope)}>
+        <Button variant="secondary" size="sm" focusableWhenDisabled className="aria-disabled:opacity-50" disabled={!lastChange || status === "conflict"} onClick={() => undoLast(scope)}>
           <Undo2 aria-hidden strokeWidth={1.5} /> Undo
           {lastChange ? <span className="sr-only">, {lastChange}</span> : null}
         </Button>
@@ -252,9 +255,9 @@ export function NumberInput({
 const two = (n: number) => String(n).padStart(2, "0");
 export const clockText = (minutes: number) => `${two(Math.floor(minutes / 60) % 24)}:${two(minutes % 60)}`;
 
-/** Parse a 24-hour "HH:MM" (or "H:MM") clock string into minutes from midnight, or null if invalid. */
+/** Parse a 24-hour "HH:MM" ("H:MM", "0930" and "9.30" too) clock string into minutes from midnight, or null if invalid. */
 function parseClock(text: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
+  const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim());
   if (!m) return null;
   const hh = Number(m[1]);
   const mm = Number(m[2]);
@@ -262,7 +265,7 @@ function parseClock(text: string): number | null {
   return hh * 60 + mm;
 }
 
-/** A 24-hour time of day (HH:MM), as minutes from midnight. Commits when valid HH:MM is typed, on Enter, or on blur. */
+/** A 24-hour time of day (HH:MM), as minutes from midnight. Commits when valid HH:MM is typed, on Enter, or on blur; a time it can't read stays, and says so. */
 export function TimeInput({
   id,
   value,
@@ -284,20 +287,34 @@ export function TimeInput({
 }) {
   const [text, setText] = useState(() => clockText(value));
   const [prevValue, setPrevValue] = useState(value);
+  const [unread, setUnread] = useState(false);
+  const errorId = useId();
+  const reportUnread = useSettings((s) => s.setUnread);
+  const reportEditing = useSettings((s) => s.setEditing);
+  // Text still being typed counts as an edit, and text that can't be read as not saved (Codex, #271).
+  const typing = !unread && text !== clockText(value);
+  useEffect(() => reportUnread(errorId, unread), [reportUnread, errorId, unread]);
+  useEffect(() => reportEditing(errorId, typing), [reportEditing, errorId, typing]);
+  useEffect(() => () => {
+    reportUnread(errorId, false);
+    reportEditing(errorId, false);
+  }, [reportUnread, reportEditing, errorId]);
   if (value !== prevValue) {
     setPrevValue(value);
     setText(clockText(value));
+    setUnread(false);
   }
   const commit = (raw: string, normalize: boolean) => {
     const v = parseClock(raw);
     if (v === null) {
-      if (normalize) setText(clockText(value));
+      if (normalize) setUnread(true);
       return;
     }
+    setUnread(false);
     if (normalize) setText(clockText(v));
     if (v !== value) onCommit(v);
   };
-  return (
+  const field = (
     <Input
       id={id}
       type="text"
@@ -305,8 +322,8 @@ export function TimeInput({
       placeholder="HH:MM"
       maxLength={5}
       aria-label={label}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
+      aria-invalid={invalid || unread || undefined}
+      aria-describedby={unread ? errorId : describedBy}
       disabled={disabled}
       value={text}
       onChange={(e) => {
@@ -316,11 +333,24 @@ export function TimeInput({
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") commit(text, true);
-        if (e.key === "Escape") setText(clockText(value));
+        if (e.key === "Escape") {
+          setText(clockText(value));
+          setUnread(false);
+        }
       }}
       onBlur={() => commit(text, true)}
       className={cn("h-8 w-20 font-mono tabular-nums", className)}
     />
+  );
+  return (
+    <span className="inline-flex flex-col">
+      {field}
+      {unread ? (
+        <span id={errorId} role="alert" className="type-label whitespace-nowrap text-foreground">
+          Use HH:MM<span className="sr-only">, 00:00 to 23:59. Not saved.</span>
+        </span>
+      ) : null}
+    </span>
   );
 }
 

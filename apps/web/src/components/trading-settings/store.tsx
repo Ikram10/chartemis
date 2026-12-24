@@ -11,6 +11,7 @@
 import { instrumentIssues, settingsIssues, type Instrument, type SettingsIssue, type TradingSettings } from "@chartemis/core";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
+import { useLeaveGuard } from "@/components/editing/editing";
 import { uid } from "@/components/models-next/store";
 
 export type SettingsScope = "risk" | "sessions" | "news" | "instruments";
@@ -111,6 +112,9 @@ export interface SettingsState {
   /** Fields with a typed value not yet committed: the status says "Editing…" meanwhile. */
   readonly editing: Readonly<Record<string, true>>;
   setEditing(field: string, on: boolean): void;
+  /** Fields holding text that can't be read, by field: nothing of it is saved, and the page says so. */
+  readonly unread: Readonly<Record<string, true>>;
+  setUnread(field: string, on: boolean): void;
   /** Change the settings (risk, sessions or news page). */
   change(scope: Exclude<SettingsScope, "instruments">, recipe: (s: TradingSettings) => TradingSettings, label: string): void;
   changeInstruments(recipe: (rows: readonly InstrumentRow[]) => readonly InstrumentRow[], label: string): void;
@@ -270,6 +274,7 @@ export function createSettingsStore(init: SettingsInit, backend: SettingsBackend
       undo: { risk: [], sessions: [], news: [], instruments: [] },
       announcement: "",
       editing: {},
+      unread: {},
 
       setEditing(field, on) {
         const has = !!get().editing[field];
@@ -279,6 +284,16 @@ export function createSettingsStore(init: SettingsInit, backend: SettingsBackend
           if (on) next[field] = true;
           else delete next[field];
           return { editing: next };
+        });
+      },
+
+      setUnread(field, on) {
+        if (!!get().unread[field] === on) return;
+        set((s) => {
+          const next = { ...s.unread };
+          if (on) next[field] = true;
+          else delete next[field];
+          return { unread: next };
         });
       },
 
@@ -375,11 +390,27 @@ export function SettingsProvider({
   useEffect(() => {
     if (backend.local) return;
     const onLeave = (e: BeforeUnloadEvent) => {
-      if (Object.values(value.store.getState().status).some((s) => s !== "saved")) e.preventDefault();
+      const s = value.store.getState();
+      if (Object.values(s.status).some((x) => x !== "saved") || Object.keys(s.unread).length || Object.keys(s.editing).length) e.preventDefault();
     };
     window.addEventListener("beforeunload", onLeave);
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [backend.local, value.store]);
+  // Moving between these four pages keeps every edit; anything else drops one that didn't save.
+  const unsaved = useStore(value.store, (s) => Object.values(s.status).some((x) => x === "failed" || x === "conflict" || x === "invalid"));
+  // A time that can't be read is only on its own page, so leaving that page drops it too.
+  const unread = useStore(value.store, (s) => Object.keys(s.unread).length > 0);
+  // So is a field still being typed in: Back and Forward leave without the blur that would save it (Codex, PR 271).
+  const typing = useStore(value.store, (s) => Object.keys(s.editing).length > 0);
+  useLeaveGuard((unsaved || unread || typing) && !backend.local, {
+    message: unread
+      ? "A time on this page can't be read, so it isn't saved. Leave without it?"
+      : typing
+        ? "The field you're typing in isn't saved yet. Leave without it?"
+        : "A settings change isn't saved. Leave without it?",
+    allow: (href) => (!unread && !typing && ["risk", "sessions", "news", "instruments"].some((p) => href.split(/[?#]/)[0] === `${backend.basePath}/${p}`)) || href.startsWith("#"),
+    back: "outside",
+  });
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 

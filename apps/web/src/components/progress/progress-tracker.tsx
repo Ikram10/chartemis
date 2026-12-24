@@ -13,14 +13,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { scoreTrend, STAGES, type ProgressView } from "@/lib/progress/view";
 import { ScoreSparkline } from "@/components/charts/score-sparkline";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { Average, Card, CheckValue, days, journalCounts, Outcome, pct, todayNote } from "./progress-parts";
 import { PremiumProgress } from "./progress-premium";
 
 /** Progress Tracker (design-direction §2.10, `df9ef6e9`): streak, period score, today, heat map, current rules. */
 export function ProgressTracker({ view }: { view: ProgressView }) {
-  // S6: a lab-only preview (`?design=premium` on /lab/progress); signed-in Progress never shows it.
-  const premium = useLabPremiumPreview();
+  // S6: the signed-in design (readiness plan 5.2); the lab shows it with `?design=premium`.
+  const premium = usePremiumDashboard();
   return premium ? <PremiumProgress view={view} /> : <CurrentProgress view={view} />;
 }
 

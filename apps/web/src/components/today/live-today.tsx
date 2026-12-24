@@ -11,7 +11,7 @@ import { GradeMark } from "@/components/grade-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { LaurelGlyph } from "@/components/glyphs/glyphs";
 import { ScalePills } from "./scale-pills";
 import { FillInPlan } from "./fill-in-plan";
@@ -99,8 +99,8 @@ export function LiveToday({
   links: TodayLinks;
 }) {
   const router = useRouter();
-  // S7: a lab-only preview of Prepare (`?design=premium`); signed-in Today never shows it.
-  const premium = useLabPremiumPreview();
+  // S7: the signed-in design of Prepare (readiness plan 5.1); the lab shows it with `?design=premium`.
+  const premium = usePremiumDashboard();
   const [rev, setRev] = useState(entry.rev);
   const [plan, setPlan] = useState(entry.plan ?? "");
   const [mood, setMood] = useState<number | null>(entry.mood);
@@ -180,8 +180,25 @@ export function LiveToday({
   }, [tab, closed, mood, sleep, confidence, note, tomorrow, closeDraftKey, savedVersion]);
 
   const [status, setStatus] = useState<string | null>(null);
+  /** Typing after a save: "Saved." no longer holds. */
+  const typed = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setStatus((s) => (s === "Saved." ? "Unsaved changes." : s));
+  };
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  /**
+   * Close day and Reopen: the fields wait for the writes and then for the page to show the day that way, so
+   * nothing is typed in between and lost (Codex, PR 271). `done` once the writes are in.
+   */
+  const [closing, setClosing] = useState<{ readonly to: boolean; readonly done: boolean } | null>(null);
+  if (closing?.done && closing.to === closed) setClosing(null);
+  const locked = closed || closing !== null;
+  // What the fields hold now, for a save that ends after you typed more.
+  const latest = useRef({ plan, mood, sleep, confidence, note, tomorrow });
+  useEffect(() => {
+    latest.current = { plan, mood, sleep, confidence, note, tomorrow };
+  });
 
   // A newer saved entry reached the page (Reload after "Changed elsewhere", or a refresh after another
   // device saved): take its rev, so the next Save isn't refused again, and its values for every field
@@ -249,31 +266,35 @@ export function LiveToday({
           tomorrow: tomorrow.trim() ? tomorrow.trim() : null,
         };
 
-  const markSaved = () => {
-    if (tab === "prepare") {
-      savedPlan.current = plan;
+  /**
+   * Takes what was sent as saved. True when the fields still hold it; anything typed while it was saving stays
+   * a draft on the new base (the draft effects write it again), never called saved (Codex, #271).
+   */
+  const markSaved = (sent: typeof latest.current): boolean => {
+    const now = latest.current;
+    const same = tab === "prepare" ? now.plan === sent.plan : (["mood", "sleep", "confidence", "note", "tomorrow"] as const).every((k) => now[k] === sent[k]);
+    if (tab === "prepare") savedPlan.current = sent.plan;
+    else savedClose.current = { mood: sent.mood, sleep: sent.sleep, confidence: sent.confidence, note: sent.note, tomorrow: sent.tomorrow };
+    if (same)
       try {
-        window.localStorage.removeItem(planDraftKey);
+        window.localStorage.removeItem(tab === "prepare" ? planDraftKey : closeDraftKey);
       } catch {}
-    } else {
-      savedClose.current = { mood, sleep, confidence, note, tomorrow };
-      try {
-        window.localStorage.removeItem(closeDraftKey);
-      } catch {}
-    }
+    setSavedVersion((v) => v + 1);
+    return same;
   };
 
   const save = async () => {
-    if (busy) return;
+    if (busy || closing) return;
     setBusy(true);
     setStatus("Saving…");
+    const sent = { plan, mood, sleep, confidence, note, tomorrow };
     const res = await actions.saveEntry(day, rev, savePayload());
     setBusy(false);
     if (res.ok) {
-      markSaved();
+      const same = markSaved(sent);
       seenRev.current = res.rev;
       setRev(res.rev);
-      setStatus("Saved.");
+      setStatus(same ? "Saved." : "Unsaved changes.");
       setConflict(false);
       router.refresh();
     } else {
@@ -282,26 +303,30 @@ export function LiveToday({
     }
   };
   const close = async (to: boolean) => {
-    if (busy) return;
+    if (busy || closing) return;
     setBusy(true);
+    setClosing({ to, done: false });
     setStatus(to ? "Closing the day…" : "Reopening…");
+    const sent = { plan, mood, sleep, confidence, note, tomorrow };
     let current = rev;
     if (to) {
       // What you typed on Close is saved first, so closing never drops it (and never submits an abandoned Prepare draft).
       const saved = await actions.saveEntry(day, rev, savePayload());
       if (!saved.ok) {
         setBusy(false);
+        setClosing(null);
         setStatus(saved.message);
         setConflict(!!saved.conflict);
         return;
       }
-      markSaved();
+      markSaved(sent);
       current = saved.rev;
       seenRev.current = saved.rev;
       setRev(saved.rev);
     }
     const res = await actions.setClosed(day, to, current);
     setBusy(false);
+    setClosing(res.ok ? { to, done: true } : null);
     if (res.ok) {
       seenRev.current = res.rev;
       setRev(res.rev);
@@ -405,13 +430,13 @@ export function LiveToday({
               )}
             </div>
             {template ? (
-              <FillInPlan template={template} plan={plan} onChange={setPlan} disabled={closed} busy={busy} aligned={premium} />
+              <FillInPlan template={template} plan={plan} onChange={typed(setPlan)} disabled={locked} busy={busy} aligned={premium} />
             ) : (
               <Textarea
                 aria-label="Today's plan"
                 value={plan}
-                onChange={(e) => setPlan(e.currentTarget.value)}
-                disabled={closed}
+                onChange={(e) => typed(setPlan)(e.currentTarget.value)}
+                disabled={locked}
                 aria-busy={busy}
                 maxLength={20_000}
                 className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
@@ -419,7 +444,7 @@ export function LiveToday({
               />
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={save} disabled={closed} aria-disabled={busy || undefined}>
+              <Button onClick={save} disabled={closed} aria-disabled={busy || closing !== null || undefined}>
                 Save plan
               </Button>
               {statusLine}
@@ -524,16 +549,16 @@ export function LiveToday({
             ) : (
               <>
             <div className="flex flex-col gap-4">
-              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={setMood} disabled={closed} />
-              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={setSleep} disabled={closed} />
-              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={setConfidence} disabled={closed} />
+              <ScalePills label="Mood" hint={SCALE.Mood!} value={mood} onChange={typed(setMood)} disabled={locked} />
+              <ScalePills label="Sleep" hint={SCALE.Sleep!} value={sleep} onChange={typed(setSleep)} disabled={locked} />
+              <ScalePills label="Confidence" hint={SCALE.Confidence!} value={confidence} onChange={typed(setConfidence)} disabled={locked} />
             </div>
             <label className="flex flex-col gap-1.5">
               <span className="type-label text-muted-foreground">Day note</span>
               <Textarea
                 value={note}
-                onChange={(e) => setNote(e.currentTarget.value)}
-                disabled={closed}
+                onChange={(e) => typed(setNote)(e.currentTarget.value)}
+                disabled={locked}
                 maxLength={20_000}
                 rows={3}
                 className="min-h-[88px] max-h-[50vh] [field-sizing:content]"
@@ -544,14 +569,14 @@ export function LiveToday({
               <span className="type-label text-muted-foreground">One thing for tomorrow</span>
               <Input
                 value={tomorrow}
-                onChange={(e) => setTomorrow(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
+                onChange={(e) => typed(setTomorrow)(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     void save();
                   }
                 }}
-                disabled={closed}
+                disabled={locked}
                 maxLength={280}
                 placeholder="Wait for the New York open before any entry."
                 aria-describedby="today-tomorrow-hint"
@@ -566,17 +591,17 @@ export function LiveToday({
               {closed ? (
                 <>
                   <p className="type-label text-muted-foreground">Closed at {clockIn(entry.closedAt!, timeZone)}</p>
-                  <Button ref={reopenButton} variant="outline" onClick={() => close(false)} aria-disabled={busy || undefined}>
+                  <Button ref={reopenButton} variant="outline" onClick={() => close(false)} aria-disabled={busy || closing !== null || undefined}>
                     <RotateCcw aria-hidden strokeWidth={1.5} /> Reopen
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button variant="outline" onClick={save} aria-disabled={busy || undefined}>
+                  <Button variant="outline" onClick={save} aria-disabled={busy || closing !== null || undefined}>
                     Save
                   </Button>
                   {/* Gold only once nothing is left to grade (Grade leads before then); closing still works. */}
-                  <Button ref={closeButton} variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || undefined}>
+                  <Button ref={closeButton} variant={summary.ungraded > 0 ? "outline" : "default"} onClick={() => close(true)} aria-disabled={busy || closing !== null || undefined}>
                     <Flag aria-hidden strokeWidth={1.5} /> Close day
                   </Button>
                 </>

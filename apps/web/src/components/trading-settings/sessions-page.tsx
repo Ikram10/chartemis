@@ -3,9 +3,9 @@
 import { hasJanuarySummerTime, type ExecutionWindowSetting, type SessionSetting, type TradingSettings } from "@chartemis/core";
 import { LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { useMemo } from "react";
-import { focusSoon } from "@/components/editing/editing";
+import { focusSoon, selectSoon } from "@/components/editing/editing";
 import { uid } from "@/components/models-next/store";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { Pick } from "@/components/settings/form-parts";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -43,7 +43,7 @@ function Timeline({ sessions, windows, flagged, quiet = false }: { sessions: rea
               )}
               style={{ left: `${(from / DAY) * 100}%`, width: `${((to - from) / DAY) * 100}%` }}
             >
-              {(to - from) / DAY >= 0.09 ? <span className="truncate">{s.label}</span> : null}
+              {(to - from) / DAY >= 0.09 ? <span className={cn("truncate", (to - from) / DAY < 0.2 && "max-sm:hidden")}>{s.label}</span> : null}
             </div>
           )),
         )}
@@ -99,8 +99,8 @@ export function SessionsSettingsPage() {
   const settings = useSettings((s) => s.settings);
   const template = useSettings((s) => s.template);
   const change = useSettings((s) => s.change);
-  // S8: a lab-only preview (`?design=premium`); signed-in Sessions never shows it.
-  const premium = useLabPremiumPreview();
+  // S8: the signed-in design (readiness plan 5.3); the lab shows it with `?design=premium`.
+  const premium = usePremiumDashboard();
   const applyTemplate = useSettings((s) => s.applyTemplate);
   const issues = useIssues().settings;
   const allZones = useMemo(() => zones().map((z) => ({ value: z, label: z.replaceAll("_", " ") })), []);
@@ -140,13 +140,14 @@ export function SessionsSettingsPage() {
     );
     const id = uid();
     set((s) => ({ ...s, sessions: [...s.sessions, { id, label, start, end: (start + 60) % DAY, entriesAllowed: true }] }), `${label} added.`);
-    focusSoon(`session-name-${id}`);
+    selectSoon(`session-name-${id}`);
   };
   const removeSession = (x: SessionSetting) => {
     const i = sessions.findIndex((y) => y.id === x.id);
     const next = sessions[i + 1] ?? sessions[i - 1];
     set((s) => ({ ...s, sessions: s.sessions.filter((y) => y.id !== x.id), executionWindows: s.executionWindows.filter((w) => w.sessionId !== x.id) }), `${x.label} removed.`);
-    focusSoon(next ? `session-name-${next.id}` : "add-session");
+    // Its Remove, not its name: Ctrl+Z in a field undoes typing, not the removal.
+    focusSoon(next ? `session-remove-${next.id}` : "add-session");
   };
   const addWindow = (x: SessionSetting, slot: { start: number; end: number }) => {
     const label = freeName(
@@ -155,7 +156,7 @@ export function SessionsSettingsPage() {
     );
     const id = uid();
     set((s) => ({ ...s, executionWindows: [...s.executionWindows, { id, label, sessionId: x.id, ...slot }] }), `${label} added.`);
-    focusSoon(`window-name-${id}`);
+    selectSoon(`window-name-${id}`);
   };
   const removeWindow = (w: ExecutionWindowSetting, after: string) => {
     set((s) => ({ ...s, executionWindows: s.executionWindows.filter((y) => y.id !== w.id) }), `${w.label} removed.`);
@@ -303,7 +304,7 @@ export function SessionsSettingsPage() {
                       Entries allowed
                     </label>
                   </span>
-                  <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label={`Remove ${x.label}`} onClick={() => removeSession(x)}>
+                  <Button variant="ghost" size="icon-sm" id={`session-remove-${x.id}`} className="ml-auto" aria-label={`Remove ${x.label}`} onClick={() => removeSession(x)}>
                     <Trash2 aria-hidden strokeWidth={1.5} />
                   </Button>
                 </div>
@@ -333,8 +334,9 @@ export function SessionsSettingsPage() {
                             variant="ghost"
                             size="icon-sm"
                             className="ml-auto"
+                            id={`window-remove-${w.id}`}
                             aria-label={`Remove ${w.label}`}
-                            onClick={() => removeWindow(w, after ? `window-name-${after.id}` : `add-window-${x.id}`)}
+                            onClick={() => removeWindow(w, after ? `window-remove-${after.id}` : `add-window-${x.id}`)}
                           >
                             <Trash2 aria-hidden strokeWidth={1.5} />
                           </Button>

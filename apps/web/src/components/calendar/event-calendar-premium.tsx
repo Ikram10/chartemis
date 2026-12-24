@@ -2,14 +2,14 @@
 
 import { ChevronRight } from "lucide-react";
 import { InfoTip } from "@/components/info-tip";
-import { useLabPremiumPreview } from "@/components/shell/use-premium-design";
+import { usePremiumDashboard } from "@/components/shell/use-premium-design";
 import { splitWeek, type CalendarDay } from "@/lib/calendar/events";
 import { cn } from "@/lib/utils";
 import { EventCalendar, fmtRange, Restriction, type EventCalendarProps } from "./event-calendar";
 
-/** The Today page's calendar: the premium preview in the lab with `?design=premium`, the current one everywhere else. */
+/** The Today page's calendar: the signed-in design (S7), which the lab shows with `?design=premium`. */
 export function TodayCalendar(props: EventCalendarProps) {
-  const premium = useLabPremiumPreview();
+  const premium = usePremiumDashboard();
   return premium ? <PremiumEventCalendar {...props} /> : <EventCalendar {...props} />;
 }
 
