@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recapRange } from "@/lib/reports/recaps";
+import { gradedTrades, TEMPLATE_OF_FIXTURE } from "@/lab/next-models-data";
 
 const requireUser = vi.fn();
 const loadDataset = vi.fn();
@@ -53,6 +54,19 @@ describe("periodPack", () => {
     const pack = await periodPack("week", "2026-11-09");
     expect(notes).not.toHaveBeenCalled();
     expect(JSON.stringify(pack)).not.toContain("My own words");
+    expect(pack!.hidden).toBe(true);
+  });
+
+  it("holds your words back when this tab is private, whatever the other tabs say", async () => {
+    const snapshot = gradedTrades(TEMPLATE_OF_FIXTURE.SLQ).find((g) => Object.values(g.snapshot.groups).length)!.snapshot;
+    const groups = snapshot.groups.map((g) => ({ ...g, rules: g.rules.map((r) => ({ ...r, result: "missed" as const, reason: "Typed reason" })) }));
+    loadReviews.mockResolvedValue(new Map([["b", { ...review, snapshot: { ...snapshot, groups } }]]));
+    expect(JSON.stringify(await periodPack("week", "2026-11-09", false))).toContain("Typed reason");
+    notes.mockClear();
+    const pack = await periodPack("week", "2026-11-09", true);
+    expect(notes).not.toHaveBeenCalled();
+    expect(pack!.hidden).toBe(true);
+    expect(JSON.stringify(pack)).not.toContain("Typed reason");
   });
 
   it("keeps the figures and says so when the notes can't be read", async () => {

@@ -4,14 +4,16 @@
  *
  * Every figure is the one the screen shows, through the same formatters. A trade with no R says so,
  * never 0R; small samples are marked; grades come from their stored snapshots. The account's name is
- * always left out. Privacy mode also leaves out money, size and your notes.
+ * always left out. Privacy mode also leaves out money, size and everything you typed (notes, reasons
+ * for a missed rule, your written review); your rules and tags stay.
  */
+import { tradeResult } from "@chartemis/core";
 import { pct, ratio } from "@/components/reports/stat-parts";
 import { isSmallRuleSample, isSmallSample, ruleCounts } from "@/components/sample-size";
 import { formatPips, formatPrice } from "@/components/trade/price-format";
 import { sizeLabels } from "@/components/trade/size-labels";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
-import { formatPlannedR, formatR, pairLabel, rangeLabel, roundTo, sideLabel } from "@/lib/format";
+import { formatPlannedR, formatR, pairLabel, rangeLabel, roundTo, shownSign, sideLabel } from "@/lib/format";
 import type { RepEdgeScanRow, RepRecap, RepRecapLine } from "@/lib/reports/recaps";
 import { REVIEW_FIELDS, type RepWeekReview, type SavedReview } from "@/lib/review/week";
 import type { LiveTrade } from "@/lib/trades/trade-page";
@@ -31,6 +33,8 @@ const pack = (parts: readonly Line[]) => `${parts.filter((x): x is string => typ
 const trades = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
 const sample = (n: number) => `${trades(n)}${isSmallSample(n) ? ", low sample" : ""}`;
 const rOr = (r: number | null) => (r === null ? "no R" : formatR(r));
+const BREAKEVEN = " (breakeven)";
+const OUTCOME = "Execution is graded separately from outcome.";
 const quote = (text: string) =>
   text
     .trim()
@@ -49,15 +53,17 @@ const ground = (what: string, privacy: boolean, hidden: string) =>
     "- Use only what is written here. Don't make up figures, prices or reasons, and say when something is missing.",
     "- R is the net result divided by the risk, after commission and swap. A trade with no stop has no R; never count it as 0R.",
     "- Judge how well I followed my own rules, apart from whether the trades won.",
+    "- A small win or loss inside my breakeven band (±0.1R unless it says otherwise) is marked breakeven. It is neither a win nor a loss.",
     "- Figures marked low sample come from fewer than 10 trades. Don't draw conclusions from them.",
     "- Don't predict the market or suggest trades.",
     privacy && `- Privacy mode is on, so ${hidden} left out.`,
   ]);
 
-const gradeLines = (g: PackGrade): Line[] => [
+const gradeLines = (g: PackGrade, privacy: boolean): Line[] => [
   `- Verdict: ${g.verdict}`,
+  g.overCap && "- Risk was above my cap",
   g.stars !== null && `- My execution rating: ${g.stars} of 5`,
-  ...g.missed.map((m) => `- Missed ${m.hard ? "hard rule" : "rule"}: ${m.text} (${m.section})${m.reason ? ` My reason: ${m.reason}` : ""}`),
+  ...g.missed.map((m) => `- Missed ${m.hard ? "hard rule" : "rule"}: ${m.text} (${m.section})${m.reason && !privacy ? ` My reason: ${m.reason}` : ""}`),
   ...[...new Set(g.tags.map((t) => t.category))].map((c) => `- ${c || "Tags"}: ${g.tags.filter((t) => t.category === c).map((t) => tagLabel(t.value)).join(", ")}`),
   g.emotion && `- Emotion: ${g.emotion}`,
 ];
@@ -81,14 +87,14 @@ export interface TradePackOptions {
 export function tradePack(t: LiveTrade, { privacy, note, noteUnread = false }: TradePackOptions): string {
   const missed = t.tradeType === "missed";
   const hasR = t.rStatus === "ok" && t.r !== null;
-  const outcome = !hasR ? "" : Math.abs(t.r!) <= t.breakevenR ? " (breakeven)" : t.r! > 0 ? " (win)" : " (loss)";
+  const outcome = hasR ? ` (${tradeResult(t.r, t.breakevenR)})` : "";
   const words = sizeLabels(t.sizeSpec);
   const price = (p: number) => formatPrice(p, t.priceDigits);
   const money = (v: number, signed = true) => formatMoney(v, CURRENCY_SYMBOL[t.currency], { signed });
   const text = note?.trim();
   return pack([
     `# ${pairLabel(t.symbol)} ${sideLabel(t.direction).toLowerCase()}, ${t.dateLabel}`,
-    ground(missed ? "a missed trade (planned, not taken)" : t.backtestSessionId ? "this backtest trade (not a live result)" : "this trade", privacy, "money, size and my note are"),
+    ground(missed ? "a missed trade (planned, not taken)" : t.tradeType === "sample" ? "this sample trade (not a real result)" : t.backtestSessionId ? "this backtest trade (not a live result)" : "this trade", privacy, "money, size, my note and my typed reasons are"),
     section("Result", [
       missed ? "- Not taken, so it has no result" : `- Net result: ${hasR ? formatR(t.r!) : NO_R[t.rStatus]}${outcome}`,
       hasR && `- Breakeven is within ±${t.breakevenR}R`,
@@ -116,11 +122,11 @@ export function tradePack(t: LiveTrade, { privacy, note, noteUnread = false }: T
           t.gradeUnread
             ? ["- The grade couldn't be read just now"]
             : t.grade
-              ? [...gradeLines(packGrade(t.grade)), t.grade.changedSince && "- The trade has changed since I graded it"]
+              ? [...gradeLines(packGrade(t.grade), privacy), t.grade.changedSince && "- The trade has changed since I graded it"]
               : ["- Not graded yet"],
         ),
     privacy ? null : section("My note", [noteUnread ? "- My note couldn't be read just now" : text ? quote(text) : "- No note written"]),
-    section("What I'd like from you", ["1. Where did I follow my rules, and where didn't I?", "2. Which one thing should I change next time, and what here supports that?", "3. What should I add to my note to make this trade worth rereading?"]),
+    section("What I'd like from you", missed ? ["1. Does this plan fit the model it names, as far as these figures show?", "2. What should I write down about why I didn't take it?"] : ["1. Where did I follow my rules, and where didn't I?", "2. Which one thing should I change next time, and what here supports that?", "3. What should I add to my note to make this trade worth rereading?"]),
   ]);
 }
 
@@ -130,10 +136,10 @@ const tradeList = (p: PeriodPack, privacy: boolean): Line => {
   const blocks = p.trades.map((t, i) =>
     lines([
       `### ${i + 1}. ${t.title}`,
-      `- Result: ${rOr(t.r)}`,
+      `- Result: ${rOr(t.r)}${tradeResult(t.r, t.breakevenR) === "breakeven" ? BREAKEVEN : ""}`,
       t.context && `- When: ${t.context}`,
       t.discretionary && "- Discretionary trade, kept apart from rule figures",
-      ...(t.grade ? gradeLines(t.grade) : ["- Not graded yet"]),
+      ...(t.grade ? gradeLines(t.grade, privacy) : ["- Not graded yet"]),
       !privacy && t.note?.trim() && `- My note:\n${quote(cut(t.note))}`,
     ]),
   );
@@ -142,8 +148,10 @@ const tradeList = (p: PeriodPack, privacy: boolean): Line => {
 
 const ruleLine = (r: RepEdgeScanRow) => {
   const counts = { kept: Math.max(0, r.applied - r.missed), missed: r.missed };
-  const cost = r.costR === null ? "no cost can be worked out" : r.costR < 0 ? `cost ${formatR(r.costR)}` : `${formatR(r.costR)}, so missing it cost nothing this time`;
-  return `- ${r.text}${r.model ? ` (${r.model})` : ""}: ${ruleCounts(counts)}, ${cost}${isSmallRuleSample(counts) ? ", low sample" : ""}`;
+  const sign = r.costR === null ? null : shownSign(r.costR);
+  const cost =
+    sign === null ? "no cost can be worked out" : sign < 0 ? `cost ${formatR(r.costR!)}` : sign > 0 ? `${formatR(r.costR!)}, outperformed when missed. ${OUTCOME}` : `same as when kept. ${OUTCOME}`;
+  return `- ${r.text}${r.model ? ` (${r.model})` : ""}: ${ruleCounts(counts)}${isSmallRuleSample(counts) ? " (low sample)" : ""}, ${cost}`;
 };
 const RULE_COST = "Rule cost is (average R when missed − average R when kept) × misses. A minus is R lost.";
 
@@ -151,18 +159,20 @@ const breakLines = (xs: RepRecap["ruleBreaks"]["trades"]) => xs.map((t) => `- ${
 
 const mistakeLines = (repeated: RepRecap["recurringMistakes"], fix: RepRecap["fixFirst"] | null): Line[] => [
   ...repeated.map((m) => `- ${tagLabel(m.value)}: ${trades(m.trades)}`),
-  fix?.kind === "cost" && `- Costliest: ${tagLabel(fix.value)}, ${formatR(fix.costR)} against clean trades (${sample(fix.trades)}; ${trades(fix.cleanTrades)} with no mistake average ${formatR(fix.cleanAvgR)})`,
-  fix?.kind === "no-baseline" && "- No clean graded trades, so mistake cost can't be worked out",
+  fix?.kind === "cost" && `- Costliest: ${tagLabel(fix.value)}, ${formatR(fix.costR)} against clean trades (${sample(fix.trades)}; ${trades(fix.cleanTrades)} with no mistake and no rule break average ${formatR(fix.cleanAvgR)})`,
+  ...(fix?.kind === "none" ? fix.outperformed.map((m) => `- ${tagLabel(m.value)}: outperformed clean trades (${sample(m.trades)}; ${trades(fix.cleanTrades)} with no mistake and no rule break). ${OUTCOME}`) : []),
+  fix?.kind === "no-baseline" && "- No clean graded trades (no mistake, no rule break), so mistake cost can't be worked out",
 ];
 
 /** A week, as the weekly review shows it. `saved` is your review as last saved. Its figures are in R only, so it holds no money. */
-export function weekPack(v: RepWeekReview, saved: SavedReview | null, period: PeriodPack, { privacy }: { readonly privacy: boolean }): string {
+export function weekPack(v: RepWeekReview, saved: SavedReview | null, period: PeriodPack, options: { readonly privacy: boolean }): string {
+  const privacy = options.privacy || Boolean(period.hidden);
   const f = v.figures;
   const watch = saved?.watchRuleId ? v.rules.find((r) => r.id === saved.watchRuleId) : null;
-  const written = saved ? REVIEW_FIELDS.filter((x) => saved[x.id]).map((x) => `- ${x.label}: ${saved[x.id]}`) : [];
+  const written = saved && !privacy ? REVIEW_FIELDS.filter((x) => saved[x.id]).map((x) => `- ${x.label}: ${saved[x.id]}`) : [];
   return pack([
     `# ${v.label} (${v.rangeLabel})`,
-    ground("this trading week", privacy, "my trade notes are"),
+    ground("this trading week", privacy, "my notes, typed reasons and written review are"),
     section("The week", [
       f.trades ? `- Trades: ${f.trades}` : "- No trades this week",
       f.net && `- Net: ${rOr(f.net.r)}`,
@@ -175,25 +185,26 @@ export function weekPack(v: RepWeekReview, saved: SavedReview | null, period: Pe
         ? [`- Journaled days: ${f.journaled} of 5`, `- Days with every daily check met: ${f.disciplined} of 5`, `- Discipline streak: ${f.streak.current} days (best ${f.streak.best})`]
         : ["- My journal couldn't be read just now"]),
     ]),
-    f.trades ? section("Day by day", v.days.map((d) => `- ${d.weekday} ${d.dom}: ${d.trades ? `${trades(d.trades)}, ${rOr(d.r)}` : "no trades"}${d.journaled === false ? ", not journaled" : ""}`)) : null,
+    f.trades ? section("Day by day", v.days.map((d) => `- ${d.weekday} ${d.dom}: ${d.trades ? `${trades(d.trades)}, ${rOr(d.r)}${d.result === "breakeven" ? BREAKEVEN : ""}` : "no trades"}${d.journaled === false ? ", not journaled" : ""}`)) : null,
     v.missedRules.length || v.missedNoCost.length ? section("Rules I missed", [RULE_COST, ...[...v.missedRules, ...v.missedNoCost].map(ruleLine)]) : null,
     section("Rule breaks", breakLines(v.ruleBreaks)),
     section("Repeated mistakes", mistakeLines(v.recurringMistakes, v.fixFirst)),
     v.lastWatch && section("The rule I chose to watch this week", [`- ${v.lastWatch.rule.text} (${v.lastWatch.rule.model})`, `- ${v.lastWatch.decided ? `Kept ${v.lastWatch.kept} of ${v.lastWatch.decided}` : "No graded trade needed it"}`]),
     tradeList(period, privacy),
-    section("My review of the week", [...(written.length || watch ? written : ["- Not written yet"]), watch ? `- Rule to watch next week: ${watch.text} (${watch.model})` : null]),
-    section("What I'd like from you", ["1. What pattern do you see across these trades that I may have missed?", "2. Which one rule should I watch next week, and what here supports that?", "3. Does my own review fit the figures? Say where it doesn't."]),
+    section("My review of the week", [...(written.length || watch ? written : [privacy && saved ? "- Written, left out" : "- Nothing saved yet"]), watch ? `- Rule to watch next week: ${watch.text} (${watch.model})` : null]),
+    section("What I'd like from you", ["1. What pattern do you see across these trades that I may have missed?", "2. Which one rule should I watch next week, and what here supports that?", privacy ? null : "3. Does my own review fit the figures? Say where it doesn't."]),
   ]);
 }
 
 /** A weekly or monthly recap. `currency` is null when the accounts mix currencies: then it holds no money (Q93). */
-export function recapPack(r: RepRecap, period: PeriodPack, { privacy, currency }: { readonly privacy: boolean; readonly currency: Currency | null }): string {
+export function recapPack(r: RepRecap, period: PeriodPack, { currency, ...options }: { readonly privacy: boolean; readonly currency: Currency | null }): string {
+  const privacy = options.privacy || Boolean(period.hidden);
   const s = r.stats;
   const group = (g: RepRecapLine) => `- ${g.name}: ${pct(g.winRatePct)} won, average ${rOr(g.avgR)}, ${sample(g.trades)}`;
   const low = isSmallSample(s.trades) ? " (low sample)" : "";
   return pack([
     `# ${r.kind === "weekly" ? "Weekly" : "Monthly"} recap: ${r.label} (${r.rangeLabel})`,
-    ground(r.sample ? "this trading month (sample data, not finished)" : r.kind === "weekly" ? "this trading week" : "this trading month", privacy, "money and my trade notes are"),
+    ground(r.sample ? "this trading month (sample data, not finished)" : r.kind === "weekly" ? "this trading week" : "this trading month", privacy, "money, my notes and my typed reasons are"),
     section("Figures", [
       `- Trades: ${s.trades}`,
       `- Net: ${rOr(s.net.r)}${!privacy && currency ? ` (${formatMoney(roundTo(s.net.usd, 2), CURRENCY_SYMBOL[currency])})` : ""}`,

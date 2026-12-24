@@ -1131,7 +1131,7 @@ export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview;
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <PrivacyToggle />
-          {pack ? <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades), { privacy })} /> : null}
+          {pack ? <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades, privacy), { privacy })} /> : null}
           {/* On a narrow screen the form sits below the week: one way straight to it (F7). */}
           <a
             href="#review-yours"

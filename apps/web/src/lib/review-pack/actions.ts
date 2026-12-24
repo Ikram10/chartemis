@@ -20,10 +20,11 @@ const CHUNK = 100;
 /**
  * The trades behind a week's or a recap's review pack: result, stored grade and note. Loaded when you
  * press Copy, on the accounts that page reads. Reads only. Null when the trades or grades can't be
- * read, so a pack is never half full; notes that can't be read are left out and said so. Privacy mode
- * never reads them.
+ * read, so a pack is never half full; notes that can't be read are left out and said so. In privacy mode, in
+ * this tab (`hide`) or in the cookie every tab shares, the notes are never read and your typed reasons
+ * are held back.
  */
-export async function periodPack(kind: unknown, id: unknown): Promise<PeriodPack | null> {
+export async function periodPack(kind: unknown, id: unknown, hide?: unknown): Promise<PeriodPack | null> {
   const week = kind === "week";
   await requireUser(week ? "/review" : "/reports/recaps");
   if (typeof id !== "string") return null;
@@ -34,20 +35,23 @@ export async function periodPack(kind: unknown, id: unknown): Promise<PeriodPack
     const dataset = await (week ? loadDataset("/review", JOURNAL_SCOPE) : loadDataset("/reports/recaps"));
     const trades = dataset.trades.filter((t) => t.day >= period.from && t.day <= period.to);
     const ids = trades.map((t) => t.id);
-    const privacy = (await cookies()).get(REVIEW_PRIVACY)?.value === "1";
+    const privacy = hide === true || (await cookies()).get(REVIEW_PRIVACY)?.value === "1";
     const [reviews, notes] = await Promise.all([loadReviews(ids), privacy ? new Map<string, string>() : readNotes(ids)]);
     const names = new Map(dataset.sources.models.map((m) => [m.id, m.name] as const));
     return {
       notesRead: notes !== null,
+      hidden: privacy,
       trades: trades.map((t) => {
         const review = reviews.get(t.id);
         const view = review?.snapshot ? gradeView(review.snapshot, review) : null;
+        const grade = review ? packGrade({ view, verdict: review.verdict, tags: review.tags, emotion: review.emotion, executionStars: review.executionStars }) : null;
         const model = view?.modelName ?? names.get(t.model ?? "");
         return {
           title: [dayLabel(t.day), `${pairLabel(t.symbol)} ${t.direction}`, model].filter(Boolean).join(" · "),
           r: t.r,
+          breakevenR: t.breakevenR,
           discretionary: t.discretionary || Boolean(review?.discretionary),
-          grade: review ? packGrade({ view, verdict: review.verdict, tags: review.tags, emotion: review.emotion, executionStars: review.executionStars }) : null,
+          grade: grade && privacy ? { ...grade, missed: grade.missed.map((m) => ({ ...m, reason: null })) } : grade,
           context: t.window ? rangeLabel(t.window) : null,
           note: notes?.get(t.id) ?? null,
         };

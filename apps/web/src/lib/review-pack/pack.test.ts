@@ -61,6 +61,31 @@ describe("tradePack", () => {
     expect(tradePack({ ...t, backtestSessionId: "x" }, { privacy: false, note: null })).toContain("backtest");
   });
 
+  it("asks about the plan, not the execution, on a missed trade", () => {
+    const missed = tradePack({ ...t, tradeType: "missed", net: null, r: null, rStatus: "missed", grade: null }, { privacy: false, note: null });
+    expect(missed).not.toContain("Where did I follow my rules");
+    expect(missed).toContain("Does this plan fit");
+  });
+
+  it("names a sample trade", () => {
+    expect(tradePack({ ...t, tradeType: "sample" }, { privacy: false, note: null })).toContain("sample trade");
+  });
+
+  it("leaves your typed reasons out in privacy mode, and keeps the missed rule", () => {
+    const missed = trades.find((x) => x.grade?.view?.missed.length)!;
+    const rule = { ...missed.grade!.view!.missed[0]!, reason: "I risked £900" };
+    const text = tradePack({ ...missed, grade: { ...missed.grade!, view: { ...missed.grade!.view!, missed: [rule] } } }, { privacy: true, note: null });
+    expect(text).toContain(rule.text);
+    expect(text).not.toContain("900");
+  });
+
+  it("names both causes of a rule break, and warns on a discretionary trade above the cap", () => {
+    const g = t.grade!;
+    const view = { ...g.view!, automaticFail: true, overRiskCap: true };
+    expect(tradePack({ ...t, grade: { ...g, verdict: "rule-break", view } }, { privacy: false, note: null })).toContain("Rule break (hard rule missed, risk above the cap)");
+    expect(tradePack({ ...t, grade: { ...g, verdict: "discretionary", view: { ...view, automaticFail: false } } }, { privacy: false, note: null })).toContain("Risk was above my cap");
+  });
+
   it("leaves the account's name out", () => {
     expect(tradePack(t, { privacy: false, note: null })).not.toContain(t.accountName);
   });
@@ -97,10 +122,34 @@ describe("weekPack", () => {
     expect(text).not.toMatch(MONEY);
   });
 
+  it("leaves your written review out in privacy mode", () => {
+    const saved = { ...v.saved!, keep: "Banked £900" };
+    expect(weekPack(v, saved, pack, { privacy: false })).toContain("Banked £900");
+    expect(weekPack(v, saved, pack, { privacy: true })).not.toContain("900");
+  });
+
+  it("follows the server when it held your words back, though this tab isn't private", () => {
+    expect(weekPack(v, v.saved, { ...pack, hidden: true }, { privacy: false })).toContain("Privacy mode is on");
+  });
+
+  it("never reads a missed rule that did better as harmless, and a rounded zero as a cost", () => {
+    const row = v.missedRules[0]!;
+    const of = (costR: number) => weekPack({ ...v, missedRules: [{ ...row, costR }], missedNoCost: [] }, null, none, { privacy: false });
+    expect(of(1.01)).toMatch(/outperformed when missed.*Execution is graded separately from outcome/);
+    expect(of(1.01)).not.toContain("cost nothing");
+    expect(of(-0.004)).toContain("same as when kept");
+    expect(of(-0.004)).not.toMatch(/cost [−-]?0\.00R/);
+  });
+
+  it("marks breakeven days", () => {
+    const text = weekPack({ ...v, days: v.days.map((d, i) => (i === 0 ? { ...d, trades: 1, r: -0.04, result: "breakeven" as const } : d)) }, null, none, { privacy: false });
+    expect(text).toMatch(/−0\.04R \(breakeven\)/);
+  });
+
   it("reads a quiet week and an unsaved review without figures that aren't there", () => {
     const quiet = weekPack(labWeekReview("2026-10-26")!, null, none, { privacy: false });
     expect(quiet).toContain("No trades this week");
-    expect(quiet).toContain("Not written yet");
+    expect(quiet).toContain("Nothing saved yet");
     expect(quiet).not.toMatch(/\bnull\b|undefined|NaN/);
   });
 
@@ -136,6 +185,11 @@ describe("recapPack", () => {
     expect(recapPack(r, none, { privacy: false, currency: null })).toMatch(new RegExp(`${small.name}: .*low sample`));
   });
 
+  it("says when mistakes outperformed clean trades, never as a gain", () => {
+    const text = recapPack({ ...r, fixFirst: { kind: "none", outperformed: [{ value: "market chased", trades: 2 }], cleanTrades: 8, cleanAvgR: 1.2 } }, none, { privacy: false, currency: null });
+    expect(text).toMatch(/Market chased: outperformed clean trades \(2 trades, low sample.*Execution is graded separately from outcome/);
+  });
+
   it("holds no money in privacy mode or with mixed currencies", () => {
     expect(recapPack(r, none, { privacy: true, currency: "USD" })).not.toMatch(MONEY);
     expect(recapPack(r, none, { privacy: false, currency: null })).not.toMatch(MONEY);
@@ -150,6 +204,12 @@ describe("a period's trades", () => {
     const text = weekPack(v, null, one({ note: "a".repeat(NOTE_MAX + 50) }), { privacy: false });
     expect(text).toContain("(note cut here)");
     expect(text).not.toContain("a".repeat(NOTE_MAX + 1));
+  });
+
+  it("marks a trade inside its account's breakeven band", () => {
+    expect(weekPack(v, null, one({ r: -0.06 }), { privacy: false })).toContain("Result: −0.06R (breakeven)");
+    expect(weekPack(v, null, one({ r: 0.15, breakevenR: 0.2 }), { privacy: false })).toContain("Result: +0.15R (breakeven)");
+    expect(weekPack(v, null, one({ r: 0.15 }), { privacy: false })).not.toContain("0.15R (breakeven)");
   });
 
   it("says no R, never 0R, for a trade without one", () => {

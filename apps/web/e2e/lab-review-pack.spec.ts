@@ -32,13 +32,14 @@ test("privacy mode leaves money and notes out of the pack", async ({ page }) => 
   await page.getByRole("button", { name: /Privacy/ }).first().click();
   const text = await copied(page);
   expect(text).toContain("Privacy mode is on");
+  await expect(page.locator('[data-slot="tooltip-content"]')).toContainText("Privacy mode leaves out money");
   expect(text).not.toMatch(/\$|## My note/);
 });
 
 test("the weekly review's pack takes the review you just saved", async ({ page }) => {
   await page.goto("/lab/review/2026-11-09/new");
   await settled(page);
-  expect(await copied(page)).toContain("Not written yet");
+  expect(await copied(page)).toContain("Nothing saved yet");
   await page.getByLabel(/^Keep/).fill("Wait for the sweep");
   await page.getByRole("button", { name: "Save review" }).click();
   await expect(page.getByText("Review saved.")).toBeAttached();
@@ -62,8 +63,21 @@ test("a blocked clipboard says so and copies nothing", async ({ page }) => {
   });
   await page.goto("/lab/review/2026-11-09");
   await settled(page);
+  const before = await page.getByRole("button", { name: "Copy for AI" }).boundingBox();
   await page.getByRole("button", { name: "Copy for AI" }).click();
-  await expect(page.getByText("Your browser blocked copying.", { exact: false })).toBeVisible();
+  const button = page.getByRole("button", { name: "Copy for AI" });
+  const said = page.locator('[data-slot="tooltip-content"]');
+  await expect(said).toContainText("Your browser blocked copying.");
+  expect(await button.boundingBox()).toEqual(before);
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(said).toHaveCount(0);
+  // Tab goes on to the next control, not back to the top of the page.
+  await button.press("Enter");
+  await expect(said).toContainText("blocked");
+  await page.keyboard.press("Tab");
+  await expect(said).toHaveCount(0);
+  await expect(page.locator("main :focus")).toHaveCount(1);
 });
 
 test("the button fits a phone without sideways scroll", async ({ page }) => {
@@ -74,6 +88,10 @@ test("the button fits a phone without sideways scroll", async ({ page }) => {
     const box = await page.getByRole("button", { name: "Copy for AI" }).boundingBox();
     expect(box!.height, path).toBeGreaterThanOrEqual(44);
     expect(box!.x + box!.width, path).toBeLessThanOrEqual(375);
+    await page.getByRole("button", { name: "Copy for AI" }).click();
+    const said = await page.locator('[data-slot="tooltip-content"]').boundingBox();
+    expect(said!.x, path).toBeGreaterThanOrEqual(0);
+    expect(said!.x + said!.width, path).toBeLessThanOrEqual(375);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375);
   }
 });

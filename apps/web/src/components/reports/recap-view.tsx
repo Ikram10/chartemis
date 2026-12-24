@@ -195,7 +195,7 @@ export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRec
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-6">
-            {pack ? <CopyPackButton build={async () => recapPack(r, await periodTrades(pack, r.stats.trades), { privacy: mode === "privacy", currency: money })} /> : null}
+            {pack ? <CopyPackButton variant="ghost" build={async () => recapPack(r, await periodTrades(pack, r.stats.trades, mode === "privacy"), { privacy: mode === "privacy", currency: money })} /> : null}
             {reviewHref ? (
               <Link href={reviewHref as Route} className={buttonVariants({ variant: "outline" })}>
                 Review this week
