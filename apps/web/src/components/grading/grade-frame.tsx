@@ -2,43 +2,26 @@
 
 /**
  * The grading frame (3R-iii): the app shell with the rail collapsed, as on the Trade page, and the
- * queue: what is left to grade, what is done this session, and Practice. From 1280px the queue is a
- * left rail beside the panel (Ikram, 7 Dec 2026); below it, a row of chips above the panel.
+ * queue. An open trade carries the queue's bar itself (queue-bar.tsx, grade-panel.tsx); a screen with no
+ * trade open gets a plain one here.
  */
-import { isBreakeven } from "@chartemis/core";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { formatR, pairLabel } from "@/lib/format";
-import { nextInQueue, stopNeeded } from "@/lib/grading/engine";
+import { buttonVariants } from "@/components/ui/button";
+import { nextInQueue } from "@/lib/grading/engine";
 import { verdictLabel } from "@/lib/grading/labels";
 import { savedJustNow } from "@/lib/grading/moment";
 import { cn } from "@/lib/utils";
 import { GradePanel } from "./grade-panel";
 import { useGradingContext } from "./grading-context";
+import { QUEUE_BAR, QueueMenu, QueuePosition } from "./queue-bar";
 
 export function GradeFrame({ current, children }: { current?: string; children: ReactNode }) {
-  const router = useRouter();
-  const { src, useGrading, shell, homeLabel, live = false, allowHideResults = false } = useGradingContext();
-  const GRADE_PATH = src.basePath;
-  const queue = useGrading((s) => s.queue);
-  const saved = useGrading((s) => s.saved);
-  const practice = useGrading((s) => s.practice);
-  const drafts = useGrading((s) => s.drafts);
-  const storeHideResults = useGrading((s) => s.hideResults);
-  const hideResults = allowHideResults && storeHideResults;
-  const revealed = useGrading((s) => s.revealed);
-  const left = queue.filter((s) => !(s in saved)).length;
-  const list = useRef<HTMLOListElement>(null);
-  // The live queue scrolls (sideways as a row, down as a rail; up to 50 trades): keep the trade open in view.
-  useEffect(() => {
-    list.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current]);
+  const { src, shell, homeLabel, live = false } = useGradingContext();
   // A trade outside the queue (`returnPath`): one of a backtest session's, or an older live one. The frame
   // leads back to its session or its own page instead of a queue chip that would open /grade/<id> (not gradable there).
   if (src.returnPath) {
@@ -58,93 +41,16 @@ export function GradeFrame({ current, children }: { current?: string; children: 
   }
   return (
     <AppShell active="grade" variant={shell.variant} now={shell.now} collapsed>
-      <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:items-start">
-        <nav
-          aria-label="Trades to grade"
-          className="flex flex-col gap-2 xl:sticky xl:top-[calc(var(--sticky-top,0px)+1rem)] xl:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] xl:items-stretch xl:gap-3"
-        >
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:contents">
-            <span className="type-label shrink-0 text-muted-foreground tabular-nums">
-              {left ? (src.queueTotal && src.queueTotal > queue.length ? `${left} of ${src.queueTotal - (queue.length - left)} to grade` : `${left} to grade`) : "All graded"}
-            </span>
-            {!src.practiceQueue ? null : practice ? (
-              <span className="type-label text-muted-foreground xl:order-last">Practice: the month&apos;s reviewed trades, ungraded. Nothing is saved.</span>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className="max-sm:min-h-10 xl:order-last"
-                onClick={() => {
-                  if (Object.keys(saved).length && !window.confirm("Practice starts a new set and clears this session's grades. Go on?")) return;
-                  useGrading.getState().startPractice();
-                  router.push(`${GRADE_PATH}/${src.practiceQueue![0]}` as Route);
-                }}
-              >
-                Practice on the month
-              </Button>
-            )}
+      <div className="flex flex-col gap-5">
+        {current ? null : (
+          <div className={QUEUE_BAR}>
+            <QueuePosition />
+            <div className="ml-auto">
+              <QueueMenu />
+            </div>
           </div>
-          <ol
-            ref={list}
-            className="flex w-full min-w-0 snap-x flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain pb-1 xl:min-h-0 xl:flex-1 xl:flex-col xl:gap-0.5 xl:overflow-x-visible xl:overflow-y-auto xl:pb-0"
-          >
-            {queue.map((slug) => {
-              const t = src.trades[slug];
-              if (!t) return null;
-              const done = saved[slug];
-              const stop = !done && stopNeeded(t, drafts[slug]);
-              const itemHidden = hideResults && !done && !revealed[slug];
-              const r = done?.snapshot?.r ?? (t.rResult.kind === "ok" ? t.rResult.r : null);
-              const rTone =
-                r === null
-                  ? "text-muted-foreground"
-                  : isBreakeven(r, t.breakevenR)
-                    ? "text-muted-foreground"
-                    : r > 0
-                      ? "text-laurel"
-                      : "text-terracotta";
-              const pair = pairLabel(t.pair);
-              // HH:MM only: a chip is a pointer to the trade, not its record (premium plan N1, 17 Dec 2026).
-              const when = `${t.dateLabel}${t.openTime ? ` · ${t.openTime.slice(0, 5)}` : ""}`;
-              return (
-                <li key={slug} className="relative shrink-0 snap-start max-sm:max-w-[80%] xl:shrink">
-                  <Link
-                    href={`${GRADE_PATH}/${slug}` as Route}
-                    aria-current={slug === current ? "page" : undefined}
-                    className={cn(
-                      "type-label flex h-auto min-h-8 flex-col items-stretch gap-0.5 rounded-sm px-2.5 py-1.5 tabular-nums transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10 max-sm:px-3",
-                      "xl:w-full xl:py-2",
-                      slug === current ? "chip-on" : "chip-off",
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="inline-flex min-w-0 items-center gap-1 font-medium">
-                        {done ? <Check aria-hidden strokeWidth={2} className={cn("size-3 shrink-0", savedJustNow(slug) && "tick-in")} /> : null}
-                        <span className="truncate">{pair}</span>
-                        <span className="font-normal text-muted-foreground">· {t.direction}</span>
-                      </span>
-                      {stop ? (
-                        <span className="shrink-0 text-warn">
-                          Stop<span className="max-sm:sr-only"> needed</span>
-                        </span>
-                      ) : itemHidden ? null : r !== null ? (
-                        <span className={cn("shrink-0 font-medium", rTone)}>{formatR(r)}</span>
-                      ) : (
-                        <span className="shrink-0 text-muted-foreground">—</span>
-                      )}
-                    </span>
-                    <span className="truncate text-[11px] text-muted-foreground">
-                      {when}
-                      {done?.seconds != null ? ` · ${done.seconds} s` : ""}
-                    </span>
-                    <span className="sr-only">{done ? ", graded" : ", to grade"}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-        <div className="min-w-0">{children}</div>
+        )}
+        {children}
       </div>
     </AppShell>
   );

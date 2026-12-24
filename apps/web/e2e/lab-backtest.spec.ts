@@ -449,13 +449,15 @@ test("Audit: the session list shows each verdict, typed exits, and Grade again o
   await expect(page.getByRole("dialog", { name: "Grade #1" })).toBeVisible();
 });
 
-test("Audit: Stop needed clears in the queue once a valid stop is typed", async ({ page }) => {
+test("Audit: Stop needed clears in the bar and the list once a valid stop is typed", async ({ page }) => {
   await page.goto("/lab/grade/12-oct");
-  const chip = page.getByRole("navigation", { name: "Trades to grade" }).getByRole("link", { name: /12 Oct/ });
-  await expect(chip).toContainText("Stop needed");
+  const bar = page.locator("p", { hasText: "Trade 2 of 2" });
+  await expect(bar).toContainText("Stop needed");
   await page.getByLabel(/^Initial stop/).fill("1.11979");
   await page.getByLabel(/^Initial stop/).press("Tab");
-  await expect(chip).not.toContainText("Stop needed");
+  await expect(bar).not.toContainText("Stop needed");
+  await page.getByRole("button", { name: "All trades" }).click();
+  await expect(page.getByRole("menu", { name: "All trades" }).getByRole("group", { name: "October 2026" })).toContainText("Mon 12");
 });
 
 test("V1.2 P2-b: by mouse, Exit at fills the exit, and Save, grade later saves without grading", async ({ page }) => {

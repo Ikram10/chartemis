@@ -54,6 +54,7 @@ import {
 } from "@/lib/grading/hidden-projection";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 import { useGradingContext } from "./grading-context";
+import { QUEUE_BAR, QueueArrows, QueueMenu, QueuePosition } from "./queue-bar";
 import { resultLook } from "./result-style";
 import { formatR, rangeLabel, pairLabel } from "@/lib/format";
 import { formatPrice, priceDigitsOf } from "@/components/trade/price-format";
@@ -572,7 +573,6 @@ export function GradePanel({
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
   const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
-  const queue = useGrading((s) => s.queue);
   const saved = useGrading((s) => s.saved);
   const storeHideResults = useGrading((s) => s.hideResults);
   const hideResults = allowHideResults && storeHideResults;
@@ -683,7 +683,8 @@ export function GradePanel({
     }
   };
   const moreRef = useRef<HTMLDetailsElement>(null);
-  const position = queue.indexOf(slug);
+  // The queue's bar: not in a session's drawer, nor for a trade that returns to its own page.
+  const inQueue = !onSaved && !src.returnPath;
   const starting = startingModel(src, slug, saved);
   const modelSource = starting.id === draft.modelId ? starting.source : "picked";
 
@@ -1221,14 +1222,10 @@ export function GradePanel({
         void saveAndNext();
       }}
     >
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          {/* In the session's drawer there is no queue: its title row names the trade. */}
-          {onSaved ? null : (
-            <p className="type-label text-muted-foreground">
-              Grade trades{position >= 0 ? ` · ${position + 1} of ${src.queueTotal ?? queue.length}` : ""}
-            </p>
-          )}
+      <div className={inQueue ? QUEUE_BAR : "flex flex-wrap items-end justify-between gap-3"}>
+        {inQueue ? <QueueArrows current={slug} /> : null}
+        <div className={cn("flex min-w-0 flex-col gap-1", inQueue && "max-sm:order-2 max-sm:w-full")}>
+          {onSaved || inQueue ? null : <p className="type-label text-muted-foreground">Grade trades</p>}
           <h1 id="grade-title" className="type-page-title">
             {t.dateLabel} · {pairLabel(t.pair)} {t.direction.toLowerCase()}
           </h1>
@@ -1238,8 +1235,11 @@ export function GradePanel({
               {t.previous.changedSince ? " The trade changed since (new closes, or an edit): check the rules that depend on its result." : ""}
             </p>
           ) : null}
+          {inQueue ? <QueuePosition current={slug} /> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* On a phone the list's button joins the arrows on the first row. */}
+        <div className={inQueue ? "flex items-center gap-2 max-sm:contents sm:ml-auto" : "contents"}>
+        <div className={cn("flex flex-wrap items-center gap-2", inQueue && "max-sm:order-3")}>
           {allowHideResults ? (
             <label htmlFor="hide-results" className="type-label inline-flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 max-sm:min-h-10">
               <Switch
@@ -1270,6 +1270,8 @@ export function GradePanel({
           <Button variant="ghost" size="icon" data-keys-toggle aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts" onClick={() => setKeysOpen(true)}>
             <HelpCircle aria-hidden strokeWidth={1.5} className="size-4" />
           </Button>
+        </div>
+        {inQueue ? <QueueMenu current={slug} className="max-sm:order-1 max-sm:ml-auto" /> : null}
         </div>
       </div>
       {hideResults && lastSavedBanner && lastSavedBanner.slug !== slug ? (
@@ -1325,7 +1327,7 @@ export function GradePanel({
       <div
         className={
           src.screenshots || src.attachments
-            ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(22rem,1fr)_minmax(0,40rem)] 2xl:grid-cols-[minmax(24rem,1fr)_minmax(0,46rem)] 3xl:grid-cols-[minmax(0,1fr)_minmax(0,52rem)]"
+            ? "grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(22rem,1fr)_minmax(0,40rem)] xl:grid-cols-[minmax(22rem,1fr)_minmax(0,46rem)] 2xl:grid-cols-[minmax(24rem,1fr)_minmax(0,52rem)] 3xl:grid-cols-[minmax(0,1fr)_minmax(0,60rem)]"
             : "grid grid-cols-1 items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] 2xl:grid-cols-[22rem_minmax(0,56rem)]"
         }
       >
@@ -1333,10 +1335,10 @@ export function GradePanel({
         {/* One width for every rail card; never taller than the screen, so its end is always reachable. */}
         <div
           className={cn(
-            "flex w-full flex-col gap-4 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] lg:max-w-[36rem] lg:overflow-y-auto [&>*]:shrink-0",
+            "flex w-full flex-col gap-4 lg:sticky lg:top-[calc(var(--sticky-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] lg:max-w-[36rem] lg:overflow-y-auto 2xl:max-w-none [&>*]:shrink-0",
             // Ultrawide: the screenshots take the room beside the score and the trade's numbers.
             (src.screenshots || src.attachments) &&
-              "3xl:grid 3xl:max-w-none 3xl:grid-cols-[24rem_minmax(0,1fr)] 3xl:grid-rows-[repeat(4,auto)_1fr] 3xl:items-start [&>*]:3xl:col-start-1",
+              "3xl:grid 3xl:max-w-none 3xl:grid-cols-[28rem_minmax(0,1fr)] 3xl:grid-rows-[repeat(4,auto)_1fr] 3xl:items-start [&>*]:3xl:col-start-1",
           )}
         >
           {/* First in the rail, so Save & next stays in view however tall the screenshots get (V1.1 P0-6). */}

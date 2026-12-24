@@ -192,9 +192,11 @@ test("Grade opens with 1,000 trades, and its queue agrees with the menu, the old
   const page = await signIn("veteran");
   await page.goto("/grade");
   // 4 new and 3 of the oldest: the queue must reach past every graded trade between them.
-  await expect(page.getByRole("navigation", { name: "Trades to grade" })).toContainText("7 to grade");
+  await expect(page.getByText("Trade 1 of 7")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Grade/ }).filter({ visible: true }).first()).toContainText("7");
-  await expect(page.locator(`a[href="/grade/${tradeId(USERS.veteran, 1000)}"]`)).toHaveCount(1);
+  await page.getByRole("button", { name: "All trades" }).click();
+  await expect(page.getByRole("menuitem")).toHaveCount(7);
+  await expect(page.locator(`[role=menuitem][href="/grade/${tradeId(USERS.veteran, 1000)}"]`)).toHaveCount(1);
   expect(world.takeErrors()).toEqual([]);
 });
 
