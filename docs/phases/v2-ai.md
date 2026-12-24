@@ -34,9 +34,9 @@ Left out on purpose: chart reading, market predictions, trade ideas, AI recaps i
 
 ## Step 2a: PC trial (outside the app)
 
-15 trades, each with your rough lines and the rules, tags and emotion you would have picked, run through Gemma 4 12B in Ollama on your PC, then Qwen4 if that isn't good enough. Pass marks:
+15 trades, each with your rough lines and the rules, tags and emotion you would have picked, run through Gemma 4 12B in Ollama on your PC, then Gemma 4 26B (16 to 19 GB) if that isn't good enough. Qwen4 35B is a 37 GB download, which leaves the PC (16 GB card, 32 GB memory) little room, so it is a last resort. Pass marks:
 - no rule or tag outside your own lists, and no made-up facts;
 - at least 80% of the missed rules it suggests are right;
 - an answer within 10 seconds once the model is loaded.
 
-If neither model passes, the debrief isn't built.
+If no model passes, the debrief isn't built.
