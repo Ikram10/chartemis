@@ -764,3 +764,16 @@
     color: var(--ct-ochre);
   }
 }
+
+/* A table that scrolls sideways fades at each edge that hides more (ui/table.tsx sets data-more). Not while focused, so its ring stays whole. */
+@media screen {
+  [data-slot="table-container"][data-more]:not(:focus-visible) {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-left, 0px), black calc(100% - var(--fade-right, 0px)), transparent);
+  }
+  [data-slot="table-container"]:is([data-more="left"], [data-more="both"]) {
+    --fade-left: 1.25rem;
+  }
+  [data-slot="table-container"]:is([data-more="right"], [data-more="both"]) {
+    --fade-right: 1.25rem;
+  }
+}

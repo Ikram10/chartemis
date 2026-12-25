@@ -289,7 +289,7 @@ function SubField({ title, htmlFor, issuesId, issues, children }: { title: strin
 }
 
 /**
- * The 128px value box (field and unit together), right-aligned figures, 38px on a desktop and
+ * The 128px value box (field and unit together), right-aligned figures, 32px on a desktop and
  * 44px with 16px text on a phone or a coarse pointer. NumberInput's commit rules are unchanged.
  */
 function Field({
@@ -331,7 +331,7 @@ function Field({
         step={step}
         min={min}
         wrapperClassName="min-w-0 flex-1"
-        className="h-[38px] w-auto min-w-0 flex-1 max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base"
+        className="h-8 w-auto min-w-0 flex-1 max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base"
       />
       {suffix ? null : (
         <span aria-hidden className="type-body invisible">
