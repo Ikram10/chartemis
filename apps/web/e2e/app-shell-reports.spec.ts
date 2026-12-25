@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./test";
 const THEMES = ["midnight", "marble"] as const;
 const ROUTES = [
   "/lab/app-shell/reports/performance",
-  "/lab/app-shell/reports/tags/session",
+  "/lab/app-shell/reports/tags/setups",
   "/lab/app-shell/reports/empty",
   "/lab/app-shell/reports/compare?a.symbol=EUR%2FUSD&b.symbol=USD%2FCAD",
   "/lab/app-shell/reports/calendar",
@@ -49,20 +49,20 @@ test("every tab is live, the tools included, with Export PDF (5F-ii)", async ({ 
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 
-test("Overview through the live builders: the fixture month, drawdown fill by fill", async ({ page }) => {
-  await open(page, "/lab/app-shell/reports/overview");
-  const stats = page.locator("section[aria-labelledby=your-stats]");
-  await expect(stats).toContainText("+10.57R");
-  await expect(stats).toContainText("−1.18R");
-  await expect(stats).toContainText("3.54");
+test("Performance through the live builders: the fixture month, drawdown fill by fill", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/performance");
+  const lead = page.locator("section[aria-labelledby=perf-net]");
+  await expect(lead).toContainText("+10.57R");
+  await expect(lead).toContainText("3.54");
+  await expect(page.locator("section[aria-labelledby=perf-stats]")).toContainText("−1.18R");
 });
 
 test("the URL's filters narrow the figures, say so, and carry across tabs and tag categories", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/tags/mistakes?side=short");
   await expect(page.getByRole("status").filter({ hasText: /^Filtered: \d+ trades? · All time/ })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Reports" });
-  await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/lab/app-shell/reports/overview?side=short");
-  await expect(page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Session" })).toHaveAttribute("href", "/lab/app-shell/reports/tags/session?side=short");
+  await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("href", "/lab/app-shell/reports/performance?side=short");
+  await expect(page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Setups" })).toHaveAttribute("href", "/lab/app-shell/reports/tags/setups?side=short");
 });
 
 test("no matching trades: one message with Clear filters", async ({ page }) => {

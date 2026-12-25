@@ -52,8 +52,7 @@ const DEFS: readonly Def[] = [
   { id: "progress-edit", label: "Progress Tracker: Edit rules", group: "Go to", app: "/progress/edit", lab: "/lab/progress", words: "habits configure" },
 
   // Go to — Reports
-  { id: "reports", label: "Reports", group: "Go to", app: "/reports/performance", lab: "/lab/reports/performance", keys: "G R", words: "performance stats" },
-  { id: "overview", label: "Reports: Overview", group: "Go to", app: "/reports/overview", lab: "/lab/reports/overview", words: "statistics expectancy" },
+  { id: "reports", label: "Reports", group: "Go to", app: "/reports/performance", lab: "/lab/reports/performance", keys: "G R", words: "performance overview statistics stats expectancy" },
   { id: "calendar", label: "Reports: Calendar", group: "Go to", app: "/reports/calendar", lab: "/lab/reports/calendar", words: "month year" },
   { id: "rules-report", label: "Reports: Models and rules", group: "Go to", app: "/reports/models", lab: "/lab/reports/models", words: "rule cost discipline" },
   { id: "tags-report", label: "Reports: Tags", group: "Go to", app: "/reports/tags", lab: "/lab/reports/tags", words: "setups mistakes categories" },

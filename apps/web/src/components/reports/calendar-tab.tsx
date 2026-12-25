@@ -4,8 +4,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { useState, type ReactNode } from "react";
-import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
-import { WinSplit } from "@/components/charts/kpi-visuals";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,9 +12,7 @@ import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/info-tip";
 import { unitIn } from "@/lib/view-mode";
 import type { CalendarView, RepCalendarCell } from "@/lib/reports/calendar";
-import { OverviewStatsTable } from "./overview-tab";
-import { useReports } from "./reports-context";
-import { AmountText, pct, PlainText, shownValue, useShownAmountMode } from "./stat-parts";
+import { AmountText, shownValue, useShownAmountMode } from "./stat-parts";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 const TINT = {
@@ -66,8 +62,13 @@ function NavButton({ href, label, children }: { href?: string; label: string; ch
   );
 }
 
-/** The year view (`8d223f09`): twelve small Monday-first months, traded days tinted with a non-colour cue. */
+/**
+ * The year (`8d223f09`): its months with trades as small Monday-first grids, traded days tinted with a
+ * non-colour cue. Empty months aren't drawn, and the month above isn't drawn twice when it is the only one.
+ */
 function YearGrid({ view, gross }: { view: CalendarView; gross: boolean }) {
+  const traded = view.months.filter((m) => m.weeks.some((w) => w.some((c) => c?.trades)));
+  const others = traded.filter((m) => m.month !== view.month);
   return (
     <section aria-labelledby="year-grid" className="card-surface flex flex-col gap-4 p-5">
       <div className="flex items-center justify-center gap-3">
@@ -81,8 +82,12 @@ function YearGrid({ view, gross }: { view: CalendarView; gross: boolean }) {
           <ChevronRight aria-hidden strokeWidth={1.5} />
         </NavButton>
       </div>
+      {others.length ? null : (
+        <p className="type-label text-center text-muted-foreground">{traded.length ? `${view.monthLabel} is the only month with trades in ${view.year}.` : `No trades in ${view.year}.`}</p>
+      )}
+      {others.length ? <>
       <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-        {view.months.map((m) => {
+        {traded.map((m) => {
           const href = view.nav?.months[m.month - 1];
           return (
             <div key={m.month} className={cn("flex flex-col gap-1 rounded-md p-2", m.month === view.month && "ring-1 ring-foreground/60")}>
@@ -131,6 +136,7 @@ function YearGrid({ view, gross }: { view: CalendarView; gross: boolean }) {
         <span>Loss: dashed</span>
         <span>Breakeven (±0.1R): dotted</span>
       </p>
+      </> : null}
     </section>
   );
 }
@@ -141,18 +147,14 @@ const SHOWING = [
 ] as const;
 
 /**
- * Calendar (design-direction §2.8, `8d223f09`, `5f76ea24`): the year, then the month with its
- * weekly results, the cumulative chart, the overall evaluation and the statistics table. The year
- * and month come in `view`; the chart, win rate and statistics are the provider's figures, which
- * cover the month shown.
+ * Calendar (design-direction §2.8, `8d223f09`): the month with its weekly results, then the year's other
+ * months that have trades. The charts and statistics live on Performance (25 Dec 2026).
  */
-export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLabel: string }) {
+export function CalendarTab({ view }: { view: CalendarView }) {
   const { mode, base, step, currency } = useShownAmountMode();
   const unit = unitIn(mode, step, { currency });
-  const { figures } = useReports();
-  const s = figures.stats;
   const [showing, setShowing] = useState<"net" | "gross">("net");
-  // Gross is before costs: shown in $, % and pips only; R is always net (as on Overview).
+  // Gross is before costs: shown in $, % and pips only; R is always net (as on Performance).
   const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
   const gross = showing === "gross" && grossAllowed;
 
@@ -171,13 +173,6 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
     days[cell.dayOfMonth] = { ...(r !== null && r !== undefined ? { r, result: cell.result } : {}), ...(v !== null ? { value: v } : {}), trades: cell.trades, journaled: cell.journaled };
   }
 
-  const cumulative: CumulativePoint[] = [{ day: "Start", r: 0, value: 0, cumulative: 0 }];
-  for (const t of figures.trades) {
-    const v = shownValue(t.amount, mode, base);
-    // A trade with no R has no point in R (never 0R); in money and pips it counts.
-    if (v === null) continue;
-    cumulative.push({ day: t.label, r: t.amount.r ?? 0, value: v, cumulative: cumulative.at(-1)!.cumulative + v });
-  }
   const monthAmount = gross ? view.monthGross : view.monthNet;
   const nav = view.nav;
 
@@ -199,9 +194,8 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
         </Select>
         {!grossAllowed ? <InfoTip label="Why only net" text="R is always net of costs; gross is shown in $, % and pips." /> : null}
       </div>
-      <YearGrid view={view} gross={gross} />
       <section aria-labelledby="month-grid" className="card-surface flex flex-col gap-4 p-5">
-        <div className="flex flex-col items-end gap-1 self-end">
+        <div className="flex flex-col gap-1">
           <h2 id="month-grid" className="type-label text-muted-foreground">
             {gross ? "Gross" : "Net"}, {view.monthLabel}
           </h2>
@@ -217,37 +211,7 @@ export function CalendarTab({ view, statsLabel }: { view: CalendarView; statsLab
           isCurrentMonth={view.today !== undefined}
         />
       </section>
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section aria-labelledby="cal-cum" className="card-surface flex flex-col gap-3 p-5">
-          <h2 id="cal-cum" className="type-card-title">
-            Daily cumulative result
-          </h2>
-          <CumulativeRChart data={cumulative} unit={unit} className="h-[240px]" />
-        </section>
-        <section aria-labelledby="cal-eval" className="card-surface flex flex-col gap-3 p-5">
-          <h2 id="cal-eval" className="type-card-title">
-            Win rate
-          </h2>
-          <div className="flex flex-wrap items-center justify-around gap-4">
-            <div className="flex flex-col items-center gap-1">
-              <PlainText className="type-kpi">{pct(s.winRatePct)}</PlainText>
-              <span className="type-label text-muted-foreground">win rate · {s.withR === s.trades ? `${s.trades} trades` : `${s.withR} of ${s.trades} trades with R`}</span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <WinSplit wins={s.wins} breakevens={s.breakevens} losses={s.losses} className="w-40" />
-              <p className="type-label text-muted-foreground tabular-nums">
-                {s.wins} wins · {s.breakevens} breakeven · {s.losses} losses
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
-      <section aria-labelledby="cal-stats" className="card-surface flex flex-col gap-3 p-5">
-        <h2 id="cal-stats" className="type-card-title">
-          Statistics · {statsLabel}
-        </h2>
-        <OverviewStatsTable gross={gross} />
-      </section>
+      <YearGrid view={view} gross={gross} />
     </div>
   );
 }

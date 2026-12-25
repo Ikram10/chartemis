@@ -25,13 +25,11 @@ async function noOverflow(page: Page, label: string) {
 }
 
 const charts = (page: Page) => page.locator("[data-perf-chart]");
-const figureText = (page: Page) => page.locator("[data-perf-sections] [role=tabpanel]:not([inert])").innerText();
 
 test.describe("S5A premium Performance preview", () => {
   test("only the gated lab twin shows it: unflagged, the legacy lab route and its premium URL stay as they are", async ({ page }) => {
     await open(page, SHELL);
     await expect(page.locator("[data-perf-preview]")).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Days", exact: true })).toBeVisible();
     for (const url of ["/lab/reports/performance", "/lab/reports/performance?design=premium"]) {
       await open(page, url);
       await expect(page.locator("[data-perf-preview]")).toHaveCount(0);
@@ -62,42 +60,11 @@ test.describe("S5A premium Performance preview", () => {
     await expect(tick).toHaveAttribute("font-size", "12");
   });
 
-  test("sections: Summary, Trades, Trading days, with the same figures as the legacy tabs", async ({ page }) => {
-    await open(page, `${SHELL}?${FILTERED}`);
-    const legacy: Record<string, string> = {};
-    for (const [tab, key] of [["Summary", "summary"], ["Days", "days"], ["Trades", "trades"]] as const) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
-      legacy[key] = await page.locator("[role=tabpanel]:not([inert])").innerText();
-    }
-    await open(page, `${PREMIUM}&${FILTERED}`);
-    const tabs = page.locator("[data-perf-sections]").getByRole("tab");
-    await expect(tabs).toHaveText(["Summary", "Trades", "Trading days"]);
-    expect(Math.round((await tabs.first().boundingBox())!.height)).toBeGreaterThanOrEqual(44);
-    expect(await figureText(page)).toBe(legacy.summary);
-    await page.getByRole("tab", { name: "Trades", exact: true }).click();
-    expect(await figureText(page)).toBe(legacy.trades);
-    await page.getByRole("tab", { name: "Trading days", exact: true }).click();
-    expect(await figureText(page)).toBe(legacy.days);
-  });
-
-  test("a phone: one Section picker, no tab strip, no sideways scroll, and the choice kept across the boundary", async ({ page }) => {
+  test("a phone: no sideways scroll, and every statistic under the charts", async ({ page }) => {
     await open(page, PREMIUM, { width: 375, height: 812 });
     await noOverflow(page, "375");
-    const picker = page.getByRole("combobox", { name: "Section" });
-    await expect(picker).toBeVisible();
-    await expect(page.locator("[data-perf-sections]").getByRole("tablist")).toBeHidden();
-    expect(Math.round((await picker.boundingBox())!.height)).toBe(44);
-    await picker.focus();
-    await picker.selectOption("days");
-    await expect(page.locator("[data-perf-sections]")).toContainText("Trading days");
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await expect(page.getByRole("tab", { name: "Trading days", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "Trading days", exact: true })).toBeFocused();
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(picker).toBeFocused();
-    await expect(picker).toHaveValue("days");
-    // Still two charts, never a second copy.
     await expect(charts(page)).toHaveCount(2);
+    await expect(page.locator("section[aria-labelledby=perf-stats]")).toContainText("Long win %");
   });
 
   for (const width of [768, 1024, 1440, 1920]) {

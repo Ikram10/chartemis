@@ -15,21 +15,32 @@ const noLosses = (pf: number | null, losses: number) => (pf === null ? (losses =
 
 /**
  * A rule's cost in R against the trades that kept it (feature-parity "Rule cost"), decided on the
- * value as shown: below zero it cost R; above zero it outperformed when missed, which is luck, not a
- * gain; level reads as the same (Q44, Q77). Both groups must clear the sample threshold.
+ * value as shown: below zero it cost R; at or above zero it is no cost, marked in the table (`NoCostMark`). Both groups must clear the sample threshold.
  */
-function RuleCost({ rule, className }: { rule: RuleReportLine; className?: string }) {
+function RuleCost({ rule, className, inline = false }: { rule: RuleReportLine; className?: string; /** The counts beside the cost from `sm`, so a table row stays one line. */ inline?: boolean }) {
   const sign = rule.costR === null ? null : shownSign(rule.costR);
   const small = rule.costR !== null && isSmallRuleSample(rule);
   return (
-    <span className="inline-flex flex-col gap-0.5 tabular-nums max-sm:max-w-24">
+    <span className={cn("inline-flex flex-col gap-0.5 tabular-nums max-sm:max-w-24", inline && "sm:flex-row sm:items-baseline sm:gap-2")}>
       <span className={cn(sign === -1 && !small ? "text-terracotta" : "text-muted-foreground", className)}>
         {rule.costR === null ? "—" : signedR(rule.costR)}
         {small ? <span className="sr-only"> (low sample)</span> : null}
       </span>
       <span className="type-label text-muted-foreground max-sm:whitespace-normal">{ruleCounts(rule)}</span>
+    </span>
+  );
+}
+
+/**
+ * The mark on a cost that isn't one: trades that missed the rule did as well or better, which is luck,
+ * not a gain (Q44, Q77). A quiet (i) in a fixed slot, so the figures stay aligned down the column.
+ */
+function NoCostMark({ rule }: { rule: RuleReportLine }) {
+  const sign = rule.costR === null ? null : shownSign(rule.costR);
+  return (
+    <span className="inline-flex w-5 shrink-0 justify-end">
       {sign !== null && sign >= 0 ? (
-        <span className="type-label whitespace-normal text-muted-foreground">{sign > 0 ? "Outperformed when missed" : "Same as when kept"}</span>
+        <InfoTip label={`${sign > 0 ? "Outperformed when missed" : "Same as when kept"}: ${rule.text}`} text={sign > 0 ? "Outperformed when missed. That is luck, not an edge." : "Same as when kept."} inPage={false} />
       ) : null}
     </span>
   );
@@ -47,13 +58,16 @@ function RuleRow({ r }: { r: RuleReportLine }) {
         {pct(r.followRatePct)} <span className="type-label text-muted-foreground max-sm:block">{r.kept} of {r.applied}</span>
       </TableCell>
       <TableCell className="text-right">
-        {r.costR === null ? (
-          <RuleCost rule={r} />
-        ) : (
-          <CostButton target={{ kind: "rule", id: r.id }} name={r.text}>
-            <RuleCost rule={r} />
-          </CostButton>
-        )}
+        <span className="inline-flex items-center justify-end">
+          {r.costR === null ? (
+            <RuleCost rule={r} inline />
+          ) : (
+            <CostButton target={{ kind: "rule", id: r.id }} name={r.text}>
+              <RuleCost rule={r} inline />
+            </CostButton>
+          )}
+          <NoCostMark rule={r} />
+        </span>
       </TableCell>
       <TableCell className="text-right">
         {/* No trade kept the rule: there is nothing to sum, which is not "no R" (non-negotiable 2). */}
@@ -79,7 +93,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
       <TableRow>
         <TableHead className="type-micro text-muted-foreground">Rule</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Followed</TableHead>
-        <TableHead className="type-micro text-right text-muted-foreground">Rule cost</TableHead>
+        <TableHead className="type-micro pr-7 text-right text-muted-foreground">Rule cost</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Net when kept</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Win % when kept</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Profit factor when kept</TableHead>

@@ -73,7 +73,7 @@ System folders + custom folders · templates (default per folder, apply from tra
 Builder with rule groups · outcome-scoped rules · per-rule stats (follow rate, P&L, PF, win rate) · missed trades (trade type, excluded from reports by default) · sample trades (Later) · strategy stats · sharing/templates (V2). **Phases 3–5.**
 
 ### 8. Reports
-Overview (40+ stats, gross/net switch) · Day & Time (weekday, month, week, year, hour, 30/15/5-min buckets, duration) · Symbols · Risk (R buckets, position size, volume) · Strategies · Tags (auto per category; best, worst, most-used, highest win rate) · Wins vs Losses · Compare (any two filtered sets) · Calendar · Trade Insights · Recaps (weekly Mondays with 4+ trades, monthly) · Options (N/A). **Core, Phase 5.**
+Overview (40+ stats, gross/net switch; on Performance since 25 Dec 2026) · Day & Time (weekday, month, week, year, hour, 30/15/5-min buckets, duration) · Symbols · Risk (R buckets, position size, volume) · Strategies · Tags (auto per category; best, worst, most-used, highest win rate) · Wins vs Losses · Compare (any two filtered sets) · Calendar · Trade Insights · Recaps (weekly Mondays with 4+ trades, monthly) · Options (N/A). **Core, Phase 5.**
 
 ### 9. Filters
 Global: date range, accounts, General (instrument, intraday/multiday, open/closed, reviewed, side, symbol, status, rating, entry/exit price, R, size, volume, exclusions), Tags, Day & Time, Strategy, Insights. **Basic in 4, full in 5.**

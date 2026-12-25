@@ -446,7 +446,7 @@ test("keyboard navigation, 200% zoom, mobile drawer focus restore & strict lab-o
   await expect(page.locator('[data-dashboard-shell="v4b"]')).toHaveCount(1);
   await expect(page.locator('[data-trades-day-shell="s2b"]')).toHaveCount(0);
 
-  await page.goto("/lab/app-shell/reports/overview?design=premium");
+  await page.goto("/lab/app-shell/reports/performance?design=premium");
   await settled(page);
   await expect(page.locator('[data-trades-day-shell="s2b"]')).toHaveCount(0);
 });

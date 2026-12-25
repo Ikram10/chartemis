@@ -364,7 +364,7 @@ test("isolation: S2A does not leak to non-premium Week, Day, Table, Dashboard, o
   await expect(page.locator('[data-trades-week-shell="s2a"]')).toHaveCount(0);
 
   // 5. Reports untouched
-  await page.goto("/lab/app-shell/reports/overview?design=premium");
+  await page.goto("/lab/app-shell/reports/performance?design=premium");
   await settled(page);
   await expect(page.locator('[data-trades-week-shell="s2a"]')).toHaveCount(0);
 });

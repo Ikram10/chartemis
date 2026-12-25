@@ -1,5 +1,7 @@
-import { ReportsPage } from "@/lab/reports-page";
+import type { Route } from "next";
+import { redirect } from "next/navigation";
 
-export default function LabReportsOverviewPage() {
-  return <ReportsPage tab="overview" />;
+/** Overview joined Performance (25 Dec 2026). */
+export default function LabReportsOverviewPage(): never {
+  redirect("/lab/reports/performance" as Route);
 }

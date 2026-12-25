@@ -4,7 +4,7 @@
  */
 export type BucketTab = "day-time" | "symbols" | "grades" | "risk" | "wins-losses" | "psychology";
 export type ToolTab = "what-if" | "pivot" | "custom-stats";
-export type ReportsTab = "performance" | "overview" | "tags" | "models" | BucketTab | ToolTab | "compare" | "calendar" | "recaps";
+export type ReportsTab = "performance" | "tags" | "models" | BucketTab | ToolTab | "compare" | "calendar" | "recaps";
 
 /** The bucket reports under the Reports menu (5D), in menu order. */
 export const BUCKET_TABS: readonly { readonly id: BucketTab; readonly label: string }[] = [

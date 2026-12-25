@@ -820,7 +820,7 @@ test("strict preview isolation: default lab off & unrelated chart consumers unto
   await expect(page.locator('[data-calendar-responsive="v4b"]')).toHaveCount(0);
 
   // Unrelated shared chart consumer (Reports Overview) keeps original chart defaults even with ?design=premium.
-  await page.goto("/lab/reports/overview?design=premium");
+  await page.goto("/lab/reports/performance?design=premium");
   await settled(page);
   await expect(page.locator('[data-chart-style="v4b"]')).toHaveCount(0);
   const reportsStroke = await page.locator("path.recharts-area-curve").first().getAttribute("stroke-width");

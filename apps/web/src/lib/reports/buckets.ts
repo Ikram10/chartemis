@@ -82,6 +82,8 @@ export interface BucketSection {
   /** The table's first column ("Day", "Hour", "Instrument"). */
   readonly column: string;
   readonly description?: string;
+  /** The buckets are split by result, so a win rate or profit factor per bucket would only repeat its name. */
+  readonly byResult?: true;
   /** Hidden when it has fewer than two buckets with trades (a single month repeats the page's total). */
   readonly hideIfSingle?: boolean;
   /** Band labels are size ranges: formatted on the page, masked in privacy. */
@@ -151,6 +153,7 @@ export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: num
       id: "grade",
       title: "Rules vs results",
       column: "Result",
+      byResult: true,
       description: "Did the trade keep your rules, and did it win? Discretionary trades sit apart.",
       buckets: reps(bucketBy(trades, OUTCOME_DEFS, (t) => outcomeKey(t, breakevenR), { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
     },
