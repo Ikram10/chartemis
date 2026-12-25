@@ -33,12 +33,13 @@ function RuleCost({ rule, className, inline = false }: { rule: RuleReportLine; c
 
 /**
  * The mark on a cost that isn't one: trades that missed the rule did as well or better, which is luck,
- * not a gain (Q44, Q77). A quiet (i) in a fixed slot, so the figures stay aligned down the column.
+ * not a gain (Q44, Q77). A quiet (i) in a fixed slot, so the figures stay aligned down the column
+ * and its tap area (44px on a touch screen) stays clear of the cost button beside it.
  */
 function NoCostMark({ rule }: { rule: RuleReportLine }) {
   const sign = rule.costR === null ? null : shownSign(rule.costR);
   return (
-    <span className="inline-flex w-5 shrink-0 justify-end">
+    <span className="inline-flex w-7 shrink-0 pointer-coarse:w-9 justify-end">
       {sign !== null && sign >= 0 ? (
         <InfoTip label={`${sign > 0 ? "Outperformed when missed" : "Same as when kept"}: ${rule.text}`} text={sign > 0 ? "Outperformed when missed. That is luck, not an edge." : "Same as when kept."} inPage={false} />
       ) : null}
@@ -93,7 +94,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
       <TableRow>
         <TableHead className="type-micro text-muted-foreground">Rule</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Followed</TableHead>
-        <TableHead className="type-micro pr-7 text-right text-muted-foreground">Rule cost</TableHead>
+        <TableHead className="type-micro pr-9 text-right pointer-coarse:pr-11 text-muted-foreground">Rule cost</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Net when kept</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Win % when kept</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Profit factor when kept</TableHead>
