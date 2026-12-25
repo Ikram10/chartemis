@@ -7,7 +7,7 @@ import { usePrivacy } from "@/components/settings/form-parts";
 import { OpenPnl, type OpenPnlActions } from "@/components/accounts/open-pnl";
 import { rLeftText, type ChallengeView, type FloorState } from "@/lib/accounts/challenge";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
-import { BINDING_WORDS, leftToday } from "@/lib/today/today";
+import { BINDING_WORDS, leftToday, pct } from "@/lib/today/today";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 
@@ -93,6 +93,9 @@ export function ChallengeCard({
   const left = leftToday(view, dailyStopPct);
   const today = left?.state === "known" ? left : null;
   const limitName = today ? BINDING_WORDS[today.binding] : "";
+  // Your own stop names its size, since the firm's larger room is listed below; "comes first" only when there is another limit.
+  const limitWords = today?.binding === "own" && dailyStopPct !== null ? `your ${pct(Math.abs(dailyStopPct))} daily stop` : limitName;
+  const limitCount = today ? [today.limits.daily, today.limits.max, today.limits.own].filter(Boolean).length : 0;
   /** Room left above a floor, or how far past it the balance is. R is rounded down (`rLeftText`). */
   const roomText = (room: number, roomR: number | null, estimate = false) =>
     room >= 0 ? `Room ${estimate ? "up to " : ""}${money(room)}${roomR === null ? "" : ` · ${rLeftText(roomR)}`}` : `Over by ${money(-room)}`;
@@ -135,7 +138,7 @@ export function ChallengeCard({
         </header>
       ) : (
         <h2 id={headingId} className="sr-only">
-          {label}: firm limits
+          {label}: limits
         </h2>
       )}
       <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-4 @md:grid-cols-2", hideToday && "@3xl:grid-cols-3 @5xl:grid-cols-5")}>
@@ -160,7 +163,7 @@ export function ChallengeCard({
                 </span>
               )}
               <span className="type-label text-muted-foreground tabular-nums">
-                {`${limitName[0]!.toUpperCase()}${limitName.slice(1)} comes first.`}
+                {limitCount > 1 ? `${limitWords[0]!.toUpperCase()}${limitWords.slice(1)} comes first.` : `Before ${limitWords}.`}
                 {today.estimate ? " Up to this: its highest equity isn't entered." : null}
                 {oneR !== null && riskPct ? ` 1R = ${money(oneR)}, your ${riskPct}% Risk per trade.` : null}
                 {riskPct === null ? (
@@ -192,7 +195,7 @@ export function ChallengeCard({
           <dt className="type-label text-muted-foreground">Balance now</dt>
           <dd className="flex flex-col gap-1.5 tabular-nums">
             <span className="type-figure">{money(view.balance)}</span>
-            <span className="type-label text-muted-foreground">{noTrades ? "No trades yet: the base balance." : "% limits are of the base balance."}</span>
+            <span className="type-label text-muted-foreground">{noTrades ? "No trades yet: the base balance." : view.empty ? "From your closed trades, payouts and resets." : "% limits are of the base balance."}</span>
           </dd>
           {view.open ? (
             <dd className="type-label tabular-nums text-muted-foreground">

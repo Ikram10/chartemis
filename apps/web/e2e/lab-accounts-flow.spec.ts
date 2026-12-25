@@ -60,7 +60,7 @@ test("add an account from a blueprint, with the preview updating and Back keepin
   // R leads by default (R mode); your own 2% daily stop on 50k is $1,000, 2R at 1% risk, and comes before the firm's 5%.
   await expect(preview.getByText("2.0R", { exact: true })).toBeVisible();
   await expect(preview.getByText(/\$1,000\.00 at 1% risk/)).toBeVisible();
-  await expect(preview.getByText(/Your daily stop comes first\./)).toBeVisible();
+  await expect(preview.getByText(/Your 2% daily stop comes first\./)).toBeVisible();
   await expect(preview.getByText(/Room \$2,500\.00 · 5\.0R/)).toBeVisible();
   await size.getByRole("button", { name: "Continue" }).click();
 

@@ -37,6 +37,18 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const focusHeadingAfterNav = useRef(false);
   const previousFocus = useRef<HTMLElement | null>(null);
 
+  /** Every way out: Esc, the backdrop and Ctrl+K clear the search and give focus back. */
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+    setActive(0);
+    requestAnimationFrame(() => {
+      const el = previousFocus.current;
+      previousFocus.current = null;
+      if (el?.isConnected && !focusHeadingAfterNav.current) el.focus({ preventScroll: true });
+    });
+  };
+
   const go = (c: Command) => {
     setOpen(false);
     focusHeadingAfterNav.current = true;
@@ -60,11 +72,11 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        // Over the ? list it switches to the plain search in place; over the search it closes.
+        if (open && !showKeys) return close();
+        if (!open) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setShowKeys(false);
-        setOpen((v) => {
-          if (!v) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          return !v;
-        });
+        setOpen(true);
         return;
       }
       const ownKeys = !!document.querySelector(`[${LOCAL_KEYS_ATTR}]`);
@@ -124,9 +136,9 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
       window.removeEventListener("keydown", onKey);
       if (chord.current !== null) window.clearTimeout(chord.current);
     };
-    // `go` only closes over router, ref, and setter.
+    // `go` and `close` only close over router, refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, router]);
+  }, [list, router, open, showKeys]);
 
   const index = Math.min(active, Math.max(shown.length - 1, 0));
   useEffect(() => {
@@ -139,20 +151,12 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        setOpen(v);
-        if (!v) {
-          setQuery("");
-          setActive(0);
-          requestAnimationFrame(() => {
-            const el = previousFocus.current;
-            previousFocus.current = null;
-            if (el?.isConnected && !focusHeadingAfterNav.current) el.focus({ preventScroll: true });
-          });
-        }
+        if (v) setOpen(true);
+        else close();
       }}
     >
       <DialogContent showCloseButton={false} className="top-[15vh] translate-y-0 gap-0 p-0 sm:max-w-lg" aria-describedby={undefined}>
-        <DialogTitle className="sr-only">Go to or do</DialogTitle>
+        <DialogTitle className="sr-only">{showKeys ? "Keyboard shortcuts" : "Go to or do"}</DialogTitle>
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
           <input
