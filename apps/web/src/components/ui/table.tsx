@@ -3,13 +3,42 @@
 import * as React from "react"
 import { cn } from "cn"
 
+/** Which edges hide more of the table: they fade, so it is clear that it scrolls sideways. */
+function useMoreAt(ref: React.RefObject<HTMLDivElement | null>) {
+  const [more, setMore] = React.useState<"left" | "right" | "both" | undefined>(undefined)
+  React.useEffect(() => {
+    const box = ref.current
+    if (!box) return
+    const read = () => {
+      const left = box.scrollLeft > 1
+      const right = box.scrollWidth - box.clientWidth - box.scrollLeft > 1
+      setMore(left && right ? "both" : left ? "left" : right ? "right" : undefined)
+    }
+    read()
+    // The box and its table each change size on their own (a rotated phone, a filter, a longer row).
+    const sizes = new ResizeObserver(read)
+    sizes.observe(box)
+    if (box.firstElementChild) sizes.observe(box.firstElementChild)
+    box.addEventListener("scroll", read, { passive: true })
+    return () => {
+      sizes.disconnect()
+      box.removeEventListener("scroll", read)
+    }
+  }, [ref])
+  return more
+}
+
 function Table({ className, scrollLabel, ...props }: React.ComponentProps<"table"> & {
   /** Names the scroll container and makes it keyboard reachable, for a table that can scroll sideways. */
   scrollLabel?: string
 }) {
+  const box = React.useRef<HTMLDivElement>(null)
+  const more = useMoreAt(box)
   return (
     <div
+      ref={box}
       data-slot="table-container"
+      data-more={more}
       className={cn("relative w-full overflow-x-auto", scrollLabel && "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring")}
       {...(scrollLabel ? { tabIndex: 0, role: "region", "aria-label": scrollLabel } : {})}
     >

@@ -42,7 +42,7 @@ export function RiskSummary({ balances, premium = false }: { balances: readonly 
             On
             <select value={account.id} onChange={(e) => setPick(e.target.value)} className={cn(
                 "type-body rounded-md border border-input bg-surface px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                premium ? "h-[38px] max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base" : "h-8",
+                "h-8", premium && "max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base",
               )}
             >
               {list.map((b) => (

@@ -409,7 +409,7 @@ export function TagReport({
             />
           ) : null}
         </div>
-        <div className="overflow-x-auto">
+        <div>
           <Table className="text-[13px]" scrollLabel="Summary table">
             <TableHeader>
               <TableRow>
@@ -491,13 +491,13 @@ export function TagReport({
             ]}
           />
         </div>
-        <div className="overflow-x-auto">
+        <div>
           <Table className="text-[13px]" scrollLabel="Tags by instrument table">
             <TableHeader>
               <TableRow>
                 <TableHead className="type-micro text-muted-foreground">Tag</TableHead>
                 {rep.symbols.map((p) => (
-                  <TableHead key={p} className="type-micro pr-3 text-right text-muted-foreground">
+                  <TableHead key={p} className="type-micro pr-3 text-right text-muted-foreground last:pr-3">
                     {pairLabel(p)}
                   </TableHead>
                 ))}
@@ -520,7 +520,7 @@ export function TagReport({
                             : ""
                         : "";
                     return (
-                      <TableCell key={p} className={cn("pr-3 text-right tabular-nums", tint)}>
+                      <TableCell key={p} className={cn("pr-3 text-right tabular-nums last:pr-3", tint)}>
                         {cell.trades === 0 ? (
                           <span className="text-muted-foreground">—</span>
                         ) : cross === "trades" ? (

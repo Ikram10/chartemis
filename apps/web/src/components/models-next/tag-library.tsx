@@ -87,15 +87,15 @@ function ScopeMenu({
 function TagRow({ tag, category, onArchive }: { tag: LibraryTag; category: LibraryCategory; onArchive: (tag: LibraryTag) => void }) {
   const edits = useTagEdits();
   return (
-    <li className={cn("grid grid-cols-[minmax(0,1fr)_auto_2.75rem] items-center gap-2 border-b md:grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
-      <InlineText id={`tag-${tag.id}`} value={tag.value} label={`${category.label} tag name`} onCommit={(value) => edits.tag(tag, { value }, `Renamed to ${value}.`)} />
+    <li className={cn("grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-2 border-b max-md:gap-y-2 max-md:py-2 md:gap-2 md:grid-cols-[minmax(10rem,14rem)_minmax(12rem,1fr)_11rem_3.5rem_2.5rem] border-border py-1 last:border-b-0", tag.archived && "opacity-60")}>
+      <InlineText id={`tag-${tag.id}`} value={tag.value} label={`${category.label} tag name`} onCommit={(value) => edits.tag(tag, { value }, `Renamed to ${value}.`)} className="max-md:col-span-full" />
       <InlineText
         id={`tag-desc-${tag.id}`}
         value={tag.description ?? ""}
         placeholder="Add a description"
         label={`Description of ${tag.value}`}
         onCommit={(description) => edits.tag(tag, { description }, `Description of ${tag.value} saved.`)}
-        className="text-muted-foreground max-md:order-last max-md:col-span-full"
+        className="text-muted-foreground max-md:col-span-full"
       />
       <ScopeMenu
         label={tag.value}

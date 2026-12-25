@@ -88,7 +88,7 @@ export function FillInPlan({
                           title={f.hint}
                           aria-label={[headings[i] ? stripLeadingEmoji(headings[i]!) : "", row.label, f.hint].filter(Boolean).join(" · ")}
                           maxLength={500}
-                          className="min-h-11 w-full min-w-0 resize-none rounded-lg border border-(--control-border) bg-surface px-3 py-2 text-base leading-5 outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:opacity-60 md:min-h-[38px] md:text-sm"
+                          className="min-h-11 w-full min-w-0 resize-none rounded-lg border border-(--control-border) bg-surface px-3 py-2 text-base leading-5 outline-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring disabled:opacity-60 md:min-h-8 md:py-[5px] md:text-sm"
                         />
                       </span>
                     ))}

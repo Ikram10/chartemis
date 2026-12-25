@@ -22,12 +22,12 @@ function RuleCost({ rule, className }: { rule: RuleReportLine; className?: strin
   const sign = rule.costR === null ? null : shownSign(rule.costR);
   const small = rule.costR !== null && isSmallRuleSample(rule);
   return (
-    <span className="inline-flex flex-col gap-0.5 tabular-nums">
+    <span className="inline-flex flex-col gap-0.5 tabular-nums max-sm:max-w-24">
       <span className={cn(sign === -1 && !small ? "text-terracotta" : "text-muted-foreground", className)}>
         {rule.costR === null ? "—" : signedR(rule.costR)}
         {small ? <span className="sr-only"> (low sample)</span> : null}
       </span>
-      <span className="type-label text-muted-foreground">{ruleCounts(rule)}</span>
+      <span className="type-label text-muted-foreground max-sm:whitespace-normal">{ruleCounts(rule)}</span>
       {sign !== null && sign >= 0 ? (
         <span className="type-label whitespace-normal text-muted-foreground">{sign > 0 ? "Outperformed when missed" : "Same as when kept"}</span>
       ) : null}
@@ -39,12 +39,12 @@ function RuleRow({ r }: { r: RuleReportLine }) {
   const lowSample = isSmallSample(r.applied);
   return (
     <TableRow className="h-10">
-      <TableCell className={cn("max-w-md whitespace-normal", r.retired && "text-muted-foreground")}>
+      <TableCell className={cn("max-w-md whitespace-normal max-sm:min-w-28", r.retired && "text-muted-foreground")}>
         {r.text}
         {r.kind === "hard" ? <span className="type-micro ml-2 whitespace-nowrap rounded-sm bg-raised px-1.5 text-muted-foreground">Hard rule</span> : null}
       </TableCell>
       <TableCell className={cn("text-right tabular-nums", lowSample && "text-muted-foreground")}>
-        {pct(r.followRatePct)} <span className="type-label text-muted-foreground">{r.kept} of {r.applied}</span>
+        {pct(r.followRatePct)} <span className="type-label text-muted-foreground max-sm:block">{r.kept} of {r.applied}</span>
       </TableCell>
       <TableCell className="text-right">
         {r.costR === null ? (

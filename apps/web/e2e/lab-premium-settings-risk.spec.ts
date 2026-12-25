@@ -49,7 +49,7 @@ test.describe("S4 premium Risk preview", () => {
     }
     const box = await page.locator("#max-risk-input").locator("..").boundingBox();
     expect(Math.round(box!.width)).toBe(128);
-    expect(Math.round((await page.locator("#max-risk-input").boundingBox())!.height)).toBe(38);
+    expect(Math.round((await page.locator("#max-risk-input").boundingBox())!.height)).toBe(32);
     // Counts carry no percent sign, open risk no sentence period.
     await expect(page.locator("#trades-per-day-input").locator("..")).not.toContainText("%");
     await expect(page.locator("#open-risk-input").locator("..")).toHaveText("%");

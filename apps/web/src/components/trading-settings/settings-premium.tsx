@@ -6,13 +6,13 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Issues } from "./parts";
 
-/** Field heights of the premium Settings pages: 38px on a desktop, 44px with 16px text on a phone or a coarse pointer. */
-export const FIELD = "h-[38px] max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base";
+/** Field heights of the premium Settings pages: 32px on a desktop, 44px with 16px text on a phone or a coarse pointer. */
+export const FIELD = "h-8 max-sm:h-11 max-sm:text-base pointer-coarse:h-11 pointer-coarse:text-base";
 
 /** The form beside a 320px rail from 984px of content, as on premium Risk; the rail follows it below that. */
 export function FormAndRail({ name, form, rail }: { name: string; form: ReactNode; rail: ReactNode }) {
   return (
-    <div className="@container/pair sm:pointer-fine:[&_[data-slot=select-trigger]]:h-[38px]" data-settings-preview={name}>
+    <div className="@container/pair" data-settings-preview={name}>
       <div className="grid grid-cols-1 items-start gap-6 @min-[984px]/pair:grid-cols-[minmax(0,46rem)_20rem] @min-[984px]/pair:justify-center">
         <div data-settings-form className="@container/form flex min-w-0 flex-col gap-4">{form}</div>
         <div data-settings-rail className="flex min-w-0 flex-col gap-4">{rail}</div>

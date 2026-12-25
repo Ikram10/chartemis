@@ -176,7 +176,8 @@ export function NoteEditor({
   );
   const templateButton = (
     <Button
-      variant={empty ? "default" : "secondary"}
+      // On a trade's page the primary is Grade, so the template stays quiet there.
+      variant={empty && premium ? "default" : "secondary"}
       size="sm"
       onClick={() => setPicking(true)}
       className={cn(premium && "max-sm:min-h-11 pointer-coarse:min-h-11")}
