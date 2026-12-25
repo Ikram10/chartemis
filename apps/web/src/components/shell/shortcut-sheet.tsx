@@ -4,8 +4,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 
 /**
- * Compact keyboard keycap badges for use inside the ⌘K / ? command palette and local ? shortcut
- * sheets (Decision D4: working canvas stays free of keycaps, while help dialogs display them).
+ * Compact keyboard keycap badges for the ? list: the palette opened with ?, and the local ? sheets.
+ * Nothing else shows a key (Ikram, 8 Dec 2026), the Ctrl+K search included.
  */
 export function KeyCaps({ keys, className }: { keys: string; className?: string }) {
   const parts = keys.trim().split(/\s+/).filter(Boolean);

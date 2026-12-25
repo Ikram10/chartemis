@@ -55,6 +55,7 @@ export function AppAccountStatus({
   blueprintNames,
   notice,
   riskNotSet,
+  dailyStopPct,
 }: {
   account: AccountForm;
   subtitle: string;
@@ -64,6 +65,7 @@ export function AppAccountStatus({
   blueprintNames: readonly string[];
   notice?: string;
   riskNotSet: boolean;
+  dailyStopPct: number | null;
 }) {
   // One id until a save succeeds, so a double click or a retry saves one blueprint (save_blueprint is idempotent on it).
   const blueprintId = useRef<string | null>(null);
@@ -87,6 +89,7 @@ export function AppAccountStatus({
       noTrades={standing !== "unread" && (standing?.noTrades ?? false)}
       riskHref="/settings/risk"
       riskNotSet={riskNotSet}
+      dailyStopPct={dailyStopPct}
     />
   );
 }

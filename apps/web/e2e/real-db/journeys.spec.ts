@@ -220,12 +220,29 @@ test("the account page and Today agree after losses, a payout and a reset", asyn
   await expect(await accountPage()).toContainText("$6,950");
   await page.goto("/today");
   await expect(page.getByRole("main")).toContainText("$6,950");
+  // Your own 2% daily stop comes before the firm's limits: both pages lead with the same figure.
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("$1,939");
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("before your daily stop");
+  await expect(await accountPage()).toContainText("$1,939");
+  await expect(page.getByRole("main")).toContainText("Your 2% daily stop comes first.");
 
   await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [USERS.trader.id, id, isoDay(day)]);
   await expect(await accountPage()).toContainText("$96,000");
   await expect(page.getByRole("main")).toContainText("A payout lowers the balance");
   await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'reset', 100, $3)", [USERS.trader.id, id, isoDay(day + 86_400_000)]);
   await expect(await accountPage()).toContainText("$100,000");
+});
+
+test("an account with no firm rules shows your daily stop on its page too", async ({ signIn, world, baseURL }) => {
+  const id = await saveAccount(world.db, USERS.trader, "No firm rules", "personal");
+  const page = await signIn("trader");
+  await page.context().addCookies([{ name: "chartemis.accounts", value: id, url: baseURL! }]);
+  await page.goto("/today");
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("$2,000");
+  await page.goto(`/settings/accounts/${id}`);
+  await expect(page.getByRole("main")).toContainText("$2,000");
+  await expect(page.getByRole("main")).toContainText("Before your 2% daily stop.");
+  await world.sql("delete from accounts where id = $1", [id]);
 });
 
 test("with no settings saved yet, a payout counts on the Dashboard as it does on the account page", async ({ signIn, world, baseURL }) => {

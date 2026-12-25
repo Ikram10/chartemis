@@ -3,7 +3,7 @@ import { seedHistory, seedUser, type Seeded } from "./seed";
 import { sessionCookie, startDatabase, type RealDatabase, type TestUser } from "./server";
 
 const user = (n: number, name: string): TestUser => ({ id: `00000000-0000-4000-8000-00000000000${n}`, email: `${name}@example.invalid` });
-export const USERS = { trader: user(1, "trader"), veteran: user(2, "veteran"), outsider: user(3, "outsider") };
+export const USERS = { trader: user(1, "trader"), veteran: user(2, "veteran"), outsider: user(3, "outsider"), newcomer: user(4, "newcomer") };
 export type Who = keyof typeof USERS;
 
 export interface World extends RealDatabase {

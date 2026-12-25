@@ -12,8 +12,8 @@ function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null
   return result.data;
 }
 
-async function readRows(): Promise<LibraryRows> {
-  const supabase = await createClient();
+async function readRows(fresh = false): Promise<LibraryRows> {
+  const supabase = await createClient({ fresh });
   const [models, groups, rules, categories, tags, categoryScopes, tagScopes] = await Promise.all([
     supabase.from("models").select("id, name, slug, description, sort, min_r, pass_mark, template_key, archived_at, rev"),
     supabase.from("rule_groups").select("id, model_id, title, graded, sort, archived_at, rev"),
@@ -45,7 +45,7 @@ export const loadLibrary = cache(async (pathname: string): Promise<SavedLibrary>
   const supabase = await createClient();
   const ensured = await supabase.rpc("ensure_user_defaults");
   if (ensured.error) throw new Error("Could not set up your tag library");
-  return savedLibrary(await readRows());
+  return savedLibrary(await readRows(true));
 });
 
 /**

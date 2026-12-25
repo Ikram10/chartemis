@@ -51,6 +51,8 @@ export interface FlowInit {
   readonly from: { readonly id: string; readonly name: string } | null;
   /** Your Risk per trade %, for the preview's buffers in R (null = off). */
   readonly maxRiskPct: number | null;
+  /** Your own daily stop %, so the preview's "Can still lose today" counts it as Today does (null = off). */
+  readonly dailyStopPct: number | null;
   /** The preview's clock (ISO): the lab's fixed instant, or the request time. */
   readonly now: string;
 }
@@ -67,6 +69,7 @@ export interface FlowState {
   readonly chosen: string | null;
   readonly from: FlowInit["from"];
   readonly maxRiskPct: number | null;
+  readonly dailyStopPct: number | null;
   readonly now: string;
   /** Bumped when the size or rules change from outside the typed fields (a chip, a blueprint), so typed fields show the new value. */
   readonly chipPicks: number;
@@ -126,6 +129,7 @@ export function createFlowStore(init: FlowInit): StoreApi<FlowState> {
     chosen: init.chosen,
     from: init.from,
     maxRiskPct: init.maxRiskPct,
+    dailyStopPct: init.dailyStopPct,
     now: init.now,
     chipPicks: 0,
     baseResets: 0,

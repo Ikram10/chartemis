@@ -4,7 +4,7 @@ import { challengeView } from "@/lib/accounts/challenge";
 import { LAB_INSTANT } from "@/lab/challenge-data";
 import { FTMO_ACCOUNT } from "@/lab/settings-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
-import { fullRiskRoom, stopSignals, todayLimits, todayView, type TodayAccount, type TodayBuffer, type TodayView } from "./today";
+import { fullRiskRoom, leftToday, stopSignals, todayLimits, todayView, type TodayAccount, type TodayBuffer, type TodayView } from "./today";
 
 const known = (b: TodayBuffer | undefined) => {
   if (!b || b.state !== "known") throw new Error("expected a known buffer");
@@ -42,6 +42,17 @@ describe("the Today card (3R-iv)", () => {
     expect(v.buffers).toEqual([{ id: a.id, name: a.name, currency: "USD", state: "known", money: a.view.today!.money, r: a.view.today!.r, binding: a.view.today!.binding, limits: todayLimits(a.view, null), oneR: 1_000, open: null }]);
     expect(known(v.buffers[0]).money).toBe(5_000);
     expect(known(v.buffers[0]).r).toBe(5);
+  });
+
+  it("gives the account page the figure the Today card shows, your own daily stop included", () => {
+    const a = account();
+    for (const dailyStopPct of [null, -2, -8]) {
+      const [buffer] = todayView({ now: NOW, settings: { ...LAB_SETTINGS, risk: { ...LAB_SETTINGS.risk, dailyStopPct } }, accounts: [a] }).buffers;
+      expect(leftToday(a.view, dailyStopPct)).toMatchObject({ money: known(buffer).money, r: known(buffer).r, binding: known(buffer).binding });
+    }
+    // 2% of $100,000 comes before the firm's 5%; a stop past the firm's limit doesn't.
+    expect(leftToday(a.view, -2)).toMatchObject({ money: 2_000, r: 2, binding: "own" });
+    expect(leftToday(a.view, -8)).toMatchObject({ money: 5_000, binding: "daily" });
   });
 
   it("with Risk per trade off, buffers are money only", () => {

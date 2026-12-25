@@ -152,7 +152,7 @@ export const loadNotebook = cache(async (pathname: string): Promise<NotebookData
     await assertAllowedUser();
     const seeded = await supabase.rpc("ensure_notebook");
     if (seeded.error) throw new Error("Could not set up your Notebook");
-    folders = await readFolders(supabase);
+    folders = await readFolders(await createClient({ fresh: true }));
   }
   if (folders.error || !folders.data) throw new Error("Could not read your Notebook");
   const [saved, templates, notes, days, trades, dayAccounts, weekly] = await Promise.all([
@@ -294,7 +294,7 @@ export const loadTradeNote = cache(async (pathname: string, tradeId: string): Pr
     await assertAllowedUser();
     const seeded = await supabase.rpc("ensure_notebook");
     if (seeded.error) throw new Error("Could not set up your Notebook");
-    folder = await supabase.from("note_folders").select("id, default_template_id").eq("kind", "trade").maybeSingle();
+    folder = await (await createClient({ fresh: true })).from("note_folders").select("id, default_template_id").eq("kind", "trade").maybeSingle();
   }
   if (folder.error || !folder.data) throw new Error("Could not read your Notebook");
   const [templates, note] = await Promise.all([supabase.from("templates").select("id, name, kind, body, template_key, rev").eq("kind", "note").order("name"), loadTradeNoteRow(tradeId)]);
