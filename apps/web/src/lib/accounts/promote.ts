@@ -8,7 +8,7 @@ import type { FlowInit } from "@/components/accounts/add-flow/store";
 import { formToRules, rulesToForm, type MyBlueprint } from "./blueprint-form";
 import type { AccountForm, AccountTypeOption } from "./model";
 
-export function promoteInit(account: AccountForm, types: readonly AccountTypeOption[], today: string, maxRiskPct: number | null, mine: readonly MyBlueprint[], now: string): FlowInit {
+export function promoteInit(account: AccountForm, types: readonly AccountTypeOption[], today: string, maxRiskPct: number | null, mine: readonly MyBlueprint[], now: string, dailyStopPct: number | null = null): FlowInit {
   const type = types.find((t) => t.id === account.typeId);
   const category = type ? (type.category ?? categoryOfType(type)) : "custom";
   const draft = promotionDraft({ name: account.name, category, rules: formToRules(account.rules) });
@@ -35,6 +35,7 @@ export function promoteInit(account: AccountForm, types: readonly AccountTypeOpt
     chosen: null,
     from: { id: account.id, name: account.name },
     maxRiskPct,
+    dailyStopPct,
     now,
   };
 }

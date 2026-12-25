@@ -57,9 +57,11 @@ test("add an account from a blueprint, with the preview updating and Back keepin
   await expect(size.getByRole("button", { name: "50k" })).toHaveAttribute("aria-pressed", "true");
   const preview = size.getByRole("complementary", { name: "Preview" });
   await expect(preview.getByText("50k Challenge · Phase 1")).toBeVisible();
-  // R leads by default (R mode); 5% of 50k is $2,500, 5R at 1% risk.
-  await expect(preview.getByText("5.0R", { exact: true })).toBeVisible();
-  await expect(preview.getByText(/\$2,500\.00 at 1% risk/)).toBeVisible();
+  // R leads by default (R mode); your own 2% daily stop on 50k is $1,000, 2R at 1% risk, and comes before the firm's 5%.
+  await expect(preview.getByText("2.0R", { exact: true })).toBeVisible();
+  await expect(preview.getByText(/\$1,000\.00 at 1% risk/)).toBeVisible();
+  await expect(preview.getByText(/Your daily stop comes first\./)).toBeVisible();
+  await expect(preview.getByText(/Room \$2,500\.00 · 5\.0R/)).toBeVisible();
   await size.getByRole("button", { name: "Continue" }).click();
 
   await expect(page).toHaveURL(/\/add\/rules$/);

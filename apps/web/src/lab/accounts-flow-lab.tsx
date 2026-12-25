@@ -45,6 +45,7 @@ export const LAB_FLOW_BACKEND: FlowBackend = {
 };
 
 const RISK = LAB_SETTINGS.risk.maxRiskPct;
+const DAILY_STOP = LAB_SETTINGS.risk.dailyStopPct;
 
 /** The lab's day: 19 Nov, the fixture month's last day (LAB_INSTANT, UK). */
 export const LAB_TODAY = "2026-11-19";
@@ -65,6 +66,7 @@ export function LabAddFlowProvider({ empty = false, children }: { empty?: boolea
     chosen: "system:prop_challenge",
     from: null,
     maxRiskPct: RISK,
+    dailyStopPct: DAILY_STOP,
     now: LAB_INSTANT.toISOString(),
   };
   return (
@@ -77,7 +79,7 @@ export function LabAddFlowProvider({ empty = false, children }: { empty?: boolea
 export function LabPromoteProvider({ accountId, children }: { accountId: string; children: ReactNode }) {
   const account = ACCOUNTS.find((a) => a.id === accountId) ?? FTMO_ACCOUNT;
   return (
-    <AddFlowProvider init={promoteInit(account, LAB_FLOW_TYPES, LAB_TODAY, RISK, blueprints, LAB_INSTANT.toISOString())} backend={LAB_FLOW_BACKEND}>
+    <AddFlowProvider init={promoteInit(account, LAB_FLOW_TYPES, LAB_TODAY, RISK, blueprints, LAB_INSTANT.toISOString(), DAILY_STOP)} backend={LAB_FLOW_BACKEND}>
       {children}
     </AddFlowProvider>
   );
@@ -90,6 +92,7 @@ export function LabAccountStatus({ account, subtitle, view }: { account: Account
       account={account}
       subtitle={subtitle}
       view={view}
+      dailyStopPct={DAILY_STOP}
       editHref={`/lab/settings/accounts/${account.id}/edit`}
       promoteHref={`/lab/settings/accounts/${account.id}/promote`}
       note="Sample: the fixture month on 19 Nov at 10:48. Lab preview: nothing is saved."

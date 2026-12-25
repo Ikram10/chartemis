@@ -34,13 +34,14 @@ export async function AddFlowLoader({ mode, accountId, children }: { mode: "add"
   const now = new Date();
   const today = todayIn(saved.settings?.timeZone ?? "UTC", now);
   const maxRiskPct = saved.settings?.risk.maxRiskPct ?? null;
+  const dailyStopPct = saved.settings?.risk.dailyStopPct ?? null;
   if (mode === "promote") {
     if (!account || account.status !== "active") notFound();
     // Promote is for prop accounts only (0017 refuses the rest too).
     const type = types.find((t) => t.id === account.typeId);
     if (!type || !["prop_challenge", "prop_funded"].includes(typeCategory(type))) notFound();
     return (
-      <AppAddFlowProvider init={promoteInit(account, types, today, maxRiskPct, blueprints, now.toISOString())} browserToday={browserToday}>
+      <AppAddFlowProvider init={promoteInit(account, types, today, maxRiskPct, blueprints, now.toISOString(), dailyStopPct)} browserToday={browserToday}>
         {children}
       </AppAddFlowProvider>
     );
@@ -48,7 +49,7 @@ export async function AddFlowLoader({ mode, accountId, children }: { mode: "add"
   return (
     <AppAddFlowProvider
       browserToday={browserToday}
-      init={{ mode: "add", account: { ...emptyAccount(user.id, ""), startDate: today }, types, blueprints, chosen: null, from: null, maxRiskPct, now: now.toISOString() }}
+      init={{ mode: "add", account: { ...emptyAccount(user.id, ""), startDate: today }, types, blueprints, chosen: null, from: null, maxRiskPct, dailyStopPct, now: now.toISOString() }}
     >
       {children}
     </AppAddFlowProvider>

@@ -7,6 +7,7 @@ import { usePrivacy } from "@/components/settings/form-parts";
 import { OpenPnl, type OpenPnlActions } from "@/components/accounts/open-pnl";
 import { rLeftText, type ChallengeView, type FloorState } from "@/lib/accounts/challenge";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
+import { BINDING_WORDS, leftToday } from "@/lib/today/today";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
 
@@ -45,6 +46,7 @@ export function ChallengeCard({
   riskHref,
   riskNotSet = false,
   hideToday = false,
+  dailyStopPct = null,
   accountId,
   timeZone,
   openActions,
@@ -72,6 +74,8 @@ export function ChallengeCard({
    * the target bar, trading days and the firm's day.
    */
   hideToday?: boolean;
+  /** Your own daily stop % (Settings → Risk), so "Can still lose today" is the figure Today shows; null when it is off. */
+  dailyStopPct?: number | null;
   /** Account id for entering open P&L directly on equity-limit cards (P1-2). */
   accountId?: string;
   /** User's wall-clock timezone for formatting the open P&L timestamp; falls back to the firm reset zone. */
@@ -85,12 +89,15 @@ export function ChallengeCard({
   const mode = useViewMode((s) => s.mode);
   const money = (v: number) => (hidden ? MASK : formatMoney(v, CURRENCY_SYMBOL[currency], { signed: false }));
   const headingId = useId();
-  const { target, daily, maxLoss, tradingDays, today, oneR, riskPct } = view;
+  const { target, daily, maxLoss, tradingDays, oneR, riskPct } = view;
+  const left = leftToday(view, dailyStopPct);
+  const today = left?.state === "known" ? left : null;
+  const limitName = today ? BINDING_WORDS[today.binding] : "";
   /** Room left above a floor, or how far past it the balance is. R is rounded down (`rLeftText`). */
   const roomText = (room: number, roomR: number | null, estimate = false) =>
     room >= 0 ? `Room ${estimate ? "up to " : ""}${money(room)}${roomR === null ? "" : ` · ${rLeftText(roomR)}`}` : `Over by ${money(-room)}`;
   // R leads in R mode (R is the default, §4) and in privacy, where money is hidden; otherwise money leads.
-  const leadR = today?.r !== null && today?.r !== undefined && (mode === "r" || hidden);
+  const leadR = today !== null && today.r !== null && (mode === "r" || hidden);
   const showToday = today && riskPct !== undefined;
   const none = today ? today.money <= 0 : false;
   const label = name || "Account";
@@ -139,7 +146,7 @@ export function ChallengeCard({
             <dd className="flex flex-col gap-1">
               {none ? (
                 <span className={cn("font-semibold text-crimson", hero === "page" ? "type-kpi" : "type-card-title")}>
-                  None today · the {today.binding === "daily" ? "daily" : "max"} loss limit is hit
+                  None today · {limitName} is hit
                 </span>
               ) : (
                 <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
@@ -153,8 +160,8 @@ export function ChallengeCard({
                 </span>
               )}
               <span className="type-label text-muted-foreground tabular-nums">
-                {today.binding === "daily" ? "The daily loss limit comes first." : "The max loss limit comes first."}
-                {(today.binding === "daily" ? daily?.estimate : maxLoss?.estimate) ? " Up to this: its highest equity isn't entered." : null}
+                {`${limitName[0]!.toUpperCase()}${limitName.slice(1)} comes first.`}
+                {today.estimate ? " Up to this: its highest equity isn't entered." : null}
                 {oneR !== null && riskPct ? ` 1R = ${money(oneR)}, your ${riskPct}% Risk per trade.` : null}
                 {riskPct === null ? (
                   <>
@@ -173,7 +180,7 @@ export function ChallengeCard({
               </span>
             </dd>
           </div>
-        ) : riskPct !== undefined && [daily?.state, maxLoss?.state].includes("needs-equity") ? (
+        ) : riskPct !== undefined && left?.state === "needs-equity" ? (
           <div className="flex flex-col gap-1.5 @md:col-span-2">
             <dt className="type-label text-muted-foreground">Can still lose today</dt>
             <dd className="type-body text-muted-foreground">

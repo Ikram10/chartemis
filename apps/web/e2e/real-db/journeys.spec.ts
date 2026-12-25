@@ -220,6 +220,11 @@ test("the account page and Today agree after losses, a payout and a reset", asyn
   await expect(await accountPage()).toContainText("$6,950");
   await page.goto("/today");
   await expect(page.getByRole("main")).toContainText("$6,950");
+  // Your own 2% daily stop comes before the firm's limits: both pages lead with the same figure.
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("$1,939");
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("before your daily stop");
+  await expect(await accountPage()).toContainText("$1,939");
+  await expect(page.getByRole("main")).toContainText("Your daily stop comes first.");
 
   await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [USERS.trader.id, id, isoDay(day)]);
   await expect(await accountPage()).toContainText("$96,000");

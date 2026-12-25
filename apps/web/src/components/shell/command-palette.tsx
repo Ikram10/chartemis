@@ -16,15 +16,17 @@ export const LOCAL_KEYS_ATTR = "data-local-keys";
 const CHORD_MS = 1200;
 
 /**
- * The command palette and the global shortcuts (V1.1 P1-6, P1-1 / Decision D4):
- * Ctrl+K (⌘K) opens a search over every screen and action with shortcut key hints inside the
- * palette; N adds a trade, I imports, G then a letter goes to a screen, J / K step older / newer
- * trades or table rows, and ? opens the palette showing all shortcuts.
+ * The command palette and the global shortcuts (V1.1 P1-6): Ctrl+K (⌘K) opens a search over every
+ * screen and action, with no key hints (Ikram, 8 Dec 2026: keep the shortcuts, take them out of the
+ * UI); N adds a trade, I imports, G then a letter goes to a screen, J / K step older / newer trades
+ * or table rows. Only ? lists the keys, in the same palette.
  */
 export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  /** True only when ? opened it: the one place the keys are listed. */
+  const [showKeys, setShowKeys] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const list = useMemo(() => commandsFor(variant), [variant]);
@@ -58,6 +60,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setShowKeys(false);
         setOpen((v) => {
           if (!v) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           return !v;
@@ -83,6 +86,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
         e.preventDefault();
         previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setQuery("");
+        setShowKeys(true);
         setOpen(true);
         return;
       }
@@ -196,7 +200,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
                     className={cn("type-body flex h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2", i === index ? "bg-raised text-foreground" : "text-muted-foreground")}
                   >
                     <span className="truncate">{c.label}</span>
-                    {c.keys ? <KeyCaps keys={c.keys} /> : null}
+                    {showKeys && c.keys ? <KeyCaps keys={c.keys} /> : null}
                   </li>
                 ))}
               </ul>
@@ -204,18 +208,20 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
           ))}
           {!shown.length ? <li className="type-body px-2 py-3 text-muted-foreground">Nothing matches “{query}”.</li> : null}
         </ul>
-        <div className="type-micro flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <KeyCaps keys="↑ ↓" /> move
-            <span aria-hidden>·</span>
-            <KeyCaps keys="Enter" /> open
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <KeyCaps keys="J K" /> next/prev trade
-            <span aria-hidden>·</span>
-            <KeyCaps keys="?" /> shortcuts
-          </span>
-        </div>
+        {showKeys ? (
+          <div className="type-micro flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <KeyCaps keys="↑ ↓" /> move
+              <span aria-hidden>·</span>
+              <KeyCaps keys="Enter" /> open
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <KeyCaps keys="J K" /> next/prev trade
+              <span aria-hidden>·</span>
+              <KeyCaps keys="?" /> shortcuts
+            </span>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

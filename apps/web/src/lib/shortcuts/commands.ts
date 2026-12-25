@@ -1,8 +1,8 @@
 /**
- * The command palette's list and the global keyboard shortcuts (V1.1 P1-6, P1-1 / Decision D4):
+ * The command palette's list and the global keyboard shortcuts (V1.1 P1-6):
  * Ctrl+K (⌘K) opens a search over every screen and action; N adds a trade, I imports, G then a
  * letter goes to a screen, J / K step to the older / newer trade or table row, and ? opens the
- * palette with shortcut hints beside each item. Pure data, so shortcuts and palette never disagree.
+ * palette with the keys beside each item (the one place they show). Pure data, so shortcuts and palette never disagree.
  */
 
 export type CommandVariant = "lab" | "app";
@@ -12,7 +12,7 @@ export interface Command {
   readonly label: string;
   readonly group: "Go to" | "Do" | "Settings";
   readonly href: string;
-  /** Shown beside it inside ⌘K / ?: "N", "G D". */
+  /** Shown beside it only when ? opened the palette: "N", "G D". */
   readonly keys?: string;
   /** Extra words it is found by. */
   readonly words?: string;

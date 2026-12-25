@@ -13,6 +13,7 @@ import { useFlow } from "./store";
 export function FlowPreview() {
   const form = useFlow((s) => s.form);
   const maxRiskPct = useFlow((s) => s.maxRiskPct);
+  const dailyStopPct = useFlow((s) => s.dailyStopPct);
   const types = useFlow((s) => s.types);
   const now = useFlow((s) => s.now);
   const view = useMemo(() => {
@@ -36,5 +37,5 @@ export function FlowPreview() {
         <p className="type-body text-muted-foreground">No firm rules: only your own risk rules apply.</p>
       </div>
     );
-  return <ChallengeCard name={form.name.trim() || "New account"} subtitle={subtitle} currency={form.currency} view={view} noTrades />;
+  return <ChallengeCard name={form.name.trim() || "New account"} subtitle={subtitle} currency={form.currency} view={view} dailyStopPct={dailyStopPct} noTrades />;
 }
