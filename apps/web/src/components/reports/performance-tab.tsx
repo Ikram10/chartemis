@@ -17,7 +17,8 @@ const SHOWING = [
 /**
  * Performance (design-direction §2.8; it took in the Overview tab, 25 Dec 2026): the net result with the
  * figures that say whether the edge holds, two metric charts, then every other statistic once.
- * Net / Gross: gross is before costs, so it exists in $, % and pips only; R is always net.
+ * Net / Gross: gross is before costs, so it exists in $ and % only; R is always net and pips always gross.
+ * It changes the lead figure and the average trade; every other amount says it is net.
  * `preview` (S5A) is passed by signed-in Reports and its lab twin; on the twin it also needs `?design=premium`.
  */
 export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) {
@@ -27,7 +28,7 @@ export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) 
   const { figures: f, periodLabel } = useReports();
   const netLabel = useNetLabel();
   const [showing, setShowing] = useState<"net" | "gross">("net");
-  const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
+  const grossAllowed = mode === "currency" || mode === "percent";
   const gross = showing === "gross" && grossAllowed;
   const m = f.headline;
   return (
@@ -51,7 +52,10 @@ export function PerformanceTab({ preview = false }: { preview?: boolean } = {}) 
                 ] as const
               ).map(([label, amount, note]) => (
                 <div key={label} className="flex flex-col gap-0.5">
-                  <dt className="type-label text-muted-foreground">{label}</dt>
+                  <dt className="type-label text-muted-foreground">
+                    {label}
+                    {gross ? " (net)" : null}
+                  </dt>
                   <dd className="text-sm font-semibold">
                     <AmountText amount={amount} /> <span className="type-label font-normal text-muted-foreground">{note}</span>
                   </dd>

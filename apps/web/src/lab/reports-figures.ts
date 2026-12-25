@@ -182,6 +182,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
         emotions: new Map(),
         library: LAB_LIBRARY,
         modelNames,
+        labels: LAB_FILTER_SOURCES,
         ...(figures.dailyDrawdown ? { dayDips: figures.dailyDrawdown.list } : {}),
         dailyStopPct: LAB_SETTINGS.risk.dailyStopPct,
         dayScores: new Map(),

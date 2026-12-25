@@ -120,6 +120,14 @@ test("Day & time: Monday to Friday always; the time card switches bucket size", 
   await expect(page.getByText("Low sample", { exact: true })).toHaveCount(1);
 });
 
+test("Day & time: sessions and execution windows each cover every trade", async ({ page }) => {
+  await open(page, "/lab/reports/day-time");
+  for (const id of ["session", "window"]) {
+    const counts = await page.locator(`section[aria-labelledby=${id}-title] tbody tr`).evaluateAll((trs) => trs.map((tr) => Number.parseInt(tr.children[1]!.textContent!, 10)));
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(12);
+  }
+});
+
 test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => {
   await open(page, "/lab/reports/symbols");
   const rows = page.locator("section[aria-labelledby=symbol-title] tbody tr");

@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { carriedQuery, type ParamsInput } from "@/lib/analytics/filter-params";
 import { loadLibrary } from "@/lib/models/data";
@@ -21,7 +21,8 @@ async function ToFirstCategory({ searchParams }: { searchParams: Promise<ParamsI
     const library = await loadLibrary("/reports/tags");
     const cats = reportCategories(library.library);
     first = cats[0]?.id;
-  } catch {
+  } catch (e) {
+    unstable_rethrow(e);
     // Models and rules needs no tag category, and says so itself if your library can't be read.
   }
   redirect(`/reports/${first ? `tags/${first}` : "models"}${q ? `?${q}` : ""}` as Route);

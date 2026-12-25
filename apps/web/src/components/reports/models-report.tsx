@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { InfoTip } from "@/components/info-tip";
-import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts, SampleSized } from "@/components/sample-size";
+import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, SampleSized } from "@/components/sample-size";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { shownSign } from "@/lib/format";
 import { CostButton } from "@/components/evidence/cost-button";
@@ -21,12 +21,16 @@ function RuleCost({ rule, className, inline = false }: { rule: RuleReportLine; c
   const sign = rule.costR === null ? null : shownSign(rule.costR);
   const small = rule.costR !== null && isSmallRuleSample(rule);
   return (
-    <span className={cn("inline-flex flex-col gap-0.5 tabular-nums max-sm:max-w-24", inline && "sm:flex-row sm:items-baseline sm:gap-2")}>
+    <span className={cn("inline-flex flex-col gap-0.5 tabular-nums", inline && "sm:flex-row sm:items-baseline sm:gap-2")}>
       <span className={cn(sign === -1 && !small ? "text-terracotta" : "text-muted-foreground", className)}>
         {rule.costR === null ? "—" : signedR(rule.costR)}
         {small ? <span className="sr-only"> (low sample)</span> : null}
       </span>
-      <span className="type-label text-muted-foreground max-sm:whitespace-normal">{ruleCounts(rule)}</span>
+      <span className="type-label text-muted-foreground">
+        {/* Two short lines on a phone, never a count cut from its word. */}
+        {rule.kept} kept <span className="max-sm:hidden">· </span>
+        <span className="max-sm:block">{rule.missed} missed</span>
+      </span>
     </span>
   );
 }

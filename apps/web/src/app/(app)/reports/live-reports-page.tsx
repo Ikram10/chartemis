@@ -347,6 +347,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       emotions: dataset.emotions,
       library: library.library,
       modelNames: new Map(library.entries.map((e) => [e.model.id, e.model.name])),
+      labels: dataset.sources,
       ...(figures.dailyDrawdown ? { dayDips: figures.dailyDrawdown.list } : {}),
       dailyStopPct: saved?.settings?.risk.dailyStopPct ?? null,
       ...(scores ? { dayScores: scores } : {}),

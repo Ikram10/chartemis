@@ -86,7 +86,7 @@ function YearGrid({ view, gross }: { view: CalendarView; gross: boolean }) {
         <p className="type-label text-center text-muted-foreground">{traded.length ? `${view.monthLabel} is the only month with trades in ${view.year}.` : `No trades in ${view.year}.`}</p>
       )}
       {others.length ? <>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-[1360px] grid-cols-1 justify-center gap-x-6 gap-y-5 sm:grid-cols-[repeat(auto-fit,minmax(240px,320px))]">
         {traded.map((m) => {
           const href = view.nav?.months[m.month - 1];
           return (
