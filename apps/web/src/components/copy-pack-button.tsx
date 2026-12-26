@@ -42,10 +42,11 @@ async function toClipboard(text: Promise<string>): Promise<void> {
 }
 
 /**
- * "Copy for AI" (docs/phases/v2-ai.md, step 1): copies this screen's figures and your notes as text to
- * paste into an AI assistant. The app sends nothing anywhere.
+ * "Copy summary" (docs/phases/v2-ai.md, step 1): copies this screen's figures and your notes as text to
+ * paste anywhere. The last tool in the page's toolbar on every screen that has it (Ikram, 26 Dec 2026).
+ * The app sends nothing anywhere. `compact`: the icon alone where the toolbar's row is narrow, as Export PDF.
  */
-export function CopyPackButton({ build, variant = "outline", className }: { build: () => string | Promise<string>; variant?: "outline" | "ghost"; className?: string }) {
+export function CopyPackButton({ build, compact = false }: { build: () => string | Promise<string>; compact?: boolean }) {
   const [state, setState] = useState<"idle" | "busy" | "copied">("idle");
   const [hovered, setHovered] = useState(false);
   const privacy = useViewMode((s) => s.mode === "privacy");
@@ -73,7 +74,7 @@ export function CopyPackButton({ build, variant = "outline", className }: { buil
     }
   }
 
-  const said = problem ?? (state === "copied" ? `Copied. Paste it into an AI assistant. Nothing was sent.${privacy ? ` ${LEFT_OUT}` : ""}` : "");
+  const said = problem ?? (state === "copied" ? `Copied as text. Nothing was sent.${privacy ? ` ${LEFT_OUT}` : ""}` : "");
   // The message stays until it times out, or you press Esc, click elsewhere or move on.
   useEffect(() => {
     if (!said) return;
@@ -93,20 +94,20 @@ export function CopyPackButton({ build, variant = "outline", className }: { buil
 
   const Icon = state === "copied" ? Check : Copy;
   return (
-    <div ref={wrap} className={cn("print:hidden", className)}>
+    <div ref={wrap} className="print:hidden">
       {/* The bubble floats beside the button and never takes focus, so nothing moves and Tab goes on from here. */}
       <Tooltip open={said !== "" || hovered} onOpenChange={setHovered}>
-        <TooltipTrigger render={<Button variant={variant} onClick={copy} aria-disabled={state === "busy" || undefined} />}>
+        <TooltipTrigger render={<Button variant="secondary" onClick={copy} aria-disabled={state === "busy" || undefined} />}>
           <Icon aria-hidden strokeWidth={1.5} />
           {/* The longest label keeps the button's width, so nothing beside it moves. */}
-          <span className="grid text-left">
-            <span aria-hidden className="invisible col-start-1 row-start-1">Copy for AI</span>
-            <span className="col-start-1 row-start-1">{state === "busy" ? "Copying…" : state === "copied" ? "Copied" : "Copy for AI"}</span>
+          <span className={cn("grid text-left", compact && "sm:max-xl:sr-only")}>
+            <span aria-hidden className="invisible col-start-1 row-start-1">Copy summary</span>
+            <span className="col-start-1 row-start-1">{state === "busy" ? "Copying…" : state === "copied" ? "Copied" : "Copy summary"}</span>
           </span>
         </TooltipTrigger>
         <TooltipContent side="bottom" className={cn("print:hidden", said && "type-label")}>
           <span className={cn(problem && "text-warn")}>
-            {said || `Copies this page's figures${privacy ? "" : " and notes"} as text, to paste into an AI assistant. Nothing is sent.${privacy ? ` ${LEFT_OUT}` : ""}`}
+            {said || `Copies this page's figures${privacy ? "" : " and notes"} as text, to paste anywhere. Nothing is sent.${privacy ? ` ${LEFT_OUT}` : ""}`}
           </span>
         </TooltipContent>
       </Tooltip>

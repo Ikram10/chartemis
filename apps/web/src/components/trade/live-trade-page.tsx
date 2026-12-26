@@ -185,7 +185,7 @@ export function LiveTradeBody({
   insights?: ReactNode;
   /** Overrides the stored grade's 1–5 execution rating (0036); the lab passes its samples. */
   executionStars?: number | null;
-  /** The note as loaded, for Copy for AI; "unread" when it couldn't be read. */
+  /** The note as loaded, for Copy summary; "unread" when it couldn't be read. */
   packNote?: PackNote;
 }) {
   // The stored grade's rating (0036) unless the caller passes one; none on an ungraded trade.
@@ -659,8 +659,15 @@ function Header({ trade, viewMode, links, insights, copyPack, manage, removed = 
           </Link>
         )}
         {removed ? null : insights}
-        {removed ? null : copyPack}
-        <PageToolbar>{viewMode}</PageToolbar>
+        <PageToolbar>
+          {viewMode}
+          {removed ? null : (
+            <>
+              <span aria-hidden className="toolbar-divider" />
+              {copyPack}
+            </>
+          )}
+        </PageToolbar>
       </div>
     </div>
       {/* Where the trade sits: its day, account, model and source, in one quiet line (UI upgrade PR 3). */}

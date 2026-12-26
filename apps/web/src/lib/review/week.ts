@@ -634,7 +634,7 @@ export interface WeekReviewInput {
   readonly sampleNote?: string | null;
 }
 
-/** The change line's parts in words, for the page and Copy for AI alike. */
+/** The change line's parts in words, for the page and Copy summary alike. */
 export function changeParts(c: WeekChange): readonly { readonly name: string; readonly change: string; readonly was: string }[] {
   const by = (d: number, said: string) => (Math.abs(d) < 1e-9 ? "the same" : `${d > 0 ? "up" : "down"} ${said}`);
   const netBy = c.netR ? roundTo(roundTo(c.netR.now, 2) - roundTo(c.netR.before, 2), 2) : 0; // from the figures as shown, so the line always adds up

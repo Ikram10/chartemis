@@ -144,7 +144,7 @@ test("save the weekly review", async ({ signIn, world }) => {
   await stored(() => world.sql("select extract(isodow from week_start)::int weekday, rev from weekly_reviews where user_id = $1", [USERS.trader.id])).toEqual([{ weekday: 1, rev: 1 }]);
 });
 
-test("copy a week, a month and a trade for AI: their figures, grades and notes, and no notes in privacy mode", async ({ signIn, world, baseURL }) => {
+test("copy a week, a month and a trade as text: their figures, grades and notes, and no notes in privacy mode", async ({ signIn, world, baseURL }) => {
   const [t] = await world.sql<{ monday: string }>(
     "select to_char(date_trunc('week', closed_at), 'YYYY-MM-DD') monday from trades where id = $1",
     [trade(25)],
@@ -157,7 +157,7 @@ test("copy a week, a month and a trade for AI: their figures, grades and notes, 
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL! });
   const copied = async (path: string) => {
     await page.goto(path);
-    await visible(page.getByRole("button", { name: "Copy for AI" })).click();
+    await visible(page.getByRole("button", { name: "Copy summary" })).click();
     await expect(page.getByRole("status").filter({ hasText: /^Copied/ })).toBeAttached();
     return page.evaluate(() => navigator.clipboard.readText());
   };

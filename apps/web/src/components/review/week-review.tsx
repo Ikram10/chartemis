@@ -1160,7 +1160,7 @@ function LastWatch({ v }: { v: RepWeekReview }) {
  * concrete spotlight trades on the left, your Keep / Stop / Try and one rule to watch on the right.
  * Shared by the lab and the app.
  */
-export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview; onSave?: SaveReview; /** The week's trades for Copy for AI; no button without it. */ pack?: PackSource }) {
+export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview; onSave?: SaveReview; /** The week's trades for Copy summary; no button without it. */ pack?: PackSource }) {
   const week = `${v.monday}:${v.sampleNote ?? ""}`;
   // The review saved on this page since it loaded: newer than `v.saved` until the page reloads.
   const [savedHere, setSavedHere] = useState<{ readonly week: string; readonly saved: SavedReview } | null>(null);
@@ -1176,8 +1176,13 @@ export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview;
         <div className="flex flex-wrap items-center gap-3">
           <PageToolbar>
             <PrivacyToggle />
+            {pack ? (
+              <>
+                <span aria-hidden className="toolbar-divider" />
+                <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades, privacy), { privacy })} />
+              </>
+            ) : null}
           </PageToolbar>
-          {pack ? <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades, privacy), { privacy })} /> : null}
           {/* On a narrow screen the form sits below the week: one way straight to it (F7). */}
           <a
             href="#review-yours"

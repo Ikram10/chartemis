@@ -8,6 +8,7 @@ import { RuleBreakBadge } from "@/components/flags";
 import { useId } from "react";
 import { INSIGHTS } from "@chartemis/core";
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
+import { PageTool } from "@/components/shell/page-tool";
 import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { tagLabel } from "@/lib/tags/label";
@@ -103,7 +104,7 @@ function GroupTable(props: { title: "By model" | "By setup"; lines: readonly Rep
  * headline figures; win rate and average R by model and by setup; rule breaks; recurring
  * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
  */
-export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's trades for Copy for AI; no button without it. */ pack?: PackSource }) {
+export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's trades for Copy summary; no button without it. */ pack?: PackSource }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
   // Money only where this page can show it: one known currency (Q93).
@@ -116,6 +117,11 @@ export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's
     r.bySetup.some((g) => isSmallSample(g.trades));
   return (
     <div className="flex flex-col gap-6">
+      {pack ? (
+        <PageTool>
+          <CopyPackButton compact build={async () => recapPack(r, await periodTrades(pack, r.stats.trades, mode === "privacy"), { privacy: mode === "privacy", currency: money })} />
+        </PageTool>
+      ) : null}
       <Link
         href={r.backHref as Route}
         className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -135,12 +141,9 @@ export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's
               {r.sample ? " (month not finished)" : ""} · {r.accountLabel}
             </p>
           </div>
-          <div className="flex flex-wrap items-start gap-6">
-            {pack ? <CopyPackButton variant="ghost" build={async () => recapPack(r, await periodTrades(pack, r.stats.trades, mode === "privacy"), { privacy: mode === "privacy", currency: money })} /> : null}
-            <div className="flex flex-col items-start gap-1 sm:items-end">
-              <p className="type-label text-muted-foreground">Net</p>
-              <AmountText amount={r.stats.net} className="type-kpi-hero" />
-            </div>
+          <div className="flex flex-col items-start gap-1 sm:items-end">
+            <p className="type-label text-muted-foreground">Net</p>
+            <AmountText amount={r.stats.net} className="type-kpi-hero" />
           </div>
         </div>
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">

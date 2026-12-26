@@ -7,7 +7,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 async function copied(page: Page): Promise<string> {
-  await page.getByRole("button", { name: "Copy for AI" }).click();
+  await page.getByRole("button", { name: "Copy summary" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Copied/ })).toBeAttached();
   // Windows gives the clipboard's line ends back as CRLF.
   return (await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n");
@@ -64,9 +64,9 @@ test("a blocked clipboard says so and copies nothing", async ({ page }) => {
   });
   await page.goto("/lab/review/2026-11-09");
   await settled(page);
-  const before = await page.getByRole("button", { name: "Copy for AI" }).boundingBox();
-  await page.getByRole("button", { name: "Copy for AI" }).click();
-  const button = page.getByRole("button", { name: "Copy for AI" });
+  const before = await page.getByRole("button", { name: "Copy summary" }).boundingBox();
+  await page.getByRole("button", { name: "Copy summary" }).click();
+  const button = page.getByRole("button", { name: "Copy summary" });
   const said = page.locator('[data-slot="tooltip-content"]');
   await expect(said).toContainText("Your browser blocked copying.");
   expect(await button.boundingBox()).toEqual(before);
@@ -86,10 +86,12 @@ test("the button fits a phone without sideways scroll", async ({ page }) => {
   for (const path of ["/lab/app-shell/trade/16-nov", "/lab/review/2026-11-09", "/lab/reports/recaps/monthly-2026-11-01"]) {
     await page.goto(path);
     await settled(page);
-    const box = await page.getByRole("button", { name: "Copy for AI" }).boundingBox();
+    // Reports folds its toolbar behind View on a phone.
+    if (path.includes("/recaps/")) await page.getByRole("button", { name: /^View/ }).click();
+    const box = await page.getByRole("button", { name: "Copy summary" }).boundingBox();
     expect(box!.height, path).toBeGreaterThanOrEqual(44);
     expect(box!.x + box!.width, path).toBeLessThanOrEqual(375);
-    await page.getByRole("button", { name: "Copy for AI" }).click();
+    await page.getByRole("button", { name: "Copy summary" }).click();
     const said = await page.locator('[data-slot="tooltip-content"]').boundingBox();
     expect(said!.x, path).toBeGreaterThanOrEqual(0);
     expect(said!.x + said!.width, path).toBeLessThanOrEqual(375);

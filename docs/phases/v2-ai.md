@@ -6,16 +6,16 @@
 
 | Step | What | Status |
 |---|---|---|
-| 1 | **Copy for AI**: one trade, week or monthly recap as text, to paste into any AI assistant | Built, below |
+| 1 | **Copy summary**: one trade, week or monthly recap as text, to paste into any AI assistant | Built, below |
 | 2a | **PC trial**: 15 of your rough debriefs through a local model, before any app code | Next |
 | 2b | Trade debrief in the app (a local model drafts the note, missed rules and tags; you approve each one) | Only if 2a passes; not approved yet |
 | 3 | A read-only Claude connector | Not approved yet |
 
 Left out on purpose: chart reading, market predictions, trade ideas, AI recaps in place of the computed ones (master-plan §1: figures stay computed and auditable).
 
-## Step 1: Copy for AI (no AI code, no migration)
+## Step 1: Copy summary (no AI code, no migration)
 
-- **Where:** the trade page, the Weekly review and each monthly recap (weekly recaps became the Weekly review, 26 Dec 2026). One button, "Copy for AI". The app sends nothing anywhere: it only fills the clipboard.
+- **Where:** the trade page, the Weekly review and each monthly recap (weekly recaps became the Weekly review, 26 Dec 2026). One button, "Copy summary", the last tool in the page's toolbar (Ikram, 26 Dec 2026: moved there, and renamed from "Copy for AI"). The app sends nothing anywhere: it only fills the clipboard.
 - **What:** plain text with headings. First how to read it (use only these figures, a trade with no stop has no R, judge the rules apart from the result, no predictions), then the figures, then three questions.
   - **Trade:** result, plan, timing, the stored grade, each missed rule with your reason, tags, emotion, your rating and your note (the newest text in the tab, saved or not).
   - **Week:** the week's figures, the change since the week before, results by model and setup, days, missed rules with their cost and counts, insights, last week's rule to watch, your Keep / Stop / Try and rule to watch, then every trade.

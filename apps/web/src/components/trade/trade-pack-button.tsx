@@ -11,7 +11,7 @@ import { useViewMode } from "@/lib/view-mode";
 /** The trade's note as the page loaded it; null with none, "unread" when it couldn't be read. */
 export type PackNote = { readonly body: unknown; readonly trashedAt: string | null } | "unread" | null;
 
-/** Copy for AI on a trade: the page's figures, its grade as shown (`stars` too) and the newest note text in this tab. */
+/** Copy summary on a trade: the page's figures, its grade as shown (`stars` too) and the newest note text in this tab. */
 export function TradePackButton({ trade, note, stars }: { trade: LiveTrade; note: PackNote; stars: number | null }) {
   const privacy = useViewMode((s) => s.mode === "privacy");
   const doc = useDocView(tradeNoteKey(trade.id));
@@ -21,7 +21,6 @@ export function TradePackButton({ trade, note, stars }: { trade: LiveTrade; note
   const body = (typed as { readonly body?: unknown } | null)?.body as NoteNode | null | undefined;
   return (
     <CopyPackButton
-      variant="ghost"
       build={() => tradePack({ ...trade, grade: trade.grade && { ...trade.grade, executionStars: stars } }, { privacy, note: body ? noteText(body) : null, noteUnread: note === "unread" && !body })}
     />
   );
