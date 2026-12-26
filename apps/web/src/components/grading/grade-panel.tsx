@@ -5,6 +5,7 @@
  * model's rules, tags and emotion, with the score and verdict live in a sticky footer. Keyboard
  * first; no key works while you type in a field. Lab only: grades are held in memory.
  */
+import { DebriefCard } from "./debrief-card";
 import { DraftConflictNote } from "./draft-conflict";
 import {
   activeGroups,
@@ -555,7 +556,7 @@ function SnapshotPreview({
  * Only the picking controls (rules, tags, emotions, stars, the Discretionary switch: `role="radio"` / `"checkbox"` / `"switch"`),
  * fields, a button that is marked done ("Marked") and the panel itself turn Enter into Save (premium plan N2, 17 Dec 2026).
  */
-export const ENTER_ACTIVATES = 'a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([role="switch"]):not([aria-disabled="true"])';
+export const ENTER_ACTIVATES = 'textarea, [data-own-enter], a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([role="switch"]):not([aria-disabled="true"])';
 
 export function GradePanel({
   slug,
@@ -569,7 +570,7 @@ export function GradePanel({
   onHiddenChange?: (hidden: boolean) => void;
 }) {
   const router = useRouter();
-  const { src, useGrading, allowHideResults = false, allowResumableDrafts = false } = useGradingContext();
+  const { src, useGrading, allowHideResults = false, allowResumableDrafts = false, debrief } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
   const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
@@ -751,7 +752,7 @@ export function GradePanel({
     if (result === "missed" && rule.kind === "hard") requestAnimationFrame(() => reasonInputs.current.get(rule.id)?.focus());
   };
 
-  const toggleTag = (category: LibraryCategory, pickedId: string) => {
+  const toggleTag = (category: LibraryCategory, pickedId: string, keepFocus = false) => {
     acted();
     const tag = category.tags.find((x) => x.id === pickedId);
     if (tag) say(`${category.label}: ${tagLabel(tag.value, v.model?.name)}${draft.tagIds.includes(pickedId) && !(category.pickOne && category.required) ? " removed" : ""}.`);
@@ -762,7 +763,7 @@ export function GradePanel({
       return { ...d, tagIds: has ? others : [...others, pickedId] };
     });
     // A pick-one choice is made in one key press: focus goes back to the panel.
-    if (category.pickOne) backToPanel();
+    if (category.pickOne && !keepFocus) backToPanel();
   };
 
   const [saving, setSaving] = useState(false);
@@ -1580,6 +1581,31 @@ export function GradePanel({
               </p>
             ) : null}
           </section>
+
+          {debrief ? (
+            <DebriefCard
+              setup={debrief}
+              tradeId={slug}
+              model={v.model}
+              categories={offered}
+              rules={applicable.flat()}
+              results={draft.results}
+              tagIds={proj.tagIds}
+              autoTags={auto}
+              emotion={draft.emotion}
+              privacy={viewMode === "privacy"}
+              onMissed={(rule) => {
+                acted();
+                store().change(slug, (d) => ({ ...d, results: { ...d.results, [rule.id]: "missed" } }));
+                say(`${rule.text} Missed.${rule.kind === "hard" ? " It has a reason field in the rules below." : ""}`);
+              }}
+              onTag={(category, id) => toggleTag(category, id, true)}
+              onEmotion={(emotion) => {
+                acted();
+                store().change(slug, (d) => ({ ...d, emotion: d.emotion === emotion ? null : emotion }));
+              }}
+            />
+          ) : null}
 
           {groups.map((g, gi) => {
             const keyed = applicable[gi]!;

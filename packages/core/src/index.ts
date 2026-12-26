@@ -34,3 +34,4 @@ export * from "./notebook";
 export * from "./attachments";
 export * from "./backtest";
 export * from "./fx/ecb";
+export * from "./ai/debrief";

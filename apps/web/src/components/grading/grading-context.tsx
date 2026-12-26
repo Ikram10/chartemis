@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { SessionNow } from "@/components/shell/session-indicator";
+import type { DebriefSetup } from "./debrief-card";
 import type { GradingSource, GradingStore } from "@/lib/grading/engine";
 
 /** What the grading queue and panel run on: the lab's fixtures, or your own trades (/grade). */
@@ -22,6 +23,8 @@ export interface GradingContextValue {
   readonly allowHideResults?: boolean;
   /** Resumable mobile review (#179) in the lab and live queue, outside backtest sessions. */
   readonly allowResumableDrafts?: boolean;
+  /** The Debrief card (docs/phases/v2-ai.md, step 2b). Only its lab preview sets it. */
+  readonly debrief?: DebriefSetup;
 }
 
 const GradingContext = createContext<GradingContextValue | null>(null);

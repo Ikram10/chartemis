@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArrowLeft, Bell, CandlestickChart, Clock, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, Bell, CandlestickChart, Clock, NotebookPen, Newspaper, PencilLine, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
@@ -26,6 +26,7 @@ export type SettingsId =
   | "notebook"
   | "tags"
   | "backup"
+  | "debrief"
   | "connections";
 
 interface Item {
@@ -60,7 +61,11 @@ const GROUPS: readonly (readonly Item[])[] = [
     { id: "tags", label: "Tags", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
     { id: "backup", label: "Backup", icon: Archive, labHref: "/lab/settings/backup" as Route, appHref: "/settings/backup" as Route },
   ],
-  [{ id: "connections", label: "Connections", icon: Plug }],
+  // Lab preview only until the card is on the live Grade page (docs/phases/v2-ai.md, step 2b).
+  [
+    { id: "debrief", label: "Debrief", icon: PencilLine, labHref: "/lab/settings/debrief" as Route },
+    { id: "connections", label: "Connections", icon: Plug },
+  ],
 ];
 
 function MenuItem({
