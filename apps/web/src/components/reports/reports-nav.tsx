@@ -76,7 +76,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     },
     {
       title: "Review",
-      entries: [entry("compare", "Compare"), entry("recaps", "Recaps & Insights")],
+      entries: [entry("compare", "Compare"), entry("recaps", "Monthly recaps")],
     },
     {
       title: "Tools",

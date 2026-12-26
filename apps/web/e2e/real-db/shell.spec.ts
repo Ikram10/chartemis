@@ -23,6 +23,13 @@ for (const [path, title, back] of MISSING) {
   });
 }
 
+test("an old weekly recap link opens that week's review (design plan step 6)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/reports/recaps/weekly-2026-01-12");
+  await expect(page).toHaveURL(/\/review\/2026-01-12$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Weekly review" })).toBeVisible();
+});
+
 test("an address that matches nothing has the logo and one way back", async ({ signIn }) => {
   const page = await signIn("trader");
   const response = await page.goto("/no-such-page");

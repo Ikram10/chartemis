@@ -23,7 +23,7 @@ import { formatR } from "@/lib/format";
 import { resultIn, sectionIn, type GradedItem } from "@/lib/grading/figures";
 import { letterOfSnapshot } from "@/lib/grading/view";
 import type { RepAmount } from "@/lib/reports/figures";
-import type { RepEdgeScanRow, RepRecap } from "@/lib/reports/recaps";
+import type { RepEdgeScanRow, RepRecap, RepRecapInsight } from "@/lib/reports/recaps";
 
 /** Keep, Stop and Try are one line each, at most this many characters (as "for tomorrow", 0033). */
 export const REVIEW_LINE_MAX = 280;
@@ -229,6 +229,22 @@ export interface ReviewMissedTradeLink {
   readonly href: string;
 }
 
+/** One figure this week and the week before. */
+export interface WeekPair {
+  readonly now: number;
+  readonly before: number;
+}
+
+/** What changed since the week before (design plan step 6): each part null when either week has no figure for it. */
+export interface WeekChange {
+  /** Closed trades in each week, so a swing on a few trades reads as one. */
+  readonly trades: WeekPair;
+  readonly netR: WeekPair | null;
+  readonly discipline: WeekPair | null;
+  /** The rule you watched this week: how often it was kept, this week and the week before. */
+  readonly watched: { readonly now: { readonly kept: number; readonly decided: number }; readonly before: { readonly kept: number; readonly decided: number } } | null;
+}
+
 export interface RepWeekReview {
   /** The week's Monday, `YYYY-MM-DD`. */
   readonly monday: string;
@@ -267,6 +283,12 @@ export interface RepWeekReview {
   readonly days: readonly ReviewDayTile[];
   /** Cumulative net R after each trade with an R, in close order (the hunt line); empty with none. */
   readonly curve: readonly { readonly label: string; readonly r: number; readonly cumulative: number }[];
+  /** This week against the week before; null when either has no trades, or the week before is older than your data. */
+  readonly change: WeekChange | null;
+  /** The week's results as the weekly recap gave them (design plan step 6); null on a week with no trades. */
+  readonly results: Pick<RepRecap, "byModel" | "bySetup"> & Pick<RepRecap["stats"], "winRatePct" | "profitFactor" | "expectancyR" | "expectancyTrades"> | null;
+  /** The week's insights, counted, most frequent first; without Perfect day, which the day tiles and Daily checks met already count (and only on journaled days). */
+  readonly insights: readonly RepRecapInsight[];
   /** Focused behavioural spotlight (max 3 deduplicated slots; absent categories omitted). */
   readonly spotlight: ReviewSpotlight;
   /** The server omitted note text while the browser was in privacy mode. */
@@ -291,8 +313,6 @@ export interface RepWeekReview {
   readonly fixFirst: RepRecap["fixFirst"] | null;
   readonly mistakeDescriptions: RepRecap["mistakeDescriptions"];
   readonly ruleBreaks: RepRecap["ruleBreaks"]["trades"];
-  /** The week's recap, when there is one (4 or more trades). */
-  readonly recapHref: string | null;
   readonly suggestion: ReviewSuggestion | null;
   readonly rules: readonly ReviewRuleOption[];
   readonly saved: SavedReview | null;
@@ -576,7 +596,8 @@ export interface WeekReviewInput {
   readonly monday: string;
   /** The week's recap; null on a week with no trades. */
   readonly recap: RepRecap | null;
-  readonly recapHref: string | null;
+  /** The week before, for the change line; null (or left out) when it wasn't read whole. */
+  readonly before?: { readonly recap: RepRecap | null; readonly graded: readonly GradedItem[] } | null;
   /** Progress days (any range); the week's Mon–Fri and the days before it are read. */
   /** Null when your journal couldn't be read: its marks and figures are then left out, never 0. */
   readonly days: readonly ReviewDay[] | null;
@@ -611,6 +632,24 @@ export interface WeekReviewInput {
   readonly ungradedCount?: number;
   /** Optional sample-data badge label for lab sample routes. */
   readonly sampleNote?: string | null;
+}
+
+function weekChange(i: WeekReviewInput): WeekChange | null {
+  const now = i.recap;
+  const before = i.before?.recap ?? null;
+  if (!now?.stats.trades || !before?.stats.trades) return null;
+  const pair = (a: number | null, b: number | null): WeekPair | null => (a === null || b === null ? null : { now: a, before: b });
+  const kept = (graded: readonly GradedItem[]) => {
+    const marks = i.previousWatch ? ruleMarks(i.previousWatch.id, graded) : [];
+    return { kept: marks.filter((m) => m === "met").length, decided: marks.length };
+  };
+  const watched = { now: kept(i.graded), before: kept(i.before!.graded) };
+  return {
+    trades: { now: now.stats.trades, before: before.stats.trades },
+    netR: pair(now.stats.net.r, before.stats.net.r),
+    discipline: pair(now.discipline.score, before.discipline.score),
+    watched: watched.now.decided && watched.before.decided ? watched : null,
+  };
 }
 
 export function weekReview(i: WeekReviewInput): RepWeekReview {
@@ -708,6 +747,11 @@ export function weekReview(i: WeekReviewInput): RepWeekReview {
     discretionaryCount,
     days,
     curve,
+    change: weekChange(i),
+    results: r?.stats.trades
+      ? { winRatePct: r.stats.winRatePct, profitFactor: r.stats.profitFactor, expectancyR: r.stats.expectancyR, expectancyTrades: r.stats.expectancyTrades, byModel: r.byModel, bySetup: r.bySetup }
+      : null,
+    insights: r?.insights.filter((x) => x.key !== "perfect-day") ?? [],
     spotlight,
     missedRules,
     missedNoCost: withMarks.filter((row) => !costs(row)),
@@ -726,7 +770,6 @@ export function weekReview(i: WeekReviewInput): RepWeekReview {
     fixFirst: r && r.stats.trades ? r.fixFirst : null,
     mistakeDescriptions,
     ruleBreaks: r?.ruleBreaks.trades ?? [],
-    recapHref: i.recapHref,
     suggestion: suggestWatchRule(scanRows, i.rules),
     rules: i.rules,
     saved: i.saved,

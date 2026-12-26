@@ -345,11 +345,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "The header's Insights list on 17 Nov: Closed in parts and the day's Perfect day (5E).",
   },
   {
-    path: "/lab/reports/recaps/weekly-2026-11-09" as Route,
-    title: "Recap with insights and edge scan",
-    description: "The week of 9 Nov: the Insights section and the weekly edge scan (rule cost over the week's graded trades, 5E).",
-  },
-  {
     path: "/lab/backtest" as Route,
     title: "Backtesting",
     description: "Phase 6A: sessions with their rule-following figures and sample goal, SLQ by rule set (a rewording keeps its set, an edit starts one), discretionary trades apart (Q186).",
@@ -542,13 +537,8 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/reports/recaps",
-    title: "Reports, Recaps & Insights",
-    description: "The recap list: two weekly recaps due and the sample monthly recap.",
-  },
-  {
-    path: "/lab/reports/recaps/weekly-2026-11-02" as Route,
-    title: "Reports, a weekly recap",
-    description: "Week of 2 Nov: headline figures, by model and setup, rule breaks, recurring mistakes, Fix this first.",
+    title: "Reports, Monthly recaps",
+    description: "The recap list: the sample monthly recap, and where one week is reviewed.",
   },
   {
     path: "/lab/reports/recaps/monthly-2026-11-01" as Route,
@@ -918,12 +908,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/reports/recaps" as Route,
     title: "Real Reports, Recaps",
-    description: "5D-ii: the two weekly recaps due on 19 Nov, one viewed.",
-  },
-  {
-    path: "/lab/app-shell/reports/recaps/weekly-2026-11-02" as Route,
-    title: "Real Reports, a weekly recap",
-    description: "5D-ii: week of 2 Nov from the stored grades: Discipline pooled, rule-break reasons from the snapshots.",
+    description: "5D-ii: no monthly recap due on 19 Nov, so the empty list.",
   },
   {
     path: "/lab/app-shell/reports/day-time" as Route,

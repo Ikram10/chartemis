@@ -155,7 +155,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
       const recap = liveRecap(trades, category, { ...recapInput, backHref: "/lab/app-shell/reports/recaps", insights: LAB_LIVE_INSIGHTS });
       return { trades: trades.length, scope, value, body: recap ? ({ tab: "recap", recap, markViewed: false } as LiveReportsBody) : null } as const;
     }
-    return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput) } as LiveReportsBody } as const;
+    return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput).filter((r) => r.kind === "monthly") } as LiveReportsBody } as const;
   }
   if (tab === "what-if" || tab === "pivot" || tab === "custom-stats") {
     // The tools (5F-ii) through the live builders; the fixture's exits stand in for the stored legs' prices.

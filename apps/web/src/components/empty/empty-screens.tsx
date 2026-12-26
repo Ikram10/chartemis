@@ -155,7 +155,7 @@ function EmptyReports() {
             ["Reports", "/lab/reports/tags/setups"],
             ["Compare", "/lab/reports/compare/empty"],
             ["Calendar", "/lab/reports/calendar"],
-            ["Recaps & Insights", "/lab/reports/recaps"],
+            ["Monthly recaps", "/lab/reports/recaps"],
           ] as const
         ).map(([t, href], i) => (
           <Link
