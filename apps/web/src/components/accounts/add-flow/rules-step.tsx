@@ -284,7 +284,7 @@ export function RulesStep() {
         <div className="type-body flex flex-wrap items-center gap-1.5">
           <span>A trade within ±</span>
           <NumberInput id={fieldId("breakevenR")} label="Breakeven band, R" width="w-20" allowZero value={form.breakevenR} onChange={(breakevenR) => store.getState().update((f) => ({ ...f, breakevenR }))} invalid={shown("breakevenR").length > 0} />
-          <span>R counts as breakeven. You can change it later on Trading.</span>
+          <span>R counts as breakeven. You can change it later on the account.</span>
         </div>
         {shown("breakevenR").length ? <p className="type-label text-warn">{shown("breakevenR")[0]!.message}</p> : null}
       </section>

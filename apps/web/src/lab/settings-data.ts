@@ -11,7 +11,6 @@ import { FIXTURE_TAG_CATEGORIES } from "./fixture-tags";
 import { emptyAccount, personalRules, type AccountForm, type AccountTypeOption, type FormIssue } from "@/lib/accounts/model";
 import { LAB_SETTINGS } from "./trading-settings";
 import { FIXTURE_TRADES, STARTING_BALANCE } from "./fixtures";
-import { importedThrough18Nov, previewImport, sampleExport } from "./import-data";
 import { LAB_USER_ID } from "./notebook-data";
 import { TRADE_PAGES } from "./trade-page-data";
 
@@ -277,33 +276,3 @@ export function searchTags(query: string, category: string | null, rows: readonl
   return rows.filter((r) => (!category || r.category === category) && (!q || r.value.toLowerCase().includes(q) || (r.description ?? "").toLowerCase().includes(q)));
 }
 
-/* ---------------------------------------------------------------- import history ---------------------------------------------------------------- */
-
-export interface ImportRow {
-  readonly id: string;
-  readonly userId: string;
-  readonly file: string;
-  readonly accountId: string;
-  readonly covers: string;
-  readonly added: number;
-  readonly skipped: number;
-  readonly needsStop: number;
-  readonly status: "Sample";
-}
-
-/** The lab's two import samples (`/lab/import/first` and `/lab/import/preview`), labelled as samples. */
-export function importHistory(): ImportRow[] {
-  const first = previewImport(sampleExport(), new Set());
-  const later = previewImport(sampleExport(), importedThrough18Nov());
-  // Each batch covers the trades it added (the earliest and latest UK open dates of its new positions).
-  const coversOf = (trades: readonly { openUk: string }[]) => {
-    const dates = trades.map((t) => t.openUk.slice(0, 10)).sort();
-    const label = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-    if (!dates.length) return "—";
-    return dates[0] === dates.at(-1) ? label(dates[0]!) : `${label(dates[0]!)} – ${label(dates.at(-1)!)}`;
-  };
-  return [
-    { id: "later", userId: LAB_USER_ID, file: "cTrader history (19 Nov)", accountId: FTMO_ACCOUNT.id, covers: coversOf(later.fresh), added: later.fresh.length, skipped: later.duplicates.length, needsStop: later.needsStop.length, status: "Sample" },
-    { id: "first", userId: LAB_USER_ID, file: "cTrader history (first import)", accountId: FTMO_ACCOUNT.id, covers: coversOf(first.fresh), added: first.fresh.length, skipped: first.duplicates.length, needsStop: first.needsStop.length, status: "Sample" },
-  ];
-}

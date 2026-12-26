@@ -229,7 +229,7 @@ describe("health score (29 Nov 2026, Q9/Q12)", () => {
     expect(healthAxisScore("avgWinLoss", 0.5)).toBe(0);
   });
 
-  it("drawdown and consistency are clamped to 0–100; win % caps at 60", () => {
+  it("drawdown and consistency are clamped to 0–100; win rate caps at 60", () => {
     expect(healthAxisScore("maxDrawdown", -1.15)).toBeCloseTo(98.85);
     expect(healthAxisScore("maxDrawdown", 140)).toBe(0);
     expect(healthAxisScore("consistency", 250)).toBe(0);

@@ -100,7 +100,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
         <TableHead className="type-micro text-right text-muted-foreground">Followed</TableHead>
         <TableHead className="type-micro pr-9 text-right pointer-coarse:pr-11 text-muted-foreground">Rule cost</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Net when kept</TableHead>
-        <TableHead className="type-micro text-right text-muted-foreground">Win % when kept</TableHead>
+        <TableHead className="type-micro text-right text-muted-foreground">Win rate when kept</TableHead>
         <TableHead className="type-micro text-right text-muted-foreground">Profit factor when kept</TableHead>
       </TableRow>
     </TableHeader>
@@ -134,7 +134,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
-              <dt className="type-label text-muted-foreground">Win %</dt>
+              <dt className="type-label text-muted-foreground">Win rate</dt>
               <dd className={cn("text-sm font-semibold", small && "text-muted-foreground")}>
                 <PlainText>{pct(m.winRatePct)}</PlainText>
               </dd>

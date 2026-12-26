@@ -10,12 +10,11 @@ import { undoImport } from "@/lib/imports/actions";
 import type { ImportRow } from "@/lib/imports/data";
 
 /**
- * Import history (Settings): every import, newest first. Only the newest one not undone can be undone,
+ * Import history, on the Import page: every import, newest first. Only the newest one not undone can be undone,
  * so later imports never lose what they built on; Undo asks first.
  */
 export function ImportHistoryList({ rows, timeZone }: { rows: readonly ImportRow[]; timeZone: string }) {
   const when = new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  if (!rows.length) return <p className="type-body text-muted-foreground">No imports yet. Import a cTrader history export from Trades.</p>;
   return (
     <Table scrollLabel="Import history table">
       <caption className="sr-only">Import history, newest first</caption>

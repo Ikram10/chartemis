@@ -316,7 +316,7 @@ export function AppShell({ active, now, variant = "lab", collapsed: forced, coll
             {nav ? (
               nav(shown, { inDrawer: open })
             ) : (
-              <Sidebar active={active} collapsed={shown} variant={variant} inDrawer={open} onNavigate={() => setDrawer(false)} />
+              <Sidebar active={active} collapsed={shown} variant={variant} inDrawer={open} />
             )}
           </div>
           {open ? (

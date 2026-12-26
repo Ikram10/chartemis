@@ -748,11 +748,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Promote account, step 2: rules",
     description: "The rules carried over; Create also archives the old account.",
   },
-  {
-    path: "/lab/settings/trading",
-    title: "Settings, trading",
-    description: "Forex only; breakeven threshold ±0.1R.",
-  },
   { path: "/lab/settings/risk", title: "Settings, risk", description: "Your risk rules as sentences, each with its switch (3R-ii-a)." },
   { path: "/lab/settings/risk/empty", title: "Settings, risk, new user", description: "Every rule off until set; Start from London/NY FX." },
   { path: "/lab/settings/sessions", title: "Settings, sessions & windows", description: "Your clock, the day's sessions on a timeline, windows inside each." },
@@ -775,11 +770,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/settings/rules-fees/commissions/add",
     title: "Settings, add commission rule",
     description: "The Add rule dialog with its checks.",
-  },
-  {
-    path: "/lab/settings/import-history",
-    title: "Settings, import history",
-    description: "The lab's two sample imports with Undo.",
   },
   { path: "/lab/settings/backup" as Route, title: "Settings, backup", description: "The last backup, over a week old, and one button that makes a sample file (nothing is downloaded)." },
   {

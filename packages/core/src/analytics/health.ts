@@ -2,7 +2,7 @@
  * Health score (feature-parity "Health score"; adopted by Ikram on 29 Nov 2026, Q9 and Q12).
  *
  * Six metrics, each scored 0–100 by linear interpolation inside its bands, then weighted:
- * profit factor 25%, avg win / avg loss 20%, max drawdown 20%, win % 15%, recovery factor 10%,
+ * profit factor 25%, avg win / avg loss 20%, max drawdown 20%, win rate 15%, recovery factor 10%,
  * consistency 10%. The 29 Nov fixes:
  * - max drawdown % and the consistency value are clamped to 0–100 before scoring;
  * - below 1.8, profit factor and avg win / avg loss score linearly from 0 at 1.0 to 50 at 1.8

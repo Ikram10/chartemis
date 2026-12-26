@@ -40,7 +40,7 @@ test("reword a rule: asked, saved as the same rule, and Undo puts it back", asyn
   const ask = page.getByRole("group", { name: "What did this edit change?" });
   await expect(ask.getByRole("button", { name: "Same rule, clearer words" })).toBeFocused();
   await ask.getByRole("button", { name: "Same rule, clearer words" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Saved/ })).toBeVisible();
   await page.getByRole("button", { name: /^Undo\s*,\s*Saved "Resting limit order\."$/ }).click();
   await expect(text).toHaveValue("Limit order.");
 });
@@ -190,7 +190,7 @@ test("a tag edit saves and comes back with Undo", async ({ page }) => {
   const before = await name.inputValue();
   await name.fill("renamed tag");
   await name.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: /Saving|All changes saved/ }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Saving|Saved/ }).first()).toBeVisible();
   await page.getByRole("button", { name: /^Undo/ }).click();
   await expect(page.getByRole("textbox", { name: "Mistakes tag name" }).first()).toHaveValue(before);
 });

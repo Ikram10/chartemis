@@ -117,7 +117,7 @@ test("5B: the Health tab shows the computed score and each axis (fixtures.md Hea
   await expect(card.getByRole("tabpanel", { name: "Discipline" }).locator("p.type-kpi")).toHaveText("91");
 });
 
-test("PR 4: the live twin draws its eight cards, Expectancy KPI, Net R secondary readout, Recent trades Grade column, Calendar day win %, and TodayBanner signals", async ({ page }) => {
+test("PR 4: the live twin draws its eight cards, Expectancy KPI, Net R secondary readout, Recent trades Grade column, Calendar day win rate, and TodayBanner signals", async ({ page }) => {
   await openDashboard(page, "midnight", "/lab/app-shell/with-trades?side=long");
   for (const name of ["Cumulative net R", "Scores", "Daily net R", "Recent trades", "Account balance", "Calendar", "Drawdown, realised", "Progress tracker"])
     await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
@@ -129,9 +129,9 @@ test("PR 4: the live twin draws its eight cards, Expectancy KPI, Net R secondary
   await expect(page.getByRole("tab", { name: "Open positions" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Recent trades" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Recent trades", exact: true }).getByRole("columnheader", { name: "Grade" })).toBeVisible();
-  // P1-5 / D2: Expectancy replaces Day win % in Row 1; Day win % sits in Calendar header; Net R shows $ / % secondary readout.
+  // P1-5 / D2: Expectancy replaces Day win rate in Row 1; Day win rate sits in Calendar header; Net R shows $ / % secondary readout.
   await expect(page.getByRole("heading", { level: 3, name: "Expectancy" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 3, name: "Day win %" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 3, name: "Day win rate" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Calendar" })).toContainText(/day win/);
   // P1-2: TodayBanner surfaces Rule to watch and Next news event.
   const today = page.getByRole("region", { name: "Today", exact: true });

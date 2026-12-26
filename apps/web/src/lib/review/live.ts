@@ -10,6 +10,7 @@ import { loadJournal } from "@/lib/journal/data";
 import { loadLibrary } from "@/lib/models/data";
 import { dayLabel } from "@/lib/dashboard/figures";
 import { pairLabel, rangeLabel } from "@/lib/format";
+import { tagLabel } from "@/lib/tags/label";
 import { breakReason, categoryOf, liveWeekRecap } from "@/lib/reports/live-5d";
 import { recapId } from "@/lib/reports/recaps";
 import { createClient } from "@/lib/supabase/server";
@@ -138,7 +139,7 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
         href: `/trades/${t.id}`,
         r: t.r,
         breakevenR: t.breakevenR,
-        setupContext: [setup, t.window && rangeLabel(t.window)].filter(Boolean).join(" · ") || null,
+        setupContext: [setup && tagLabel(setup, model), t.window && rangeLabel(t.window)].filter(Boolean).join(" · ") || null,
         snapshot: saved ? {
           ...saved,
           discretionary: saved.discretionary || t.discretionary,

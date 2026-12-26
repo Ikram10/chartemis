@@ -145,18 +145,15 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(gradeLink).toBeVisible();
     await expect(gradeLink.locator('[data-slot="grade-pending-badge"]')).toContainText("2");
 
-    // Anchored Settings & Profile footer (44px rows, 13px/18px weight 400); Profile opens shared fixture-safe menu.
+    // Anchored Settings footer (a 44px row, 13px/18px weight 400).
     const settingsLink = nav.getByRole("link", { name: "Settings" });
     await expect(settingsLink).toHaveCSS("height", "44px");
     await expect(settingsLink).toHaveCSS("font-size", "13px");
     await expect(settingsLink).toHaveCSS("line-height", "18px");
     await expect(settingsLink).toHaveCSS("font-weight", "400");
-    const profileBtn = nav.getByRole("button", { name: "Profile" });
-    await expect(profileBtn).toHaveCSS("height", "44px");
-    await expect(profileBtn).toHaveCSS("font-size", "13px");
-    await expect(profileBtn).toHaveCSS("line-height", "18px");
-    await expect(profileBtn).toHaveCSS("font-weight", "400");
-    await profileBtn.click();
+    // The account menu lives in the top bar only (design plan step 4).
+    await expect(nav.getByRole("button", { name: "Profile" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Account menu" }).click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Settings" })).toBeVisible();
@@ -164,7 +161,7 @@ for (const theme of ["midnight", "marble"] as const) {
     await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    await expect(profileBtn).toBeFocused();
+    await expect(page.getByRole("button", { name: "Account menu" })).toBeFocused();
 
     // 0px overflow & 0 axe violations at 1440.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -388,30 +385,18 @@ for (const theme of ["midnight", "marble"] as const) {
       await assertElementHit(drawerDash, "375 drawer Dashboard");
       await assertElementHit(drawer.getByRole("button", { name: "Close the menu" }), "375 drawer Close");
 
-      // Nested Profile dropdown inside drawer: 1st Escape closes menu -> focus Profile; 2nd Escape closes drawer -> focus hamburger.
-      const profileBtn = drawer.getByRole("button", { name: "Profile" });
-      await expect(profileBtn).toHaveCSS("font-size", "13px");
-      await expect(profileBtn).toHaveCSS("line-height", "18px");
-      await expect(profileBtn).toHaveCSS("font-weight", "400");
-      await profileBtn.scrollIntoViewIfNeeded();
-      await profileBtn.click();
-      await expect(page.getByRole("menu")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("menu")).toBeHidden();
-      await expect(drawer).toBeVisible();
-      await expect(profileBtn).toBeFocused();
+      // Escape closes the drawer and focus returns to the hamburger.
       await page.keyboard.press("Escape");
       await expect(drawer).toBeHidden();
       await expect(menuBtn).toBeFocused();
 
-      // Short phone 375x667: drawer scrolls to reveal Settings & Profile footer; 0px overflow.
+      // Short phone 375x667: drawer scrolls to reveal the Settings footer; 0px overflow.
       await page.setViewportSize({ width: 375, height: 667 });
       await menuBtn.click();
       await expect(drawer).toBeVisible();
-      const shortProfile = drawer.getByRole("button", { name: "Profile" });
-      await shortProfile.scrollIntoViewIfNeeded();
-      await expect(shortProfile).toBeInViewport();
-      await expect(drawer.getByRole("link", { name: "Settings" })).toBeInViewport();
+      const shortSettings = drawer.getByRole("link", { name: "Settings" });
+      await shortSettings.scrollIntoViewIfNeeded();
+      await expect(shortSettings).toBeInViewport();
       // Backdrop click at x=355 closes drawer and restores focus.
       await page.mouse.click(355, 300);
       await expect(drawer).toBeHidden();
@@ -446,7 +431,6 @@ for (const theme of ["midnight", "marble"] as const) {
       await assertElementHit(railAdd, "960 coarse rail Add trade");
       await assertElementHit(railDash, "960 coarse rail Dashboard");
       await assertElementHit(nav.getByRole("link", { name: "Settings" }), "960 coarse rail Settings");
-      await assertElementHit(nav.getByRole("button", { name: "Profile" }), "960 coarse rail Profile");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     } finally {
       await context.close();
@@ -496,14 +480,6 @@ test("P1 regression: /lab/app-shell/* account menus stay fixture-safe (header & 
   // Footer Settings link stays inside /lab.
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/lab/settings/accounts");
-
-  // Footer Profile menu: Settings points to /lab/settings/accounts and Sign out triggers no auth POST or redirect.
-  await nav.getByRole("button", { name: "Profile" }).click();
-  const footerMenu = page.getByRole("menu", { name: "Profile" });
-  await expect(footerMenu.getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/lab/settings/accounts");
-  await footerMenu.getByRole("menuitem", { name: "Sign out" }).click();
-  await expect(footerMenu).toBeHidden();
-  await expect(page).toHaveURL(/\/lab\/app-shell\/reports\/performance\?design=premium$/);
 
   // Header Account menu: Settings points to /lab/settings/accounts and Sign out triggers no auth POST or redirect.
   await page.getByRole("button", { name: "Account menu" }).click();

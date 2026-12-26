@@ -26,7 +26,7 @@ test("both are lab-only: the unflagged pages keep their layout and wording", asy
   for (const url of ["/lab/settings/sessions", "/lab/settings/news"]) {
     await open(page, url);
     await expect(page.locator("[data-settings-preview]")).toHaveCount(0);
-    await expect(page.getByRole("status").first()).toContainText("All changes saved");
+    await expect(page.getByRole("status").first()).toContainText("Saved");
   }
 });
 

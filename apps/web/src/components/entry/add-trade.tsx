@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatPlannedR, formatR } from "@/lib/format";
+import { rangeLabel as marketRange } from "@/lib/backtest/view";
 import { tagLabel } from "@/lib/tags/label";
 import { cn } from "@/lib/utils";
 import { formatMoney, MASK, useViewMode } from "@/lib/view-mode";
@@ -468,7 +469,7 @@ export function AddTrade({
                 <Field id={`${id}-date`} label={context.allowDiscretionary ? "Date" : "Date (UK)"} required>
                   <Input id={`${id}-date`} type="date" aria-required value={date} onChange={(e) => changeDate(e.target.value)} />
                   {session?.range && date && (date < session.range.from || date > session.range.to) ? (
-                    <p className="type-label text-warn">{`Outside this session's market dates (${session.range.from} to ${session.range.to}). It still saves.`}</p>
+                    <p className="type-label text-warn">{`Outside this session's market dates (${marketRange(session.range.from, session.range.to)}). It still saves.`}</p>
                   ) : null}
                 </Field>
               </div>

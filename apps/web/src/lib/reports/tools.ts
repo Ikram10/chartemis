@@ -6,7 +6,8 @@
  */
 import { matchSequence, pivot, reportStats, whatIf, type AnalyticsTrade, type PivotDimension, type PivotGrid, type PivotMetric, type ReportStats, type SequenceCondition } from "@chartemis/core";
 import type { ParamsInput } from "@/lib/analytics/filter-params";
-import { pairLabel } from "@/lib/format";
+import { pairLabel, rangeLabel } from "@/lib/format";
+import { tagLabel } from "@/lib/tags/label";
 
 const toSearch = (input: ParamsInput): URLSearchParams => {
   if (input instanceof URLSearchParams) return input;
@@ -164,7 +165,7 @@ export interface DimensionOption {
 export const PIVOT_METRICS: readonly { readonly id: PivotMetric; readonly label: string }[] = [
   { id: "netR", label: "Net R" },
   { id: "trades", label: "Trades" },
-  { id: "winRate", label: "Win %" },
+  { id: "winRate", label: "Win rate" },
   { id: "expectancy", label: "Expectancy (R)" },
   { id: "profitFactor", label: "Profit factor" },
 ];
@@ -211,7 +212,7 @@ export function pivotView(
   const m = p.get("metric");
   const metric = PIVOT_METRICS.find((x) => x.id === m)?.id ?? "netR";
   const grid = pivot(trades, dimensionOf(rows), dimensionOf(cols), metric, { modelName: opts.modelName, breakevenR: opts.breakevenR });
-  const named = (id: string, keys: readonly string[]) => (id === "symbol" ? keys.map(pairLabel) : keys);
+  const named = (id: string, keys: readonly string[]) => (id === "symbol" ? keys.map(pairLabel) : id === "model" ? keys : keys.map((k) => rangeLabel(tagLabel(k))));
   return { dimensions, metrics: PIVOT_METRICS, rows, cols, metric, grid: { ...grid, rows: named(rows, grid.rows), cols: named(cols, grid.cols) } };
 }
 

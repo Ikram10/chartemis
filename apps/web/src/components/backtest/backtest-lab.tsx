@@ -97,7 +97,7 @@ export function FigureRow({ f }: { f: BtFigures }) {
       <Fig label={`Expectancy (of ${f.trades})`} tip={f.expectancyRange ? RANGE_TIP : undefined} sub={f.expectancyRange ? `likely ${rangeR(f.expectancyRange.lo)} to ${rangeR(f.expectancyRange.hi)}` : null}>
         <SignedRText value={f.expectancyR} bySign muted={small} />
       </Fig>
-      <Fig label="Win %" muted={small} tip={f.winRange ? RANGE_TIP : undefined} sub={f.winRange ? `likely ${Math.round(f.winRange.lo)}–${Math.round(f.winRange.hi)}%` : null}>
+      <Fig label="Win rate" muted={small} tip={f.winRange ? RANGE_TIP : undefined} sub={f.winRange ? `likely ${Math.round(f.winRange.lo)}–${Math.round(f.winRange.hi)}%` : null}>
         {pct(f.winRatePct)}
       </Fig>
       <Fig label="Profit factor" muted={small}>
@@ -939,7 +939,7 @@ function FiguresTable({ view }: { view: CompareView }) {
     { label: "Trades with R", l: live.withR, b: backtest.withR, d: signedRatio(live.withR - backtest.withR).replace(".00", "") },
     { label: "Net R", l: <SignedRText value={netOf(live)} bySign muted={sl} />, b: <SignedRText value={netOf(backtest)} bySign muted={sb} />, d: delta(netOf(live), netOf(backtest), formatR) },
     { label: "Expectancy", l: <SignedRText value={live.expectancyR} bySign muted={sl} />, b: <SignedRText value={backtest.expectancyR} bySign muted={sb} />, d: delta(live.expectancyR, backtest.expectancyR, formatR) },
-    { label: "Win %", l: pct(live.winRatePct), b: pct(backtest.winRatePct), d: delta(live.winRatePct, backtest.winRatePct, signedPts) },
+    { label: "Win rate", l: pct(live.winRatePct), b: pct(backtest.winRatePct), d: delta(live.winRatePct, backtest.winRatePct, signedPts) },
     { label: "Profit factor", l: ratio(live.profitFactor), b: ratio(backtest.profitFactor), d: delta(live.profitFactor, backtest.profitFactor, signedRatio) },
     { label: "Average win", l: <SignedRText value={live.avgWinR} muted={sl} />, b: <SignedRText value={backtest.avgWinR} muted={sb} />, d: delta(live.avgWinR, backtest.avgWinR, formatR) },
     { label: "Average loss", l: <SignedRText value={live.avgLossR} muted={sl} />, b: <SignedRText value={backtest.avgLossR} muted={sb} />, d: delta(live.avgLossR, backtest.avgLossR, formatR) },

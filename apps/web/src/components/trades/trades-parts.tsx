@@ -5,6 +5,7 @@ import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { usePageCurrency } from "@/components/currency-context";
 import { resultOf } from "@/components/result-badge";
+import { pageTabClass, PageTabs } from "@/components/shell/page-tabs";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -23,21 +24,13 @@ const VIEWS: readonly { id: TradesView; label: string }[] = [
 /** Day · Week · Table (design-direction §2.3). Each view is its own page, so these are links. */
 export function ViewTabs({ view }: { view: TradesView }) {
   return (
-    <nav aria-label="Trades view" className="inline-flex h-8 items-center gap-0.5 self-start rounded-md bg-raised p-0.5">
+    <PageTabs label="Trades view">
       {VIEWS.map((v) => (
-        <Link
-          key={v.id}
-          href={`/lab/trades/${v.id}`}
-          aria-current={v.id === view ? "page" : undefined}
-          className={cn(
-            "inline-flex h-7 items-center rounded-sm px-3 text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
-            v.id === view ? "segment-active" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
+        <Link key={v.id} href={`/lab/trades/${v.id}`} aria-current={v.id === view ? "page" : undefined} className={pageTabClass(v.id === view)}>
           {v.label}
         </Link>
       ))}
-    </nav>
+    </PageTabs>
   );
 }
 

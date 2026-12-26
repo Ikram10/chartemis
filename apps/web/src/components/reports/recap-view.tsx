@@ -128,7 +128,7 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRe
         <TableHeader>
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">{title === "By model" ? "Model" : "Setup"}</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Win % · trades</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Win rate · trades</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
           </TableRow>
         </TableHeader>
@@ -205,7 +205,7 @@ export function RecapView({ recap: r, reviewHref = null }: { recap: RepRecap; /*
           <Figure label="Trades">
             <span className="tabular-nums">{r.stats.trades}</span>
           </Figure>
-          <Figure label="Win %">
+          <Figure label="Win rate">
             <PlainText className={cn(small && "text-muted-foreground")}>{pct(r.stats.winRatePct)}</PlainText>
           </Figure>
           <Figure label="Profit factor (R)">

@@ -71,7 +71,7 @@ const TYPE_SAMPLES: readonly { utility: string; spec: string; sample: string }[]
   { utility: "type-kpi", spec: "Inter 600 · 32/38 · tabular", sample: formatR(FIXTURE_SUMMARY.netR) },
   { utility: "type-page-title", spec: "Inter 600 · 24/30 · −1%", sample: "Dashboard" },
   { utility: "type-section-title", spec: "Inter 600 · 20/28 · 0 · section headings, trade title", sample: "Design system" },
-  { utility: "type-card-title", spec: "Inter 600 · 15/22", sample: "Trade win %" },
+  { utility: "type-card-title", spec: "Inter 600 · 15/22", sample: "Win rate" },
   { utility: "type-body", spec: "Inter 400 · 14/22", sample: "Grade execution, not outcome." },
   { utility: "type-label", spec: "Inter 500 · 12/18", sample: "Execution window" },
   { utility: "type-micro", spec: "Inter 500 · 11/16 · caps", sample: "London 07:00" },
@@ -114,7 +114,7 @@ export default function LabSystemPage() {
             detail={`${FIXTURE_SUMMARY.trades} trades`}
           />
           <StatWidget
-            label="Trade win %"
+            label="Win rate"
             value={FIXTURE_SUMMARY.winRatePct}
             format="percent"
             definition="Wins ÷ live trades. A trade inside the account's breakeven band (±0.1R by default) is not a win."

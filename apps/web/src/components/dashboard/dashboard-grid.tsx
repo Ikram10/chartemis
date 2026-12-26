@@ -49,7 +49,7 @@ export function amountIn(a: DashAmount, mode: ViewMode, startBalance: number | n
 
 /** Short corner labels, so none is clipped at 220px; the full name stays for assistive technology. */
 const RADAR_LABEL: Readonly<Record<HealthAxisView["key"], string>> = {
-  winRate: "Win %",
+  winRate: "Win rate",
   profitFactor: "PF",
   avgWinLoss: "Avg W/L",
   recoveryFactor: "Recovery",
@@ -199,7 +199,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           : undefined
       }
       title="Scores"
-      definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
+      definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win rate, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
     >
       <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
         <TabsList className={premiumDashboard ? "w-full justify-between" : undefined}>

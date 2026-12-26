@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Ban,
+  CalendarCheck,
   Check,
   CheckCircle2,
   Eye,
@@ -27,12 +28,15 @@ import { InfoTip } from "@/components/info-tip";
 import { RuleMarks } from "@/components/review/rule-marks";
 import { SignedRText, signedR } from "@/components/reports/stat-parts";
 import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "@/components/sample-size";
+import { PageTitle } from "@/components/shell/page-title";
+import { PageToolbar } from "@/components/shell/page-toolbar";
 import { TagChip } from "@/components/tag-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PrivacyToggle } from "@/components/view-mode-switch";
 import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";
 import { verdictLabel } from "@/lib/grading/labels";
+import { tagLabel } from "@/lib/tags/label";
 import {
   isEmptyDraft,
   REVIEW_FIELDS,
@@ -450,7 +454,7 @@ function TradesToLookAt({ v }: { v: RepWeekReview }) {
             </div>
             {mistake.drillDownHref ? (
               <Link prefetch={false} href={mistake.drillDownHref as Route} className={cn(evidenceLinkCls, "self-start")}>
-                View all {mistake.trades} trades with {mistake.value}
+                View all {mistake.trades} trades with {tagLabel(mistake.value)}
                 <ArrowUpRight aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
               </Link>
             ) : null}
@@ -1116,15 +1120,13 @@ export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSav
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="type-page-title text-balance">Weekly review · {v.label}</h1>
-          <p className="type-label text-muted-foreground">
-            {v.rangeLabel} · Monday to Friday · Active live accounts{v.sampleNote ? ` · ${v.sampleNote}` : ""}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* One title style on every page; the week sits in the context line and the chips below. */}
+        <PageTitle title="Weekly review" icon={<CalendarCheck />} context={`${v.rangeLabel} · Active live accounts${v.sampleNote ? ` · ${v.sampleNote}` : ""}`} />
         <div className="flex items-center gap-3">
-          <PrivacyToggle />
+          <PageToolbar>
+            <PrivacyToggle />
+          </PageToolbar>
           {/* On a narrow screen the form sits below the week: one way straight to it (F7). */}
           <a
             href="#review-yours"

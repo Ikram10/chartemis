@@ -30,9 +30,9 @@ test("Performance: the metric picker changes the chart; the lead card shows PF 3
   const picker = page.getByRole("combobox", { name: "First chart: metric" });
   await expect(picker).toContainText("Net result, cumulative");
   await picker.click();
-  await page.getByRole("option", { name: "Win %" }).click();
-  await expect(picker).toContainText("Win %");
-  await expect(page.getByRole("img", { name: /^Win % by day/ })).toBeVisible();
+  await page.getByRole("option", { name: "Win rate" }).click();
+  await expect(picker).toContainText("Win rate");
+  await expect(page.getByRole("img", { name: /^Win rate by day/ })).toBeVisible();
   const lead = page.locator("section[aria-labelledby=perf-net]");
   await expect(lead).toContainText("3.54");
   await expect(lead).toContainText(/Expectancy.*\+0\.88Rof 12 with R/);

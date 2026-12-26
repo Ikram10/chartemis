@@ -11,6 +11,7 @@ import { BucketReport, SharedBucketRange } from "@/components/reports/bucket-rep
 import { ModelRules } from "@/components/reports/models-report";
 import { ROnly } from "@/components/reports/reports-context";
 import { SignedRText } from "@/components/reports/stat-parts";
+import { pageTabClass, PageTabs } from "@/components/shell/page-tabs";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import type { BtExcursion, BtGrid, BtStatsView } from "@/lib/backtest/stats";
 import { formatR } from "@/lib/format";
@@ -34,19 +35,16 @@ export function SessionTabs({ base, id }: { base: string; id: string }) {
     <Link
       href={href as Route}
       aria-current={active === key ? "page" : undefined}
-      className={cn(
-        "inline-flex h-8 items-center rounded-sm px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        active === key ? "segment-active" : "text-muted-foreground hover:text-foreground",
-      )}
+      className={pageTabClass(active === key)}
     >
       {label}
     </Link>
   );
   return (
-    <nav aria-label="Session" className="flex self-start rounded-md bg-raised p-1">
+    <PageTabs label="Session">
       {tab("trades", `${base}/${id}`, "Trades")}
       {tab("stats", `${base}/${id}/stats`, "Stats")}
-    </nav>
+    </PageTabs>
   );
 }
 

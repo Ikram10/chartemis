@@ -1,37 +1,21 @@
 "use client";
 
-import { Info, Plus, Undo2 } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import Link from "@/components/ui/link";
 import { useState } from "react";
+import { pageTabClass, PageTabs } from "@/components/shell/page-tabs";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
 import {
   ACCOUNTS,
   COMMISSION_RULES,
-  FTMO_ACCOUNT,
-  importHistory,
   validateCommission,
   type CommissionDraft,
 } from "@/lab/settings-data";
-import { Field, LAB_NOTE, Money, MoneyInput, Pick, Section } from "./form-parts";
-import { TradingSettingsView } from "./trading-settings";
-
-const tabClass = (active: boolean) =>
-  cn(
-    "inline-flex h-10 items-center border-b-2 px-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-    active ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-  );
-
-/* ------------------------------------------------------------------- Trading ------------------------------------------------------------------- */
-
-/** The lab's Trading page, on the fixture account. */
-export function TradingSettings() {
-  return <TradingSettingsView accounts={ACCOUNTS} />;
-}
+import { Field, Money, MoneyInput, Pick, Section } from "./form-parts";
 
 /* ----------------------------------------------------------------- Rules & Fees ----------------------------------------------------------------- */
 
@@ -39,14 +23,14 @@ export type RulesFeesTab = "tp-sl" | "commissions";
 
 function RulesFeesTabs({ tab }: { tab: RulesFeesTab }) {
   return (
-    <nav aria-label="Rules and fees" className="flex gap-6 border-b border-border">
-      <Link href="/lab/settings/rules-fees" aria-current={tab === "tp-sl" ? "page" : undefined} className={tabClass(tab === "tp-sl")}>
+    <PageTabs label="Rules and fees">
+      <Link href="/lab/settings/rules-fees" aria-current={tab === "tp-sl" ? "page" : undefined} className={pageTabClass(tab === "tp-sl")}>
         Take profit / Stop loss
       </Link>
-      <Link href="/lab/settings/rules-fees/commissions" aria-current={tab === "commissions" ? "page" : undefined} className={tabClass(tab === "commissions")}>
+      <Link href="/lab/settings/rules-fees/commissions" aria-current={tab === "commissions" ? "page" : undefined} className={pageTabClass(tab === "commissions")}>
         Commissions &amp; fees
       </Link>
-    </nav>
+    </PageTabs>
   );
 }
 
@@ -181,74 +165,5 @@ export function RulesFees({ tab, addOpen = false }: { tab: RulesFeesTab; addOpen
         </Section>
       )}
     </div>
-  );
-}
-
-/* ---------------------------------------------------------------- Import history ---------------------------------------------------------------- */
-
-export function ImportHistory() {
-  const rows = importHistory();
-  return (
-    <Section id="import-history" title="Imports" description="Newest first. Only the newest import can be undone, so later imports never lose what they built on. Both rows are the lab's sample imports.">
-      <Table>
-        <caption className="sr-only">Import history</caption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>File</TableHead>
-            <TableHead>Account</TableHead>
-            <TableHead>New trades from</TableHead>
-            <TableHead className="text-right">Added</TableHead>
-            <TableHead className="text-right">Skipped</TableHead>
-            <TableHead className="text-right">Needed a stop</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>
-              <span className="sr-only">Undo</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r, i) => (
-            <TableRow key={r.id}>
-              <TableCell className="font-medium">{r.file}</TableCell>
-              <TableCell>{r.accountId === FTMO_ACCOUNT.id ? FTMO_ACCOUNT.name : r.accountId}</TableCell>
-              <TableCell className="tabular-nums">{r.covers}</TableCell>
-              <TableCell className="text-right tabular-nums">{r.added}</TableCell>
-              <TableCell className="text-right tabular-nums">{r.skipped}</TableCell>
-              <TableCell className="text-right tabular-nums">{r.needsStop}</TableCell>
-              <TableCell>
-                <span className="type-label rounded-sm bg-raised px-2 py-0.5 text-muted-foreground">{r.status}</span>
-              </TableCell>
-              <TableCell className="text-right">{i === 0 ? <UndoButton file={r.file} added={r.added} /> : null}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Section>
-  );
-}
-
-function UndoButton({ file, added }: { file: string; added: number }) {
-  return (
-    <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="sm" aria-label={`Undo ${file}`} />}>
-        <Undo2 aria-hidden strokeWidth={1.5} />
-        Undo
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Undo this import?</DialogTitle>
-          <DialogDescription>
-            This removes the {added} {added === 1 ? "trade" : "trades"} that &ldquo;{file}&rdquo; added, with their notes and reviews. {LAB_NOTE}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button variant="ghost" />}>Keep import</DialogClose>
-          <DialogClose render={<Button variant="outline" />}>
-            <Undo2 aria-hidden strokeWidth={1.5} />
-            Undo import
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
