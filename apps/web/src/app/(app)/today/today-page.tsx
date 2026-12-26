@@ -87,7 +87,7 @@ async function Loaded({ tab }: { tab: TodayTab }) {
               watch={watch}
               sections
               newsUnchecked={calendar?.status === "not-loaded"}
-            /> : <Unread card what="What your accounts can still lose today" detail="Your risk, trades left and rule to watch are left out too. Check your limits with your firm before you trade." />}
+            /> : <Unread card what="What your accounts can still lose today" detail={`Your risk, trades left and rule to watch are left out too. Check your limits with your firm before you trade.${calendar?.status === "not-loaded" ? " No release calendar yet: check today's news yourself." : ""}`} />}
             {calendar?.status === "error" ? (
               <p role="status" className="card-surface type-label p-5 text-muted-foreground">
                 The event calendar couldn&apos;t be read. Your news rules still apply.
