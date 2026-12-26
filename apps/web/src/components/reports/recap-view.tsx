@@ -8,12 +8,15 @@ import { RuleBreakBadge } from "@/components/flags";
 import { useId } from "react";
 import { INSIGHTS } from "@chartemis/core";
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
+import { PageTool } from "@/components/shell/page-tool";
 import { TagChip } from "@/components/tag-chip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { tagLabel } from "@/lib/tags/label";
 import { cn } from "@/lib/utils";
 import type { RepRecap, RepRecapInsight, RepRecapLine } from "@/lib/reports/recaps";
-import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR } from "./stat-parts";
+import { CopyPackButton, periodTrades, type PackSource } from "@/components/copy-pack-button";
+import { recapPack } from "@/lib/review-pack/pack";
+import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR, useShownAmountMode } from "./stat-parts";
 
 const INSIGHTS_LEVEL = Object.fromEntries(Object.values(INSIGHTS).map((m) => [m.key, m.level]));
 const TONE_CLASS = { warning: "text-warn", positive: "text-laurel", info: "text-moonlight" } as const;
@@ -101,9 +104,12 @@ function GroupTable(props: { title: "By model" | "By setup"; lines: readonly Rep
  * headline figures; win rate and average R by model and by setup; rule breaks; recurring
  * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
  */
-export function RecapView({ recap: r }: { recap: RepRecap }) {
+export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's trades for Copy summary; no button without it. */ pack?: PackSource }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
+  // Money only where this page can show it: one known currency (Q93).
+  const { mode, base, currency } = useShownAmountMode();
+  const money = base !== null && currency !== "mixed" ? currency : null;
   const anyLowSample =
     small ||
     (r.fixFirst.kind === "cost" && isSmallSample(r.fixFirst.trades)) ||
@@ -111,6 +117,11 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
     r.bySetup.some((g) => isSmallSample(g.trades));
   return (
     <div className="flex flex-col gap-6">
+      {pack ? (
+        <PageTool>
+          <CopyPackButton compact build={async () => recapPack(r, await periodTrades(pack, r.stats.trades, mode === "privacy"), { privacy: mode === "privacy", currency: money })} />
+        </PageTool>
+      ) : null}
       <Link
         href={r.backHref as Route}
         className="type-label inline-flex items-center gap-1.5 self-start rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -130,11 +141,9 @@ export function RecapView({ recap: r }: { recap: RepRecap }) {
               {r.sample ? " (month not finished)" : ""} · {r.accountLabel}
             </p>
           </div>
-          <div className="flex flex-wrap items-start gap-6">
-            <div className="flex flex-col items-end gap-1">
-              <p className="type-label text-muted-foreground">Net</p>
-              <AmountText amount={r.stats.net} className="type-kpi-hero" />
-            </div>
+          <div className="flex flex-col items-start gap-1 sm:items-end">
+            <p className="type-label text-muted-foreground">Net</p>
+            <AmountText amount={r.stats.net} className="type-kpi-hero" />
           </div>
         </div>
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">

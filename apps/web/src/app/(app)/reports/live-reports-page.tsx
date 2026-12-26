@@ -19,8 +19,9 @@ import { buildFilterSpec, carriedQuery, filterFromParams, type ParamsInput } fro
 import { loadFills } from "@/lib/analytics/fills-read";
 import { filterWithInsights, scopedTrades } from "@/lib/analytics/scope";
 import { withInsightKeys } from "@/lib/insights/build";
-import { parseRecapId } from "@/lib/reports/recaps";
-import { addDays, daysInMonth, filterTrades } from "@chartemis/core";
+import { recapRange } from "@/lib/reports/recaps";
+import { periodPack } from "@/lib/review-pack/actions";
+import { filterTrades } from "@chartemis/core";
 import { COMPARE_GROUPS, compareGroupInput } from "@/lib/reports/compare";
 import { customStatsView, pivotView, whatIfControls, whatIfView } from "@/lib/reports/tools";
 import { loadToolPrices, MAX_PRICE_TRADES } from "@/lib/reports/tools-live";
@@ -278,9 +279,8 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     };
     if (category) {
       // The recap's insights (5E-ii): worked out over its period's trades; left out if they can't be read.
-      const period = parseRecapId(category);
-      const until = period ? addDays(`${period.from.slice(0, 7)}-01`, daysInMonth(Number(period.from.slice(0, 4)), Number(period.from.slice(5, 7))) - 1) : "";
-      const inPeriod = period ? trades.filter((t) => t.day >= period.from && t.day <= until) : [];
+      const period = recapRange(category);
+      const inPeriod = period ? trades.filter((t) => t.day >= period.from && t.day <= period.to) : [];
       const insights = inPeriod.length ? await loadInsights(pathname, dataset, inPeriod) : { list: [], undecided: [] };
       if (insights === null) notes.push("Insights couldn't be worked out just now, so this recap leaves them out.");
       else if (insights.undecided.length) notes.push("Some insights (Near your daily stop, Perfect day) couldn't be decided just now, so the counts may leave them out.");
@@ -292,7 +292,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       });
       // Not due (or no such period): a page that doesn't exist, never a read failure.
       if (!recap) notFound();
-      body = { tab: "recap", recap, markViewed: !recap.viewed };
+      body = { tab: "recap", recap, markViewed: !recap.viewed, pack: periodPack.bind(null, "recap", category) };
     } else body = { tab, recaps: liveRecapList(trades, input).filter((r) => r.kind === "monthly") };
     if (!viewed) notes.push("Which recaps you\u2019ve opened couldn\u2019t be read just now, so every recap shows as New.");
     notes.push("Recaps cover the accounts you\u2019ve selected, whatever the filters; each covers its own month.");

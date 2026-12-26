@@ -6,10 +6,14 @@ import { runningPoints } from "@chartemis/core";
 import { gradeView } from "@/lib/grading/view";
 import type { LiveGrade, LiveTrade } from "@/lib/trades/trade-page";
 import { gradedTrades, isAPlusSnapshot, SLUG_OF_TEMPLATE, TEMPLATE_OF_FIXTURE } from "./next-models-data";
+import { FIXTURE_TAG_CATEGORIES } from "./fixture-tags";
 import { FTMO_ACCOUNT } from "./settings-data";
 import { LAB_PIP_SIZE } from "./trading-settings";
 import { TRADE_PAGES, type TradePageData } from "./trade-page-data";
 import { labExecutionStarsFor } from "./execution-stars-fixtures";
+
+/** The app's grades name a tag's category by its label. Mistakes keeps its id: the chip reads it for its amber edge. */
+const LABEL = new Map<string, string>([["model", "Model"], ...FIXTURE_TAG_CATEGORIES.filter((c) => c.id !== "mistakes").map((c) => [c.id, c.label] as const)]);
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -21,7 +25,7 @@ function gradeOf(t: TradePageData): LiveGrade | null {
     view: gradeView(graded.snapshot, { verdict: graded.snapshot.verdict === "open" ? "ok" : graded.snapshot.verdict, aPlus: isAPlusSnapshot(graded.snapshot) }),
     verdict: graded.snapshot.verdict === "open" ? "ok" : graded.snapshot.verdict,
     aPlus: isAPlusSnapshot(graded.snapshot),
-    tags: t.tags.map((tag, i) => ({ id: `tag-${i}`, value: tag.value, category: tag.category, description: null })),
+    tags: t.tags.map((tag, i) => ({ id: `tag-${i}`, value: tag.value, category: LABEL.get(tag.category) ?? tag.category, description: null })),
     emotion: null,
     executionStars: labExecutionStarsFor(graded.trade.openedAt.slice(0, 10)) ?? null,
     // The fixture snapshot keeps the close's clock time only; the page shows a date, so give it one (UK, November = UTC).

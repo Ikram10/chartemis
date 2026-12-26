@@ -12,6 +12,7 @@ import { ViewLabelContext, ViewModeSwitch } from "@/components/view-mode-switch"
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
 import { mixedReason } from "@/lib/accounts/selection";
 import { PageTitle } from "./page-title";
+import { PAGE_TOOL_ID } from "./page-tool";
 import { useHeaderAccountSlot } from "./header-account-slot";
 import { useLiveShell, usePremiumDesign } from "./use-premium-design";
 import { chipLabel, useFilters } from "@/lib/filters";
@@ -235,6 +236,7 @@ export function PageHeader({ breadcrumb, title, icon, context, filterCategories 
             {tools ? (
               <>
                 <span aria-hidden className="toolbar-divider" />
+                <span id={PAGE_TOOL_ID} className="contents" />
                 {tools}
               </>
             ) : null}

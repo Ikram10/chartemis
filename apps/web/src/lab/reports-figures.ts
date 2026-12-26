@@ -3,6 +3,7 @@
  * `tagReportFigures` the live pages run, on the fixture trades in the core analytics shape and their
  * fills. Nothing is read.
  */
+import { labRecapPack } from "./review-pack-data";
 import { LAB_LIVE_INSIGHTS } from "./insights-live";
 import { filterTrades, isEmptyFilter, modelTemplate } from "@chartemis/core";
 import type { LiveReportsBody } from "@/components/reports/live-reports-view";
@@ -153,7 +154,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
   if (tab === "recaps") {
     if (category) {
       const recap = liveRecap(trades, category, { ...recapInput, backHref: "/lab/app-shell/reports/recaps", insights: LAB_LIVE_INSIGHTS });
-      return { trades: trades.length, scope, value, body: recap ? ({ tab: "recap", recap, markViewed: false } as LiveReportsBody) : null } as const;
+      return { trades: trades.length, scope, value, body: recap ? ({ tab: "recap", recap, markViewed: false, pack: labRecapPack(recap.id) } as LiveReportsBody) : null } as const;
     }
     return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput).filter((r) => r.kind === "monthly") } as LiveReportsBody } as const;
   }

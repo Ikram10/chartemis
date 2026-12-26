@@ -64,6 +64,7 @@ async function Trade({ params, searchParams }: PageProps<"/trades/[id]">) {
       key={`${trade.id}:${tab}`}
       defaultTab={tab}
       trade={trade}
+      packNote={note ? note.note : "unread"}
       saveExcursion={saveExcursion}
       stopActions={trade.tradeType === "live" ? { confirm: confirmStop, correct: correctStop } : undefined}
       manage={

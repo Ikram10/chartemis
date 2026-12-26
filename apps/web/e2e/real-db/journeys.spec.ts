@@ -144,6 +144,44 @@ test("save the weekly review", async ({ signIn, world }) => {
   await stored(() => world.sql("select extract(isodow from week_start)::int weekday, rev from weekly_reviews where user_id = $1", [USERS.trader.id])).toEqual([{ weekday: 1, rev: 1 }]);
 });
 
+test("copy a week, a month and a trade as text: their figures, grades and notes, and no notes in privacy mode", async ({ signIn, world, baseURL }) => {
+  const [t] = await world.sql<{ monday: string }>(
+    "select to_char(date_trunc('week', closed_at), 'YYYY-MM-DD') monday from trades where id = $1",
+    [trade(25)],
+  );
+  await world.sql(
+    "insert into notes (id, user_id, folder_id, trade_id, title, body, body_text) select gen_random_uuid(), $1::uuid, id, $2, 'Note', '{\"type\":\"doc\",\"content\":[]}', 'waited for the wombat' from note_folders where user_id = $1 and kind = 'trade'",
+    [USERS.trader.id, trade(25)],
+  );
+  const page = await signIn("trader");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL! });
+  const copied = async (path: string) => {
+    await page.goto(path);
+    await visible(page.getByRole("button", { name: "Copy summary" })).click();
+    await expect(page.getByRole("status").filter({ hasText: /^Copied/ })).toBeAttached();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  for (const path of [`/review/${t!.monday}`, `/trades/${trade(25)}`]) {
+    const text = await copied(path);
+    expect(text, path).toMatch(/- Verdict: \S/);
+    if (!path.startsWith("/trades")) expect(text, path).toContain("> waited for the wombat");
+    expect(text, path).not.toContain("Live 100k");
+  }
+  await page.getByRole("button", { name: /Privacy/ }).first().click();
+  const hidden = await copied(`/review/${t!.monday}`);
+  expect(hidden).toContain("Privacy mode is on");
+  expect(hidden).not.toContain("wombat");
+  await world.sql("delete from notes where trade_id = $1", [trade(25)]);
+
+  // Last month is due whatever day this runs, and the long history always has trades in it.
+  await signIn("veteran");
+  const [m] = await world.sql<{ month: string }>("select to_char(date_trunc('month', now()) - interval '1 month', 'YYYY-MM-DD') as month");
+  const recap = await copied(`/reports/recaps/monthly-${m!.month}`);
+  expect(recap).toMatch(/^# Monthly recap/);
+  expect(recap).toMatch(/- Verdict: \S/);
+  expect(recap).not.toContain("Live 100k");
+});
+
 test("backtest: start a session, log a trade in it, and keep it out of Trades", async ({ signIn, world }) => {
   const page = await signIn("trader");
   await page.goto("/backtest/new");

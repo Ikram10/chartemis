@@ -9,6 +9,7 @@ import { NeedsZone } from "@/components/today/journal-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { saveWeeklyReview } from "@/lib/review/actions";
 import { loadWeekReview, reviewHref } from "@/lib/review/live";
+import { periodPack } from "@/lib/review-pack/actions";
 import { parseMonday, weekLabels } from "@/lib/review/week";
 
 /** The weekly review on your own data (audit P1-2); `week` null = the newest week you can review. */
@@ -43,7 +44,7 @@ async function Loaded({ week }: { week: Promise<string | null> }) {
   return (
     <div className="flex flex-col gap-4">
       {data.partial ? <p className="type-label text-warn">{data.partial}</p> : null}
-      <WeekReview review={data.review} onSave={saveWeeklyReview} />
+      <WeekReview review={data.review} onSave={saveWeeklyReview} pack={periodPack.bind(null, "week", data.review.monday)} />
       {data.notes.length ? (
         <ul className="type-label flex flex-col gap-1 text-muted-foreground">
           {data.notes.map((n) => (

@@ -19,7 +19,7 @@ import {
   type GradeSnapshot,
   type LetterGrade,
 } from "@chartemis/core";
-import { formatR } from "@/lib/format";
+import { formatR, roundTo } from "@/lib/format";
 import { resultIn, sectionIn, type GradedItem } from "@/lib/grading/figures";
 import { letterOfSnapshot } from "@/lib/grading/view";
 import type { RepAmount } from "@/lib/reports/figures";
@@ -632,6 +632,18 @@ export interface WeekReviewInput {
   readonly ungradedCount?: number;
   /** Optional sample-data badge label for lab sample routes. */
   readonly sampleNote?: string | null;
+}
+
+/** The change line's parts in words, for the page and Copy summary alike. */
+export function changeParts(c: WeekChange): readonly { readonly name: string; readonly change: string; readonly was: string }[] {
+  const by = (d: number, said: string) => (Math.abs(d) < 1e-9 ? "the same" : `${d > 0 ? "up" : "down"} ${said}`);
+  const netBy = c.netR ? roundTo(roundTo(c.netR.now, 2) - roundTo(c.netR.before, 2), 2) : 0; // from the figures as shown, so the line always adds up
+  const scoreBy = c.discipline ? Math.round(c.discipline.now) - Math.round(c.discipline.before) : 0;
+  return [
+    c.netR ? { name: "Net", change: by(netBy, `${Math.abs(netBy).toFixed(2)}R`), was: formatR(c.netR.before) } : null,
+    c.discipline ? { name: "Discipline score", change: by(scoreBy, `${Math.abs(scoreBy)}`), was: `${Math.round(c.discipline.before)}` } : null,
+    c.watched ? { name: "Rule you watched", change: `kept ${c.watched.now.kept} of ${c.watched.now.decided}`, was: `${c.watched.before.kept} of ${c.watched.before.decided}` } : null,
+  ].filter((x) => x !== null);
 }
 
 function weekChange(i: WeekReviewInput): WeekChange | null {

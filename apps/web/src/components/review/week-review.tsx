@@ -21,12 +21,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { APlusLaurel } from "@/components/a-plus-laurel";
 import { CumulativeRChart } from "@/components/charts/cumulative-r-chart";
+import { CopyPackButton, periodTrades, type PackSource } from "@/components/copy-pack-button";
 import { useLeaveGuard } from "@/components/editing/editing";
 import { RuleBreakBadge } from "@/components/flags";
 import { ExecutionStarsDisplay, GradeMark } from "@/components/grade-mark";
 import { InfoTip } from "@/components/info-tip";
 import { RuleMarks } from "@/components/review/rule-marks";
-import { roundTo } from "@/lib/format";
 import { GroupLines, InsightsSection } from "@/components/reports/recap-view";
 import { pct, PlainText, ratio, SignedRText, signedR } from "@/components/reports/stat-parts";
 import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "@/components/sample-size";
@@ -40,6 +40,7 @@ import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";
 import { verdictLabel } from "@/lib/grading/labels";
 import { tagLabel } from "@/lib/tags/label";
 import {
+  changeParts,
   isEmptyDraft,
   REVIEW_FIELDS,
   REVIEW_LINE_MAX,
@@ -56,6 +57,7 @@ import {
   type WeekChange,
 } from "@/lib/review/week";
 import { Unread } from "@/components/unread";
+import { weekPack } from "@/lib/review-pack/pack";
 import { cn } from "@/lib/utils";
 import { useViewMode } from "@/lib/view-mode";
 
@@ -176,14 +178,7 @@ function Stat({ label, value, note }: { label: string; value: React.ReactNode; n
 
 /** What changed since the week before, on one line (design plan step 6): plain ink, since up isn't always better. */
 function ChangeLine({ change: c }: { change: WeekChange }) {
-  const by = (d: number, said: string) => (Math.abs(d) < 1e-9 ? "the same" : `${d > 0 ? "up" : "down"} ${said}`);
-  const netBy = c.netR ? roundTo(roundTo(c.netR.now, 2) - roundTo(c.netR.before, 2), 2) : 0; // from the figures as shown, so the line always adds up
-  const scoreBy = c.discipline ? Math.round(c.discipline.now) - Math.round(c.discipline.before) : 0;
-  const parts = [
-    c.netR ? { name: "Net", change: by(netBy, `${Math.abs(netBy).toFixed(2)}R`), was: signedR(c.netR.before) } : null,
-    c.discipline ? { name: "Discipline score", change: by(scoreBy, `${Math.abs(scoreBy)}`), was: `${Math.round(c.discipline.before)}` } : null,
-    c.watched ? { name: "Rule you watched", change: `kept ${c.watched.now.kept} of ${c.watched.now.decided}`, was: `${c.watched.before.kept} of ${c.watched.before.decided}` } : null,
-  ].filter((x) => x !== null);
+  const parts = changeParts(c);
   if (!parts.length) return null;
   return (
     <div className="type-label flex flex-wrap items-baseline gap-x-5 gap-y-1 text-muted-foreground">
@@ -830,7 +825,7 @@ function WatchPicker({ v, value, onChange }: { v: RepWeekReview; value: string |
 }
 
 /** Your answer: Keep, Stop and Try as three prompts, and one rule to watch. Saving is explicit; a saved review reads as a note until Edit. */
-function YourReview({ v, onSave, onSavedChange }: { v: RepWeekReview; onSave?: SaveReview; onSavedChange?: (isSaved: boolean) => void }) {
+function YourReview({ v, onSave, onSavedChange }: { v: RepWeekReview; onSave?: SaveReview; onSavedChange?: (saved: SavedReview) => void }) {
   const base = useId();
   const [saved, setSaved] = useState<SavedReview | null>(v.saved);
   const [editing, setEditing] = useState(!v.saved);
@@ -876,7 +871,7 @@ function YourReview({ v, onSave, onSavedChange }: { v: RepWeekReview; onSave?: S
       return;
     }
     setSaved(res.saved);
-    onSavedChange?.(true);
+    onSavedChange?.(res.saved);
     setDraft(clean);
     setEditing(false);
     if (first) setSwept((s) => s + 1);
@@ -1165,18 +1160,28 @@ function LastWatch({ v }: { v: RepWeekReview }) {
  * concrete spotlight trades on the left, your Keep / Stop / Try and one rule to watch on the right.
  * Shared by the lab and the app.
  */
-export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSave?: SaveReview }) {
-  const [savedWeekKey, setSavedWeekKey] = useState<string | null>(null);
-  const hasSaved = v.saved !== null || savedWeekKey === `${v.monday}:${v.sampleNote ?? ""}`;
+export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview; onSave?: SaveReview; /** The week's trades for Copy summary; no button without it. */ pack?: PackSource }) {
+  const week = `${v.monday}:${v.sampleNote ?? ""}`;
+  // The review saved on this page since it loaded: newer than `v.saved` until the page reloads.
+  const [savedHere, setSavedHere] = useState<{ readonly week: string; readonly saved: SavedReview } | null>(null);
+  const saved = savedHere?.week === week && savedHere.saved.rev >= (v.saved?.rev ?? 0) ? savedHere.saved : v.saved;
+  const hasSaved = saved !== null;
+  const privacy = useViewMode((s) => s.mode === "privacy");
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* One title style on every page; the week sits in the context line and the chips below. */}
         <PageTitle title="Weekly review" icon={<CalendarCheck />} context={`${v.rangeLabel} · Active live accounts${v.sampleNote ? ` · ${v.sampleNote}` : ""}`} />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <PageToolbar>
             <PrivacyToggle />
+            {pack ? (
+              <>
+                <span aria-hidden className="toolbar-divider" />
+                <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades, privacy), { privacy })} />
+              </>
+            ) : null}
           </PageToolbar>
           {/* On a narrow screen the form sits below the week: one way straight to it (F7). */}
           <a
@@ -1203,9 +1208,7 @@ export function WeekReview({ review: v, onSave }: { review: RepWeekReview; onSav
           key={v.monday + (v.saved ? "s" : "n")}
           v={v}
           onSave={onSave}
-          onSavedChange={(isSaved) => {
-            if (isSaved) setSavedWeekKey(`${v.monday}:${v.sampleNote ?? ""}`);
-          }}
+          onSavedChange={(now) => setSavedHere({ week, saved: now })}
         />
       </div>
     </div>
