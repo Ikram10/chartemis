@@ -160,7 +160,7 @@ function build(monday: string, saved: SavedReview | null, previous: SavedReview 
   return weekReview({
     monday,
     recap,
-    recapHref: recap ? `/lab/reports/recaps/${id}` : null,
+    before: { recap: labRecap(recapId("weekly", addDays(monday, -7))), graded: gradedIn(addDays(monday, -7)) },
     // The quiet week reads only its own sample days, so the fixture month's streak is unchanged.
     days: monday < "2026-11-02" ? QUIET_DAYS : PROGRESS_DAYS,
     rules: LAB_REVIEW_RULES,
@@ -371,7 +371,7 @@ export function labSampleFullReview(): RepWeekReview {
     accountLabel: "FTMO 100k · Challenge",
     sample: true,
     viewed: false,
-    href: "/lab/reports/recaps/weekly-2026-11-09",
+    href: "/lab/review",
     stats: {
       trades: sampleTrades.length,
       net: { r: netR, usd: netR * 1000, pips: 84 },
@@ -405,7 +405,7 @@ export function labSampleFullReview(): RepWeekReview {
   return weekReview({
     monday: SAMPLE_WEEK_MONDAY,
     recap: sampleRecap,
-    recapHref: "/lab/reports/recaps/weekly-2026-11-09",
+    before: { recap: labRecap("weekly-2026-11-09"), graded: gradedIn("2026-11-09") },
     days: [...PROGRESS_DAYS.filter((d) => d.date < SAMPLE_WEEK_MONDAY), ...SAMPLE_DAYS_16],
     rules: LAB_REVIEW_RULES,
     saved: null,
@@ -558,7 +558,7 @@ export function labSampleIncompleteReview(): RepWeekReview {
     accountLabel: "FTMO 100k · Challenge",
     sample: true,
     viewed: false,
-    href: "/lab/reports/recaps/weekly-2026-11-09",
+    href: "/lab/review",
     stats: {
       trades: weekTrades.length,
       net: { r: netR, usd: netR * 1000, pips: 34 },
@@ -587,7 +587,6 @@ export function labSampleIncompleteReview(): RepWeekReview {
   return weekReview({
     monday: SAMPLE_WEEK_MONDAY,
     recap: sampleRecap,
-    recapHref: null,
     days: [...PROGRESS_DAYS.filter((d) => d.date < SAMPLE_WEEK_MONDAY), ...SAMPLE_DAYS_16],
     rules: LAB_REVIEW_RULES,
     saved: null,

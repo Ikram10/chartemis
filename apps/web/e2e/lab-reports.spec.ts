@@ -108,7 +108,7 @@ test("the Reports menu collapses tag categories into one Tags entry with in-page
 test("the Reports row works from the keyboard, and a drop-down names the report that is open", async ({ page }) => {
   await open(page, "/lab/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
-  await expect(nav.getByRole("link")).toHaveText(["Performance", "Calendar", "Compare", "Recaps & Insights"]);
+  await expect(nav.getByRole("link")).toHaveText(["Performance", "Calendar", "Compare", "Monthly recaps"]);
   const edge = nav.getByRole("button", { name: "Edge", exact: true });
   await edge.focus();
   await page.keyboard.press("Enter");

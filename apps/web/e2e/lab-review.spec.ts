@@ -373,9 +373,15 @@ test("a saved week: chips, last week's rule closed, 1-slot spotlight skips absen
   await expect(missed).toContainText("−1.99R");
   await expect(missed).toContainText("1 kept · 1 missed");
 
-  await open(page, "/lab/reports/recaps/weekly-2026-11-09");
-  await page.getByRole("link", { name: "Review this week" }).click();
-  await expect(page).toHaveURL(/\/lab\/review\/2026-11-09$/);
+  // The recap's results sit here now, with what changed since the week before (design plan step 6).
+  await open(page, "/lab/review/2026-11-09");
+  await expect(page.getByRole("main")).toContainText("Since the week before (4 trades)");
+  await expect(page.getByRole("main")).toContainText("Net down 0.73R, was +3.76R");
+  await expect(page.getByRole("main")).toContainText("Discipline score up 10, was 85");
+  await expect(page.getByRole("main")).toContainText("Rule you watched kept 2 of 2, was 1 of 2");
+  const results = page.locator("section[aria-labelledby=review-results]").filter({ visible: true });
+  await expect(results.getByRole("region", { name: "By model" }).getByRole("row", { name: /SLQ/ })).toBeVisible();
+  await expect(results.getByRole("region", { name: "By setup" })).toBeVisible();
 
   await open(page, "/lab/app-shell/day");
   const card = page.locator("section[aria-labelledby=today]");

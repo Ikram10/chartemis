@@ -64,12 +64,9 @@ describe("live Calendar, Compare and Recaps", () => {
     expect(live.map((s) => [s.label, s.trades, s.net.r])).toEqual(lab.map((s) => [s.label, s.trades, s.net.r]));
   });
 
-  it("Recaps: the two weekly recaps due on 19 Nov; a recap equals the lab's", () => {
-    const list = body("recaps", "recaps").recaps;
-    expect(list.map((r) => [r.id, r.trades, r.viewed])).toEqual([
-      ["weekly-2026-11-09", 4, false],
-      ["weekly-2026-11-02", 4, true],
-    ]);
+  it("Recaps: no month is due on 19 Nov; a week's figures equal the lab's", () => {
+    // The list holds monthly recaps only; the weekly figures feed the Weekly review.
+    expect(body("recaps", "recaps").recaps).toEqual([]);
     for (const id of ["weekly-2026-11-02", "weekly-2026-11-09"]) {
       const live = body("recaps", "recap", {}, id).recap;
       const lab = labRecap(id)!;

@@ -246,7 +246,6 @@ describe("weekReview on a quiet week", () => {
     const v = weekReview({
       monday: "2026-11-09",
       recap: null,
-      recapHref: null,
       days: [day("2026-11-09", true), day("2026-11-10", false), day("2026-11-11", true)],
       rules: options,
       saved: null,
@@ -277,5 +276,8 @@ describe("weekReview on a quiet week", () => {
     expect(v.nextHref).toBeNull();
     expect(v.suggestion).toBeNull();
     expect(v.fixFirst).toBeNull();
+    expect(v.change).toBeNull();
+    expect(v.results).toBeNull();
+    expect(v.insights).toEqual([]);
   });
 });

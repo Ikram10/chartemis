@@ -3,7 +3,7 @@ import { settled } from "./settled";
 import { expect, test, type Page } from "./test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/insights", "/lab/trade/17-nov?insights=open", "/lab/reports/recaps/weekly-2026-11-09", "/lab/trades/day", "/lab/app-shell/trade/17-nov", "/lab/app-shell/trades/day"] as const;
+const ROUTES = ["/lab/insights", "/lab/trade/17-nov?insights=open", "/lab/review/2026-11-09", "/lab/trades/day", "/lab/app-shell/trade/17-nov", "/lab/app-shell/trades/day"] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -51,12 +51,12 @@ test("Day cards: the insight mark opens the day's insights; a day without any sh
   await expect(page.getByRole("dialog").getByText("Every Progress rule met.")).toBeVisible();
 });
 
-test("Recap: Insights and the weekly edge scan, with a rule that outperformed when missed shown muted", async ({ page }) => {
-  await open(page, "/lab/reports/recaps/weekly-2026-11-09");
-  const scan = page.locator("section[aria-labelledby=edge-scan]:visible");
-  await expect(scan.getByRole("row", { name: /No breakeven before target/ })).toContainText("Outperformed when missed");
+test("Weekly review: counts the week's insights", async ({ page }) => {
+  await open(page, "/lab/review/2026-11-02");
   const insights = page.locator("section[aria-labelledby=recap-insights]:visible");
-  await expect(insights.getByText("4 days")).toBeVisible();
+  await expect(insights.getByRole("listitem").first()).toBeVisible();
+  // Daily checks met counts such days already.
+  await expect(insights).not.toContainText("Perfect day");
 });
 
 test("Catalogue: privacy leaves lots out of the sentences", async ({ page }) => {
@@ -75,10 +75,4 @@ test("Live twin: day cards carry the insight mark from the live path", async ({ 
   await open(page, "/lab/app-shell/trades/day");
   await page.getByRole("button", { name: /^Insights for .*17 Nov 2026: 2/ }).filter({ visible: true }).click();
   await expect(page.getByRole("dialog").getByText("Every Progress rule met.")).toBeVisible();
-});
-
-test("Live twin: a recap counts its insights", async ({ page }) => {
-  await open(page, "/lab/app-shell/reports/recaps/weekly-2026-11-09");
-  const insights = page.locator("section[aria-labelledby=recap-insights]:visible");
-  await expect(insights.getByText("4 days")).toBeVisible();
 });

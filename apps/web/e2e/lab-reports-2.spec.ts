@@ -8,7 +8,6 @@ const ROUTES = [
   "/lab/reports/compare/empty",
   "/lab/reports/calendar",
   "/lab/reports/recaps",
-  "/lab/reports/recaps/weekly-2026-11-02",
   "/lab/reports/recaps/monthly-2026-11-01",
   "/lab/reports/day-time",
   "/lab/reports/symbols",
@@ -72,17 +71,16 @@ test("Calendar: the month leads with its net; with no other month traded, the ye
   await expect(page.locator("section[aria-labelledby=month-grid]")).toContainText("+10.57R");
 });
 
-test("Recaps: the sample monthly and two weekly recaps; a weekly recap has Fix this first", async ({ page }) => {
+test("Monthly recaps: the sample month, opened from the list; an old weekly link opens that week's review", async ({ page }) => {
   await open(page, "/lab/reports/recaps");
   const rows = page.locator("section[aria-labelledby=recap-list] tbody tr");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Sample");
-  await page.getByRole("radio", { name: "Weekly Recap" }).click();
-  await expect(rows).toHaveCount(2);
-  await rows.last().getByRole("link").click();
-  await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
-  await expect(page.locator("section[aria-labelledby=fix-first]")).toContainText("Market chased");
+  await rows.first().getByRole("link").click();
+  await expect(page).toHaveURL(/recaps\/monthly-2026-11-01$/);
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("Computed from your trades");
+  await page.goto("/lab/reports/recaps/weekly-2026-11-02");
+  await expect(page).toHaveURL(/\/lab\/review\/2026-11-02$/);
 });
 
 test("Recap privacy: R shows, money does not", async ({ page }) => {

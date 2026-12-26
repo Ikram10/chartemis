@@ -63,7 +63,7 @@ const DEFS: readonly Def[] = [
   { id: "risk-report", label: "Reports: Risk", group: "Go to", app: "/reports/risk", lab: "/lab/reports/risk", words: "adherence r bands size exposure" },
   { id: "wins-losses", label: "Reports: Wins vs losses", group: "Go to", app: "/reports/wins-losses", lab: "/lab/reports/wins-losses", words: "winners losers breakevens" },
   { id: "psychology", label: "Reports: Mood & psychology", group: "Go to", app: "/reports/psychology", lab: "/lab/reports/psychology", words: "emotions sleep confidence" },
-  { id: "recaps", label: "Reports: Recaps & Insights", group: "Go to", app: "/reports/recaps", lab: "/lab/reports/recaps", words: "weekly monthly review" },
+  { id: "recaps", label: "Reports: Monthly recaps", group: "Go to", app: "/reports/recaps", lab: "/lab/reports/recaps", words: "month insights review" },
   { id: "compare", label: "Reports: Compare", group: "Go to", app: "/reports/compare", lab: "/lab/reports/compare", words: "side by side groups" },
   { id: "what-if", label: "Reports: What-If", group: "Go to", app: "/reports/what-if", lab: "/lab/reports/what-if", words: "simulate target stop tool" },
   { id: "pivot", label: "Reports: Pivot grid", group: "Go to", app: "/reports/pivot", lab: "/lab/reports/pivot", words: "matrix cross tab tool" },

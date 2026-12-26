@@ -12,7 +12,7 @@ import { dayLabel } from "@/lib/dashboard/figures";
 import { pairLabel, rangeLabel } from "@/lib/format";
 import { tagLabel } from "@/lib/tags/label";
 import { breakReason, categoryOf, liveWeekRecap } from "@/lib/reports/live-5d";
-import { recapId } from "@/lib/reports/recaps";
+import { loadInsights } from "@/lib/insights/live";
 import { createClient } from "@/lib/supabase/server";
 import { withEvidence } from "./evidence";
 import { mistakeHref, REVIEW_PRIVACY } from "./links";
@@ -88,10 +88,12 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
   const reviewed = new Set(rows.filter((r) => savedOf(r, tz)).map((r) => r.week_start));
   const friday = addDays(week, 4);
   const inWeek = dataset.trades.filter((t) => t.day >= week && t.day <= friday);
-  const graded = inWeek.flatMap((t) => {
-    const g = dataset.grades.get(t.id);
-    return g ? [g] : [];
-  });
+  const gradesOf = (trades: typeof inWeek) =>
+    trades.flatMap((t) => {
+      const g = dataset.grades.get(t.id);
+      return g ? [g] : [];
+    });
+  const graded = gradesOf(inWeek);
   const firsts = [dataset.trades[0]?.day, journal.progress?.days.find((d) => d.journaled)?.date, rows.at(-1)?.week_start].filter((d): d is string => Boolean(d)).sort();
   const library = await loadLibrary(pathname);
   const recapInput = {
@@ -107,16 +109,23 @@ export async function loadWeekReview(pathname: string, monday: string | null): P
     tradeHrefBase: "/trades/",
     backHref: "/reports/recaps",
   };
-  const recap = liveWeekRecap(dataset.trades, week, recapInput);
-  // The recap page itself opens only once it is due (the Monday after) and with 4 or more trades.
-  const due = recap && addDays(week, 7) <= journal.today && recap.stats.trades >= 4;
+  const insights = await loadInsights(pathname, dataset, inWeek);
+  if (insights === null) notes.push("Insights couldn’t be worked out just now, so this review leaves them out.");
+  else if (insights.undecided.includes("deep-in-drawdown")) notes.push("The insight Near your daily stop couldn’t be decided just now, so its count is left out.");
+  const recap = liveWeekRecap(dataset.trades, week, { ...recapInput, insights: insights?.list ?? [] });
+  // The week before, for the change line: never from a week the read cut short.
+  const beforeWeek = addDays(week, -7);
+  const beforeWhole = !dataset.capped || beforeWeek > (dataset.trades[0]?.day ?? "");
+  const before = beforeWhole
+    ? { recap: liveWeekRecap(dataset.trades, beforeWeek, recapInput), graded: gradesOf(dataset.trades.filter((t) => t.day >= beforeWeek && t.day <= addDays(beforeWeek, 4))) }
+    : null;
   const mistakes = categoryOf(library.library, "mistakes");
   const setups = categoryOf(library.library, "setups");
   const from = addDays(week, -21);
   const review = weekReview({
     monday: week,
     recap,
-    recapHref: due ? `/reports/recaps/${recapId("weekly", week)}` : null,
+    before,
     days: journal.progress?.days ?? null,
     rules,
     saved: saved ? savedOf(saved, tz) : null,

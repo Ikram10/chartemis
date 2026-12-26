@@ -82,7 +82,7 @@ export function LiveReportsPage({ tab, category, searchParams }: { tab: LiveTab;
           }
           dateRange=""
           soon={ownSet(tab)}
-          period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
+          period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own month" : undefined}
           controls={ownSet(tab) ? undefined : <FilterControls pathname={pathname} noRange={tab === "calendar"} />}
           chips={ownSet(tab) ? undefined : <FilterChips pathname={pathname} />}
           account={null}
@@ -279,8 +279,7 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
     if (category) {
       // The recap's insights (5E-ii): worked out over its period's trades; left out if they can't be read.
       const period = parseRecapId(category);
-      // A weekly recap covers Monday–Friday closes (Q165); a monthly one the whole month.
-      const until = period ? (period.kind === "weekly" ? addDays(period.from, 4) : addDays(`${period.from.slice(0, 7)}-01`, daysInMonth(Number(period.from.slice(0, 4)), Number(period.from.slice(5, 7))) - 1)) : "";
+      const until = period ? addDays(`${period.from.slice(0, 7)}-01`, daysInMonth(Number(period.from.slice(0, 4)), Number(period.from.slice(5, 7))) - 1) : "";
       const inPeriod = period ? trades.filter((t) => t.day >= period.from && t.day <= until) : [];
       const insights = inPeriod.length ? await loadInsights(pathname, dataset, inPeriod) : { list: [], undecided: [] };
       if (insights === null) notes.push("Insights couldn't be worked out just now, so this recap leaves them out.");
@@ -294,9 +293,9 @@ async function Body({ tab, category, pathname, searchParams }: { tab: LiveTab; c
       // Not due (or no such period): a page that doesn't exist, never a read failure.
       if (!recap) notFound();
       body = { tab: "recap", recap, markViewed: !recap.viewed };
-    } else body = { tab, recaps: liveRecapList(trades, input) };
+    } else body = { tab, recaps: liveRecapList(trades, input).filter((r) => r.kind === "monthly") };
     if (!viewed) notes.push("Which recaps you\u2019ve opened couldn\u2019t be read just now, so every recap shows as New.");
-    notes.push("Recaps cover the accounts you\u2019ve selected, whatever the filters; each covers its own week or month.");
+    notes.push("Recaps cover the accounts you\u2019ve selected, whatever the filters; each covers its own month.");
   } else if (isToolTab(tab)) {
     // The tools (5F-ii) take the header's filters and dates, and their own controls from the URL; every figure is in R.
     const modelNames = new Map(dataset.sources.models.map((m) => [m.id, m.name] as const));

@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ReportsPage } from "@/lab/reports-page";
+import { parseRecapId } from "@/lib/reports/recaps";
 import { LAB_RECAPS, labRecap } from "@/lab/reports-5d";
 
 export function generateStaticParams() {
@@ -9,5 +10,7 @@ export function generateStaticParams() {
 export default async function LabReportsRecapPage({ params }: PageProps<"/lab/reports/recaps/[id]">) {
   const { id } = await params;
   if (!labRecap(id)) notFound();
+  const recap = parseRecapId(id)!;
+  if (recap.kind === "weekly") redirect(`/lab/review/${recap.from}`);
   return <ReportsPage tab="recaps" recapId={id} />;
 }
