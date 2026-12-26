@@ -1,12 +1,14 @@
 "use client";
 
-import { Archive, ArrowLeft, Bell, CandlestickChart, Clock, FileClock, Landmark, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, Bell, CandlestickChart, Clock, Newspaper, NotebookPen, Plug, Scale, ShieldCheck, Tags, User, Wallet, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, type ComponentProps, type ReactNode } from "react";
 import { AppShell, type ShellVariant } from "@/components/shell/app-shell";
 import type { SessionNow } from "@/components/shell/session-indicator";
+import { PageTitle } from "@/components/shell/page-title";
+import { PageToolbar } from "@/components/shell/page-toolbar";
 import { usePremiumDesign } from "@/components/shell/use-premium-design";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PrivacyToggle } from "@/components/view-mode-switch";
@@ -16,7 +18,6 @@ export type SettingsId =
   | "profile"
   | "notifications"
   | "accounts"
-  | "trading"
   | "risk"
   | "sessions"
   | "news"
@@ -24,7 +25,6 @@ export type SettingsId =
   | "rules-fees"
   | "notebook"
   | "tags"
-  | "import-history"
   | "backup"
   | "connections";
 
@@ -38,7 +38,7 @@ interface Item {
   readonly appHref?: Route;
 }
 
-/** design-direction §2.11: Profile, Notifications · Accounts, Trading, Rules & Fees, Notebook, Content, Logs · Connections. */
+/** design-direction §2.11. Breakeven is set on each account, and past imports are on Import (design plan step 4). */
 const GROUPS: readonly (readonly Item[])[] = [
   [
     { id: "profile", label: "Profile", icon: User },
@@ -46,7 +46,6 @@ const GROUPS: readonly (readonly Item[])[] = [
   ],
   [
     { id: "accounts", label: "Accounts", icon: Wallet, labHref: "/lab/settings/accounts", appHref: "/settings/accounts" },
-    { id: "trading", label: "Trading", icon: Landmark, labHref: "/lab/settings/trading", appHref: "/settings/trading" },
   ],
   // Your trading rules (3R-ii-a): what the app grades and checks your trades against.
   [
@@ -59,7 +58,6 @@ const GROUPS: readonly (readonly Item[])[] = [
     { id: "rules-fees", label: "Rules & Fees", icon: Scale, labHref: "/lab/settings/rules-fees" },
     { id: "notebook", label: "Notebook", icon: NotebookPen },
     { id: "tags", label: "Tags", icon: Tags, labHref: "/lab/settings/tags", appHref: "/settings/tags" },
-    { id: "import-history", label: "Import history", icon: FileClock, labHref: "/lab/settings/import-history", appHref: "/settings/import-history" as Route },
     { id: "backup", label: "Backup", icon: Archive, labHref: "/lab/settings/backup" as Route, appHref: "/settings/backup" as Route },
   ],
   [{ id: "connections", label: "Connections", icon: Plug }],
@@ -236,6 +234,7 @@ export function SettingsFrame({
   labLinks?: Partial<Record<SettingsId, Route>>;
   children: ReactNode;
 }) {
+  const Icon = GROUPS.flat().find((item) => item.id === active)?.icon;
   return (
     <AppShell
       active={null}
@@ -244,16 +243,17 @@ export function SettingsFrame({
       nav={(collapsed, options) => <SettingsMenu labLinks={labLinks} active={active} collapsed={collapsed} variant={variant} inDrawer={options?.inDrawer} />}
     >
       <div className={cn("mx-auto flex w-full flex-col gap-6", wide ? "max-w-5xl" : "max-w-[44rem]")}>
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <p className="type-label text-muted-foreground">Settings</p>
-            <h1 className="type-page-title">{title}</h1>
-            <p className="type-body text-muted-foreground">{description}</p>
-          </div>
-          <div className="flex items-center gap-3">
+        {/* The privacy eye alone stays beside the title on a phone; buttons take a row of their own. */}
+        <header className={cn("flex items-center justify-between gap-4", actions && "flex-wrap")}>
+          <PageTitle title={title} icon={Icon ? <Icon /> : undefined} context={description} wrapContext />
+          <div className="flex shrink-0 items-center gap-3">
             {actions}
             {/* Privacy hides balances and amounts here too (Q49, Decision C8). */}
-            {hideViewMode ? null : <PrivacyToggle />}
+            {hideViewMode ? null : (
+              <PageToolbar>
+                <PrivacyToggle />
+              </PageToolbar>
+            )}
           </div>
         </header>
         {children}

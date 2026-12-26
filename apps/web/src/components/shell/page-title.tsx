@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
  * A page's title (Ikram, 9 Dec 2026: "Icon tile + live context line"): the page's sidebar icon in a
  * raised tile, the title, and one muted line of live context that never repeats the page's hero
  * figure. Server-safe, so the frames and the client `PageHeader` share it. The icon is an element
- * (a server page can't pass a component to a client one).
+ * (a server page can't pass a component to a client one). `wrapContext` keeps a sentence whole, such
+ * as a Settings page's description.
  */
-export function PageTitle({ title, icon, context, compact, className, id }: { title: ReactNode; icon?: ReactNode; context?: ReactNode; compact?: boolean; className?: string; id?: string }) {
+export function PageTitle({ title, icon, context, wrapContext = false, compact, className, id }: { title: ReactNode; icon?: ReactNode; context?: ReactNode; wrapContext?: boolean; compact?: boolean; className?: string; id?: string }) {
   return (
     <div className={cn("flex min-h-12 min-w-0 items-center gap-3", className)}>
       {icon ? <PageIcon>{icon}</PageIcon> : null}
@@ -15,7 +16,7 @@ export function PageTitle({ title, icon, context, compact, className, id }: { ti
         <h1 id={id} className={cn("type-page-title transition-[font-size] duration-(--duration-ui)", compact && "md:text-lg md:leading-[30px]")}>
           {title}
         </h1>
-        {context ? <p className="type-label text-muted-foreground tabular-nums sm:truncate print:hidden">{context}</p> : null}
+        {context ? <p className={cn("type-label text-muted-foreground tabular-nums print:hidden", !wrapContext && "sm:truncate")}>{context}</p> : null}
       </div>
     </div>
   );

@@ -127,7 +127,7 @@ function TagMetricChart({ id, title, report, initial }: { id: string; title: str
   const items: { value: TagMetric; label: string }[] = [
     ...(mistakes ? [{ value: "cost" as const, label: "Difference vs clean (R)" }] : []),
     { value: "net", label: netLabel("Net result") },
-    { value: "winRate", label: "Win %" },
+    { value: "winRate", label: "Win rate" },
     { value: "trades", label: "Trade count" },
     { value: "avgWin", label: "Average win" },
     { value: "avgLoss", label: "Average loss" },
@@ -153,7 +153,7 @@ function TagMetricChart({ id, title, report, initial }: { id: string; title: str
     return { value: r.label, v, sign, trades, small, netR: r.net.r };
   });
   const amount = metric === "net" || metric === "avgWin" || metric === "avgLoss";
-  // Win % always runs 0–100, so bar length means the same on every tab.
+  // Win rate always runs 0–100, so bar length means the same on every tab.
   const xAxis =
     metric === "winRate"
       ? { domain: [0, 100] as [number, number], ticks: [0, 20, 40, 60, 80, 100] }
@@ -421,7 +421,7 @@ export function TagReport({
                   </>
                 ) : null}
                 <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
-                <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
+                <TableHead className="type-micro text-right text-muted-foreground">Win rate</TableHead>
                 {showUnitNet ? <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead> : null}
                 <TableHead className="type-micro text-right text-muted-foreground">{size.unit === null ? "Avg daily size" : `Avg daily ${size.units}`}</TableHead>
                 <TableHead className="type-micro text-right text-muted-foreground">Avg win</TableHead>

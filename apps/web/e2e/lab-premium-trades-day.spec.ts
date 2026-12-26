@@ -151,13 +151,13 @@ test("financial regression: exact Day fixture totals, default expansion, collaps
 
 /* -------------------------- Desktop geometry & original Calendar -------------------------- */
 
-test("desktop targets: 36px switch, 160px intraday chart, 280px rail, 36px header, 44px rows", async ({ page }) => {
+test("desktop targets: 44px tabs, 160px intraday chart, 280px rail, 36px header, 44px rows", async ({ page }) => {
   await openDay(page, "/lab/app-shell/trades/day?design=premium", "midnight", { width: 1440, height: 900 });
 
   const viewSwitch = page.locator('[data-trades-view-switch="s2b"]');
   await expect(viewSwitch.getByRole("link", { name: "Day" })).toHaveAttribute("aria-current", "page");
   const switchBox = await viewSwitch.boundingBox();
-  expect(switchBox?.height).toBeCloseTo(36, 0);
+  expect(switchBox?.height).toBeGreaterThanOrEqual(43);
 
   // 160px trial intraday chart height
   const chartBox = await page.locator('[data-day-card="s2b"]').first().locator('[data-day-chart="s2b"] [role="img"]').boundingBox();

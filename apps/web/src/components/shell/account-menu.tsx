@@ -14,13 +14,11 @@ import { setColourBlindPnl, useColourBlindPnl } from "@/lib/pnl-palette";
 import type { ShellVariant } from "./app-shell";
 import { useIsLabRoute } from "./lab-route";
 
-/** Shared account menu entries used by both TopBar and the Premium sidebar footer. */
+/** The account menu's entries, in the top bar. It is the only one: the sidebar's Profile repeated it (design plan step 4). */
 export function AccountMenuItems({
   variant = "lab",
-  onNavigate,
 }: {
   readonly variant?: ShellVariant;
-  readonly onNavigate?: () => void;
 }) {
   const canSignOut = useCanSignOut();
   const requestSignOut = () => {
@@ -42,7 +40,7 @@ export function AccountMenuItems({
   return (
     <>
       <DropdownMenuItem
-        render={<Link href={isLiveApp ? "/settings/accounts" : "/lab/settings/accounts"} onClick={onNavigate} />}
+        render={<Link href={isLiveApp ? "/settings/accounts" : "/lab/settings/accounts"} />}
       >
         <Settings aria-hidden strokeWidth={1.5} /> Settings
       </DropdownMenuItem>

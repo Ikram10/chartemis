@@ -53,7 +53,7 @@ export const KPI_DEFS = {
   avg: "Average winning trade ÷ average losing trade, in R after costs.",
 } as const;
 
-export const KPI_LABELS = ["Net R", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"] as const;
+export const KPI_LABELS = ["Net R", "Win rate", "Profit factor", "Expectancy", "Avg win / avg loss"] as const;
 
 const NET_LABEL: Record<ViewMode, string> = {
   r: "Net R",
@@ -228,10 +228,10 @@ export function LiveKpis({ k }: { k: KpiFigures }) {
         />
       )}
       {k.winRatePct === null ? (
-        <EmptyStat label="Trade win %" definition={KPI_DEFS.winRate} why="no trades with R" compact={premiumDashboard} />
+        <EmptyStat label="Win rate" definition={KPI_DEFS.winRate} why="no trades with R" compact={premiumDashboard} />
       ) : (
         <StatWidget
-          label="Trade win %"
+          label="Win rate"
           value={Math.round(k.winRatePct)}
           format="percent"
           compact={premiumDashboard}

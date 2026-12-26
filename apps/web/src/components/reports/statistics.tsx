@@ -139,10 +139,10 @@ export function StatsTable({ gross = false }: { gross?: boolean }) {
             {duration(s.avgHold.breakevens)}
           </Row>
           <Row label="Longest trade">{duration(s.longestHoldMin)}</Row>
-          <Row label="Long win %" note={`(of ${s.longs})`}>
+          <Row label="Long win rate" note={`(of ${s.longs})`}>
             <SideRate value={s.longWinRatePct} trades={s.longs} />
           </Row>
-          <Row label="Short win %" note={`(of ${s.shorts})`}>
+          <Row label="Short win rate" note={`(of ${s.shorts})`}>
             <SideRate value={s.shortWinRatePct} trades={s.shorts} />
           </Row>
           <Row label="Average daily volume">
@@ -153,7 +153,7 @@ export function StatsTable({ gross = false }: { gross?: boolean }) {
       <div className="flex flex-col gap-6">
         <StatGroup title="Days">
           <Row label="Trading days">{d.tradingDays}</Row>
-          <Row label="Day win %" hint="Winning days ÷ trading days with a result in R. A day inside the breakeven band is not a win.">
+          <Row label="Day win rate" hint="Winning days ÷ trading days with a result in R. A day inside the breakeven band is not a win.">
             <PlainText>{d.dayWinRatePct === null ? "—" : `${Math.round(d.dayWinRatePct)}%`}</PlainText>
           </Row>
           <Row label="Winning days">{d.winningDays}</Row>

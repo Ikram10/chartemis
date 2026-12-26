@@ -695,7 +695,7 @@ function GroupCard({
 }
 
 const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
-  saved: "All changes saved",
+  saved: "Saved",
   saving: "Saving…",
   failed: "Couldn't save your last change.",
   conflict: "This model was changed in another tab.",

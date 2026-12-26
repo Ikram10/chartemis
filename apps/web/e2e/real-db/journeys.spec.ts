@@ -105,7 +105,9 @@ test("import a cTrader file, import it again, then undo it", async ({ signIn, wo
   ]);
   await choose();
   await expect(page.getByRole("main")).toContainText(/Already in \(skipped\)\s*3|nothing new/i);
+  // An old Settings link opens Import, where past imports are.
   await page.goto("/settings/import-history");
+  await expect(page).toHaveURL(/\/import$/);
   await visible(page.getByRole("button", { name: /Undo/ })).click();
   await page.getByRole("button", { name: /undo/i }).filter({ visible: true }).last().click();
   await stored(imported).toEqual([]);
@@ -262,4 +264,25 @@ test("with no settings saved yet, a payout counts on the Dashboard as it does on
   }
   await world.sql("delete from prop_transactions where account_id = $1", [id]);
   await world.sql("delete from accounts where id = $1", [id]);
+});
+
+test("an account's breakeven threshold is set on the account itself", async ({ signIn, world }) => {
+  const [account] = await world.sql<{ id: string }>("select id from accounts where user_id = $1 and status = 'active' order by created_at limit 1", [USERS.trader.id]);
+  const band = () => world.sql("select breakeven_r::float8 b from accounts where id = $1", [account!.id]);
+  const page = await signIn("trader");
+  // An old link to Settings → Trading opens Accounts.
+  await page.goto("/settings/trading");
+  await expect(page).toHaveURL(/\/settings\/accounts$/);
+  const save = async (value: string) => {
+    await page.goto(`/settings/accounts/${account!.id}/edit`);
+    await page.getByLabel(/^Breakeven threshold/).fill(value);
+    await page.getByRole("button", { name: /^Save/ }).click();
+  };
+  await save("2");
+  await expect(page.getByText("Breakeven threshold must be between 0 and 1R, with at most 3 decimals.").first()).toBeVisible();
+  await stored(band).toEqual([{ b: 0.1 }]);
+  await save("0.15");
+  await stored(band).toEqual([{ b: 0.15 }]);
+  await save("0.1");
+  await stored(band).toEqual([{ b: 0.1 }]);
 });

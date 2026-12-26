@@ -9,7 +9,7 @@ const day = isoDay(lastWeekday());
 const PAGES = [
   "/", "/today", "/today/close", "/trades", "/trades/day", "/trades/week", `/trades/${graded}`, `/trades/${graded}/edit`, "/notebook", `/notebook/day/${day}`, `/notebook/trade/${graded}`,
   "/progress", "/review", "/reports", "/reports/performance", "/reports/grades", "/models", "/models/slq", "/backtest", "/backtest/compare", "/import", "/add-trade",
-  "/settings/accounts", "/settings/risk", "/settings/sessions", "/settings/news", "/settings/instruments", "/settings/tags", "/settings/import-history",
+  "/settings/accounts", "/settings/risk", "/settings/sessions", "/settings/news", "/settings/instruments", "/settings/tags",
 ];
 
 for (const path of PAGES) {

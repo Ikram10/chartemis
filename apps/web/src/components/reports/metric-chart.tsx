@@ -24,7 +24,7 @@ export type PerformanceMetric = "cumulative" | "net" | "winRate" | "trades" | "p
 const PERFORMANCE_METRICS: readonly { id: PerformanceMetric; label: string; kind: "amount" | "percent" | "count" | "ratio" }[] = [
   { id: "cumulative", label: "Net result, cumulative", kind: "amount" },
   { id: "net", label: "Net result", kind: "amount" },
-  { id: "winRate", label: "Win %", kind: "percent" },
+  { id: "winRate", label: "Win rate", kind: "percent" },
   { id: "trades", label: "Trade count", kind: "count" },
   { id: "profitFactor", label: "Profit factor", kind: "ratio" },
   { id: "expectancy", label: "Expectancy (R)", kind: "ratio" },

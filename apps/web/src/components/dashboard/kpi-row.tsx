@@ -19,7 +19,7 @@ const NET_LABEL: Record<ViewMode, string> = {
 };
 
 /**
- * The Dashboard's first row (design-direction §2.2): Net, Trade win %, Profit factor, Day win %
+ * The Dashboard's first row (design-direction §2.2): Net, Win rate, Profit factor, Day win rate
  * and Avg win / avg loss. Amounts follow the view mode; the two ratios are always in R, because
  * Chartemis grades in R (design-direction §4).
  */
@@ -65,7 +65,7 @@ export function KpiRow() {
         detail={`${FIXTURE_SUMMARY.trades} trades`}
       />
       <StatWidget
-        label="Trade win %"
+        label="Win rate"
         value={FIXTURE_SUMMARY.winRatePct}
         format="percent"
         definition="Wins ÷ live trades. A trade inside the account's breakeven band (±0.1R by default) is not a win."

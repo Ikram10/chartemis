@@ -196,7 +196,7 @@ export function timePoints() {
  * open edge cases (handoff questions 7, 12 and 21). Nothing here is computed.
  */
 export const HEALTH_PLACEHOLDER = [
-  { label: "Win %", name: "Win %", weight: "15%", value: 50 },
+  { label: "Win rate", name: "Win rate", weight: "15%", value: 50 },
   { label: "Profit factor", name: "Profit factor", weight: "25%", value: 50 },
   { label: "Avg win / avg loss", name: "Avg win / avg loss", weight: "20%", value: 50 },
   { label: "Recovery factor", name: "Recovery factor", weight: "10%", value: 50 },

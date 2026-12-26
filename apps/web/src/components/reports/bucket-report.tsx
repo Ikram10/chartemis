@@ -99,7 +99,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
   const stroke = (d: (typeof data)[number]) => (signed && d.small && !d.missing && !d.breakeven && d.sign !== 0 ? (d.sign > 0 ? colors.win : colors.loss) : undefined);
   const height = Math.max(160, data.length * 30 + 40);
   return (
-    <div style={{ height }} role="img" aria-label={`${title}: ${metric === "net" ? "net result" : metric === "winRate" ? "win %" : metric === "avgR" ? "average R" : "trade count"} for ${data.length} buckets; buckets under 10 trades are muted`}>
+    <div style={{ height }} role="img" aria-label={`${title}: ${metric === "net" ? "net result" : metric === "winRate" ? "win rate" : metric === "avgR" ? "average R" : "trade count"} for ${data.length} buckets; buckets under 10 trades are muted`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid horizontal={false} stroke={colors.grid} />
@@ -156,7 +156,7 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
         <TableRow>
           <TableHead className="type-micro text-muted-foreground">{section.column}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
-          {section.byResult ? null : <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>}
+          {section.byResult ? null : <TableHead className="type-micro text-right text-muted-foreground">Win rate</TableHead>}
           <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
           {section.byResult ? null : <TableHead className="type-micro text-right text-muted-foreground">{showLots ? "Profit factor (R)" : "Profit factor"}</TableHead>}
@@ -207,7 +207,7 @@ function Section({ section, compact = false, showLowSample = false }: { section:
   if (section.hideIfSingle && traded.length < 2) return null;
   const items: { value: Metric; label: string }[] = [
     { value: "net", label: netLabel("Net result") },
-    ...(section.byResult ? [] : [{ value: "winRate" as const, label: "Win %" }]),
+    ...(section.byResult ? [] : [{ value: "winRate" as const, label: "Win rate" }]),
     { value: "avgR", label: "Average R (expectancy)" },
     { value: "trades", label: "Trade count" },
   ];

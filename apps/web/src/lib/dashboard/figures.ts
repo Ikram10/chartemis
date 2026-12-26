@@ -184,7 +184,7 @@ export const dayLabel = (key: string) => `${Number(key.slice(8, 10))} ${MONTHS[N
 const clockIn = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
 
 export const HEALTH_LABELS: Readonly<Record<HealthAxisKey, string>> = {
-  winRate: "Win %",
+  winRate: "Win rate",
   profitFactor: "Profit factor",
   avgWinLoss: "Avg win / avg loss",
   recoveryFactor: "Recovery factor",
@@ -192,7 +192,7 @@ export const HEALTH_LABELS: Readonly<Record<HealthAxisKey, string>> = {
   consistency: "Consistency",
 };
 
-/** The radar's order (as the lab placeholder had it): win %, PF, avg win/loss, recovery, drawdown, consistency. */
+/** The radar's order (as the lab placeholder had it): win rate, PF, avg win/loss, recovery, drawdown, consistency. */
 const HEALTH_ORDER: readonly HealthAxisKey[] = ["winRate", "profitFactor", "avgWinLoss", "recoveryFactor", "maxDrawdown", "consistency"];
 
 /** A section's short corner label: the part before " & " ("Liquidity & DXY" → "Liquidity"); its full name is the tooltip (V1.1 P1-1, no numerals). */

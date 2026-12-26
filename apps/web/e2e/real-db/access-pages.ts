@@ -8,6 +8,6 @@ export const PAGES = [
   "/", "/today", "/today/close", "/trades", "/trades/day", "/trades/week", "/trades/stops", `/trades/${trade}`, `/trades/${trade}/edit`, "/grade", "/notebook", `/notebook/day/${day}`, "/notebook/templates",
   "/progress", "/progress/edit", "/review", "/reports/performance", "/reports/day-time", "/reports/symbols", "/reports/risk", "/reports/grades", "/reports/models", "/reports/tags", "/reports/wins-losses", "/reports/psychology",
   "/reports/compare", "/reports/calendar", "/reports/recaps", "/reports/what-if", "/reports/pivot", "/reports/custom-stats", "/models", "/backtest", "/backtest/new", "/backtest/compare",
-  "/import", "/add-trade", "/settings/accounts", "/settings/accounts/add", "/settings/risk", "/settings/sessions", "/settings/news", "/settings/instruments", "/settings/tags", "/settings/import-history", "/settings/backup",
+  "/import", "/add-trade", "/settings/accounts", "/settings/accounts/add", "/settings/risk", "/settings/sessions", "/settings/news", "/settings/instruments", "/settings/tags", "/settings/backup",
 ];
 

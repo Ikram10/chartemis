@@ -112,7 +112,7 @@ export function ExecutionBiasCard({ view, sample = false }: { view: ExecutionBia
           <TableRow>
             <TableHead className="type-micro text-muted-foreground">Rating</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Win rate</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Net R</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Expectancy</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Passed model</TableHead>

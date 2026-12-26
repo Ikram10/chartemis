@@ -184,13 +184,13 @@ test("mixed-market fallback and edge states (losing, breakeven, missing R, 7-day
 
 /* -------------------------- Geometry, gutters, 2880px cap & reflow -------------------------- */
 
-test("desktop targets: 36px switch, 92px day tiles, 14px day figures, 280px rail, 36px header, 44px rows", async ({ page }) => {
+test("desktop targets: 44px tabs, 92px day tiles, 14px day figures, 280px rail, 36px header, 44px rows", async ({ page }) => {
   await openWeek(page, "/lab/app-shell/trades/week?design=premium", "midnight", { width: 1440, height: 900 });
 
-  // 36px Day/Week/Table switch
+  // 44px Day · Week · Table tabs
   const switchBox = await page.locator('[data-trades-view-switch="s2a"]').boundingBox();
-  expect(switchBox?.height).toBeGreaterThanOrEqual(35);
-  expect(switchBox?.height).toBeLessThanOrEqual(37);
+  expect(switchBox?.height).toBeGreaterThanOrEqual(43);
+  expect(switchBox?.height).toBeLessThanOrEqual(45);
 
   // 280px Calendar rail
   const railBox = await page.locator('[data-trades-week-rail="s2a"]').boundingBox();

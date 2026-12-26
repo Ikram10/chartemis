@@ -253,11 +253,7 @@ export function TagLibraryEditor() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="type-body max-w-[70ch] text-muted-foreground">
-        Every model and every trade uses these tags. Session and execution window are worked out from the entry time, so they are not tags here.
-        {local ? " Lab preview: nothing is saved." : ""}
-      </p>
-      <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur">
+      <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 bg-background/95 px-1 py-2 backdrop-blur md:top-0">
         <div className="flex flex-wrap items-center gap-2">
         <p role="status" aria-live="polite" className="flex items-center gap-2 type-label text-muted-foreground">
           {failing ? <AlertTriangle aria-hidden strokeWidth={1.5} className="size-4 text-ochre" /> : null}
@@ -269,21 +265,25 @@ export function TagLibraryEditor() {
           ) : null}
         </p>
           {saveStatus === "failed" ? (
-            <Button variant="secondary" onClick={() => retry(TAGS_SCOPE)}>
+            <Button variant="secondary" size="sm" onClick={() => retry(TAGS_SCOPE)}>
               <RotateCcw aria-hidden strokeWidth={1.5} /> Retry
             </Button>
           ) : null}
           {saveStatus === "conflict" ? (
-            <Button variant="secondary" onClick={() => window.location.reload()}>
+            <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
               Show the latest
             </Button>
           ) : null}
         </div>
-        <Button variant="secondary" disabled={!lastChange} onClick={() => undoLast(TAGS_SCOPE)}>
+        <Button variant="secondary" size="sm" disabled={!lastChange} onClick={() => undoLast(TAGS_SCOPE)}>
           <Undo2 aria-hidden strokeWidth={1.5} /> Undo
           {lastChange ? <span className="sr-only">, {lastChange}</span> : null}
         </Button>
       </div>
+      <p className="type-body max-w-[70ch] text-muted-foreground">
+        Every model and every trade uses these tags. Session and execution window are worked out from the entry time, so they are not tags here.
+        {local ? " Lab preview: nothing is saved." : ""}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <Input type="search" aria-label="Search tags" placeholder="Search tags" value={query} onChange={(e) => setQuery(e.target.value)} className="max-w-72" />
         <span role="status" className="type-label text-muted-foreground">

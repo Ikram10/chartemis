@@ -5,6 +5,7 @@ import Link from "@/components/ui/link";
 import type { Route } from "next";
 import type { Insight } from "@chartemis/core";
 import { InsightsPopover } from "@/components/insights/insight-list";
+import { PageToolbar } from "@/components/shell/page-toolbar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ViewModeSwitch } from "@/components/view-mode-switch";
@@ -62,7 +63,7 @@ export function TradeHeader({ trade, insights, insightsOpen = false }: { trade: 
         {trade.outsideMonth ? <p className="type-label text-muted-foreground">· example trade, outside the fixture month</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ViewModeSwitch />
+        <PageToolbar><ViewModeSwitch /></PageToolbar>
         {reviewed ? (
           <span className="type-label inline-flex h-8 items-center gap-1.5 rounded-md bg-raised px-3">
             <Check aria-hidden strokeWidth={1.5} className="size-4 text-laurel" /> Reviewed

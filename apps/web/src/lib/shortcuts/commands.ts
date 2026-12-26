@@ -80,7 +80,7 @@ const DEFS: readonly Def[] = [
   { id: "news", label: "News rules", group: "Settings", app: "/settings/news", lab: "/lab/settings/news", words: "calendar cpi nfp fomc" },
   { id: "instruments", label: "Instruments", group: "Settings", app: "/settings/instruments", lab: "/lab/settings/instruments", words: "pairs pip value futures" },
   { id: "tags", label: "Tags", group: "Settings", app: "/settings/tags", lab: "/lab/settings/tags", words: "mistakes setups library" },
-  { id: "import-history", label: "Import history", group: "Settings", app: "/settings/import-history", lab: "/lab/settings/import-history", words: "undo" },
+  { id: "import-history", label: "Import history", group: "Settings", app: "/import", lab: "/lab/import", words: "undo" },
   { id: "backup", label: "Backup", group: "Settings", app: "/settings/backup", lab: "/lab/settings/backup", words: "download export copy restore" },
 ];
 

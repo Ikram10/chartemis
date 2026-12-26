@@ -170,26 +170,3 @@ export function FormSkeleton() {
     </div>
   );
 }
-
-/** The Trading card: markets, then one threshold field per account. */
-export function TradingSkeleton() {
-  return (
-    <div aria-hidden className="card-surface flex flex-col gap-5 p-5">
-      <div className="flex flex-col gap-3">
-        <Skeleton className="my-[5px] h-2.5 w-20" />
-        <div className="flex gap-2">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton variant="outline" key={i} className="h-9 w-20 rounded-full" />
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-3 border-t border-border pt-5">
-        <Skeleton className="my-[5px] h-2.5 w-40" />
-        <Skeleton className="my-[5px] h-2.5 w-full max-w-md" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Skeleton variant="outline" className="h-9 w-full" />
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -10,6 +10,7 @@ import { instrumentWords, type Insight, type Instrument } from "@chartemis/core"
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
+import { pageTabClass, PageTabs } from "@/components/shell/page-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
@@ -1036,11 +1037,13 @@ function LiveViewTabsNav({
   hrefs,
   query,
   premium = false,
+  actions,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   query: string;
   premium?: boolean;
+  actions?: ReactNode;
 }) {
   const views: readonly { id: LiveTradesView; label: string }[] = [
     { id: "day", label: "Day" },
@@ -1048,34 +1051,13 @@ function LiveViewTabsNav({
     { id: "table", label: "Table" },
   ];
   return (
-    <nav
-      aria-label="Trades view"
-      data-trades-view-switch={premium ? (view === "table" ? "s2c" : view === "day" ? "s2b" : "s2a") : undefined}
-      className={cn(
-        "inline-flex items-center gap-0.5 self-start rounded-md bg-raised p-0.5",
-        premium ? "h-9 border border-hairline max-sm:h-auto max-sm:min-h-11 pointer-coarse:h-auto pointer-coarse:min-h-11" : "h-8",
-      )}
-    >
-      {views.map((v) => {
-        const href = (query ? `${hrefs[v.id]}?${query}` : hrefs[v.id]) as Route;
-        return (
-          <Link
-            key={v.id}
-            href={href}
-            aria-current={v.id === view ? "page" : undefined}
-            className={cn(
-              "inline-flex items-center justify-center text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
-              premium
-                ? "h-full min-h-[30px] rounded-[6px] px-3.5 font-medium max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                : "h-7 rounded-sm px-3",
-              v.id === view ? "segment-active" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {v.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <PageTabs label="Trades view" data-trades-view-switch={premium ? (view === "table" ? "s2c" : view === "day" ? "s2b" : "s2a") : undefined} actions={actions}>
+      {views.map((v) => (
+        <Link key={v.id} href={(query ? `${hrefs[v.id]}?${query}` : hrefs[v.id]) as Route} aria-current={v.id === view ? "page" : undefined} className={pageTabClass(v.id === view)}>
+          {v.label}
+        </Link>
+      ))}
+    </PageTabs>
   );
 }
 
@@ -1083,13 +1065,15 @@ function LiveViewTabsWithParams({
   view,
   hrefs,
   premium = false,
+  actions,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   premium?: boolean;
+  actions?: ReactNode;
 }) {
   const searchParams = useSearchParams();
-  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} premium={premium} />;
+  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} premium={premium} actions={actions} />;
 }
 
 /** Day · Week · Table on the real Trades pages: each view is its own page, preserving active URL filters. */
@@ -1097,14 +1081,16 @@ export function LiveViewTabs({
   view,
   hrefs,
   premium = false,
+  actions,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   premium?: boolean;
+  actions?: ReactNode;
 }) {
   return (
-    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" premium={premium} />}>
-      <LiveViewTabsWithParams view={view} hrefs={hrefs} premium={premium} />
+    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" premium={premium} actions={actions} />}>
+      <LiveViewTabsWithParams view={view} hrefs={hrefs} premium={premium} actions={actions} />
     </Suspense>
   );
 }

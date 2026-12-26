@@ -12,6 +12,7 @@ import { TradeRemovedContext } from "./trade-removed";
 import dynamic from "next/dynamic";
 import { NoStopFlag } from "@/components/flags";
 import { AppShell } from "@/components/shell/app-shell";
+import { PageToolbar } from "@/components/shell/page-toolbar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -645,7 +646,7 @@ function Header({ trade, viewMode, links, insights, manage, removed = false }: {
           </Link>
         )}
         {removed ? null : insights}
-        {viewMode}
+        <PageToolbar>{viewMode}</PageToolbar>
       </div>
     </div>
       {/* Where the trade sits: its day, account, model and source, in one quiet line (UI upgrade PR 3). */}

@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { dayLabel } from "@/lib/dashboard/figures";
 import { formatR, roundTo, pairLabel } from "@/lib/format";
 import { CONDITIONS, type CustomStatsView, type PairPoint, type PivotView, type ToolFigures, type WhatIfView } from "@/lib/reports/tools";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ function Labelled({ label, children, htmlFor }: { label: string; children: React
 const ROWS: readonly { readonly key: keyof ToolFigures; readonly label: string; readonly kind: "count" | "r" | "pct" | "ratio" }[] = [
   { key: "trades", label: "Trades", kind: "count" },
   { key: "netR", label: "Net R", kind: "r" },
-  { key: "winRatePct", label: "Win %", kind: "pct" },
+  { key: "winRatePct", label: "Win rate", kind: "pct" },
   { key: "profitFactor", label: "Profit factor", kind: "ratio" },
   { key: "expectancyR", label: "Expectancy", kind: "r" },
   { key: "avgWinR", label: "Average win", kind: "r" },
@@ -446,7 +447,7 @@ export function CustomStatsReport({ view }: { view: CustomStatsView }) {
             {view.trades.slice(0, 100).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
                 <Link href={t.href as Route} className="rounded-sm underline decoration-border underline-offset-4 outline-none pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
-                  {t.day} · {pairLabel(t.symbol)} {t.direction}
+                  {dayLabel(t.day)} · {pairLabel(t.symbol)} {t.direction}
                 </Link>
                 <SignedRText value={t.r} />
               </li>

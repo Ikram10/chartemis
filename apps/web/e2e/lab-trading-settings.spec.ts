@@ -51,7 +51,7 @@ test("a risk rule turned off and back on, and a value that breaks a rule shows w
   await expect(status(page)).toContainText("Not saved");
   await page.getByRole("button", { name: /^Undo/ }).click();
   await expect(max).toHaveValue("1");
-  await expect(status(page)).toContainText(/All changes saved|Saving/);
+  await expect(status(page)).toContainText(/Saved|Saving/);
 });
 
 test("a new user's risk rules are off until set, and the template fills them", async ({ page }) => {

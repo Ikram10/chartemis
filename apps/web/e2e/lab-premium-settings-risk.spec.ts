@@ -31,11 +31,11 @@ async function commit(page: Page, name: string, value: string) {
 }
 
 test.describe("S4 premium Risk preview", () => {
-  test("is lab-only: the unflagged route keeps the legacy sentences and save wording", async ({ page }) => {
+  test("is lab-only: the unflagged route keeps the legacy sentences", async ({ page }) => {
     await open(page, "/lab/settings/risk");
     await expect(page.locator("[data-risk-preview]")).toHaveCount(0);
     await expect(page.getByText("of the balance on each trade.")).toBeVisible();
-    await expect(page.getByRole("status").first()).toContainText("All changes saved");
+    await expect(page.getByRole("status").first()).toContainText("Saved");
   });
 
   test("one row per limit, one set of controls, 128px fields and the rail beside the form", async ({ page }) => {
@@ -59,7 +59,6 @@ test.describe("S4 premium Risk preview", () => {
     expect(Math.round(rail.width)).toBe(320);
     expect(rail.x).toBeGreaterThan(form.x + form.width);
     await expect(status(page)).toContainText("Saved");
-    await expect(status(page)).not.toContainText("All changes saved");
     await noOverflow(page, "1440");
   });
 

@@ -3,6 +3,7 @@ import Link from "@/components/ui/link";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageTitle } from "@/components/shell/page-title";
+import { PageToolbar } from "@/components/shell/page-toolbar";
 import type { NavId } from "@/components/shell/sidebar";
 import { EmptyState } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export function JournalFrame({ active, title, icon, context, collapsed, privacyO
           <PageTitle title={title} icon={icon} context={context} />
           <div className="flex flex-wrap items-center gap-2">
             {aside}
-            {privacyOnly ? <PrivacyToggle /> : <ViewModeSwitch />}
+            <PageToolbar>{privacyOnly ? <PrivacyToggle /> : <ViewModeSwitch />}</PageToolbar>
           </div>
         </div>
         {children}

@@ -50,7 +50,7 @@ export interface BtFigures {
   /** Longest run of wins and of losses in replay order; a breakeven or a no-R trade neither extends nor breaks one (Q46/Q51). */
   readonly longestWins: number;
   readonly longestLosses: number;
-  /** Likely ranges at 95% (from #103), from 10 trades with R; null below (feature-parity "Likely range"). Win % as 0–100. */
+  /** Likely ranges at 95% (from #103), from 10 trades with R; null below (feature-parity "Likely range"). Win rate as 0–100. */
   readonly winRange: Range | null;
   readonly expectancyRange: Range | null;
 }
@@ -120,7 +120,7 @@ export function figuresOf(trades: readonly FigureTrade[], frictionR = 0): BtFigu
   };
 }
 
-/** Win % over the trades with a result (as `winRatePct`), expectancy over net R per trade with R. */
+/** Win rate over the trades with a result (as `winRatePct`), expectancy over net R per trade with R. */
 function rangesOf(ordered: readonly FigureTrade[], wins: number, decided: number, frictionR: number) {
   const rs = ordered.flatMap((t) => (t.r === null ? [] : [t.r - frictionR]));
   if (rs.length < RANGE_MIN_TRADES) return { winRange: null, expectancyRange: null };

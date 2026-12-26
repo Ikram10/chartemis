@@ -64,7 +64,7 @@ test.describe("S5A premium Performance preview", () => {
     await open(page, PREMIUM, { width: 375, height: 812 });
     await noOverflow(page, "375");
     await expect(charts(page)).toHaveCount(2);
-    await expect(page.locator("section[aria-labelledby=perf-stats]")).toContainText("Long win %");
+    await expect(page.locator("section[aria-labelledby=perf-stats]")).toContainText("Long win rate");
   });
 
   for (const width of [768, 1024, 1440, 1920]) {
