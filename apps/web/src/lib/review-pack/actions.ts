@@ -12,6 +12,7 @@ import { recapRange } from "@/lib/reports/recaps";
 import { REVIEW_PRIVACY } from "@/lib/review/links";
 import { addDays, parseMonday } from "@/lib/review/week";
 import { createClient } from "@/lib/supabase/server";
+import { tagLabel } from "@/lib/tags/label";
 import { packGrade, type PeriodPack } from "./period";
 
 /** Ids per request, as `lib/grading/reviews`. */
@@ -54,7 +55,7 @@ export async function periodPack(kind: unknown, id: unknown, hide?: unknown): Pr
           breakevenR: t.breakevenR,
           discretionary: t.discretionary || Boolean(review?.discretionary),
           grade: grade && privacy ? { ...grade, missed: grade.missed.map((m) => ({ ...m, reason: null })) } : grade,
-          context: t.window ? rangeLabel(t.window) : null,
+          context: [t.window && rangeLabel(t.window), t.session && tagLabel(t.session)].filter(Boolean).join(" · ") || null,
           note: notes?.get(t.id) ?? null,
         };
       }),

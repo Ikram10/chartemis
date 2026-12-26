@@ -43,6 +43,12 @@ describe("periodPack", () => {
     expect(pack!.notesRead).toBe(true);
   });
 
+  it("says when each trade was, with its window and its session", async () => {
+    loadDataset.mockResolvedValue({ trades: [trade("a", "2026-11-09"), trade("b", "2026-11-09", { window: null }), trade("c", "2026-11-09", { session: null }), trade("d", "2026-11-09", { window: null, session: null })], sources: { models: [] } });
+    const pack = await periodPack("week", "2026-11-09");
+    expect(pack!.trades.map((t) => t.context)).toEqual(["8–9am · London", "London", "8–9am", null]);
+  });
+
   it("reads a recap's whole month on the accounts selected in the header", async () => {
     const pack = await periodPack("recap", "monthly-2026-11-01");
     expect(loadDataset).toHaveBeenCalledWith("/reports/recaps");

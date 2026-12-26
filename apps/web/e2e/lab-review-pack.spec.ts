@@ -9,7 +9,8 @@ test.beforeEach(async ({ context }) => {
 async function copied(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Copy for AI" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Copied/ })).toBeAttached();
-  return page.evaluate(() => navigator.clipboard.readText());
+  // Windows gives the clipboard's line ends back as CRLF.
+  return (await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n");
 }
 
 test("a trade's pack holds the page's figures and its note", async ({ page }) => {

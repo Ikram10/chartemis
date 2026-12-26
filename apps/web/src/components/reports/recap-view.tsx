@@ -137,7 +137,7 @@ export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's
           </div>
           <div className="flex flex-wrap items-start gap-6">
             {pack ? <CopyPackButton variant="ghost" build={async () => recapPack(r, await periodTrades(pack, r.stats.trades, mode === "privacy"), { privacy: mode === "privacy", currency: money })} /> : null}
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-col items-start gap-1 sm:items-end">
               <p className="type-label text-muted-foreground">Net</p>
               <AmountText amount={r.stats.net} className="type-kpi-hero" />
             </div>

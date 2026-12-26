@@ -19,7 +19,7 @@ export function labPeriodPack(from: string, to: string): PeriodPack {
         r: t.r,
         discretionary: false,
         grade: live?.grade ? packGrade(live.grade) : null,
-        context: rangeLabel(t.window),
+        context: [rangeLabel(t.window), live?.sessionLabel].filter(Boolean).join(" · "),
         note: slug === "16-nov" ? "Sample note: your own words about the trade go here, beside its figures and grade." : null,
       };
     }),
