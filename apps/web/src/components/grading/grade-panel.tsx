@@ -556,7 +556,7 @@ function SnapshotPreview({
  * Only the picking controls (rules, tags, emotions, stars, the Discretionary switch: `role="radio"` / `"checkbox"` / `"switch"`),
  * fields, a button that is marked done ("Marked") and the panel itself turn Enter into Save (premium plan N2, 17 Dec 2026).
  */
-export const ENTER_ACTIVATES = 'textarea, a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([role="switch"]):not([aria-disabled="true"])';
+export const ENTER_ACTIVATES = 'textarea, [data-own-enter], a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([role="switch"]):not([aria-disabled="true"])';
 
 export function GradePanel({
   slug,
@@ -752,7 +752,7 @@ export function GradePanel({
     if (result === "missed" && rule.kind === "hard") requestAnimationFrame(() => reasonInputs.current.get(rule.id)?.focus());
   };
 
-  const toggleTag = (category: LibraryCategory, pickedId: string) => {
+  const toggleTag = (category: LibraryCategory, pickedId: string, keepFocus = false) => {
     acted();
     const tag = category.tags.find((x) => x.id === pickedId);
     if (tag) say(`${category.label}: ${tagLabel(tag.value, v.model?.name)}${draft.tagIds.includes(pickedId) && !(category.pickOne && category.required) ? " removed" : ""}.`);
@@ -763,7 +763,7 @@ export function GradePanel({
       return { ...d, tagIds: has ? others : [...others, pickedId] };
     });
     // A pick-one choice is made in one key press: focus goes back to the panel.
-    if (category.pickOne) backToPanel();
+    if (category.pickOne && !keepFocus) backToPanel();
   };
 
   const [saving, setSaving] = useState(false);
@@ -1591,14 +1591,15 @@ export function GradePanel({
               rules={applicable.flat()}
               results={draft.results}
               tagIds={proj.tagIds}
+              autoTags={auto}
               emotion={draft.emotion}
               privacy={viewMode === "privacy"}
               onMissed={(rule) => {
                 acted();
                 store().change(slug, (d) => ({ ...d, results: { ...d.results, [rule.id]: "missed" } }));
-                say(`${rule.text} Missed.`);
+                say(`${rule.text} Missed.${rule.kind === "hard" ? " It has a reason field in the rules below." : ""}`);
               }}
-              onTag={toggleTag}
+              onTag={(category, id) => toggleTag(category, id, true)}
               onEmotion={(emotion) => {
                 acted();
                 store().change(slug, (d) => ({ ...d, emotion: d.emotion === emotion ? null : emotion }));

@@ -55,11 +55,12 @@ The approved plan is the Claude Doc [Trade debrief](https://claude.ai/artifact/G
   - a number in the note that isn't in your lines is flagged;
   - the trade's result, money and size are never sent, only your lines and the model's rules and tags. While results are hidden, rules that depend on the result are left out until Reveal;
   - privacy hides your lines, the quotes and the note;
-  - your lines stay in the tab. They aren't part of the saved draft.
+  - the note can't be added while privacy hides it;
+  - your lines stay in the tab, by trade, until you reload. They aren't part of the saved draft.
 - **Settings → Debrief:** off until turned on; the model's name and address, kept in this browser; **Test** sends a made-up trade and names the step that is missing. The address must be on this PC.
 - **How it reaches the model:** the browser calls Ollama on the same PC (the server can't). Ollama must list the page's address in `OLLAMA_ORIGINS` (never a wildcard), and Chrome asks once about apps on this device.
 - **Not checked yet:** whether Chrome lets the https page reach Ollama on Ikram's PC. Test on the preview answers that, and it decides whether the live card is worth building.
 - **Code:** core `ai/debrief.ts` (prompt, answer format, checks); `apps/web/src/lib/ai/`; `components/grading/debrief-card.tsx` and `lab-debrief.tsx`; `components/settings/debrief-panel.tsx`. Tests beside them, and `e2e/lab-debrief.spec.ts`.
 - **Lab:** `/lab/grade/19-nov/debrief`, `/lab/settings/debrief`.
-- **For the live card:** the Settings menu link, adding to the trade's real note without replacing it, and the setup from Settings. Backtest grading and voice are out.
+- **For the live card:** the Settings menu link, adding to the trade's real note without replacing it (with an Undo), the PC's address in the report-only `connect-src`, and the setup from Settings. Backtest grading and voice are out.
 - **Keep it if** most suggestions are accepted over 20 trades.

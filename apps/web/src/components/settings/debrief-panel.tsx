@@ -17,12 +17,11 @@ const usePageAddress = () => useSyncExternalStore(nothing, () => window.location
 function CopyLine({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   return (
-    <span className="card-well mt-2 flex items-center justify-between gap-3 rounded-md px-3 py-1.5">
-      <code className="min-w-0 font-mono text-[13px] break-all select-all">{value}</code>
+    <span className="card-well mt-2 flex items-center justify-between gap-3 rounded-md px-3 py-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-1">
+      <code className="min-w-0 font-mono text-[13px] [overflow-wrap:anywhere] select-all">{value}</code>
       <Button
         variant="ghost"
         size="sm"
-        aria-label={`Copy ${label}`}
         onClick={() =>
           void navigator.clipboard.writeText(value).then(
             () => setCopied("yes"),
@@ -32,6 +31,7 @@ function CopyLine({ value, label }: { value: string; label: string }) {
       >
         {copied === "yes" ? <Check aria-hidden strokeWidth={1.5} className="size-4" /> : <Copy aria-hidden strokeWidth={1.5} className="size-4" />}
         <span aria-live="polite">{copied === "yes" ? "Copied" : copied === "failed" ? "Select and copy" : "Copy"}</span>
+        <span className="sr-only"> {label}</span>
       </Button>
     </span>
   );
@@ -49,6 +49,7 @@ export function DebriefPanel({ sample }: { sample: { readonly request: DebriefRe
   // A result only counts for the model and address it was run on.
   const result = tested && tested.settings.model === settings.model && tested.settings.address === settings.address ? tested.answer : null;
   const test = async () => {
+    if (busy) return;
     setBusy(true);
     setTested(null);
     const answer = await testLocalModel(settings, sample);
@@ -96,7 +97,7 @@ export function DebriefPanel({ sample }: { sample: { readonly request: DebriefRe
           </p>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline pt-4">
-          <Button onClick={() => void test()} disabled={busy || !settings.model.trim() || wrongAddress !== null}>
+          <Button onClick={() => void test()} aria-disabled={busy || undefined} disabled={!settings.model.trim() || wrongAddress !== null}>
             {busy ? "Testing…" : "Test"}
           </Button>
           <p role="status" className={`type-body min-w-0 flex-1 basis-60 ${result && !result.ok ? "text-warn" : "text-muted-foreground"}`}>
@@ -104,7 +105,7 @@ export function DebriefPanel({ sample }: { sample: { readonly request: DebriefRe
               ? "The first answer can take up to a minute while the model loads."
               : result
                 ? result.ok
-                  ? `It works. ${settings.model.trim()} read a sample trade in ${result.seconds.toFixed(1)} seconds.`
+                  ? `It works. ${settings.model.trim()} read a sample trade in ${result.seconds.toFixed(1)} seconds.${settings.on ? "" : " Now turn on Debrief on Grade."}`
                   : failureText(result.reason, settings.model)
                 : "Sends a made-up trade to the model on this PC."}
           </p>
@@ -116,16 +117,17 @@ export function DebriefPanel({ sample }: { sample: { readonly request: DebriefRe
         </h2>
         <ol className="type-body flex max-w-prose list-decimal flex-col gap-4 pl-5 marker:text-muted-foreground">
           <li>
-            Install Ollama from ollama.com, then run this in PowerShell to download the model:
-            <CopyLine label="the download command" value={`ollama pull ${settings.model.trim() || DEBRIEF_DEFAULTS.model}`} />
+            Install Ollama from ollama.com. Then press Start, type PowerShell, open it, and run this to download the model:
+            <CopyLine key={settings.model} label="the download command" value={`ollama pull ${settings.model.trim() || DEBRIEF_DEFAULTS.model}`} />
           </li>
           <li>
-            Let this page reach Ollama. In PowerShell, run:
+            Let this page reach Ollama. In the same window, run this. It should answer SUCCESS.
             <CopyLine label="the command that allows this page" value={`setx OLLAMA_ORIGINS "${address}"`} />
             <span className="type-label mt-2 block text-muted-foreground">This replaces any addresses you set there before. To allow several, separate them with commas.</span>
           </li>
-          <li>Quit Ollama from its icon beside the clock, then open it again from the Start menu.</li>
+          <li>Quit Ollama from its icon beside the clock (it may be under the ^ arrow), then open it again from the Start menu.</li>
           <li>Press Test. Chrome asks once about apps on this device: choose Allow.</li>
+          <li>Turn on Debrief on Grade above.</li>
         </ol>
         <p className="type-label max-w-prose text-muted-foreground">Your lines go only to the model on this PC. These settings stay in this browser, so on your phone grading is unchanged.</p>
       </section>

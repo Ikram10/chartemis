@@ -26,6 +26,11 @@ export interface DebriefSetup {
   readonly addNote: (tradeId: string, text: string) => Promise<{ readonly ok: boolean; readonly message: string }>;
 }
 
+/** Rough lines by trade, so moving between trades in this tab doesn't lose them. Gone on reload. */
+const typed = new Map<string, string>();
+/** A second click this soon after Suggest is part of the same double-click, not a Stop. */
+const DOUBLE_CLICK_MS = 400;
+
 const PICK = "type-label inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 transition-colors duration-(--duration-ui) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-10";
 
 export function DebriefCard({
@@ -36,6 +41,7 @@ export function DebriefCard({
   rules,
   results,
   tagIds,
+  autoTags,
   emotion,
   privacy,
   onMissed,
@@ -50,49 +56,71 @@ export function DebriefCard({
   rules: readonly ModelRule[];
   results: RuleResults;
   tagIds: readonly string[];
+  /** Tags the panel added itself (a missed rule, the risk cap): shown as picked, and not removable here. */
+  autoTags: ReadonlyMap<string, string>;
   emotion: Emotion | null;
   privacy: boolean;
   onMissed: (rule: ModelRule) => void;
-  onTag: (category: LibraryCategory, tagId: string) => void;
+  onTag: (category: LibraryCategory, pickedId: string) => void;
   onEmotion: (emotion: Emotion) => void;
 }) {
   const id = useId();
-  const [lines, setLines] = useState(setup.sampleLines ?? "");
-  const [answer, setAnswer] = useState<{ readonly modelId: string; readonly found: DebriefSuggestions } | null>(null);
+  const [lines, setLines] = useState(() => typed.get(tradeId) ?? setup.sampleLines ?? "");
+  const [answer, setAnswer] = useState<{ readonly modelId: string; readonly lines: string; readonly found: DebriefSuggestions } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [note, setNote] = useState<{ readonly state: "idle" | "adding" | "added" | "failed"; readonly message: string }>({ state: "idle", message: "" });
+  /** What happened to a note's text; another answer's note starts again. */
+  const [noted, setNoted] = useState<{ readonly text: string; readonly state: "adding" | "added" | "failed"; readonly message: string } | null>(null);
   const running = useRef<AbortController | null>(null);
+  const started = useRef(0);
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => () => running.current?.abort(), []);
 
-  const suggest = async () => {
-    if (!model || !lines.trim() || busy) return;
+  const suggest = async (at: number) => {
+    if (busy) {
+      if (at - started.current < DOUBLE_CLICK_MS) return;
+      running.current?.abort();
+      running.current = null;
+      setBusy(false);
+      setProblem(failureText("cancelled", setup.model));
+      return;
+    }
+    if (!model || !lines.trim()) return;
+    started.current = at;
     const stop = new AbortController();
     running.current = stop;
     setBusy(true);
     setProblem(null);
-    setAnswer(null);
-    setNote({ state: "idle", message: "" });
     const request = debriefRequest({ model, categories, ruleIds: new Set(rules.map((r) => r.id)) });
     const got = await setup.suggest(request, lines, stop.signal);
     if (running.current !== stop) return;
     running.current = null;
     setBusy(false);
-    if (got.ok) setAnswer({ modelId: model.id, found: got.suggestions });
+    if (got.ok) setAnswer({ modelId: model.id, lines, found: got.suggestions });
     else setProblem("message" in got ? got.message : got.reason === "cancelled" ? null : failureText(got.reason, setup.model));
   };
   const addNote = async (text: string) => {
-    if (note.state === "adding" || note.state === "added") return;
-    setNote({ state: "adding", message: "" });
+    if (noteState === "adding" || noteState === "added" || privacy) return;
+    setNoted({ text, state: "adding", message: "" });
     const done = await setup.addNote(tradeId, text).catch(() => ({ ok: false, message: "The note couldn't be saved. Try again." }));
-    setNote({ state: done.ok ? "added" : "failed", message: done.message });
+    setNoted({ text, state: done.ok ? "added" : "failed", message: done.message });
   };
 
   // Another model has other rules and tags, so its suggestions no longer fit.
   const found = answer && answer.modelId === model?.id ? answer.found : null;
   const missed = found?.missed.flatMap((m) => rules.filter((r) => r.id === m.ruleId).map((rule) => ({ rule, words: m.words }))) ?? [];
-  const tags = found?.tagIds.flatMap((tagId) => categories.flatMap((category) => category.tags.filter((t) => t.id === tagId).map((tag) => ({ category, tag })))) ?? [];
-  const count = missed.length + tags.length + (found?.emotion ? 1 : 0);
+  const tagGroups = categories.map((category) => ({ category, tags: category.tags.filter((t) => found?.tagIds.includes(t.id)) })).filter((g) => g.tags.length > 0);
+  const count = missed.length + tagGroups.reduce((n, g) => n + g.tags.length, 0) + (found?.emotion ? 1 : 0);
+  const noteState = found && noted?.text === found.note ? noted.state : "idle";
+  const summary = () => {
+    if (busy) return "Reading your lines…";
+    if (!model) return "Pick the trade's model first.";
+    if (answer && !found) return "The model changed. Suggest again.";
+    if (!found) return setup.source;
+    if (answer && answer.lines !== lines) return "Your lines changed since these suggestions. Suggest again.";
+    if (count === 0 && !found.note) return "Nothing found. Add a little more detail.";
+    return `${count} ${count === 1 ? "suggestion" : "suggestions"}${found.note ? " and a note" : ""} · ${setup.source}`;
+  };
 
   return (
     <section aria-labelledby={`${id}-title`} className="card-surface flex flex-col gap-3 p-4">
@@ -109,29 +137,30 @@ export function DebriefCard({
         aria-describedby={`${id}-hint`}
         value={lines}
         maxLength={DEBRIEF_MAX_CHARS}
-        onChange={(e) => setLines(e.target.value)}
+        onChange={(e) => {
+          typed.set(tradeId, e.target.value);
+          setLines(e.target.value);
+        }}
         placeholder="chased it, market order. dxy hadn't closed back in yet. cut it early"
-        className={cn("min-h-24", privacy && "blur-sm focus:blur-none")}
+        className={cn("field-sizing-content max-h-64 min-h-24", privacy && "blur-sm focus:blur-none")}
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {busy ? (
+        <Button ref={button} variant="outline" className="min-w-20" disabled={!busy && (!model || !lines.trim())} onClick={(e) => void suggest(e.timeStamp)}>
+          {busy ? "Stop" : "Suggest"}
+        </Button>
+        {found && !busy ? (
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={() => {
-              running.current?.abort();
-              running.current = null;
-              setBusy(false);
+              setAnswer(null);
+              button.current?.focus();
             }}
           >
-            Stop
+            Hide suggestions
           </Button>
-        ) : (
-          <Button variant="outline" disabled={!model || !lines.trim()} onClick={() => void suggest()}>
-            Suggest
-          </Button>
-        )}
+        ) : null}
         <p role="status" className="type-label min-w-0 text-muted-foreground">
-          {busy ? "Reading your lines…" : !model ? "Pick the trade's model first." : found ? `${count} ${count === 1 ? "suggestion" : "suggestions"} and a note · ${setup.source}` : setup.source}
+          {summary()}
         </p>
       </div>
       {problem ? (
@@ -140,7 +169,7 @@ export function DebriefCard({
         </p>
       ) : null}
       {found ? (
-        <div className="flex flex-col gap-4 border-t border-hairline pt-4">
+        <div className="flex max-w-3xl flex-col gap-4 border-t border-hairline pt-4">
           <div className="flex flex-col gap-2">
             <h3 className="type-label font-medium">Missed rules</h3>
             {missed.length === 0 ? <p className="type-body text-muted-foreground">None found in your lines.</p> : null}
@@ -156,7 +185,7 @@ export function DebriefCard({
                       </p>
                       <p className="type-label text-muted-foreground">{privacy ? "Your words are hidden in privacy view." : `You wrote: “${words}”`}</p>
                     </div>
-                    <Button variant="outline" aria-label={`${marked ? "Marked missed" : "Mark missed"}: ${rule.text}`} aria-disabled={marked || undefined} className="aria-disabled:cursor-default aria-disabled:text-muted-foreground" onClick={() => (marked ? undefined : onMissed(rule))}>
+                    <Button variant="outline" aria-label={`${marked ? "Marked missed" : "Mark missed"}: ${rule.text}`} aria-disabled={marked || undefined} data-own-enter className="aria-disabled:cursor-default aria-disabled:text-muted-foreground" onClick={() => (marked ? undefined : onMissed(rule))}>
                       {marked ? (
                         <>
                           <Check aria-hidden strokeWidth={1.5} className="size-4" /> Marked missed
@@ -170,25 +199,34 @@ export function DebriefCard({
               })}
             </ul>
           </div>
-          {tags.length ? (
-            <div role="group" aria-labelledby={`${id}-tags`} className="flex flex-col gap-2">
-              <h3 id={`${id}-tags`} className="type-label font-medium">
-                Tags
+          {tagGroups.map(({ category, tags }) => (
+            <div key={category.id} role="group" aria-labelledby={`${id}-${category.id}`} className="flex flex-col gap-2">
+              <h3 id={`${id}-${category.id}`} className="type-label font-medium">
+                {category.label}
               </h3>
               <div className="flex flex-wrap gap-1.5">
-                {tags.map(({ category, tag }) => {
-                  const on = tagIds.includes(tag.id);
+                {tags.map((tag) => {
+                  const by = autoTags.has(tag.id);
+                  const on = by || tagIds.includes(tag.id);
                   return (
-                    <button key={tag.id} type="button" aria-pressed={on} title={category.label} onClick={() => onTag(category, tag.id)} className={cn(PICK, on ? "chip-on" : "chip-off")}>
+                    <button
+                      key={tag.id}
+                      type="button"
+                      aria-pressed={on}
+                      aria-disabled={by || undefined}
+                      data-own-enter
+                      onClick={() => (by ? undefined : onTag(category, tag.id))}
+                      className={cn(PICK, on ? (category.kind === "mistakes" ? "chip-warn" : "chip-on") : "chip-off")}
+                    >
                       {on ? <Check aria-hidden strokeWidth={1.5} className="size-3.5" /> : null}
-                      <span className="sr-only">{category.label}: </span>
                       {tagLabel(tag.value, model?.name)}
+                      {by ? <span className="type-micro text-muted-foreground">· added for you</span> : null}
                     </button>
                   );
                 })}
               </div>
             </div>
-          ) : null}
+          ))}
           {found.emotion ? (
             <div role="group" aria-labelledby={`${id}-emotion`} className="flex flex-col gap-2">
               <h3 id={`${id}-emotion`} className="type-label font-medium">
@@ -212,19 +250,19 @@ export function DebriefCard({
                   Check {found.unsaid.join(", ")}: not in your lines.
                 </p>
               ) : null}
-              <Button variant="outline" aria-disabled={note.state === "added" || note.state === "adding" || undefined} className="aria-disabled:cursor-default aria-disabled:text-muted-foreground" onClick={() => void addNote(found.note)}>
-                {note.state === "added" ? (
+              <Button variant="outline" aria-disabled={noteState === "added" || noteState === "adding" || privacy || undefined} data-own-enter className="aria-disabled:cursor-default aria-disabled:text-muted-foreground" onClick={() => void addNote(found.note)}>
+                {noteState === "added" ? (
                   <>
                     <Check aria-hidden strokeWidth={1.5} className="size-4" /> Added to note
                   </>
-                ) : note.state === "adding" ? (
+                ) : noteState === "adding" ? (
                   "Adding…"
                 ) : (
                   "Add to note"
                 )}
               </Button>
-              <p role="status" className={cn("type-label empty:hidden", note.state === "failed" ? "text-warn" : "text-muted-foreground")}>
-                {note.message}
+              <p role="status" className={cn("type-label empty:-mt-2", noteState === "failed" ? "text-warn" : "text-muted-foreground")}>
+                {privacy ? "Turn off privacy to read and add the note." : noteState === "idle" ? "" : noted?.message}
               </p>
             </div>
           ) : null}

@@ -4,15 +4,15 @@ import { LAB_SOURCE } from "./grading-lab";
 
 /** The debrief preview's trade (19 Nov, SLQ) as rough lines, and the answer a model gave in this shape. */
 export const SAMPLE_LINES =
-  "lull took london high, dxy swept and closed back in b4 i got in, with the m15 trend. mss was clean then i chased it, market order bc price was running. 1% risk. moved stop to breakeven way before target. impatient again";
+  "london took asia high, dxy swept and closed back in b4 i got in, with the m15 trend. mss was clean then i chased it, market order bc price was running. 1% risk. moved stop to breakeven way before target. impatient again";
 
 const SAMPLE = {
-  note: "The Lull took the London high, and DXY swept and closed back inside before I got in, with the M15 trend. The MSS was clean, but I chased the entry with a market order because price was running. I risked 1% and moved my stop to breakeven well before the target. I was impatient again.",
+  note: "London took the Asia high, and DXY swept and closed back inside before I got in, with the M15 trend. The MSS was clean, but I chased the entry with a market order because price was running. I risked 1% and moved my stop to breakeven well before the target. I was impatient again.",
   missed: [
     { rule: "Limit order.", words: "market order bc price was running" },
     { rule: "No breakeven before target.", words: "moved stop to breakeven way before target" },
   ],
-  tags: ["Setups: slq lull sweep london", "SLQ trend: pro trend", "Mistakes: market chased", "Mistakes: premature breakeven"],
+  tags: ["Setups: slq london sweep asia", "SLQ trend: pro trend", "Mistakes: market chased", "Mistakes: premature breakeven"],
   emotion: "Impatient",
 };
 

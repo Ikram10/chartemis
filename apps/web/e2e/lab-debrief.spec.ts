@@ -34,15 +34,25 @@ test("nothing is applied until it is picked, and Undo takes a pick back", async 
   await debrief.getByRole("button", { name: "Mark missed: Limit order." }).click();
   await expect(rule.getByRole("radio", { name: "Missed", exact: true })).toBeChecked();
   await expect(debrief.getByRole("button", { name: "Marked missed: Limit order." })).toBeFocused();
+  // Enter again on the picked suggestion does nothing: it never saves the trade.
+  await page.keyboard.press("Enter");
+  await expect(debrief.getByRole("button", { name: "Marked missed: Limit order." })).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(rule.getByRole("radio", { name: "Missed", exact: true })).not.toBeChecked();
 
-  await debrief.getByRole("button", { name: "Mistakes: Market chased" }).click();
-  await expect(debrief.getByRole("button", { name: "Mistakes: Market chased" })).toHaveAttribute("aria-pressed", "true");
+  await debrief.getByRole("button", { name: "Market chased" }).click();
+  await expect(debrief.getByRole("button", { name: "Market chased" })).toHaveAttribute("aria-pressed", "true");
+  // A pick-one tag keeps the focus among the suggestions.
+  await debrief.getByRole("button", { name: "London sweep Asia" }).click();
+  await expect(debrief.getByRole("button", { name: "London sweep Asia" })).toBeFocused();
   await debrief.getByRole("button", { name: "Impatient" }).click();
   await expect(debrief.getByRole("button", { name: "Impatient" })).toHaveAttribute("aria-pressed", "true");
   await debrief.getByRole("button", { name: "Add to note" }).click();
   await expect(debrief.getByRole("button", { name: "Added to note" })).toBeVisible();
+  await debrief.getByRole("textbox").fill("something new");
+  await expect(debrief.getByText("Your lines changed since these suggestions. Suggest again.")).toBeVisible();
+  await debrief.getByRole("button", { name: "Hide suggestions" }).click();
+  await expect(debrief.getByText("Missed rules")).toHaveCount(0);
 });
 
 test("Enter in the lines is a new line, never a save", async ({ page }) => {
@@ -61,6 +71,7 @@ test("privacy hides your words and the note", async ({ page }) => {
   await card(page).getByRole("button", { name: "Suggest" }).click();
   await expect(card(page).getByText(/You wrote:/)).toHaveCount(0);
   await expect(card(page).getByText("Hidden in privacy view.", { exact: true })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "Add to note" })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("turned on in Settings, Grade asks the model on this PC and never sends the result", async ({ page }) => {

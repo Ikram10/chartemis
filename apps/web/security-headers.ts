@@ -13,8 +13,7 @@ export function securityHeaders(supabaseUrl: string | undefined, dev = false): {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data: ${supabase}`,
     "font-src 'self'",
-    // The debrief asks a model on the user's own PC (Settings → Debrief), from the browser.
-    `connect-src 'self' ${supabase} ${live} http://127.0.0.1:* http://localhost:*`,
+    `connect-src 'self' ${supabase} ${live}`,
     "form-action 'self'",
   ];
   return [

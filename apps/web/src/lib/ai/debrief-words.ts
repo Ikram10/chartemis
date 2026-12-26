@@ -8,7 +8,7 @@ export function failureText(reason: DebriefFailure, model: string): string {
     case "closed":
       return "Nothing answered. Open Ollama on this PC, and choose Allow if the browser asks about apps on this device.";
     case "not-allowed":
-      return "Ollama is running but doesn't accept this page. Add the page's address to OLLAMA_ORIGINS, then restart Ollama.";
+      return "Ollama is running but doesn't accept this page. Do step 2 in Settings → Debrief, then restart Ollama.";
     case "blocked":
       return "The browser is blocking apps on this device for this site. Allow it in the site's settings, beside the address bar.";
     case "no-model":
