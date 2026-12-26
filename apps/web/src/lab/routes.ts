@@ -1106,6 +1106,16 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Sample state: Discretionary on; the verdict reads Discretionary and the risk is above the 0.5% discretionary cap.",
   },
   {
+    path: "/lab/grade/19-nov/debrief" as Route,
+    title: "Grade: Debrief",
+    description: "Sample state: rough lines about the trade, and suggestions to accept one by one (V2 step 2b).",
+  },
+  {
+    path: "/lab/settings/debrief" as Route,
+    title: "Settings: Debrief",
+    description: "Turn Debrief on, name the model on this PC, and test it (V2 step 2b).",
+  },
+  {
     path: "/lab/grade/19-nov/hidden" as Route,
     title: "Grade: results hidden (win)",
     description: "N02 (issue 174): 19 Nov with Hide results ON, veiled screenshots, masked queue and Hidden R/Net.",

@@ -7,8 +7,8 @@
 | Step | What | Status |
 |---|---|---|
 | 1 | **Copy summary**: one trade, week or monthly recap as text, to paste into any AI assistant | Built, below |
-| 2a | **PC trial**: 15 of your rough debriefs through a local model, before any app code | Next |
-| 2b | Trade debrief in the app (a local model drafts the note, missed rules and tags; you approve each one) | Only if 2a passes; not approved yet |
+| 2a | **PC trial**: 15 of your rough debriefs through a local model, before any app code | Passed (26 Dec 2026), below |
+| 2b | Trade debrief in the app (a local model drafts the note, missed rules and tags; you approve each one) | Preview built (Ikram, 26 Dec 2026: "Build the preview"), below. The live Grade page needs its own approval |
 | 3 | A read-only Claude connector | Not approved yet |
 
 Left out on purpose: chart reading, market predictions, trade ideas, AI recaps in place of the computed ones (master-plan §1: figures stay computed and auditable).
@@ -40,3 +40,26 @@ Left out on purpose: chart reading, market predictions, trade ideas, AI recaps i
 - an answer within 10 seconds once the model is loaded.
 
 If no model passes, the debrief isn't built.
+
+**Result (26 Dec 2026): Gemma 4 12B passed** on 15 made-up trades written by Claude: 15 of 15 answers usable, nothing outside the lists or made up, 14 of 15 suggested rules right (and 14 of 16 missed rules found), slowest 1.6 seconds. Tags were weaker (32 of 44 right), which is why each one is picked by hand.
+
+## Step 2b: the debrief preview (lab only, no migration)
+
+The approved plan is the Claude Doc [Trade debrief](https://claude.ai/artifact/G5XZUjCDYeeRgMPs5bTvSi). This step is the sample Grade page and the settings page. Nothing on the live Grade page or in the live Settings menu changes.
+
+- **Grade:** a **Debrief** card above the rules. Type rough lines, press **Suggest**, then pick: Mark missed on a rule, a tag, an emotion, Add to note.
+- **Rules it keeps:**
+  - nothing is applied until you click it, and one Undo takes a pick back (not the note);
+  - it can only suggest a rule as missed, never met, and can't set the grade, verdict or stars;
+  - a rule is suggested only with words you typed; a quote that isn't in your lines, or a rule, tag or emotion outside your lists, is dropped;
+  - a number in the note that isn't in your lines is flagged;
+  - the trade's result, money and size are never sent, only your lines and the model's rules and tags. While results are hidden, rules that depend on the result are left out until Reveal;
+  - privacy hides your lines, the quotes and the note;
+  - your lines stay in the tab. They aren't part of the saved draft.
+- **Settings → Debrief:** off until turned on; the model's name and address, kept in this browser; **Test** sends a made-up trade and names the step that is missing. The address must be on this PC.
+- **How it reaches the model:** the browser calls Ollama on the same PC (the server can't). Ollama must list the page's address in `OLLAMA_ORIGINS` (never a wildcard), and Chrome asks once about apps on this device.
+- **Not checked yet:** whether Chrome lets the https page reach Ollama on Ikram's PC. Test on the preview answers that, and it decides whether the live card is worth building.
+- **Code:** core `ai/debrief.ts` (prompt, answer format, checks); `apps/web/src/lib/ai/`; `components/grading/debrief-card.tsx` and `lab-debrief.tsx`; `components/settings/debrief-panel.tsx`. Tests beside them, and `e2e/lab-debrief.spec.ts`.
+- **Lab:** `/lab/grade/19-nov/debrief`, `/lab/settings/debrief`.
+- **For the live card:** the Settings menu link, adding to the trade's real note without replacing it, and the setup from Settings. Backtest grading and voice are out.
+- **Keep it if** most suggestions are accepted over 20 trades.

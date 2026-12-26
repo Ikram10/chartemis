@@ -5,6 +5,7 @@
  * model's rules, tags and emotion, with the score and verdict live in a sticky footer. Keyboard
  * first; no key works while you type in a field. Lab only: grades are held in memory.
  */
+import { DebriefCard } from "./debrief-card";
 import { DraftConflictNote } from "./draft-conflict";
 import {
   activeGroups,
@@ -555,7 +556,7 @@ function SnapshotPreview({
  * Only the picking controls (rules, tags, emotions, stars, the Discretionary switch: `role="radio"` / `"checkbox"` / `"switch"`),
  * fields, a button that is marked done ("Marked") and the panel itself turn Enter into Save (premium plan N2, 17 Dec 2026).
  */
-export const ENTER_ACTIVATES = 'a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([role="switch"]):not([aria-disabled="true"])';
+export const ENTER_ACTIVATES = 'textarea, a[href], [role="link"], summary, button:not([role="radio"]):not([role="checkbox"]):not([role="switch"]):not([aria-disabled="true"])';
 
 export function GradePanel({
   slug,
@@ -569,7 +570,7 @@ export function GradePanel({
   onHiddenChange?: (hidden: boolean) => void;
 }) {
   const router = useRouter();
-  const { src, useGrading, allowHideResults = false, allowResumableDrafts = false } = useGradingContext();
+  const { src, useGrading, allowHideResults = false, allowResumableDrafts = false, debrief } = useGradingContext();
   const tagValue = useMemo(() => tagValueIn(src.library), [src.library]);
   const viewMode = useViewMode((s) => s.mode);
   const draft = useGrading((s) => s.drafts[slug]) ?? useGrading.getState().draft(slug);
@@ -1580,6 +1581,30 @@ export function GradePanel({
               </p>
             ) : null}
           </section>
+
+          {debrief ? (
+            <DebriefCard
+              setup={debrief}
+              tradeId={slug}
+              model={v.model}
+              categories={offered}
+              rules={applicable.flat()}
+              results={draft.results}
+              tagIds={proj.tagIds}
+              emotion={draft.emotion}
+              privacy={viewMode === "privacy"}
+              onMissed={(rule) => {
+                acted();
+                store().change(slug, (d) => ({ ...d, results: { ...d.results, [rule.id]: "missed" } }));
+                say(`${rule.text} Missed.`);
+              }}
+              onTag={toggleTag}
+              onEmotion={(emotion) => {
+                acted();
+                store().change(slug, (d) => ({ ...d, emotion: d.emotion === emotion ? null : emotion }));
+              }}
+            />
+          ) : null}
 
           {groups.map((g, gi) => {
             const keyed = applicable[gi]!;
