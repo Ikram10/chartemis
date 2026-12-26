@@ -13,6 +13,15 @@ const body = <T extends LiveReportsBody["tab"]>(tab: Parameters<typeof labLiveRe
 const totals = (sections: readonly { buckets: readonly { key: string; trades: number; net: { r: number | null } }[] }[]) => sections.map((s) => s.buckets.map((b) => [b.key, b.trades, b.net.r === null ? null : Number(b.net.r.toFixed(9))]));
 
 describe("live bucket reports", () => {
+  it("Day & time keeps what the Session and Execution window tag tabs showed: every trade once in each", () => {
+    const { sections } = body("day-time", "day-time") as unknown as { sections: typeof LAB_DAY_TIME };
+    expect(sections.slice(0, 3).map((s) => s.id)).toEqual(["weekday", "session", "window"]);
+    for (const s of sections.slice(1, 3)) {
+      expect(s.buckets.reduce((n, b) => n + b.trades, 0)).toBe(12);
+      expect(s.buckets.reduce((n, b) => n + (b.net.r ?? 0), 0)).toBeCloseTo(FIXTURE_SUMMARY.netR, 1);
+    }
+  });
+
   it("Day & time and Symbols equal the lab", () => {
     expect(totals((body("day-time", "day-time") as unknown as { sections: typeof LAB_DAY_TIME }).sections)).toEqual(totals(LAB_DAY_TIME));
     expect(totals((body("symbols", "symbols") as unknown as { sections: typeof LAB_SYMBOLS }).sections)).toEqual(totals(LAB_SYMBOLS));

@@ -29,7 +29,8 @@ import {
   type Share,
   type StatAmount,
 } from "@chartemis/core";
-import { pairLabel } from "@/lib/format";
+import { pairLabel, rangeLabel } from "@/lib/format";
+import { tagLabel } from "@/lib/tags/label";
 import type { RepAmount } from "./figures";
 
 const amount = (a: StatAmount, withR: number): RepAmount => ({ r: withR ? a.r : null, usd: a.money, pips: a.pips });
@@ -82,6 +83,8 @@ export interface BucketSection {
   /** The table's first column ("Day", "Hour", "Instrument"). */
   readonly column: string;
   readonly description?: string;
+  /** The buckets are split by result, so a win rate or profit factor per bucket would only repeat its name. */
+  readonly byResult?: true;
   /** Hidden when it has fewer than two buckets with trades (a single month repeats the page's total). */
   readonly hideIfSingle?: boolean;
   /** Band labels are size ranges: formatted on the page, masked in privacy. */
@@ -93,6 +96,32 @@ export interface BucketSection {
 }
 
 const reps = (list: readonly Bucket[]) => list.map(repBucket);
+
+/* ------------------------------------------------------------- Sessions and windows ------------------------------------------------------------- */
+
+/** A derived label (session or window) as buckets: your order first, then any other
+ * label the trades carry. Shown as the rest of the app shows them ("London", "8–9am"); keys stay as stored. */
+export function labelSection<T extends AnalyticsTrade>(
+  trades: readonly T[],
+  id: string,
+  title: string,
+  column: string,
+  description: string,
+  labelOf: (t: T) => string | null,
+  order: readonly string[],
+  noneLabel: string,
+  breakevenR: number,
+): BucketSection {
+  const extra = [...new Set(trades.flatMap((t) => (labelOf(t) === null || order.includes(labelOf(t)!) ? [] : [labelOf(t)!])))].sort();
+  const defs = [...order, ...extra].map((label) => ({ key: label, label: rangeLabel(tagLabel(label)) }));
+  return { id, title, column, description, buckets: bucketBy(trades, defs, labelOf, { breakevenR, noneLabel }).map(repBucket) };
+}
+
+/** `labels`: your sessions (or windows) in your order, so one with no trades reads as a gap. */
+export const sessionSection = (trades: readonly AnalyticsTrade[], labels: readonly string[], breakevenR: number): BucketSection =>
+  labelSection(trades, "session", "Sessions", "Session", "By the session each trade opened in, from your settings.", (t) => t.session, labels, "No session", breakevenR);
+export const windowSection = (trades: readonly AnalyticsTrade[], labels: readonly string[], breakevenR: number): BucketSection =>
+  labelSection(trades, "window", "Execution windows", "Window", "By the execution window each trade opened in.", (t) => t.window, labels, "No window", breakevenR);
 
 /* ------------------------------------------------------------------- Day & Time ------------------------------------------------------------------- */
 
@@ -117,6 +146,12 @@ export function dayTimeSections(trades: readonly AnalyticsTrade[], breakevenR: n
     { id: "week", title: "Week", column: "Week", description: "Monday weeks, by close day.", buckets: reps(d.week), hideIfSingle: true },
     { id: "month", title: "Month", column: "Month", description: "By close day.", buckets: reps(d.month), hideIfSingle: true },
   ];
+}
+
+/** Reports → Day & time: the day, then your sessions and execution windows (their tag tabs lead here, 25 Dec 2026), then the clock. */
+export function dayTimeReport(trades: readonly AnalyticsTrade[], labels: { readonly sessions: readonly string[]; readonly windows: readonly string[] }, breakevenR: number): BucketSection[] {
+  const [weekday, ...rest] = dayTimeSections(trades, breakevenR);
+  return [weekday!, sessionSection(trades, labels.sessions, breakevenR), windowSection(trades, labels.windows, breakevenR), ...rest];
 }
 
 /* --------------------------------------------------------------------- Symbols -------------------------------------------------------------------- */
@@ -151,6 +186,7 @@ export function gradeSections(trades: readonly AnalyticsTrade[], breakevenR: num
       id: "grade",
       title: "Rules vs results",
       column: "Result",
+      byResult: true,
       description: "Did the trade keep your rules, and did it win? Discretionary trades sit apart.",
       buckets: reps(bucketBy(trades, OUTCOME_DEFS, (t) => outcomeKey(t, breakevenR), { breakevenR, ...(options.notGraded === false ? {} : { noneLabel: "Not graded" }) })),
     },

@@ -245,11 +245,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "Two metric charts with pickers and grouping; Summary, Days and Trades figures.",
   },
   {
-    path: "/lab/reports/overview",
-    title: "Reports, Overview",
-    description: "Best and lowest month, the two-column stats table, cumulative and daily charts; gross only in $, % and pips.",
-  },
-  {
     path: "/lab/reports/tags/setups" as Route,
     title: "Reports, Tags: Setups",
     description: "Headline cards, two charts, the summary table and the tag × pair cross analysis; low samples greyed.",
@@ -885,11 +880,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "5C-ii: the live Reports page on the fixture month: Performance, Overview, Reports ▾ and Models and rules only (Compare, Calendar and Recaps wait for 5D), no Export button.",
   },
   {
-    path: "/lab/app-shell/reports/overview" as Route,
-    title: "Real Reports, Overview",
-    description: "5C-ii: the full stat list through the live builders, drawdown fill by fill from the ledger's balances.",
-  },
-  {
     path: "/lab/app-shell/reports/models" as Route,
     title: "Real Reports, Models and rules",
     description: "5C-ii: each model and rule from the stored grades of the trades the URL selects.",
@@ -966,9 +956,9 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "5C-ii: a Mistakes category ranked by cost against clean graded trades.",
   },
   {
-    path: "/lab/app-shell/reports/tags/session" as Route,
-    title: "Real Reports, Session",
-    description: "5C-ii: Session reported as a field, with its \"No session\" bucket when a trade has none.",
+    path: "/lab/app-shell/reports/tags/setups" as Route,
+    title: "Real Reports, Tags: Setups",
+    description: "5C-ii: a tag report through the live builders. Model, window and session have reports of their own.",
   },
   {
     path: "/lab/app-shell/reports/performance?symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13" as Route,

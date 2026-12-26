@@ -17,6 +17,7 @@ import { formatR } from "@/lib/format";
 import type { BucketSection, RepBucket } from "@/lib/reports/buckets";
 import { unitFor } from "@/lib/view-mode";
 import type { CohortPick } from "@/lib/backtest/view";
+import { tagLabel } from "@/lib/tags/label";
 import { cn } from "@/lib/utils";
 import { AllLoggedLine, Fig, FigureRow } from "./backtest-lab";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -175,7 +176,7 @@ function InstrumentSessionGrid({ grid }: { grid: BtGrid }) {
               <TableHead className="type-micro min-w-36 text-muted-foreground">Instrument</TableHead>
               {grid.columns.map((c) => (
                 <TableHead key={c} className="type-micro w-40 pr-3 text-right text-muted-foreground">
-                  {c}
+                  {tagLabel(c)}
                 </TableHead>
               ))}
             </TableRow>

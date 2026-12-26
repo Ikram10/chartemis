@@ -71,7 +71,7 @@ test("an unread weekly review never looks like having none", async ({ signIn, wo
 test("Reports says the balance couldn't be read, not that it needs one currency", async ({ signIn, world }) => {
   const page = await signIn("trader");
   await failing(world, LEDGER, async () => {
-    await page.goto("/reports/overview");
+    await page.goto("/reports/performance");
     await expect(page.getByLabel("Decision figures").filter({ visible: true }).first()).toContainText("balance couldn't be read");
     await expect(page.getByLabel("Decision figures").filter({ visible: true }).first()).not.toContainText("needs one currency");
   });

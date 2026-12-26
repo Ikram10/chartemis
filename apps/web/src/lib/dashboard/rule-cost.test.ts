@@ -36,7 +36,7 @@ describe("costlyRules (V1.1 P1-12, F11)", () => {
     const report = renderToStaticMarkup(createElement(ModelsReport, { models }));
     const tone = small ? "text-muted-foreground" : "text-terracotta";
     const cost = new RegExp(`${tone}[^"]*">−1.50R`, "g");
-    expect(report.match(new RegExp(counts, "g"))).toHaveLength(2); // Headline and row.
+    expect(report.replace(/<[^>]+>/g, "").match(new RegExp(counts, "g"))).toHaveLength(2); // Headline and row.
     expect(report.match(cost)).toHaveLength(2);
     for (const compact of [true, false]) {
       const html = renderToStaticMarkup(createElement(RuleCostList, { ...props, compact }));

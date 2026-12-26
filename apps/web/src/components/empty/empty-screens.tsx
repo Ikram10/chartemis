@@ -152,8 +152,7 @@ function EmptyReports() {
         {(
           [
             ["Performance", "/lab/empty/reports"],
-            ["Overview", "/lab/reports/overview"],
-            ["Reports", "/lab/reports/tags/model"],
+            ["Reports", "/lab/reports/tags/setups"],
             ["Compare", "/lab/reports/compare/empty"],
             ["Calendar", "/lab/reports/calendar"],
             ["Recaps & Insights", "/lab/reports/recaps"],

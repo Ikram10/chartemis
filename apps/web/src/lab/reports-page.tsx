@@ -9,7 +9,6 @@ import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { CalendarTab } from "@/components/reports/calendar-tab";
 import { CompareTab } from "@/components/reports/compare-tab";
 import { ModelsReport } from "@/components/reports/models-report";
-import { OverviewTab } from "@/components/reports/overview-tab";
 import { PerformanceTab } from "@/components/reports/performance-tab";
 import { RecapView } from "@/components/reports/recap-view";
 import { RecapsTab } from "@/components/reports/recaps-tab";
@@ -22,7 +21,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { AccountSelector } from "@/components/accounts/account-selector";
 import { FTMO_ACCOUNT, LAB_SELECTOR_ACCOUNTS } from "@/lab/settings-data";
 import { PageHeader } from "@/components/shell/page-header";
-import { TAG_CATEGORIES } from "./reports-data";
+import { TAG_REPORT_CATEGORIES } from "./reports-data";
 import { LAB_CALENDAR, LAB_COMPARE_SPEC, LAB_DAY_TIME, LAB_PSYCHOLOGY, LAB_PSYCHOLOGY_SAMPLE, LAB_RECAPS, LAB_RISK, LAB_GRADES, LAB_SYMBOLS, LAB_WINS_LOSSES, labCompare, labRecap } from "./reports-5d";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "@/components/reports/bucket-report";
 import { ExecutionBiasCard } from "@/components/reports/execution-bias-card";
@@ -75,11 +74,9 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
             account="FTMO 100k · Challenge"
             tools={<ExportPdfButton />}
           />
-          <ReportsLayout nav={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_CATEGORIES} />}>
+          <ReportsLayout nav={<ReportsNav tab={tab} category={category} basePath="/lab/reports" categories={TAG_REPORT_CATEGORIES} />}>
           {tab === "performance" ? (
             <PerformanceTab />
-          ) : tab === "overview" ? (
-            <OverviewTab />
           ) : tab === "models" ? (
             <ModelsReport models={LAB_MODELS_REPORT} />
           ) : tab === "day-time" ? (
@@ -106,11 +103,11 @@ export function ReportsPage({ tab, category, recapId, compareGenerated = true, p
               <LabTool tab={tab} params={params ?? Promise.resolve({})} />
             </Suspense>
           ) : tab === "calendar" ? (
-            <CalendarTab view={LAB_CALENDAR} statsLabel="1–19 Nov 2026" />
+            <CalendarTab view={LAB_CALENDAR} />
           ) : tab === "recaps" ? (
             recap ? <RecapView recap={recap} reviewHref={labReviewHrefFor(recap.id)} /> : <RecapsTab recaps={LAB_RECAPS} />
           ) : report ? (
-            <TagReport report={report} categories={TAG_CATEGORIES} basePath="/lab/reports/tags/" descriptions={LAB_TAG_DESCRIPTIONS} />
+            <TagReport report={report} categories={TAG_REPORT_CATEGORIES} basePath="/lab/reports/tags/" descriptions={LAB_TAG_DESCRIPTIONS} />
           ) : null}
           </ReportsLayout>
         </div>

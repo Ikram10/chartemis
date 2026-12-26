@@ -125,15 +125,9 @@ for (const theme of ["midnight", "marble"]) {
       const [a, b] = [(await charts.nth(0).boundingBox())!, (await charts.nth(1).boundingBox())!];
       if (width >= 1440) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
       else expect(b.y).toBeGreaterThan(a.y + a.height - 1);
-      const sections = body.locator("[data-perf-sections]");
-      if (width === 375) await sections.getByRole("combobox", { name: "Section" }).selectOption("days");
-      else {
-        await expect(sections.getByRole("tab")).toHaveText(["Summary", "Trades", "Trading days"]);
-        await sections.getByRole("tab", { name: "Trading days" }).click();
-      }
-      // The old panel stays for a moment while the tabs change.
-      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toHaveCount(1);
-      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toContainText(/day/i);
+      const stats = body.locator("section[aria-labelledby=perf-stats]");
+      for (const group of ["Result", "Trades", "Days", "Risk"]) await expect(stats.getByRole("heading", { name: group, exact: true })).toBeVisible();
+      await expect(stats).toContainText("Trading days");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
       // Fixture links never reach a signed-in page.

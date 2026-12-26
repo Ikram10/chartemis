@@ -89,3 +89,12 @@ test("on an ultrawide screen Grade puts the screenshots in the room beside the s
   const card = page.getByRole("heading", { name: "Screenshots", exact: true }).locator("xpath=ancestor::*[contains(@class,'card-surface')][1]");
   await expect.poll(async () => (await card.boundingBox())?.width ?? 0).toBeGreaterThan(600);
 });
+
+test("the old Session and Execution window tag reports open Day & time, which holds both", async ({ signIn }) => {
+  const page = await signIn("trader");
+  for (const id of ["session", "window"]) {
+    await page.goto(`/reports/tags/${id}`);
+    await expect(page).toHaveURL(/\/reports\/day-time$/);
+    await expect(page.locator(`section[aria-labelledby=${id}-title] tbody tr`).first()).toBeVisible();
+  }
+});

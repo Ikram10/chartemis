@@ -26,7 +26,7 @@ export interface ReportsNavProps {
   readonly query?: string;
 }
 
-const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
+const ALL_TABS: readonly ReportsTab[] = ["performance", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
 
 /** The groups that open as a drop-down; the others' reports are tabs of their own. */
 const MENUS: ReadonlySet<string> = new Set(["Edge", "Tools"]);
@@ -69,7 +69,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
   const groups: { title: string; entries: Entry[] }[] = [
     {
       title: "Summary",
-      entries: [entry("performance", "Performance"), entry("overview", "Overview"), entry("calendar", "Calendar")],
+      entries: [entry("performance", "Performance"), entry("calendar", "Calendar")],
     },
     {
       title: "Edge",
