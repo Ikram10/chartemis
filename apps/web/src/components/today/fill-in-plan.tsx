@@ -62,7 +62,7 @@ export function FillInPlan({
           disabled={disabled}
           aria-busy={busy}
           maxLength={20_000}
-          className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
+          className={cn("max-h-[75vh] leading-relaxed [field-sizing:content]", aligned ? "min-h-60" : "min-h-[560px]")}
         />
       ) : (
         <div role="group" aria-label="Today's plan" className={cn("flex flex-col", aligned ? "@container/plan gap-2" : "gap-1.5")}>

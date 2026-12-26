@@ -151,13 +151,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/app-shell/notebook/day" as Route,
-    title: "Real Notebook, Daily Journal",
+    title: "Real Notebook, Daily",
     description: "19 Nov's plan (the memo, unfilled; first saved 07:12), saved to the day journal as on Today.",
   },
   {
     path: "/lab/app-shell/notebook/recap" as Route,
-    title: "Real Notebook, Sessions Recap",
-    description: "18 Nov's Close review, read only; nothing recorded in the fixtures.",
+    title: "Real Notebook, a closed day",
+    description: "18 Nov: its plan and its Close review in one entry, read only.",
   },
   {
     path: "/lab/app-shell/notebook/weekly" as Route,
@@ -1800,13 +1800,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/app-shell/notebook/day?design=premium" as Route,
-    title: "S3A · Premium Notebook Daily Journal (1440px)",
-    description: "Lab-only S3A Daily Journal with compact day summary, 74ch plain-text plan and full-width screenshot gallery.",
+    title: "S3A · Premium Notebook Daily (1440px)",
+    description: "Lab-only S3A Daily entry with compact day summary, 74ch plain-text plan and full-width screenshot gallery.",
   },
   {
     path: "/lab/app-shell/notebook/recap?design=premium" as Route,
-    title: "S3A · Premium Notebook Sessions Recap (1440px)",
-    description: "Lab-only S3A Sessions Recap with compact day summary and read-only session review.",
+    title: "S3A · Premium Notebook closed day (1440px)",
+    description: "Lab-only S3A closed day: compact summary, plan and session review in one entry.",
   },
   {
     path: "/lab/app-shell/notebook/trade?design=premium&w=375" as Route,

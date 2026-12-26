@@ -9,8 +9,8 @@ import { AccountSelector } from "@/components/accounts/account-selector";
 import { AttachmentBackendProvider } from "@/components/attachments/backend-context";
 import { LAB_NOW } from "@/components/dashboard/dashboard-page";
 import { NotebookFrame, type FolderActions, type NotebookView } from "@/components/notebook/live-notebook";
-import { WEEKLY_FOLDER } from "@/components/notebook/shared";
-import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions, type NotePaneLinks, type SaveDayAction } from "@/components/notebook/note-panes";
+import { folderLabel, WEEKLY_FOLDER } from "@/components/notebook/shared";
+import { DayPane, NoNoteOpen, OwnNotePane, TradeNotePane, type NoteActions, type NotePaneLinks, type SaveDayAction } from "@/components/notebook/note-panes";
 import { TemplatesManager, type TemplateActions } from "@/components/notebook/templates-manager";
 import type { TradeGradeState } from "@/components/notebook/trade-summary";
 import type { SaveNoteAction } from "@/components/notebook/use-note-save";
@@ -131,12 +131,9 @@ function resolveLabNotebookHref(liveHref: string, premium: boolean, dataset: "10
   if (liveHref.startsWith("/notebook/day/")) {
     const d = liveHref.slice("/notebook/day/".length);
     if (d === "2026-11-19") return withLabQueries("/lab/app-shell/notebook/day", premium, dataset);
-    return withLabQueries(`/lab/app-shell/notebook/day?day=${encodeURIComponent(d)}`, premium, dataset);
-  }
-  if (liveHref.startsWith("/notebook/recap/")) {
-    const d = liveHref.slice("/notebook/recap/".length);
+    // The closed day's twin keeps its old path.
     if (d === "2026-11-18") return withLabQueries("/lab/app-shell/notebook/recap", premium, dataset);
-    return withLabQueries(`/lab/app-shell/notebook/recap?day=${encodeURIComponent(d)}`, premium, dataset);
+    return withLabQueries(`/lab/app-shell/notebook/day?day=${encodeURIComponent(d)}`, premium, dataset);
   }
   if (liveHref === "/notebook/templates") return withLabQueries("/lab/app-shell/notebook/templates", premium, null);
   return withLabQueries("/lab/app-shell/notebook/trade", premium, dataset);
@@ -147,7 +144,8 @@ function folderLabelFor(key: string): string {
   if (key === "favorites") return "Favorites";
   if (key === "trash") return "Trash";
   if (key === WEEKLY_FOLDER) return "Weekly reviews";
-  return LAB_NB_FOLDERS.find((f) => f.id === key)?.name ?? "Notes";
+  const f = LAB_NB_FOLDERS.find((x) => x.id === key);
+  return f ? folderLabel(f) : "Notes";
 }
 
 interface SimTelemetryEntry {
@@ -596,8 +594,6 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
             today: withPremiumQuery("/lab/app-shell/day", true),
             dayJournal: (d) =>
               withPremiumQuery(d === "2026-11-19" ? "/lab/app-shell/notebook/day" : `/lab/app-shell/notebook/day?day=${encodeURIComponent(d)}`, true),
-            dayRecap: (d) =>
-              withPremiumQuery(d === "2026-11-18" ? "/lab/app-shell/notebook/recap" : `/lab/app-shell/notebook/recap?day=${encodeURIComponent(d)}`, true),
             afterDelete: () => setSimNotice("Simulated: note removed from Trash (stayed in lab preview)."),
             resolve: (liveHref) => resolveLabNotebookHref(liveHref, true, datasetParam),
           }
@@ -652,10 +648,6 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
     premium && dayParam && dayParam !== "2026-11-19"
       ? { day: dayParam, plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: `${dayParam}T17:30:00Z`, rev: 1 }
       : LAB_DAY_19;
-  const resolvedRecapEntry: JournalDayFull =
-    premium && dayParam && dayParam !== "2026-11-18"
-      ? { day: dayParam, plan: null, planFirstSavedAt: null, mood: null, sleep: null, confidence: null, note: null, tomorrow: null, closedAt: `${dayParam}T17:30:00Z`, rev: 1 }
-      : LAB_DAY_18;
 
   // F1, F2, R1 & R2: Resolve every trade note and personal note from the single authoritative fixture store.
   const variantNote = Object.values(LAB_VARIANT_TRADE_NOTES).find(
@@ -671,6 +663,24 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
   const resolvedOwnNote = premium ? (simNotesById[targetOwnNoteId]?.note ?? null) : LAB_NB_NOTES[1]!;
   const resolvedTrashNote = premium ? (simNotesById[LAB_NB_NOTES[2]!.id]?.note ?? null) : LAB_NB_NOTES[2]!;
   const resolvedSessionNote = premium ? (simNotesById[LAB_NB_NOTES[3]!.id]?.note ?? null) : LAB_NB_NOTES[3]!;
+
+  const dayFrame = (entry: JournalDayFull): { view: NotebookView; pane: React.ReactNode } => ({
+    view: { kind: "day", day: entry.day },
+    pane: (
+      <DayPane
+        entry={entry}
+        today="2026-11-19"
+        trades={ofDay(entry.day)}
+        templates={LAB_NOTEBOOK.templates}
+        defaultTemplateId={dayFolder.defaultTemplateId}
+        saveDay={saveDay}
+        noSettings={false}
+        breakevenR={LAB_NOTEBOOK.dayBreakevenR}
+        premium={premium}
+        links={labLinks}
+      />
+    ),
+  });
 
   const unavailablePane = (
     <div role="status" className="flex flex-col gap-3 py-6">
@@ -790,40 +800,12 @@ function LabNotebookInner({ view }: { view: LabNotebookView }) {
           view: { kind: "folder", key: "trash" },
           pane: unavailablePane,
         },
-    day: {
-      view: { kind: "day", day: resolvedDayEntry.day },
-      pane: (
-        <DayPane
-          entry={resolvedDayEntry}
-          today="2026-11-19"
-          trades={ofDay(resolvedDayEntry.day)}
-          templates={LAB_NOTEBOOK.templates}
-          defaultTemplateId={dayFolder.defaultTemplateId}
-          saveDay={saveDay}
-          noSettings={false}
-          breakevenR={LAB_NOTEBOOK.dayBreakevenR}
-          premium={premium}
-          links={labLinks}
-        />
-      ),
-    },
+    day: dayFrame(resolvedDayEntry),
     weekly: {
       view: { kind: "folder", key: WEEKLY_FOLDER },
       pane: <NoNoteOpen empty={false} folderName="Weekly reviews" />,
     },
-    recap: {
-      view: { kind: "recap", day: resolvedRecapEntry.day },
-      pane: (
-        <RecapPane
-          entry={resolvedRecapEntry}
-          today="2026-11-19"
-          trades={ofDay(resolvedRecapEntry.day)}
-          breakevenR={LAB_NOTEBOOK.dayBreakevenR}
-          premium={premium}
-          links={labLinks}
-        />
-      ),
-    },
+    recap: dayFrame(LAB_DAY_18),
   };
 
   // F2: When `?folder=<key>` is active in premium preview, show the actual folder + NoteList (hasOpenNote = false).

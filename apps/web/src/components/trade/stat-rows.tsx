@@ -4,9 +4,9 @@ import { formatPrice } from "./price-format";
 
 /** The trade page's stat parts, shared by the lab (`StatsTab`) and the real page (`LiveTradePage`). */
 
-export function Row({ label, children, alignStart = false }: { label: string; children: ReactNode; alignStart?: boolean }) {
+export function Row({ label, children, alignStart = false, className }: { label: string; children: ReactNode; alignStart?: boolean; className?: string }) {
   return (
-    <div className={cn("grid grid-cols-[164px_1fr] gap-3 py-1.5", alignStart ? "items-start" : "items-center")}>
+    <div className={cn("grid grid-cols-[164px_1fr] gap-3 py-1.5", alignStart ? "items-start" : "items-center", className)}>
       {/* Lined up with the inputs under their 12px labels when a form is open. */}
       <dt className={cn("type-label text-muted-foreground", alignStart && "pt-8")}>{label}</dt>
       <dd className="type-body min-w-0 tabular-nums">{children}</dd>

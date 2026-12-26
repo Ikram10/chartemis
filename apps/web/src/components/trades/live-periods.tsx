@@ -204,6 +204,9 @@ interface TableProps {
   readonly gradeHref?: (row: TradeListRow) => string | null;
 }
 
+/** A day draws its running result from this many trades. */
+const DAY_CHART_MIN = 3;
+
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
 export function LiveDayCard({
   day,
@@ -267,6 +270,9 @@ export function LiveDayCard({
     value: mode === "pips" ? p.pips : inR ? (p.r ?? 0) : mode === "percent" ? (p.money / day.figures.startBalance) * 100 : p.money,
   }));
 
+  // One or two results are in the rows below; a line through them shows nothing more (Ikram, 25 Dec 2026).
+  const charted = day.figures.trades >= DAY_CHART_MIN;
+
   if (premium) {
     return (
       <article
@@ -305,28 +311,32 @@ export function LiveDayCard({
 
         <div
           data-day-summary="s2b"
-          className="grid grid-cols-1 gap-5 @[720px]:grid-cols-[minmax(280px,1fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(440px,680px)_minmax(0,1fr)] @[720px]:items-center @[720px]:gap-6"
+          className={cn("grid grid-cols-1 gap-5", charted && "@[720px]:grid-cols-[minmax(280px,1fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(440px,680px)_minmax(0,1fr)] @[720px]:items-center @[720px]:gap-6")}
         >
-          <figure data-day-chart="s2b" className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
-            {curve.length <= 1 ? (
-              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
-                No closed trades
-              </div>
-            ) : noPct ? (
-              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
-                No % with accounts in different currencies
-              </div>
-            ) : noMoney ? (
-              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
-                {day.figures.withR === 0 && (mode === "r" || mode === "privacy")
-                  ? "No R figures and accounts use different currencies"
-                  : "No monetary chart with accounts in different currencies"}
-              </div>
-            ) : (
-              <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
-            )}
-            <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
-          </figure>
+          {charted ? (
+            <figure data-day-chart="s2b" className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
+              {curve.length <= 1 ? (
+                <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                  No closed trades
+                </div>
+              ) : noPct ? (
+                <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                  No % with accounts in different currencies
+                </div>
+              ) : noMoney ? (
+                <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                  {day.figures.withR === 0 && (mode === "r" || mode === "privacy")
+                    ? "No R figures and accounts use different currencies"
+                    : "No monetary chart with accounts in different currencies"}
+                </div>
+              ) : (
+                <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
+              )}
+              <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
+            </figure>
+          ) : day.figures.trades === 0 ? (
+            <p className="type-label text-muted-foreground">No closed trades</p>
+          ) : null}
           <div className="min-w-0 max-w-[960px]">
             <PeriodStatsGrid f={day.figures} premium />
           </div>

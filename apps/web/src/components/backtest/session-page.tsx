@@ -62,8 +62,8 @@ export const sessionTitle = (view: SessionPageView) => (view.session.archived ? 
 export function SessionPage({ view, gradesRead, links, workbench, timeZone, tabs, remove, milestoneTrades, bookmark }: { view: SessionPageView; gradesRead: boolean; links: SessionLinks; workbench?: ReactNode; /** The replay bookmark strip (N06), above the entry row; shown on an archived session too. */ bookmark?: ReactNode; timeZone: string; tabs?: ReactNode; remove?: RemoveSessionTrade; milestoneTrades?: number }) {
   const { session } = view;
   return (
-    // A readable width on ultrawide screens (V1.2 P2-b): the row and its table never stretch past 100rem.
-    <div className="flex w-full max-w-[100rem] flex-col gap-6">
+    // The page's full width, as every signed-in page (the shell caps it at 2880px).
+    <div className="flex w-full flex-col gap-6">
       {tabs}
       {session.archived ? <p className="type-label text-muted-foreground">Archived: no new trades or imports. Its trades can still be graded. Restore it to add more.</p> : null}
       {view.riskWarning ? <p className="type-label text-warn">{view.riskWarning}</p> : null}

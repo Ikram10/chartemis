@@ -46,6 +46,7 @@ const DEFS: readonly Def[] = [
   { id: "grade", label: "Grade", group: "Go to", app: "/grade", lab: "/lab/grade", keys: "G G", words: "queue review rubric" },
   { id: "review", label: "Weekly review", group: "Go to", app: "/review", lab: "/lab/review", keys: "G W", words: "keep stop try watch rule" },
   { id: "notebook", label: "Notebook", group: "Go to", app: "/notebook", lab: "/lab/notebook", keys: "G N", words: "notes journal" },
+  { id: "import-history", label: "Import history", group: "Go to", app: "/import", lab: "/lab/import", words: "undo" },
   { id: "notebook-templates", label: "Notebook: Templates", group: "Go to", app: "/notebook/templates", lab: "/lab/notebook", words: "memo bias" },
   { id: "models", label: "Models", group: "Go to", app: "/models", lab: "/lab/models", keys: "G M", words: "rules strategies playbook" },
   { id: "progress", label: "Progress Tracker", group: "Go to", app: "/progress", lab: "/lab/progress", keys: "G P", words: "streak habits" },
@@ -80,7 +81,6 @@ const DEFS: readonly Def[] = [
   { id: "news", label: "News rules", group: "Settings", app: "/settings/news", lab: "/lab/settings/news", words: "calendar cpi nfp fomc" },
   { id: "instruments", label: "Instruments", group: "Settings", app: "/settings/instruments", lab: "/lab/settings/instruments", words: "pairs pip value futures" },
   { id: "tags", label: "Tags", group: "Settings", app: "/settings/tags", lab: "/lab/settings/tags", words: "mistakes setups library" },
-  { id: "import-history", label: "Import history", group: "Settings", app: "/import", lab: "/lab/import", words: "undo" },
   { id: "backup", label: "Backup", group: "Settings", app: "/settings/backup", lab: "/lab/settings/backup", words: "download export copy restore" },
 ];
 

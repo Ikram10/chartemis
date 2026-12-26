@@ -186,10 +186,10 @@ test("F2 & R1: Trade Notes list opens matching trades and exact View trade detai
     await expect(page.getByRole("heading", { name: check.listText })).toBeVisible();
   }
 
-  // Representative recap -> day navigation stays in /lab/* with ?design=premium.
+  // A closed day is one entry: its plan and its Close review together.
   await open(page, "/lab/app-shell/notebook/recap?design=premium");
-  await page.getByRole("link", { name: "Open the day journal" }).click();
-  await expect(page).toHaveURL(/\/lab\/app-shell\/notebook\/day.*design=premium/);
+  await expect(page.getByRole("heading", { name: "Session review" })).toBeVisible();
+  await expect(page.getByText("Mood (1–10)")).toBeVisible();
 });
 
 test("R2: per-trade first-save via Trade Notes list, identity separation, delayed save isolation & fail-once recovery", async ({ page }) => {

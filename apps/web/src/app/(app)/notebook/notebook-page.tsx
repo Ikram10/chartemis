@@ -9,8 +9,8 @@ import { loadLiveTrade } from "@/lib/trades/trade-page";
 import { Suspense, type ReactNode } from "react";
 import { AccountControl, UnitControl } from "@/components/accounts/header-controls";
 import { NotebookFrame, type NotebookView } from "@/components/notebook/live-notebook";
-import { dayOf, WEEKLY_FOLDER } from "@/components/notebook/shared";
-import { DayPane, NoNoteOpen, OwnNotePane, RecapPane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
+import { dayOf, folderLabel, WEEKLY_FOLDER } from "@/components/notebook/shared";
+import { DayPane, NoNoteOpen, OwnNotePane, TradeNotePane, type NoteActions } from "@/components/notebook/note-panes";
 import { AppShell } from "@/components/shell/app-shell";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState, PanelSkeleton } from "@/components/states";
@@ -65,7 +65,10 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
   if (view.kind === "folder") {
     const known = view.key === "all" || view.key === "favorites" || view.key === "trash" || view.key === WEEKLY_FOLDER || data.folders.some((f) => f.id === view.key);
     if (!known) notFound();
-    const name = view.key === "all" ? "All notes" : view.key === "favorites" ? "Favorites" : view.key === "trash" ? "Trash" : view.key === WEEKLY_FOLDER ? "Weekly reviews" : data.folders.find((f) => f.id === view.key)!.name;
+    // Sessions Recap is part of Daily now; its old address still leads there.
+    const stored = data.folders.find((f) => f.id === view.key);
+    if (stored?.kind === "recap") redirect(`/notebook/folder/${dayFolder(data).id}` as Route);
+    const name = view.key === "all" ? "All notes" : view.key === "favorites" ? "Favorites" : view.key === "trash" ? "Trash" : view.key === WEEKLY_FOLDER ? "Weekly reviews" : folderLabel(stored!);
     pane = <NoNoteOpen empty={false} folderName={name} />;
   } else if (view.kind === "note") {
     if (!isUuid(view.id)) notFound();
@@ -126,26 +129,21 @@ export async function NotebookBody({ pathname, view }: { pathname: string; view:
     const real = DAY.test(view.day) && new Date(`${view.day}T00:00:00Z`).toISOString().slice(0, 10) === view.day;
     if (!real || (data.today && view.day > data.today)) notFound();
     const entry = await loadJournalDay(view.day);
-    if (view.kind === "recap") {
-      if (!entry.closedAt) redirect(`/notebook/day/${view.day}` as Route);
-      pane = <RecapPane entry={entry} today={data.today} trades={tradesOfDay(data, view.day)} breakevenR={data.dayBreakevenR} premium />;
-    } else {
-      pane = (
-        <DayPane
-          key={view.day}
-          entry={entry}
-          today={data.today}
-          trades={tradesOfDay(data, view.day)}
-          templates={data.templates}
-          defaultTemplateId={dayFolder(data).defaultTemplateId}
-          saveDay={saveNotebookDay.bind(null, user.id)}
-          noSettings={!data.timeZone}
-          breakevenR={data.dayBreakevenR}
-          timeZone={data.timeZone}
-          premium
-        />
-      );
-    }
+    pane = (
+      <DayPane
+        key={view.day}
+        entry={entry}
+        today={data.today}
+        trades={tradesOfDay(data, view.day)}
+        templates={data.templates}
+        defaultTemplateId={dayFolder(data).defaultTemplateId}
+        saveDay={saveNotebookDay.bind(null, user.id)}
+        noSettings={!data.timeZone}
+        breakevenR={data.dayBreakevenR}
+        timeZone={data.timeZone}
+        premium
+      />
+    );
   }
   return (
     // S3 Live: the approved S3A document and S3B navigation (Ikram, 21 Dec 2026), on your own data.

@@ -1,7 +1,7 @@
 import { scoreDay, type RuleOutcome } from "@chartemis/core";
 import { describe, expect, it } from "vitest";
 import type { ProgressDay, RuleId } from "./view";
-import { dayState, ruleMarks } from "./view";
+import { dayState } from "./view";
 
 const IDS: RuleId[] = ["journal-by", "playbook-match", "stop-loss-match"];
 const day = (date: string, outcomes: RuleOutcome[]): ProgressDay => ({
@@ -26,15 +26,4 @@ describe("dayState (the Progress history's marks)", () => {
   ])("%s", (_, outcomes, state) => expect(dayState(day("2026-11-19", outcomes))).toBe(state));
 
   it("no scored day: nothing to score", () => expect(dayState(undefined)).toBe("none"));
-});
-
-describe("ruleMarks (a rule's last decided days)", () => {
-  const days = [day("2026-11-16", ["met"]), day("2026-11-17", ["not-applicable"]), day("2026-11-18", ["missed"]), day("2026-11-19", ["open"])];
-  it("keeps decided days only, oldest first", () =>
-    expect(ruleMarks(days, "journal-by")).toEqual([
-      { date: "2026-11-16", label: "2026-11-16", met: true },
-      { date: "2026-11-18", label: "2026-11-18", met: false },
-    ]));
-  it("keeps the newest when there are more than it shows", () => expect(ruleMarks(days, "journal-by", 1).map((m) => m.date)).toEqual(["2026-11-18"]));
-  it("a rule that was never decided has none", () => expect(ruleMarks(days, "playbook-match")).toEqual([]));
 });

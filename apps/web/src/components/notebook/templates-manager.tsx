@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
 import type { NoteFolder, NoteTemplate } from "@/lib/notebook/data";
+import { folderLabel } from "./shared";
 import { cn } from "@/lib/utils";
 
 export interface TemplateActions {
@@ -108,7 +109,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
           <h2 id="defaults" className="type-card-title">
             Folder defaults
           </h2>
-          <p className="type-label text-muted-foreground">A new note in a folder opens on its default template. Sessions Recap has none: it is your Close review.</p>
+          <p className="type-label text-muted-foreground">A new note in a folder opens on its default template.</p>
         </div>
         <ul className="flex flex-col">
           {folders
@@ -120,7 +121,7 @@ export function TemplatesManager({ templates, offers, folders, actions }: { temp
               return (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2.5 last:border-b-0">
                   <label htmlFor={id} className="text-sm">
-                    {f.name} <span className="type-label text-muted-foreground">· {KIND_LABEL[kind].toLowerCase()} templates</span>
+                    {folderLabel(f)} <span className="type-label text-muted-foreground">· {KIND_LABEL[kind].toLowerCase()} templates</span>
                   </label>
                   <select
                     id={id}
@@ -196,7 +197,7 @@ function NewTemplate({ onCreate }: { onCreate: TemplateActions["createTemplate"]
               {(["note", "day"] as const).map((k) => (
                 <label key={k} className="flex items-center gap-2 text-sm">
                   <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="accent-[var(--color-foreground)]" />
-                  {k === "note" ? "Trade notes and your own notes" : "A day's plan (Daily Journal, Today)"}
+                  {k === "note" ? "Trade notes and your own notes" : "A day's plan (Daily, Today)"}
                 </label>
               ))}
             </fieldset>

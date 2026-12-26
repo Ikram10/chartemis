@@ -3,14 +3,13 @@
 import { Pencil } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
-import { ScoreBar } from "@/components/charts/score-radar";
 import { ScoreSparkline } from "@/components/charts/score-sparkline";
-import { DayStateLegend, DayStateMark, HeatMap } from "@/components/heat-map";
+import { DayStateLegend, HeatMap } from "@/components/heat-map";
 import { InfoTip } from "@/components/info-tip";
 import { DISCIPLINE_STREAK_TIP, DisciplineMark } from "@/components/progress/discipline-streak";
 import { isSmallSample } from "@/components/sample-size";
 import { buttonVariants } from "@/components/ui/button";
-import { dayState, ruleMarks, scoreTrend, STAGES, type ProgressDay, type ProgressView, type RuleSummary } from "@/lib/progress/view";
+import { dayState, scoreTrend, STAGES, type ProgressView, type RuleSummary } from "@/lib/progress/view";
 import { cn } from "@/lib/utils";
 import { Average, Card, CheckValue, days, journalCounts, Outcome, pct, todayNote } from "./progress-parts";
 
@@ -20,8 +19,9 @@ const OPEN_HREF: Partial<Record<string, string>> = { "journal-by": "/today", "da
 /**
  * S6 · Progress preview (docs/design/premium-overhaul.md, item 6). The same figures as the current
  * page, rearranged: from 1,080px of content the summary, today's checklist and the history sit side
- * by side at 20 / 30 / 50; the history then marks how each day ended instead of shading its score,
- * and the rules table adds each rule's last decided days. Drawn only in the lab.
+ * by side at 20 / 30 / 50; the history then marks how each day ended instead of shading its score.
+ * Each figure shows once (Ikram, 25 Dec 2026): the period score and the per-rule marks went, since the
+ * history and each rule's compliance say the same.
  */
 export function PremiumProgress({ view }: { view: ProgressView }) {
   return (
@@ -40,6 +40,7 @@ export function PremiumProgress({ view }: { view: ProgressView }) {
 
 function Summary({ view }: { view: ProgressView }) {
   const { summary } = view;
+  const trend = scoreTrend(view.days, view.today);
   return (
     <section aria-labelledby="progress-streak" className="card-surface flex min-h-80 flex-col gap-4 p-5">
       <div className="flex flex-col gap-1">
@@ -56,17 +57,14 @@ function Summary({ view }: { view: ProgressView }) {
           <DisciplineMark mark={summary.streak.mark} />
         </p>
       </div>
-      <dl className="flex flex-col gap-4 border-t border-hairline pt-4">
-        <div className="flex flex-col gap-1.5">
-          <dt className="type-label text-muted-foreground">{`Period score · ${view.periodLabel}`}</dt>
-          <dd className="type-figure tabular-nums">{pct(summary.periodScore)}</dd>
-          <dd>
-            <ScoreBar value={summary.periodScore === null ? null : Math.round(summary.periodScore * 100)} label="Period score" ticks={false} />
-          </dd>
-          <dd className="type-label text-muted-foreground tabular-nums">{`${summary.met} of ${summary.decided} decided checks met`}</dd>
-          <dd className="type-label text-muted-foreground tabular-nums">{`All met on ${summary.perfectDays} of ${days(summary.scoredDays)}`}</dd>
-        </div>
-      </dl>
+      <div className="flex flex-col gap-3 border-t border-hairline pt-4">
+        <dl className="flex flex-col gap-1">
+          <dt className="type-label text-muted-foreground">30-day average</dt>
+          <dd className="type-figure tabular-nums">{pct(trend.average)}</dd>
+          <dd className="type-label text-muted-foreground tabular-nums">{trend.average === null ? "No scored days yet" : `Day score over ${days(trend.points.length)}`}</dd>
+        </dl>
+        <ScoreSparkline points={trend.points} className="max-w-full" />
+      </div>
     </section>
   );
 }
@@ -131,7 +129,6 @@ function Checklist({ view }: { view: ProgressView }) {
 
 /** How each day ended. Days still to come are left blank, so the map ends today. */
 function History({ view }: { view: ProgressView }) {
-  const trend = scoreTrend(view.days, view.today);
   const states = new Map(view.days.map((d) => [d.date, dayState(d)]));
   // A weekend you traded or journaled is scored too: its rows show only when there is one.
   const weekend = view.days.some((d) => !d.weekday && dayState(d) !== "none");
@@ -147,34 +144,7 @@ function History({ view }: { view: ProgressView }) {
         <HeatMap cells={view.heatMap} states={states} weekdaysOnly={!weekend} size="fluid" />
       </div>
       <DayStateLegend />
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-t border-hairline pt-4">
-        <dl className="flex flex-col gap-1">
-          <dt className="type-label text-muted-foreground">30-day average</dt>
-          <dd className="type-figure tabular-nums">{pct(trend.average)}</dd>
-          <dd className="type-label text-muted-foreground tabular-nums">{trend.average === null ? "No scored days yet" : `Day score over ${days(trend.points.length)}`}</dd>
-        </dl>
-        <ScoreSparkline points={trend.points} className="max-w-full" />
-      </div>
     </Card>
-  );
-}
-
-/** A rule's last decided days as marks, oldest first, with the counts in words. */
-function Trend({ rule, scored }: { rule: RuleSummary; scored: readonly ProgressDay[] }) {
-  const marks = ruleMarks(scored, rule.rule.id);
-  if (!marks.length) return <span className="type-label text-muted-foreground">No decided days</span>;
-  const met = marks.filter((m) => m.met).length;
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span aria-hidden className="inline-flex gap-0.5">
-        {marks.map((m) => (
-          <DayStateMark key={m.date} state={m.met ? "completed" : "missed"} className="size-3" />
-        ))}
-      </span>
-      <span className="type-label whitespace-nowrap text-muted-foreground tabular-nums">
-        {met} of last {marks.length}
-      </span>
-    </span>
   );
 }
 
@@ -213,14 +183,13 @@ function Rules({ view }: { view: ProgressView }) {
         </Link>
       </div>
       <table className="type-body w-full border-collapse @max-[799px]/progress:hidden">
-        <caption className="sr-only">Your rules: condition, streak, compliance and last decided days</caption>
+        <caption className="sr-only">Your rules: condition, streak and compliance</caption>
         <thead>
           <tr className="border-b border-hairline">
             <th scope="col" className={HEAD}>Rule</th>
             <th scope="col" className={HEAD}>Condition</th>
             <th scope="col" className={HEAD}>Streak</th>
             <th scope="col" className={HEAD}>Compliance</th>
-            <th scope="col" className={HEAD}>Trend</th>
           </tr>
         </thead>
         <tbody>
@@ -235,14 +204,11 @@ function Rules({ view }: { view: ProgressView }) {
               <td className={CELL}>
                 <Compliance rule={r} />
               </td>
-              <td className={CELL}>
-                <Trend rule={r} scored={view.days} />
-              </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {/* Under 800px each rule is its own block: a five-column table would scroll sideways. */}
+      {/* Under 800px each rule is its own block: a four-column table would scroll sideways. */}
       <ul aria-label="Your rules" className="flex flex-col @min-[800px]/progress:hidden">
         {view.summaries.map((r) => (
           <li key={r.rule.id} className="flex flex-col gap-2 border-t border-hairline py-3">
@@ -256,10 +222,6 @@ function Rules({ view }: { view: ProgressView }) {
               <dt className="type-label text-muted-foreground">Compliance</dt>
               <dd>
                 <Compliance rule={r} />
-              </dd>
-              <dt className="type-label text-muted-foreground">Trend</dt>
-              <dd>
-                <Trend rule={r} scored={view.days} />
               </dd>
             </dl>
           </li>

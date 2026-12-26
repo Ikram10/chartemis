@@ -8,7 +8,7 @@ import { expect, test, USERS } from "./fixtures";
 test("a new user's first visit to the Notebook lists its folders", async ({ signIn, world }) => {
   const page = await signIn("newcomer");
   await page.goto("/notebook");
-  await expect(page.getByRole("main").getByText("Daily Journal").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText("Daily", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   expect(world.takeErrors()).toEqual([]);
 });
 

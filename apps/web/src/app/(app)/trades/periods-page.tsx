@@ -93,7 +93,8 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
                 <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary", className: "pointer-coarse:min-h-11" })}>
                   <Upload aria-hidden strokeWidth={1.5} /> Import
                 </Link>
-                <Link href={"/add-trade" as Route} className={buttonVariants({ className: "pointer-coarse:min-h-11" })}>
+                {/* The side menu carries Add trade; it is repeated only where that menu is a drawer. */}
+                <Link href={"/add-trade" as Route} className={buttonVariants({ className: "pointer-coarse:min-h-11 min-[960px]:hidden" })}>
                   <Plus aria-hidden strokeWidth={2} /> Add trade
                 </Link>
               </>
