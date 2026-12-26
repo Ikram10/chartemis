@@ -15,7 +15,7 @@ import type { TradeListRow } from "@/lib/trades/mapping";
  * The Notebook on your own data (4E-i). Folders, templates and your notes are rows (0024); the four
  * built-in folders are added on first use (Q14 pattern: a read, the write only when one is missing,
  * after the sign-in check). Trade Notes lists your trades (the selected accounts, newest 500), each
- * with its note once written. Daily Journal and Sessions Recap read the day journal (0022): nothing
+ * with its note once written. Daily reads the day journal (0022): nothing
  * is copied (Ikram, 28 Nov). Note bodies are read one at a time, for the open note only.
  */
 
@@ -308,7 +308,7 @@ export const loadTradeNote = cache(async (pathname: string, tradeId: string): Pr
 });
 
 /**
- * The template Today's plan offers (4E-i): your Daily Journal default, else your first day template;
+ * The template Today's plan offers (4E-i): your Daily default, else your first day template;
  * null with none. Ikram's memo is offered only as a template you add (non-negotiable 1).
  */
 export async function loadDayPlanTemplate(pathname: string): Promise<{ name: string; body: string } | null> {

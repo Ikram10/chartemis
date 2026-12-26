@@ -279,7 +279,7 @@ function EdgeSummary({ sections }: { sections: readonly BucketSection[] }) {
 function ExcursionCard({ x, of }: { x: BtExcursion; of: number }) {
   const small = isSmallSample(x.trades);
   return (
-    <section aria-labelledby="bt-excursion" className="card-surface flex max-w-[1322px] flex-col gap-4 p-5">
+    <section aria-labelledby="bt-excursion" className="card-surface flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="bt-excursion" className="type-card-title">
           Reached while open
@@ -368,10 +368,7 @@ export function BacktestStats({ view, notGradedHref }: { view: BtStatsView; notG
         ) : (
           <>
             {view.models.map((m) => (
-              // The card ends where its table does (1280px), not across an ultrawide page.
-              <div key={m.id} className="max-w-[1322px]">
-                <ModelRules m={m} />
-              </div>
+              <ModelRules key={m.id} m={m} />
             ))}
             {view.excursion ? <ExcursionCard x={view.excursion} of={figures.trades} /> : null}
             {allLine ? (

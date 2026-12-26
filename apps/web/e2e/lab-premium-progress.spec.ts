@@ -50,17 +50,13 @@ test("below that the history takes the full width under the other two; a phone s
 });
 
 test("keeps the current page's figures: streak 13, best 13, the 10-day mark, 4/4 today with 2 open", async ({ page }) => {
-  await open(page, "/lab/progress");
-  const period = await panel(page, "progress-period").innerText();
-  const [score] = period.match(/\d+%/)!;
-  const [met] = period.match(/\d+ of \d+/)!;
   await open(page, PREMIUM);
   const summary = panel(page, "progress-streak");
   await expect(summary).toContainText("13");
   await expect(summary).toContainText("Best 13 days");
   await expect(summary).toContainText("10-day mark");
-  await expect(summary).toContainText(score!);
-  await expect(summary).toContainText(`${met} decided checks met`);
+  await expect(summary).toContainText("30-day average");
+  await expect(page.getByText("Period score")).toHaveCount(0);
   const list = panel(page, "progress-checklist");
   await expect(list).toContainText("4/4");
   await expect(list).toContainText("2 open");
@@ -83,13 +79,12 @@ test("each day is a mark with its meaning in words, and today is open", async ({
   await expect(map.locator("button:focus")).toHaveAttribute("aria-label", /^18 Nov/);
 });
 
-test("rules: condition, streak, compliance with its count and the last decided days", async ({ page }) => {
+test("rules: condition, streak, compliance with its count", async ({ page }) => {
   await open(page, STATES);
   const table = page.getByRole("table", { name: /^Your rules/ });
-  await expect(table.getByRole("columnheader")).toHaveText(["Rule", "Condition", "Streak", "Compliance", "Trend"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Rule", "Condition", "Streak", "Compliance"]);
   await expect(table.getByRole("row")).toHaveCount(7);
   await expect(table.getByRole("row", { name: /Day closed/ })).toContainText(/\d+% \d+ of \d+ days/);
-  await expect(table.getByRole("row", { name: /Day closed/ })).toContainText(/\d+ of last 10/);
   await open(page, STATES, 375);
   await expect(page.getByRole("list", { name: "Your rules" }).getByRole("heading")).toHaveCount(6);
   await expect(table).toBeHidden();

@@ -51,7 +51,7 @@ import { uid, useFigures, useModels, useModelsBackend, type ModelEntry, type Rul
 
 const ruleInputId = (id: string) => `rule-${id}`;
 /** One grid for the column headers and every rule row from `xl`, stacking cleanly below `xl`. */
-const ROW_GRID = "xl:grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] xl:gap-x-3";
+const ROW_GRID = "xl:grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,13rem)_4.5rem_9.5rem_2rem] xl:gap-x-3 2xl:grid-cols-[1.75rem_7.5rem_minmax(16rem,1fr)_minmax(0,16rem)_4.5rem_19rem_2rem] 2xl:gap-x-4";
 
 /** What a template rule carries beyond the model shape (src, the quote it restates). */
 type SourcedRule = ModelRule & { readonly src?: string; readonly quote?: string; readonly reworded?: true };
@@ -833,7 +833,7 @@ export function RulesEditor({ entry, initialStatus }: { entry: ModelEntry; initi
   const readOnly = model.archived || status === "conflict";
 
   return (
-    <div className="flex max-w-[1360px] flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <div className="sticky top-14 z-20 -mx-1 flex flex-col gap-2 bg-background/95 px-1 pb-2 pt-2 backdrop-blur md:top-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" aria-live="polite" className="flex items-center gap-2 type-label text-muted-foreground">

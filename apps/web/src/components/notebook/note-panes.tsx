@@ -38,7 +38,6 @@ export interface NotePaneLinks {
   readonly tradesDay?: (day: string) => string;
   readonly today?: string;
   readonly dayJournal?: (day: string) => string;
-  readonly dayRecap?: (day: string) => string;
   readonly afterDelete?: () => void;
   /** Map a signed-in Notebook link (the didn't-save notice's "Open") into the lab. */
   readonly resolve?: (liveHref: string) => string;
@@ -624,7 +623,7 @@ function DayStrip({
   );
 }
 
-/** A Daily Journal note: the day's plan, saved to the day journal (0022) as on Today. */
+/** A Daily note: the day's plan, saved to the day journal (0022) as on Today, and its Close review once the day is closed. */
 export function DayPane({
   entry,
   today,
@@ -686,21 +685,15 @@ export function DayPane({
   const firstSaved = entry.planFirstSavedAt
     ? new Date(entry.planFirstSavedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone } : {}) })
     : null;
-  const recapHref = links?.dayRecap ? links.dayRecap(entry.day) : `/notebook/recap/${entry.day}`;
   return (
     <>
-      <Header title={dayLabel(entry.day)} meta={`Daily Journal · ${closed ? "Day closed" : isToday ? "Today" : "Open"}${firstSaved && isToday ? ` · plan first saved ${firstSaved}` : ""}`} />
+      <Header title={dayLabel(entry.day)} meta={`Daily · ${closed ? "Day closed" : isToday ? "Today" : "Open"}${firstSaved && isToday ? ` · plan first saved ${firstSaved}` : ""}`} />
       <DayStrip day={entry.day} trades={trades} isToday={isToday} breakevenR={breakevenR} premium={premium} links={links} />
       <section aria-labelledby={planId} className={cn("flex flex-col gap-2", premium ? "max-w-[74ch]" : "max-w-[80ch]")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id={planId} className="type-card-title">
             Plan
           </h3>
-          {closed ? (
-            <Link href={recapHref as Route} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              Open the session recap
-            </Link>
-          ) : null}
           {!closed && !noSettings ? (
             <Button size="sm" variant={plan.trim() ? "secondary" : "default"} className={cn(premium && "max-sm:min-h-11 pointer-coarse:min-h-11")} onClick={() => setPicking(true)}>
               {plan.trim() ? "Template" : "Use a template"}
@@ -749,6 +742,7 @@ export function DayPane({
           </>
         )}
       </section>
+      {closed ? <CloseReview entry={entry} premium={premium} /> : null}
       {noSettings ? null : <AttachmentGallery owner={{ kind: "day", id: entry.day }} className={premium ? "w-full" : "max-w-[80ch]"} />}
       <TemplateDialog open={picking} onOpenChange={setPicking} templates={dayTemplates} defaultId={defaultTemplateId} replaces={!!plan.trim()} onUse={(t) => change(t.body)} />
     </>
@@ -764,53 +758,27 @@ function Recorded({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-/** A Sessions Recap note: the day's Close review (0022), read only here. */
-export function RecapPane({
-  entry,
-  today,
-  trades,
-  breakevenR,
-  premium = false,
-  links,
-}: {
-  entry: JournalDayFull;
-  today: string | null;
-  trades: readonly DayTrade[];
-  breakevenR: number;
-  premium?: boolean;
-  links?: NotePaneLinks;
-}) {
+/** What you wrote on Today → Close (0022), read only here. */
+function CloseReview({ entry, premium }: { entry: JournalDayFull; premium: boolean }) {
   const reviewId = useId();
-  const isToday = entry.day === today;
-  const dayHref = links?.dayJournal ? links.dayJournal(entry.day) : `/notebook/day/${entry.day}`;
   return (
-    <>
-      <Header title={dayLabel(entry.day)} meta="Sessions Recap · Day closed" />
-      <DayStrip day={entry.day} trades={trades} isToday={isToday} breakevenR={breakevenR} premium={premium} links={links} />
-      <section aria-labelledby={reviewId} className={cn("flex flex-col gap-2", premium && "max-w-[74ch]")}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id={reviewId} className="type-card-title">
-            Session review
-          </h3>
-          <Link href={dayHref as Route} className="type-label rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Open the day journal
-          </Link>
+    <section aria-labelledby={reviewId} className={cn("flex flex-col gap-2", premium ? "max-w-[74ch]" : "max-w-[80ch]")}>
+      <h3 id={reviewId} className="type-card-title">
+        Session review
+      </h3>
+      <div className={cn("rounded-md bg-raised p-4", premium && "rounded-[12px] border border-hairline text-base leading-[26px]")}>{entry.note?.trim() ? <TemplateText body={entry.note} /> : <p className="type-body text-muted-foreground">No review was written.</p>}</div>
+      {entry.tomorrow?.trim() ? (
+        <div className="flex flex-col gap-1 rounded-md border border-border px-4 py-3">
+          <span className="type-label text-muted-foreground">One thing for tomorrow</span>
+          <p className="type-body">{entry.tomorrow}</p>
         </div>
-        <p className="type-label text-muted-foreground">Written on Today when the day is closed{isToday ? "; reopen it there to change it" : ""}.</p>
-        <div className={cn("rounded-md bg-raised p-4", premium && "rounded-[12px] border border-hairline text-base leading-[26px]")}>{entry.note?.trim() ? <TemplateText body={entry.note} /> : <p className="type-body text-muted-foreground">No review was written.</p>}</div>
-        {entry.tomorrow?.trim() ? (
-          <div className="flex flex-col gap-1 rounded-md border border-border px-4 py-3">
-            <span className="type-label text-muted-foreground">One thing for tomorrow</span>
-            <p className="type-body">{entry.tomorrow}</p>
-          </div>
-        ) : null}
-        <div className="flex flex-col">
-          <Recorded label="Mood (1–10)" value={entry.mood === null ? null : String(entry.mood)} />
-          <Recorded label="Sleep (1–10)" value={entry.sleep === null ? null : String(entry.sleep)} />
-          <Recorded label="Confidence (1–10)" value={entry.confidence === null ? null : String(entry.confidence)} />
-        </div>
-      </section>
-    </>
+      ) : null}
+      <div className="flex flex-col">
+        <Recorded label="Mood (1–10)" value={entry.mood === null ? null : String(entry.mood)} />
+        <Recorded label="Sleep (1–10)" value={entry.sleep === null ? null : String(entry.sleep)} />
+        <Recorded label="Confidence (1–10)" value={entry.confidence === null ? null : String(entry.confidence)} />
+      </div>
+    </section>
   );
 }
 

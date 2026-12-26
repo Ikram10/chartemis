@@ -202,21 +202,3 @@ export function dayState(day: Pick<ProgressDay, "score"> | undefined): DayState 
   if (!decided) return "none";
   return met === decided ? "completed" : met === 0 ? "missed" : "partial";
 }
-
-/** One decided day of a rule. */
-export interface RuleMark {
-  readonly date: string;
-  readonly label: string;
-  readonly met: boolean;
-}
-
-/** A rule's last decided days, oldest first: the marks behind its follow rate. Days it wasn't decided are left out, as the rate leaves them out. */
-export function ruleMarks(days: readonly ProgressDay[], rule: RuleId, count = 10): RuleMark[] {
-  return days
-    .flatMap((d) => {
-      const outcome = d.checks.find((c) => c.rule === rule)?.outcome;
-      return outcome === "met" || outcome === "missed" ? [{ date: d.date, label: d.label, met: outcome === "met" }] : [];
-    })
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-count);
-}

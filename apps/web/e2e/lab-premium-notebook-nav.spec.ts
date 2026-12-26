@@ -71,10 +71,10 @@ test("S3B-2: folder browsing, scoped search, Escape, and draft/undo/editor-ident
   await page.keyboard.type(" S3B-Draft-Preserved");
   await expect(editor).toContainText("S3B-Draft-Preserved");
 
-  // 2. Expand Daily Journal without replacing open trade note
+  // 2. Expand Daily without replacing open trade note
   const nav = page.locator('[data-slot="premium-notebook-nav"]');
   const tradeFolderBtn = nav.getByRole("button", { name: /Trade Notes/ });
-  const dayFolderBtn = nav.getByRole("button", { name: /Daily Journal/ });
+  const dayFolderBtn = nav.getByRole("button", { name: /^Daily/ });
   await expect(tradeFolderBtn).toHaveAttribute("aria-expanded", "true");
   await expect(dayFolderBtn).toHaveAttribute("aria-expanded", "false");
 
@@ -87,8 +87,8 @@ test("S3B-2: folder browsing, scoped search, Escape, and draft/undo/editor-ident
   await expect(page.getByRole("heading", { name: /16 Nov 2026/ })).toBeVisible();
   await expect(editor).toContainText("S3B-Draft-Preserved");
 
-  // 3. Search inside Daily Journal, verify live count, no-results, and Escape clear
-  const searchInput = nav.getByRole("searchbox", { name: "Search in Daily Journal" });
+  // 3. Search inside Daily, verify live count, no-results, and Escape clear
+  const searchInput = nav.getByRole("searchbox", { name: "Search in Daily" });
   await searchInput.fill("19 Nov");
   await expect(nav.getByRole("status")).toContainText("1 note match");
   await searchInput.fill("zzznomatch");
@@ -150,14 +150,14 @@ test("S3B-3: mobile Notes sheet at 375px — focus trap, Escape clears search fi
   const search = sheet.getByRole("searchbox", { name: "Search in Trade Notes" });
   await expect(search).toBeFocused();
   await search.fill("17 Nov");
-  await expect(sheet.getByRole("status")).toContainText("1 note match");
+  await expect(sheet.getByRole("status")).toContainText("1 trade match");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeVisible();
   await expect(search).toHaveValue("");
 
   // Browse another folder inside sheet
-  await sheet.getByRole("button", { name: /Daily Journal/ }).click();
-  await expect(sheet.getByRole("button", { name: /Daily Journal/ })).toHaveAttribute("aria-expanded", "true");
+  await sheet.getByRole("button", { name: /^Daily/ }).click();
+  await expect(sheet.getByRole("button", { name: /^Daily/ })).toHaveAttribute("aria-expanded", "true");
 
   // Second Escape with empty query dismisses sheet and restores focus to trigger
   await page.keyboard.press("Escape");
@@ -284,8 +284,8 @@ test("S3B-6: progressive rendering, pinned active late entry, full-dataset searc
       await expect(nav.getByRole("status")).toContainText("your newest 20,000 trades");
     }
 
-    // Measure folder switch commit/paint (Daily Journal -> Trade Notes)
-    const dayBtn = nav.getByRole("button", { name: /Daily Journal/ });
+    // Measure folder switch commit/paint (Daily -> Trade Notes)
+    const dayBtn = nav.getByRole("button", { name: /^Daily/ });
     await dayBtn.click();
     await expect(dayBtn).toHaveAttribute("aria-expanded", "true");
 
@@ -302,7 +302,7 @@ test("S3B-6: progressive rendering, pinned active late entry, full-dataset searc
     const searchInput = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
     const searchStart = await page.evaluate(() => performance.now());
     await searchInput.fill(`#${lateSeq}`);
-    await expect(nav.getByRole("status")).toContainText("1 note match");
+    await expect(nav.getByRole("status")).toContainText("1 trade match");
     const searchMs = Math.round((await page.evaluate(() => performance.now())) - searchStart);
 
     // Open the late entry, then clear search -> must stay reachable via pinnedActive with bounded DOM rows!
@@ -508,7 +508,7 @@ test("F3: deep list scroll restoration beyond initial 100 rows (entry ~350) acro
   // 1. Search -> clear search -> entry #350 restored
   const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
   await search.fill("#950");
-  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await expect(nav.getByRole("status")).toContainText("1 trade match");
   await search.fill("");
   await assertAnchorRestored("after search clear");
 
@@ -518,9 +518,9 @@ test("F3: deep list scroll restoration beyond initial 100 rows (entry ~350) acro
   await search.fill("");
   await assertAnchorRestored("after no-match search clear");
 
-  // 3. Switch folder to Daily Journal and back to Trade Notes -> entry #350 restored
-  await nav.getByRole("button", { name: /^Daily Journal/ }).click();
-  await expect(nav.getByRole("button", { name: /^Daily Journal/ })).toHaveAttribute("aria-expanded", "true");
+  // 3. Switch folder to Daily and back to Trade Notes -> entry #350 restored
+  await nav.getByRole("button", { name: /^Daily/ }).click();
+  await expect(nav.getByRole("button", { name: /^Daily/ })).toHaveAttribute("aria-expanded", "true");
   await nav.getByRole("button", { name: /^Trade Notes/ }).click();
   await expect(nav.getByRole("button", { name: /^Trade Notes/ })).toHaveAttribute("aria-expanded", "true");
   await assertAnchorRestored("after folder switch");
@@ -631,7 +631,7 @@ test("F6: synthetic benchmark trades show consistent Not graded in both navigati
   // Search for late synthetic entry #950: both nav row and open document agree on Not graded
   const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
   await search.fill("#950");
-  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await expect(nav.getByRole("status")).toContainText("1 trade match");
   const lateRow = nav.getByRole("list", { name: "Trade Notes notes" }).getByRole("link").first();
   await expect(lateRow).toContainText("Not graded");
   await lateRow.click();
@@ -723,7 +723,7 @@ test("R2: synthetic dataset note supports Favorite, edit, search sync, Trash, Re
   // Locate synthetic note #950 and open it
   const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
   await search.fill("#950");
-  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await expect(nav.getByRole("status")).toContainText("1 trade match");
   await nav.getByRole("list", { name: "Trade Notes notes" }).getByRole("link").first().click();
 
   // Favorite -> Favorites count increases to 2
@@ -738,7 +738,7 @@ test("R2: synthetic dataset note supports Favorite, edit, search sync, Trash, Re
   await page.keyboard.type(" SyntheticR2Updated");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 3000 });
   await search.fill("SyntheticR2Updated");
-  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await expect(nav.getByRole("status")).toContainText("1 trade match");
 
   // Move to Trash -> Restore -> Move to Trash -> Delete for good -> stays gone!
   await page.getByRole("button", { name: "More actions" }).click();
@@ -796,7 +796,7 @@ for (const width of [1440, 375]) {
     // Search -> clear -> row #1,500 restored inside a bounded <= 200-row window!
     const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
     await search.fill("#19500");
-    await expect(nav.getByRole("status")).toContainText("1 note match");
+    await expect(nav.getByRole("status")).toContainText("1 trade match");
     await search.fill("");
 
     const assertPosition = async () => {
@@ -817,8 +817,8 @@ for (const width of [1440, 375]) {
     await expect(showEarlier).toBeVisible();
     await expect(nav.getByRole("button", { name: /Show more notes/ })).toBeVisible();
 
-    // Switch to Daily Journal and back -> row #1,500 still restored & bounded
-    await nav.getByRole("button", { name: /^Daily Journal/ }).click();
+    // Switch to Daily and back -> row #1,500 still restored & bounded
+    await nav.getByRole("button", { name: /^Daily/ }).click();
     await nav.getByRole("button", { name: /^Trade Notes/ }).click();
     await assertPosition();
     expect(await list.locator("li").count()).toBeLessThanOrEqual(200);
@@ -862,7 +862,7 @@ test("S3B-7: navigation scroll position preserved across search clear and collap
   // Search then clear -> scroll position restores
   const search = nav.getByRole("searchbox", { name: "Search in Trade Notes" });
   await search.fill("#950");
-  await expect(nav.getByRole("status")).toContainText("1 note match");
+  await expect(nav.getByRole("status")).toContainText("1 trade match");
   await search.fill("");
   await expect.poll(async () => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThanOrEqual(250);
 

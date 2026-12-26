@@ -637,7 +637,7 @@ function NotebookNavSurface({
             </div>
 
             <p role="status" aria-live="polite" className="type-label px-1 text-muted-foreground">
-              {matched.length.toLocaleString()} {matched.length === 1 ? "note" : "notes"}
+              {matched.length.toLocaleString()} {f.key === tradeFolderId ? (matched.length === 1 ? "trade" : "trades") : matched.length === 1 ? "note" : "notes"}
               {trimmedDeferred ? ` match “${trimmedDeferred}”` : ""}
               {f.key === tradeFolderId && data.tradesCapped ? " · your newest 20,000 trades" : ""}
               {data.notesCapped && (f.key === "all" || f.key === "favorites")

@@ -244,6 +244,9 @@ export function LiveTradeBody({
 
   const entries = trade.fills.filter((f) => f.opening).map((f) => f.price);
   const exits = trade.fills.filter((f) => !f.opening).map((f) => f.price);
+  // A single fill's price is in Executions beside these figures from xl; only an average adds something there.
+  const once = (fills: readonly number[]) => (fills.length === 1 ? "xl:hidden" : undefined);
+  const lastExit = trade.exitReason && trade.exitReason !== "manual" ? EXIT_REASON_WORDS[trade.exitReason] : null;
   const save = async (value: Excursion | null) => {
     const res = await saveExcursion(trade.id, rev, value);
     if (!res.ok) return { ok: false as const, message: res.message, conflict: res.conflict };
@@ -331,9 +334,8 @@ export function LiveTradeBody({
                     <Row label="Total swap">{money(trade.swap, { signed: false })}</Row>
                     <Row label={`Gross ${words.steps}`}>{trade.pips === null ? "—" : <span className={signTone(roundTo(trade.pips, 1))}><Mono>{formatPips(trade.pips)}</Mono></span>}</Row>
                     {trade.exit !== null ? (
-                      <Row label="Average exit">
+                      <Row label={exits.length === 1 ? "Exit" : "Average exit"} className={once(exits)}>
                         <Mono>{price(trade.exit)}</Mono>
-                        {trade.exitReason && trade.exitReason !== "manual" ? <span className="text-muted-foreground">{` · last exit ${EXIT_REASON_WORDS[trade.exitReason]}`}</span> : null}
                       </Row>
                     ) : null}
                     <ExcursionRowLive
@@ -375,7 +377,7 @@ export function LiveTradeBody({
                       ) : null}
                     </>
                   )}
-                  <Row label={missed ? "Planned entry" : "Average entry"}>
+                  <Row label={missed ? "Planned entry" : entries.length === 1 ? "Entry" : "Average entry"} className={missed ? undefined : once(entries)}>
                     <Mono>{price(trade.entry)}</Mono>
                   </Row>
                   <Row label="Stop loss">
@@ -421,13 +423,12 @@ export function LiveTradeBody({
                   </Row>
                   <Row label="Profit target">{trade.target === null ? <span className="text-muted-foreground">Not set</span> : <Mono>{price(trade.target)}</Mono>}</Row>
                   <Row label="Trade risk">{trade.risk === null ? <span className="text-muted-foreground">{missed ? "Not taken" : "No R"}</span> : mode === "privacy" ? MASK : formatMoney(Math.abs(trade.risk), symbol, { signed: false })}</Row>
-                  <Row label="Planned R">
-                    {trade.plannedR === null ? (
+                  {/* The band above shows planned R; the row says why when there is none. */}
+                  {trade.plannedR === null ? (
+                    <Row label="Planned R">
                       <span className="text-muted-foreground">{trade.rStatus === "no-pip-value" || hasR || missed ? "No target" : "No usable stop"}</span>
-                    ) : (
-                      formatPlannedR(trade.plannedR)
-                    )}
-                  </Row>
+                    </Row>
+                  ) : null}
                 </dl>
               </section>
 
@@ -437,8 +438,13 @@ export function LiveTradeBody({
                 </h2>
                 <dl className="flex flex-col">
                   <Row label={missed ? "Planned time" : "Entry time"}>{trade.openTime}</Row>
-                  {trade.closeTime ? <Row label="Exit time">{trade.closeTime}</Row> : null}
-                  {trade.held ? <Row label="Held">{trade.held}</Row> : null}
+                  {trade.closeTime ? (
+                    <Row label="Exit time">
+                      {trade.closeTime}
+                      {lastExit ? <span className="text-muted-foreground">{` · ${exits.length > 1 ? "last exit " : ""}${lastExit}`}</span> : null}
+                    </Row>
+                  ) : null}
+                  {missed && trade.held ? <Row label="Held">{trade.held}</Row> : null}
                   <Row label="Window · session">{[trade.window && rangeLabel(trade.window), trade.sessionLabel].filter(Boolean).join(" · ") || <span className="text-muted-foreground">Outside your windows</span>}</Row>
                 </dl>
               </section>

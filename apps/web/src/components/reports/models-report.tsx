@@ -162,7 +162,7 @@ function ModelCard({ m, rulesOnly = false }: { m: ModelReportLine; rulesOnly?: b
         </div>
       )}
       {m.rules.length ? (
-        <div className="flex max-w-[1280px] flex-col gap-3">
+        <div className={cn("flex flex-col gap-3", !rulesOnly && "max-w-[1280px]")}>
           {missed.length ? (
             <Table className="text-[13px]" scrollLabel={`${m.name}: rules missed`}>
               {head}

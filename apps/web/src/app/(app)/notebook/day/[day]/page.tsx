@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NotebookBody, NotebookShell } from "../../notebook-page";
 
-export const metadata: Metadata = { title: "Daily Journal · Notebook" };
+export const metadata: Metadata = { title: "Daily · Notebook" };
 
 export default function NotebookPage({ params }: PageProps<"/notebook/day/[day]">) {
   return (
