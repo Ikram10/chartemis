@@ -26,6 +26,7 @@ import { RuleBreakBadge } from "@/components/flags";
 import { ExecutionStarsDisplay, GradeMark } from "@/components/grade-mark";
 import { InfoTip } from "@/components/info-tip";
 import { RuleMarks } from "@/components/review/rule-marks";
+import { roundTo } from "@/lib/format";
 import { GroupLines, InsightsSection } from "@/components/reports/recap-view";
 import { pct, PlainText, ratio, SignedRText, signedR } from "@/components/reports/stat-parts";
 import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "@/components/sample-size";
@@ -176,7 +177,7 @@ function Stat({ label, value, note }: { label: string; value: React.ReactNode; n
 /** What changed since the week before, on one line (design plan step 6): plain ink, since up isn't always better. */
 function ChangeLine({ change: c }: { change: WeekChange }) {
   const by = (d: number, said: string) => (Math.abs(d) < 1e-9 ? "the same" : `${d > 0 ? "up" : "down"} ${said}`);
-  const netBy = c.netR ? Math.round((c.netR.now - c.netR.before) * 100) / 100 : 0;
+  const netBy = c.netR ? roundTo(roundTo(c.netR.now, 2) - roundTo(c.netR.before, 2), 2) : 0; // from the figures as shown, so the line always adds up
   const scoreBy = c.discipline ? Math.round(c.discipline.now) - Math.round(c.discipline.before) : 0;
   const parts = [
     c.netR ? { name: "Net", change: by(netBy, `${Math.abs(netBy).toFixed(2)}R`), was: signedR(c.netR.before) } : null,
