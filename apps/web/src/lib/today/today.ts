@@ -115,6 +115,24 @@ export function todayLimits(view: ChallengeView, dailyStopPct: number | null = n
   return { daily: room(view.daily), max: room(view.maxLoss), own };
 }
 
+export type LeftToday =
+  /** The least room before any limit: the firm's daily or max loss, or your own daily stop. */
+  | (TodayRoom & { readonly state: "known"; readonly binding: TodayBinding; readonly limits: TodayLimits })
+  /** A limit measured from equity can't be placed until open P&L is typed (P0-5). */
+  | { readonly state: "needs-equity" };
+
+/**
+ * What an account can still lose today, or null with no loss limit. The one answer for the Today
+ * card and the account page, so they never show two figures under one label.
+ */
+export function leftToday(view: ChallengeView, dailyStopPct: number | null = null): LeftToday | null {
+  if (!view.today && [view.daily?.state, view.maxLoss?.state].includes("needs-equity")) return { state: "needs-equity" };
+  const limits = todayLimits(view, dailyStopPct);
+  const rooms = (["daily", "max", "own"] as const).flatMap((binding) => (limits[binding] ? [{ binding, ...limits[binding] }] : []));
+  const tightest = rooms.reduce<(typeof rooms)[number] | null>((best, x) => (!best || x.money < best.money ? x : best), null);
+  return tightest ? { state: "known", ...tightest, limits } : null;
+}
+
 /**
  * @param tradesToday your trades opened today on Today's accounts (Q145), for Trades per day; omitted
  * or null when it isn't known, so nothing is shown rather than a guess.
@@ -147,13 +165,12 @@ export function todayView({
   const buffers: TodayBuffer[] = accounts
     .filter((a) => a.active)
     .flatMap(({ id, name, currency, view }): TodayBuffer[] => {
-      const limits = todayLimits(view, settings?.risk.dailyStopPct ?? null);
-      const open = view.openAsks.length ? { asks: view.openAsks, entry: view.open } : null;
-      if (!view.today && [view.daily?.state, view.maxLoss?.state].includes("needs-equity")) return [{ id, name, currency, state: "needs-equity", open: open ?? { asks: [], entry: null } }];
       // The hero is the tightest of the firm's limits and your own daily stop (ui-reviewer, P0-7).
-      const rooms = (["daily", "max", "own"] as const).flatMap((key) => (limits[key] ? [{ key, room: limits[key]! }] : []));
-      const tightest = rooms.reduce<(typeof rooms)[number] | null>((best, x) => (!best || x.room.money < best.room.money ? x : best), null);
-      return tightest ? [{ id, name, currency, state: "known", money: tightest.room.money, r: tightest.room.r, binding: tightest.key, limits, oneR: view.oneR, open }] : [];
+      const left = leftToday(view, settings?.risk.dailyStopPct ?? null);
+      if (!left) return [];
+      const open = view.openAsks.length ? { asks: view.openAsks, entry: view.open } : null;
+      if (left.state === "needs-equity") return [{ id, name, currency, state: "needs-equity", open: open ?? { asks: [], entry: null } }];
+      return [{ id, name, currency, state: "known", money: left.money, r: left.r, binding: left.binding, limits: left.limits, oneR: view.oneR, open }];
     });
   const risk =
     settings && (settings.risk.maxRiskPct !== null || settings.risk.discretionRiskPct !== null)

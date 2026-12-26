@@ -340,7 +340,7 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
   }
   const { data: row } = await supabase.from("imports").select("trades_added, closes_added, skipped").eq("id", data).maybeSingle();
   revalidatePath("/trades");
-  revalidatePath("/settings/import-history");
+  revalidatePath("/import");
   revalidatePath("/");
   if (sessionId) revalidatePath("/backtest", "layout");
   return { ok: true, importId: data, added: row?.trades_added ?? 0, closesAdded: row?.closes_added ?? 0, skipped: row?.skipped ?? 0, noRWinners: noRWinners(payloads) };
@@ -348,13 +348,13 @@ export async function importFile(text: unknown, accountId: unknown, fileName: un
 
 /** Undo the newest import (0018 refuses any other, or one with a trade changed by hand since). */
 export async function undoImport(importId: unknown): Promise<UndoResult> {
-  await requireUser("/settings/import-history");
+  await requireUser("/import");
   if (!isUuid(importId)) return { ok: false, message: UNREADABLE };
   const supabase = await createClient();
   const { error } = await supabase.rpc("undo_import", { p_import_id: importId });
   if (error) return { ok: false, message: importRefusal(error) };
   revalidatePath("/trades");
-  revalidatePath("/settings/import-history");
+  revalidatePath("/import");
   revalidatePath("/");
   // An import into a backtest session: its pages read the trades too.
   revalidatePath("/backtest", "layout");

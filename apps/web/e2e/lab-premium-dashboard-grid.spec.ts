@@ -70,10 +70,10 @@ async function assertCalendarCellsClean(cal: Locator, label: string) {
   expect(issues, `${label} cell layout issues`).toEqual([]);
 }
 
-/** Walk Tab forward from Cumulative InfoTip through Balance InfoTip, then Shift+Tab back, verifying focus visibility and no traps. */
+/** Walk Tab forward from Cumulative InfoTip through Drawdown InfoTip, then Shift+Tab back, verifying focus visibility and no traps. */
 async function assertSequentialTabOrder(page: Page, label: string) {
   const startBtn = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="cumulative"] header button').first();
-  const endBtn = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="balance"] header button').first();
+  const endBtn = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="drawdown"] header button').first();
   await startBtn.focus();
   await expect(startBtn).toBeFocused();
 
@@ -106,7 +106,7 @@ async function assertSequentialTabOrder(page: Page, label: string) {
     steps++;
   }
 
-  expect(steps, `${label}: Tab should reach Balance without focus traps`).toBeLessThan(maxSteps);
+  expect(steps, `${label}: Tab should reach Drawdown without focus traps`).toBeLessThan(maxSteps);
   expect(visitedCards, `${label}: coherent sequential card order`).toEqual([
     "cumulative",
     "scores",
@@ -115,7 +115,6 @@ async function assertSequentialTabOrder(page: Page, label: string) {
     "recent",
     "calendar",
     "drawdown",
-    "balance",
   ]);
   expect(visibleFocusCount, `${label}: focused controls must show visible focus indicators`).toBeGreaterThan(0);
 
@@ -221,13 +220,13 @@ for (const theme of ["midnight", "marble"] as const) {
     expect(m.columnGap).toBe(20);
     expect(m.rowGap).toBe(20);
 
-    // Verify all 8 analytical cards present + Progress retained + Challenge card below.
-    for (const id of ["cumulative", "scores", "daily", "progress", "recent", "calendar", "drawdown", "balance"] as const) {
+    // Verify all 7 analytical cards present + Progress retained + Challenge card below.
+    for (const id of ["cumulative", "scores", "daily", "progress", "recent", "calendar", "drawdown"] as const) {
       await expect(page.locator(`section[aria-labelledby="${id}"]`)).toBeVisible();
     }
     await expect(page.locator('section[aria-labelledby="band-account"]')).toBeVisible();
 
-    // Verify Row 1–4 placement at 1440px (standard 3-track desktop).
+    // Verify Row 1–3 placement at 1440px (standard 3-track desktop).
     const cum = await cardBox(page, "cumulative");
     const scores = await cardBox(page, "scores");
     const daily = await cardBox(page, "daily");
@@ -235,7 +234,6 @@ for (const theme of ["midnight", "marble"] as const) {
     const recent = await cardBox(page, "recent");
     const calendar = await cardBox(page, "calendar");
     const drawdown = await cardBox(page, "drawdown");
-    const balance = await cardBox(page, "balance");
 
     // Row 1: Cumulative (2 tracks) | Scores (1)
     expect(cum.top).toBe(scores.top);
@@ -247,9 +245,8 @@ for (const theme of ["midnight", "marble"] as const) {
     // Row 3: Calendar (2 tracks) | Drawdown (1)
     expect(calendar.top).toBe(drawdown.top);
     expect(calendar.width).toBeGreaterThan(drawdown.width * 1.8);
-    // Row 4: Balance (full width)
-    expect(balance.top).toBeGreaterThan(calendar.bottom);
-    expect(balance.width).toBe(m.width);
+    // Account balance is the cumulative card's second curve, not a card of its own.
+    await expect(page.locator('section[aria-labelledby="balance"]')).toHaveCount(0);
 
     // Cumulative net R chart styling: 2px brass curve, 8% fading tint, arrowhead preserved.
     const cumChart = page.locator('section[aria-labelledby="cumulative"] [data-chart-style="v4b"]');
@@ -295,9 +292,9 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   m = await gridMetrics(page);
   expect(m.colCount).toBe(1);
   expect(m.rowGap).toBe(12);
-  // Narrow stack order: Cumulative -> Scores -> Daily -> Progress -> Recent -> Calendar -> Drawdown -> Balance.
+  // Narrow stack order: Cumulative -> Scores -> Daily -> Progress -> Recent -> Calendar -> Drawdown.
   const order759 = await Promise.all(
-    ["cumulative", "scores", "daily", "progress", "recent", "calendar", "drawdown", "balance"].map((id) => cardBox(page, id)),
+    ["cumulative", "scores", "daily", "progress", "recent", "calendar", "drawdown"].map((id) => cardBox(page, id)),
   );
   for (let i = 1; i < order759.length; i++) {
     expect(order759[i]!.top).toBeGreaterThan(order759[i - 1]!.top);
@@ -307,7 +304,7 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   m = await gridMetrics(page);
   expect(m.colCount).toBe(2);
   expect(m.columnGap).toBe(20);
-  // Tablet placement: R1 Cum (full), R2 Scores | Progress, R3 Daily | Recent, R4 Cal (full), R5 DD (full), R6 Bal (full).
+  // Tablet placement: R1 Cum (full), R2 Scores | Progress, R3 Daily | Recent, R4 Cal (full), R5 DD (full).
   const tCum = await cardBox(page, "cumulative");
   const tScores = await cardBox(page, "scores");
   const tProg = await cardBox(page, "progress");
@@ -315,13 +312,11 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   const tRecent = await cardBox(page, "recent");
   const tCal = await cardBox(page, "calendar");
   const tDd = await cardBox(page, "drawdown");
-  const tBal = await cardBox(page, "balance");
   expect(tCum.width).toBe(m.width);
   expect(tScores.top).toBe(tProg.top);
   expect(tDaily.top).toBe(tRecent.top);
   expect(tCal.width).toBe(m.width);
   expect(tDd.width).toBe(m.width);
-  expect(tBal.width).toBe(m.width);
 
   // Exact 1079px vs 1080px boundary.
   await resizeToMainContentWidth(page, 1079);
@@ -348,7 +343,7 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   m = await gridMetrics(page);
   expect(m.colCount).toBe(4);
   expect(m.columnGap).toBe(20);
-  // Wide desktop placement: R1 Cum (2) | Scores (1) | Calendar (1), R2 Daily | Progress | Recent | Drawdown, R3 Balance (4).
+  // Wide desktop placement: R1 Cum (2) | Scores (1) | Calendar (1), R2 Daily | Progress | Recent | Drawdown.
   const wCum = await cardBox(page, "cumulative");
   const wScores = await cardBox(page, "scores");
   const wCal = await cardBox(page, "calendar");
@@ -356,13 +351,11 @@ test("exact responsive boundaries (759/760, 1079/1080, 1599/1600, 1999–2001 fl
   const wProg = await cardBox(page, "progress");
   const wRecent = await cardBox(page, "recent");
   const wDd = await cardBox(page, "drawdown");
-  const wBal = await cardBox(page, "balance");
   expect(wCum.top).toBe(wScores.top);
   expect(wScores.top).toBe(wCal.top);
   expect(wDaily.top).toBe(wProg.top);
   expect(wProg.top).toBe(wRecent.top);
   expect(wRecent.top).toBe(wDd.top);
-  expect(wBal.width).toBe(m.width);
 
   // Calendar at 1600px usable width (~385px card, ~343px container): restored pre-V4B compact design, zero overflow, exact fixture values.
   const calCard = page.locator('[data-grid-layout="v4b"] section[aria-labelledby="calendar"]');
@@ -540,9 +533,11 @@ test("Scores tabs, Calendar navigation/inspection, Recent trade links, Privacy &
   await settled(page);
   await expect(cal).toContainText("November 2026");
 
-  // Privacy mode masks dollar values in Account balance.
+  // Privacy mode masks dollar values in Account balance, the cumulative card's second curve.
+  const balCard = page.locator('section[aria-labelledby="cumulative"]');
+  await balCard.getByRole("radio", { name: "Balance" }).click();
+  await expect(balCard.getByRole("heading", { name: "Account balance" })).toBeVisible();
   await page.getByRole("button", { name: /Hide amounts|Privacy/i }).click();
-  const balCard = page.locator('section[aria-labelledby="balance"]');
   await expect(balCard.locator('[role="img"]')).toHaveAttribute("aria-label", /•••/);
 
   // Recent trade link navigates to trade detail page.
@@ -702,7 +697,9 @@ test("edge states: 160R axis (5–7 ticks), flat range, negative, no-Progress re
   // 5. Mixed currency: balance unavailable note shown, no overflow.
   await page.goto("/lab/app-shell/with-trades/grid-states?design=premium&case=mixed-currency");
   await settled(page);
-  await expect(page.locator('[data-grid-state-case="mixed-currency"] [data-grid-layout="v4b"] section[aria-labelledby="balance"]')).toContainText("USD and GBP");
+  const mixedCum = page.locator('[data-grid-state-case="mixed-currency"] [data-grid-layout="v4b"] section[aria-labelledby="cumulative"]');
+  await mixedCum.getByRole("radio", { name: "Balance" }).click();
+  await expect(mixedCum).toContainText("USD and GBP");
 });
 
 test("375px phone, 820px coarse tablet touch targets, 200% zoom & reduced motion", async ({ browser }) => {
@@ -820,7 +817,7 @@ test("strict preview isolation: default lab off & unrelated chart consumers unto
   await expect(page.locator('[data-calendar-responsive="v4b"]')).toHaveCount(0);
 
   // Unrelated shared chart consumer (Reports Overview) keeps original chart defaults even with ?design=premium.
-  await page.goto("/lab/reports/overview?design=premium");
+  await page.goto("/lab/reports/performance?design=premium");
   await settled(page);
   await expect(page.locator('[data-chart-style="v4b"]')).toHaveCount(0);
   const reportsStroke = await page.locator("path.recharts-area-curve").first().getAttribute("stroke-width");

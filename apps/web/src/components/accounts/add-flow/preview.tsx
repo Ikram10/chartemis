@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { ChallengeCard } from "@/components/accounts/challenge-card";
 import { challengeView } from "@/lib/accounts/challenge";
+import { leftToday } from "@/lib/today/today";
 import { useFlow } from "./store";
 
 /**
@@ -13,6 +14,7 @@ import { useFlow } from "./store";
 export function FlowPreview() {
   const form = useFlow((s) => s.form);
   const maxRiskPct = useFlow((s) => s.maxRiskPct);
+  const dailyStopPct = useFlow((s) => s.dailyStopPct);
   const types = useFlow((s) => s.types);
   const now = useFlow((s) => s.now);
   const view = useMemo(() => {
@@ -29,12 +31,17 @@ export function FlowPreview() {
   const subtitle = [form.firm.trim(), typeName, form.currency].filter(Boolean).join(" · ");
 
   if (!view) return <div className="card-surface type-body p-5 text-muted-foreground">Choose a size to see the account&apos;s limits.</div>;
-  if (view.empty)
+  if (view.empty && !leftToday(view, dailyStopPct))
     return (
       <div className="card-surface flex flex-col gap-1 p-5">
         <p className="type-card-title">{form.name.trim() || "New account"}</p>
         <p className="type-body text-muted-foreground">No firm rules: only your own risk rules apply.</p>
       </div>
     );
-  return <ChallengeCard name={form.name.trim() || "New account"} subtitle={subtitle} currency={form.currency} view={view} noTrades />;
+  return (
+    <div className="flex flex-col gap-3">
+      <ChallengeCard name={form.name.trim() || "New account"} subtitle={subtitle} currency={form.currency} view={view} dailyStopPct={dailyStopPct} noTrades />
+      {view.empty ? <p className="type-label text-muted-foreground">No firm rules: only your own risk rules apply.</p> : null}
+    </div>
+  );
 }

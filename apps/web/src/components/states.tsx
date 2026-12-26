@@ -140,7 +140,7 @@ export function PanelSkeleton({ shape = "rows", label, className }: { shape?: "r
           {["w-20", "w-28", "w-16", "w-24", "w-20", "w-32"].map((w, i) => (
             <div key={i} className="flex flex-col gap-2">
               <Skeleton className={cn("h-2", w)} />
-              <div className="h-[38px] rounded-md border border-hairline" />
+              <div className="h-8 rounded-md border border-hairline" />
             </div>
           ))}
         </div>

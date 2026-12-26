@@ -6,7 +6,7 @@
 
 | Step | What | Status |
 |---|---|---|
-| 1 | **Copy for AI**: one trade, week or recap as text, to paste into any AI assistant | Built, below |
+| 1 | **Copy for AI**: one trade, week or monthly recap as text, to paste into any AI assistant | Built, below |
 | 2a | **PC trial**: 15 of your rough debriefs through a local model, before any app code | Next |
 | 2b | Trade debrief in the app (a local model drafts the note, missed rules and tags; you approve each one) | Only if 2a passes; not approved yet |
 | 3 | A read-only Claude connector | Not approved yet |
@@ -15,11 +15,11 @@ Left out on purpose: chart reading, market predictions, trade ideas, AI recaps i
 
 ## Step 1: Copy for AI (no AI code, no migration)
 
-- **Where:** the trade page, the weekly review and each recap. One button, "Copy for AI". The app sends nothing anywhere: it only fills the clipboard.
+- **Where:** the trade page, the Weekly review and each monthly recap (weekly recaps became the Weekly review, 26 Dec 2026). One button, "Copy for AI". The app sends nothing anywhere: it only fills the clipboard.
 - **What:** plain text with headings. First how to read it (use only these figures, a trade with no stop has no R, judge the rules apart from the result, no predictions), then the figures, then three questions.
   - **Trade:** result, plan, timing, the stored grade, each missed rule with your reason, tags, emotion, your rating and your note (the newest text in the tab, saved or not).
-  - **Week:** the week's figures and days, missed rules with their cost and counts, last week's rule to watch, your Keep / Stop / Try and rule to watch, then every trade.
-  - **Recap:** its figures, models, setups, rule breaks, mistakes, missed rules and insights, then every trade.
+  - **Week:** the week's figures, the change since the week before, results by model and setup, days, missed rules with their cost and counts, insights, last week's rule to watch, your Keep / Stop / Try and rule to watch, then every trade.
+  - **Recap:** its figures, models, setups, rule breaks, mistakes and insights, then every trade.
 - **Rules it keeps:**
   - every figure is the one on the screen, through the same formatters, and grades come from their stored snapshots;
   - a trade with no R says so, never 0R; samples under 10 are marked; discretionary trades are named as such;

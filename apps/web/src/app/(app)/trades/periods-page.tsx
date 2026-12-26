@@ -84,17 +84,22 @@ async function FrameContent({ view, pathname, searchParams, children }: FramePro
         account={journal ? <span className="type-label text-muted-foreground">Active live accounts</span> : undefined}
         viewMode={journal && steps ? <ViewModeSwitch percentOff={currency === "mixed"} currency={currency} currencies={currenciesOf(journal.accounts)} steps={steps} /> : <UnitControl pathname={pathname} withSteps />}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <LiveViewTabs view={view} hrefs={TRADES_VIEWS} premium />
-            <div className="flex flex-wrap gap-2">
-              <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary", className: "pointer-coarse:min-h-11" })}>
-                <Upload aria-hidden strokeWidth={1.5} /> Import
-              </Link>
-              <Link href={"/add-trade" as Route} className={buttonVariants({ className: "pointer-coarse:min-h-11" })}>
-                <Plus aria-hidden strokeWidth={2} /> Add trade
-              </Link>
-            </div>
-          </div>
+          <LiveViewTabs
+            view={view}
+            hrefs={TRADES_VIEWS}
+            premium
+            actions={
+              <>
+                <Link href={"/import" as Route} className={buttonVariants({ variant: "secondary", className: "pointer-coarse:min-h-11" })}>
+                  <Upload aria-hidden strokeWidth={1.5} /> Import
+                </Link>
+                {/* The side menu carries Add trade; it is repeated only where that menu is a drawer. */}
+                <Link href={"/add-trade" as Route} className={buttonVariants({ className: "pointer-coarse:min-h-11 min-[960px]:hidden" })}>
+                  <Plus aria-hidden strokeWidth={2} /> Add trade
+                </Link>
+              </>
+            }
+          />
         }
       />
       <Suspense fallback={<PanelSkeleton className="h-64" />}>

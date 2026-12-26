@@ -8,7 +8,6 @@ const ROUTES = [
   "/lab/reports/compare/empty",
   "/lab/reports/calendar",
   "/lab/reports/recaps",
-  "/lab/reports/recaps/weekly-2026-11-02",
   "/lab/reports/recaps/monthly-2026-11-01",
   "/lab/reports/day-time",
   "/lab/reports/symbols",
@@ -63,25 +62,25 @@ test("Compare: a group's filters and date range live in the URL", async ({ page 
   await expect(page.getByText("The groups have changed")).toBeVisible();
 });
 
-test("Calendar: the year marks November's 12 trading days; the month shows the net", async ({ page }) => {
+test("Calendar: the month leads with its net; with no other month traded, the year says so", async ({ page }) => {
   await open(page, "/lab/reports/calendar");
   const year = page.locator("section[aria-labelledby=year-grid]");
-  await expect(year.getByRole("button", { name: /November: (win|loss|breakeven)/ })).toHaveCount(12);
-  await expect(year.getByRole("button", { name: /November: breakeven/ })).toHaveCount(3);
+  await expect(year).toContainText("November is the only month with trades in 2026.");
+  await expect(year.getByRole("table")).toHaveCount(0);
+  await expect(page.locator("section.card-surface:visible")).toHaveCount(2);
   await expect(page.locator("section[aria-labelledby=month-grid]")).toContainText("+10.57R");
 });
 
-test("Recaps: the sample monthly and two weekly recaps; a weekly recap has Fix this first", async ({ page }) => {
+test("Monthly recaps: the sample month, opened from the list; an old weekly link opens that week's review", async ({ page }) => {
   await open(page, "/lab/reports/recaps");
   const rows = page.locator("section[aria-labelledby=recap-list] tbody tr");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Sample");
-  await page.getByRole("radio", { name: "Weekly Recap" }).click();
-  await expect(rows).toHaveCount(2);
-  await rows.last().getByRole("link").click();
-  await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
-  await expect(page.locator("section[aria-labelledby=fix-first]")).toContainText("Market chased");
+  await rows.first().getByRole("link").click();
+  await expect(page).toHaveURL(/recaps\/monthly-2026-11-01$/);
   await expect(page.locator("section[aria-labelledby=recap-title]")).toContainText("Computed from your trades");
+  await page.goto("/lab/reports/recaps/weekly-2026-11-02");
+  await expect(page).toHaveURL(/\/lab\/review\/2026-11-02$/);
 });
 
 test("Recap privacy: R shows, money does not", async ({ page }) => {
@@ -119,6 +118,14 @@ test("Day & time: Monday to Friday always; the time card switches bucket size", 
   await expect(page.getByText("Low sample", { exact: true })).toHaveCount(1);
 });
 
+test("Day & time: sessions and execution windows each cover every trade", async ({ page }) => {
+  await open(page, "/lab/reports/day-time");
+  for (const id of ["session", "window"]) {
+    const counts = await page.locator(`section[aria-labelledby=${id}-title] tbody tr`).evaluateAll((trs) => trs.map((tr) => Number.parseInt(tr.children[1]!.textContent!, 10)));
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(12);
+  }
+});
+
 test("Symbols: EUR/USD (8 trades) then USD/CAD (4 trades)", async ({ page }) => {
   await open(page, "/lab/reports/symbols");
   const rows = page.locator("section[aria-labelledby=symbol-title] tbody tr");
@@ -134,6 +141,8 @@ test("Rules vs results: kept won (4), kept lost (2), broke won (0), broke lost (
   await expect(rows.nth(2)).toContainText(/^Rule break · won(Low sample|\(low sample\))?0/);
   await expect(rows.nth(3)).toContainText(/^Rule break · lost(Low sample|\(low sample\))?2/);
   await expect(rows.nth(5)).toContainText(/Not graded(Low sample|\(low sample\))?1/);
+  // The rows are split by result, so a win rate or profit factor would only repeat their names.
+  await expect(page.locator("section[aria-labelledby=grade-title] thead th")).toHaveText(["Result", "Trades", "Net", "Average R", "Lots"]);
   // Outcome-bias check card renders on the same screen.
   await expect(page.getByRole("heading", { name: "Execution ratings vs results" })).toBeVisible();
 });

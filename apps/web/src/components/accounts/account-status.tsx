@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import type { ChallengeView } from "@/lib/accounts/challenge";
 import { CURRENCY_SYMBOL, type AccountForm } from "@/lib/accounts/model";
 import { ruleSentences } from "@/lib/accounts/sentences";
+import { leftToday } from "@/lib/today/today";
 import { formatMoney, MASK } from "@/lib/view-mode";
 
 export type SaveBlueprintResult = { readonly ok: boolean; readonly message?: string };
@@ -87,6 +88,7 @@ export function AccountStatus({
   notice,
   riskHref,
   riskNotSet,
+  dailyStopPct,
 }: {
   account: AccountForm;
   subtitle: string;
@@ -107,6 +109,8 @@ export function AccountStatus({
   notice?: string;
   riskHref?: Route;
   riskNotSet?: boolean;
+  /** Your own daily stop % (Settings → Risk); null when it is off. */
+  dailyStopPct: number | null;
 }) {
   const hidden = usePrivacy();
   const [saving, setSaving] = useState(false);
@@ -159,7 +163,8 @@ export function AccountStatus({
       </p>
 
       {view === "unread" ? <Unread card what="This account's balance and limits" /> : null}
-      {!now || now.empty ? null : <ChallengeCard name={account.name} subtitle={subtitle} currency={account.currency} view={now} hero="page" showHeader={false} noTrades={noTrades} riskHref={riskHref} riskNotSet={riskNotSet} />}
+      {/* With no firm rules, your own daily stop still says what can be lost today, as on Today. */}
+      {!now || (now.empty && !leftToday(now, dailyStopPct)) ? null : <ChallengeCard name={account.name} subtitle={subtitle} currency={account.currency} view={now} hero="page" showHeader={false} noTrades={noTrades} riskHref={riskHref} riskNotSet={riskNotSet} dailyStopPct={dailyStopPct} />}
 
       <Section id="firm-rules" title="The firm's rules" description={account.rules.source ? `From ${account.rules.source}.` : "As you entered them."}>
         {sentences.length ? (

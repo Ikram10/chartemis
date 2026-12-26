@@ -12,7 +12,7 @@ import type { CalendarView } from "@/lib/reports/calendar";
 import type { CompareGroupId, RepCompareSide } from "@/lib/reports/compare";
 import type { RepTagReport } from "@/lib/reports/figures";
 import type { LiveBucketBody } from "@/lib/reports/live-5d";
-import { parseRecapId, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
+import { type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
 import { ExecutionBiasCard } from "./execution-bias-card";
 import { BucketReport, PsychologyReport, RiskReport, WinsLossesReport } from "./bucket-report";
 import { TimeScatters } from "./time-scatters";
@@ -23,7 +23,6 @@ import { RecapView } from "./recap-view";
 import { RecapsTab } from "./recaps-tab";
 import type { ModelReportLine } from "@/lib/reports/models";
 import { ModelsReport } from "./models-report";
-import { OverviewTab } from "./overview-tab";
 import { PerformanceTab } from "./performance-tab";
 import { ReportsProvider, type ReportsValue } from "./reports-context";
 import { BUCKET_TABS, TOOL_TABS, type ReportsTab } from "@/lib/reports/tabs";
@@ -32,11 +31,10 @@ import { CustomStatsReport, PivotReport, WhatIfReport } from "./tools";
 import { TagReport } from "./tag-report";
 
 /** The tabs the live app shows (3R-iv: unbuilt ones stay hidden); every one is built since 5F-ii. */
-export const LIVE_REPORTS_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
+export const LIVE_REPORTS_TABS: readonly ReportsTab[] = ["performance", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
 
 export type LiveReportsBody =
   | { readonly tab: "performance" }
-  | { readonly tab: "overview" }
   | { readonly tab: "models"; readonly models: readonly ModelReportLine[] }
   | {
       readonly tab: "tags";
@@ -47,7 +45,7 @@ export type LiveReportsBody =
       readonly query: string;
     }
   | { readonly tab: "compare"; readonly spec: readonly SpecCategory[]; readonly groups: Readonly<Record<CompareGroupId, string>>; readonly sides: readonly [RepCompareSide, RepCompareSide] | null }
-  | { readonly tab: "calendar"; readonly view: CalendarView; readonly statsLabel: string }
+  | { readonly tab: "calendar"; readonly view: CalendarView }
   | { readonly tab: "recaps"; readonly recaps: readonly RepRecapSummary[] }
   | { readonly tab: "recap"; readonly recap: RepRecap; readonly markViewed: boolean; readonly pack?: PackSource }
   | (LiveBucketBody & { readonly closeHref?: string })
@@ -101,8 +99,6 @@ export function LiveReportsView({ value, body, scope, notes = [], performancePre
         <Greyed when={isSmallSample(trades) && !OWN_SET.has(body.tab) && !BUCKET_TABS.some((b) => b.id === body.tab) && !TOOL_TABS.some((b) => b.id === body.tab)}>
           {body.tab === "performance" ? (
             <PerformanceTab preview={performancePreview} />
-          ) : body.tab === "overview" ? (
-            <OverviewTab />
           ) : body.tab === "models" ? (
             <ModelsReport models={body.models} />
           ) : body.tab === "tags" ? (
@@ -110,13 +106,13 @@ export function LiveReportsView({ value, body, scope, notes = [], performancePre
           ) : body.tab === "compare" ? (
             <CompareTab spec={body.spec} groups={body.groups} sides={body.sides} />
           ) : body.tab === "calendar" ? (
-            <CalendarTab view={body.view} statsLabel={body.statsLabel} />
+            <CalendarTab view={body.view} />
           ) : body.tab === "recaps" ? (
-            <RecapsTab recaps={body.recaps} />
+            <RecapsTab recaps={body.recaps} reviewHref="/review" />
           ) : body.tab === "recap" ? (
             <>
               {body.markViewed ? <MarkRecapViewed id={body.recap.id} /> : null}
-              <RecapView recap={body.recap} reviewHref={weeklyReviewHref(body.recap.id)} pack={body.pack} />
+              <RecapView recap={body.recap} pack={body.pack} />
             </>
           ) : body.tab === "what-if" ? (
             <WhatIfReport view={body.view} />
@@ -163,10 +159,4 @@ export function ReportsEmpty({ importHref, addAccountHref, hasAccount }: { impor
       }
     />
   );
-}
-
-/** A weekly recap's week to review (audit P1-2); null on a monthly recap. */
-function weeklyReviewHref(id: string): string | null {
-  const p = parseRecapId(id);
-  return p?.kind === "weekly" ? `/review/${p.from}` : null;
 }

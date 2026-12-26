@@ -416,19 +416,15 @@ export function AccountFormView({
               }}
             />
           </Field>
-          <div className="flex flex-col gap-1.5">
-            <span className="type-label text-muted-foreground">Breakeven threshold</span>
-            <p className="type-body flex h-8 items-center tabular-nums">±{form.breakevenR}R</p>
-            {isNew ? (
-              <span className="type-label text-muted-foreground">Change it in Trading after saving.</span>
-            ) : dirty ? (
-              <span className="type-label text-muted-foreground">Save first to change it in Trading.</span>
-            ) : (
-              <Link href={`${basePath}/trading` as Route} className="type-label self-start rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-                Change in Trading
-              </Link>
-            )}
-          </div>
+          <Field id="acc-breakeven" label="Breakeven threshold (±R)" required issue={issueFor("breakevenR")} hint="A net result this close to zero counts as breakeven.">
+            <Input
+              id="acc-breakeven"
+              inputMode="decimal"
+              defaultValue={String(form.breakevenR)}
+              onChange={(e) => set({ breakevenR: parseDecimal(e.target.value) })}
+              className="tabular-nums"
+            />
+          </Field>
         </div>
       </Section>
 

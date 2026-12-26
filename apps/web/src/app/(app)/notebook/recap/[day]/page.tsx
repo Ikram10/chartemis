@@ -1,17 +1,16 @@
-import type { Metadata } from "next";
-import { NotebookBody, NotebookShell } from "../../notebook-page";
+import type { Route } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-export const metadata: Metadata = { title: "Sessions Recap · Notebook" };
-
-export default function NotebookPage({ params }: PageProps<"/notebook/recap/[day]">) {
+/** A day's recap is part of its Daily entry (Ikram, 25 Dec 2026); links saved before then still lead to it. */
+export default function Page({ params }: PageProps<"/notebook/recap/[day]">) {
   return (
-    <NotebookShell pathname="/notebook">
-      <Body params={params} />
-    </NotebookShell>
+    <Suspense fallback={null}>
+      <ToDay params={params} />
+    </Suspense>
   );
 }
 
-async function Body({ params }: { params: PageProps<"/notebook/recap/[day]">["params"] }) {
-  const p = await params;
-  return <NotebookBody pathname="/notebook" view={{ kind: "recap", day: p.day }} />;
+async function ToDay({ params }: { params: Promise<{ day: string }> }): Promise<never> {
+  redirect(`/notebook/day/${encodeURIComponent((await params).day)}` as Route);
 }

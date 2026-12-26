@@ -13,7 +13,7 @@
 import { tagLabel } from "@/lib/tags/label";
 import { bucketBy, EXIT_REASONS, sequenceCurve, tagsIn, type AnalyticsTrade, type ExitReason, type SequencePoint } from "@chartemis/core";
 import type { GradedItem } from "@/lib/grading/figures";
-import { dayTimeSections, gradeSections, repBucket, symbolSections, type BucketSection } from "@/lib/reports/buckets";
+import { dayTimeSections, gradeSections, labelSection, repBucket, sessionSection, symbolSections, windowSection, type BucketSection } from "@/lib/reports/buckets";
 import { modelsReport, type ModelReportLine } from "@/lib/reports/models";
 import { figuresOf, isRuleFollowing, type BtFigures, type FigureTrade } from "./figures";
 
@@ -99,23 +99,6 @@ export interface BtStatsView {
 
 const iso = (d: Date) => d.toISOString();
 
-/** A derived label (session or window) as buckets: your order first, then any other label the trades carry. */
-function labelSection<T extends AnalyticsTrade>(
-  trades: readonly T[],
-  id: string,
-  title: string,
-  column: string,
-  description: string,
-  labelOf: (t: T) => string | null,
-  order: readonly string[],
-  noneLabel: string,
-  breakevenR: number,
-): BucketSection {
-  const extra = [...new Set(trades.flatMap((t) => (labelOf(t) === null || order.includes(labelOf(t)!) ? [] : [labelOf(t)!])))].sort();
-  const defs = [...order, ...extra].map((label) => ({ key: label, label }));
-  return { id, title, column, description, buckets: bucketBy(trades, defs, labelOf, { breakevenR, noneLabel }).map(repBucket) };
-}
-
 /** Instrument × session over the rule-following trades: rows most traded first, columns in your session order. */
 function gridOf(trades: readonly AnalyticsTrade[], order: readonly string[]): BtGrid | null {
   const cells: Record<string, Record<string, GridCell>> = {};
@@ -192,7 +175,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
     ...symbolSections(following, breakevenR),
     // Process vs outcome (Ikram, 11 Dec 2026): what keeping your rules earned, and the wins they didn't. Every trade here is graded.
     ...gradeSections(following, breakevenR, { notGraded: false }),
-    labelSection(following, "session", "Sessions", "Session", "By the session each trade opened in, from your settings.", (t) => t.session, input.sessionLabels ?? [], "No session", breakevenR),
+    sessionSection(following, input.sessionLabels ?? [], breakevenR),
     // A trade with several setups tags sits in one bucket named by all of them, so no trade counts twice.
     ...(showSetups ? [labelSection(following, "setups", setups!.label, "Setup", `By the ${setups!.label} tags given at grading; a trade with several counts once, under the combination.`, setupOf, [], "No setup tag", breakevenR)] : []),
     labelSection(following, "side", "Long vs short", "Side", "By the trade's direction.", (t) => (t.direction === "short" ? "Short" : "Long"), ["Long", "Short"], "—", breakevenR),
@@ -208,7 +191,7 @@ export function backtestStats(input: BtStatsInput): BtStatsView {
           },
         ]
       : []),
-    labelSection(following, "window", "Execution windows", "Window", "By the execution window each trade opened in.", (t) => t.window, input.windowLabels ?? [], "No window", breakevenR),
+    windowSection(following, input.windowLabels ?? [], breakevenR),
     // Month and Week repeat the total on a short replay; Day & Time's own hideIfSingle keeps them out then.
     // Time of day keeps only the hours (and slots) traded (V1.2 P2-c): a replay of one session is a few rows, not 24.
     ...dayTimeSections(following, breakevenR).map((sec) => (sec.id === "time" ? tradedOnly(sec) : sec)),

@@ -151,13 +151,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/app-shell/notebook/day" as Route,
-    title: "Real Notebook, Daily Journal",
+    title: "Real Notebook, Daily",
     description: "19 Nov's plan (the memo, unfilled; first saved 07:12), saved to the day journal as on Today.",
   },
   {
     path: "/lab/app-shell/notebook/recap" as Route,
-    title: "Real Notebook, Sessions Recap",
-    description: "18 Nov's Close review, read only; nothing recorded in the fixtures.",
+    title: "Real Notebook, a closed day",
+    description: "18 Nov: its plan and its Close review in one entry, read only.",
   },
   {
     path: "/lab/app-shell/notebook/weekly" as Route,
@@ -243,11 +243,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/reports/performance",
     title: "Reports, Performance",
     description: "Two metric charts with pickers and grouping; Summary, Days and Trades figures.",
-  },
-  {
-    path: "/lab/reports/overview",
-    title: "Reports, Overview",
-    description: "Best and lowest month, the two-column stats table, cumulative and daily charts; gross only in $, % and pips.",
   },
   {
     path: "/lab/reports/tags/setups" as Route,
@@ -348,11 +343,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/trade/17-nov?insights=open" as Route,
     title: "Trade page, Insights open",
     description: "The header's Insights list on 17 Nov: Closed in parts and the day's Perfect day (5E).",
-  },
-  {
-    path: "/lab/reports/recaps/weekly-2026-11-09" as Route,
-    title: "Recap with insights and edge scan",
-    description: "The week of 9 Nov: the Insights section and the weekly edge scan (rule cost over the week's graded trades, 5E).",
   },
   {
     path: "/lab/backtest" as Route,
@@ -547,13 +537,8 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/reports/recaps",
-    title: "Reports, Recaps & Insights",
-    description: "The recap list: two weekly recaps due and the sample monthly recap.",
-  },
-  {
-    path: "/lab/reports/recaps/weekly-2026-11-02" as Route,
-    title: "Reports, a weekly recap",
-    description: "Week of 2 Nov: headline figures, by model and setup, rule breaks, recurring mistakes, Fix this first.",
+    title: "Reports, Monthly recaps",
+    description: "The recap list: the sample monthly recap, and where one week is reviewed.",
   },
   {
     path: "/lab/reports/recaps/monthly-2026-11-01" as Route,
@@ -753,11 +738,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     title: "Promote account, step 2: rules",
     description: "The rules carried over; Create also archives the old account.",
   },
-  {
-    path: "/lab/settings/trading",
-    title: "Settings, trading",
-    description: "Forex only; breakeven threshold ±0.1R.",
-  },
   { path: "/lab/settings/risk", title: "Settings, risk", description: "Your risk rules as sentences, each with its switch (3R-ii-a)." },
   { path: "/lab/settings/risk/empty", title: "Settings, risk, new user", description: "Every rule off until set; Start from London/NY FX." },
   { path: "/lab/settings/sessions", title: "Settings, sessions & windows", description: "Your clock, the day's sessions on a timeline, windows inside each." },
@@ -780,11 +760,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     path: "/lab/settings/rules-fees/commissions/add",
     title: "Settings, add commission rule",
     description: "The Add rule dialog with its checks.",
-  },
-  {
-    path: "/lab/settings/import-history",
-    title: "Settings, import history",
-    description: "The lab's two sample imports with Undo.",
   },
   { path: "/lab/settings/backup" as Route, title: "Settings, backup", description: "The last backup, over a week old, and one button that makes a sample file (nothing is downloaded)." },
   {
@@ -885,11 +860,6 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "5C-ii: the live Reports page on the fixture month: Performance, Overview, Reports ▾ and Models and rules only (Compare, Calendar and Recaps wait for 5D), no Export button.",
   },
   {
-    path: "/lab/app-shell/reports/overview" as Route,
-    title: "Real Reports, Overview",
-    description: "5C-ii: the full stat list through the live builders, drawdown fill by fill from the ledger's balances.",
-  },
-  {
     path: "/lab/app-shell/reports/models" as Route,
     title: "Real Reports, Models and rules",
     description: "5C-ii: each model and rule from the stored grades of the trades the URL selects.",
@@ -938,12 +908,7 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   {
     path: "/lab/app-shell/reports/recaps" as Route,
     title: "Real Reports, Recaps",
-    description: "5D-ii: the two weekly recaps due on 19 Nov, one viewed.",
-  },
-  {
-    path: "/lab/app-shell/reports/recaps/weekly-2026-11-02" as Route,
-    title: "Real Reports, a weekly recap",
-    description: "5D-ii: week of 2 Nov from the stored grades: Discipline pooled, rule-break reasons from the snapshots.",
+    description: "5D-ii: no monthly recap due on 19 Nov, so the empty list.",
   },
   {
     path: "/lab/app-shell/reports/day-time" as Route,
@@ -966,9 +931,9 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
     description: "5C-ii: a Mistakes category ranked by cost against clean graded trades.",
   },
   {
-    path: "/lab/app-shell/reports/tags/session" as Route,
-    title: "Real Reports, Session",
-    description: "5C-ii: Session reported as a field, with its \"No session\" bucket when a trade has none.",
+    path: "/lab/app-shell/reports/tags/setups" as Route,
+    title: "Real Reports, Tags: Setups",
+    description: "5C-ii: a tag report through the live builders. Model, window and session have reports of their own.",
   },
   {
     path: "/lab/app-shell/reports/performance?symbol=EUR%2FUSD&side=short&range=custom&from=2026-11-02&to=2026-11-13" as Route,
@@ -1820,13 +1785,13 @@ export const LAB_ROUTES: readonly { path: Route; title: string; description: str
   },
   {
     path: "/lab/app-shell/notebook/day?design=premium" as Route,
-    title: "S3A · Premium Notebook Daily Journal (1440px)",
-    description: "Lab-only S3A Daily Journal with compact day summary, 74ch plain-text plan and full-width screenshot gallery.",
+    title: "S3A · Premium Notebook Daily (1440px)",
+    description: "Lab-only S3A Daily entry with compact day summary, 74ch plain-text plan and full-width screenshot gallery.",
   },
   {
     path: "/lab/app-shell/notebook/recap?design=premium" as Route,
-    title: "S3A · Premium Notebook Sessions Recap (1440px)",
-    description: "Lab-only S3A Sessions Recap with compact day summary and read-only session review.",
+    title: "S3A · Premium Notebook closed day (1440px)",
+    description: "Lab-only S3A closed day: compact summary, plan and session review in one entry.",
   },
   {
     path: "/lab/app-shell/notebook/trade?design=premium&w=375" as Route,

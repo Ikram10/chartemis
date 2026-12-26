@@ -27,7 +27,7 @@ export const readAccountTypes = cache(async (): Promise<AccountTypeOption[]> => 
 /** The user's account types, adding the five defaults the first time (Q14). RLS scopes every read. */
 export const loadAccountTypes = cache(async (): Promise<AccountTypeOption[]> => {
   const supabase = await createClient();
-  const read = () => supabase.from("account_types").select("id, name, is_backtest, sort, category").order("sort").order("name");
+  const read = (from = supabase) => from.from("account_types").select("id, name, is_backtest, sort, category").order("sort").order("name");
   const first = await read();
   if (first.error) throw new Error("Could not load account types");
   if (first.data.length > 0) return first.data.map(typeOption);
@@ -36,7 +36,7 @@ export const loadAccountTypes = cache(async (): Promise<AccountTypeOption[]> => 
   await assertAllowedUser();
   const seeded = await supabase.rpc("seed_account_types");
   if (seeded.error) throw new Error("Could not set up account types");
-  const second = await read();
+  const second = await read(await createClient({ fresh: true }));
   if (second.error) throw new Error("Could not load account types");
   return second.data.map(typeOption);
 });

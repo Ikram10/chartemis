@@ -6,12 +6,11 @@ import { expect, test, type Page } from "./test";
 const THEMES = ["midnight", "marble"] as const;
 const ROUTES = [
   "/lab/app-shell/reports/performance",
-  "/lab/app-shell/reports/tags/session",
+  "/lab/app-shell/reports/tags/setups",
   "/lab/app-shell/reports/empty",
   "/lab/app-shell/reports/compare?a.symbol=EUR%2FUSD&b.symbol=USD%2FCAD",
   "/lab/app-shell/reports/calendar",
   "/lab/app-shell/reports/recaps",
-  "/lab/app-shell/reports/recaps/weekly-2026-11-02",
   "/lab/app-shell/reports/risk",
   "/lab/app-shell/reports/wins-losses",
 ] as const;
@@ -41,7 +40,7 @@ test("every tab is live, the tools included, with Export PDF (5F-ii)", async ({ 
   await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Compare" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Calendar" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: /Recaps/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /recaps/ })).toBeVisible();
   await nav.getByRole("button", { name: "Tools", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Pivot grid" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -49,20 +48,20 @@ test("every tab is live, the tools included, with Export PDF (5F-ii)", async ({ 
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 
-test("Overview through the live builders: the fixture month, drawdown fill by fill", async ({ page }) => {
-  await open(page, "/lab/app-shell/reports/overview");
-  const stats = page.locator("section[aria-labelledby=your-stats]");
-  await expect(stats).toContainText("+10.57R");
-  await expect(stats).toContainText("−1.18R");
-  await expect(stats).toContainText("3.54");
+test("Performance through the live builders: the fixture month, drawdown fill by fill", async ({ page }) => {
+  await open(page, "/lab/app-shell/reports/performance");
+  const lead = page.locator("section[aria-labelledby=perf-net]");
+  await expect(lead).toContainText("+10.57R");
+  await expect(lead).toContainText("3.54");
+  await expect(page.locator("section[aria-labelledby=perf-stats]")).toContainText("−1.18R");
 });
 
 test("the URL's filters narrow the figures, say so, and carry across tabs and tag categories", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/tags/mistakes?side=short");
   await expect(page.getByRole("status").filter({ hasText: /^Filtered: \d+ trades? · All time/ })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Reports" });
-  await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/lab/app-shell/reports/overview?side=short");
-  await expect(page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Session" })).toHaveAttribute("href", "/lab/app-shell/reports/tags/session?side=short");
+  await expect(nav.getByRole("link", { name: "Performance" })).toHaveAttribute("href", "/lab/app-shell/reports/performance?side=short");
+  await expect(page.getByRole("navigation", { name: "Tag categories" }).getByRole("link", { name: "Setups" })).toHaveAttribute("href", "/lab/app-shell/reports/tags/setups?side=short");
 });
 
 test("no matching trades: one message with Clear filters", async ({ page }) => {
@@ -93,13 +92,10 @@ test("live Calendar: November, with month links that keep the filters", async ({
   await expect(prev).toHaveAttribute("href", /month=2026-10/);
 });
 
-test("live Recaps: the two weekly recaps due, one viewed; a recap shows Fix this first", async ({ page }) => {
+test("live Monthly recaps: none due yet says when one comes and points to the week; an old weekly link opens that week's review", async ({ page }) => {
   await open(page, "/lab/app-shell/reports/recaps");
-  const rows = page.locator("section[aria-labelledby=recap-list] tbody tr");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("New");
-  await expect(rows.nth(1)).toContainText("Viewed");
-  await rows.nth(1).getByRole("link").click();
-  await expect(page).toHaveURL(/recaps\/weekly-2026-11-02$/);
-  await expect(page.locator("section[aria-labelledby=fix-first]:visible")).toBeVisible();
+  await expect(page.locator("section[aria-labelledby=recap-list]")).toContainText("A recap arrives once a month with trades has ended.");
+  await expect(page.getByRole("main").getByRole("link", { name: "Weekly review" })).toBeVisible();
+  await page.goto("/lab/app-shell/reports/recaps/weekly-2026-11-02");
+  await expect(page).toHaveURL(/\/lab\/review\/2026-11-02$/);
 });

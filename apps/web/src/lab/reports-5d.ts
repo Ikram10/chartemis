@@ -9,7 +9,7 @@ import { COMPARE_GROUPS, compareFigures, compareGroupInput, groupParams, hasComp
 import { edgeScan, recapId, recapInsights, type RepRecap, type RepRecapSummary } from "@/lib/reports/recaps";
 import { LAB_INSIGHTS } from "./insights-data";
 import { gradedTrades, TEMPLATE_OF_FIXTURE } from "./next-models-data";
-import { dayTimeSections, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "@/lib/reports/buckets";
+import { dayTimeReport, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "@/lib/reports/buckets";
 import { LAB_REPORTS } from "./reports-figures";
 import { LAB_SETTINGS } from "./trading-settings";
 import { LAB_JOURNALED } from "./dashboard-figures";
@@ -134,7 +134,7 @@ const inRecap = (r: Recap, dom: number) => dom >= r.from && dom <= r.to;
 
 /* ------------------------------------------------------------------ Bucket reports ---------------------------------------------------------------- */
 
-export const LAB_DAY_TIME: readonly BucketSection[] = dayTimeSections(LAB_TRADES, 0.1);
+export const LAB_DAY_TIME: readonly BucketSection[] = dayTimeReport(LAB_TRADES, LAB_FILTER_SOURCES, 0.1);
 export const LAB_SYMBOLS: readonly BucketSection[] = symbolSections(LAB_TRADES, 0.1);
 export const LAB_GRADES: readonly BucketSection[] = gradeSections(LAB_TRADES, 0.1);
 

@@ -7,6 +7,7 @@ import { labRecap } from "@/lab/reports-5d";
 import { labLiveTrade } from "@/lab/app-shell-trade";
 import { TRADE_ROWS } from "@/lab/trades-data";
 import type { LiveTrade } from "@/lib/trades/trade-page";
+import { changeParts } from "@/lib/review/week";
 import { recapPack, tradePack, weekPack } from "./pack";
 import { NOTE_MAX, type PackTrade, type PeriodPack } from "./period";
 
@@ -105,6 +106,19 @@ describe("weekPack", () => {
       expect(text).toContain(`cost ${formatR(r.costR!)}`);
     }
     expect(text).toContain(v.saved!.keep);
+  });
+
+  it("holds the week's results, change and insights as the page shows them", () => {
+    const r = v.results!;
+    expect(text).toContain(`Win rate: ${pct(r.winRatePct)}`);
+    expect(text).toContain(`Profit factor: ${ratio(r.profitFactor)}`);
+    expect(text).toContain(`Expectancy: ${formatR(r.expectancyR!)} over ${r.expectancyTrades}`);
+    for (const m of r.byModel) expect(text).toContain(`${m.name}: ${pct(m.winRatePct)} won`);
+    expect(v.change).not.toBeNull();
+    expect(text).toContain("## Since the week before");
+    for (const c of changeParts(v.change!)) expect(text).toContain(`- ${c.name}: ${c.change}, was ${c.was}`);
+    expect(v.insights.length).toBeGreaterThan(0);
+    for (const i of v.insights) expect(text).toContain(`- ${i.label}: ${i.count}`);
   });
 
   it("lists each trade once, with its R, and the trades add up to the week", () => {

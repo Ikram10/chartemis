@@ -77,7 +77,7 @@ function Shell({ active, title, collapsed, children }: { active: NavId | null; t
 
 /* ---------------------------------------------------------------- Dashboard ---------------------------------------------------------------- */
 
-const KPIS = ["Net result", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"] as const;
+const KPIS = ["Net result", "Win rate", "Profit factor", "Expectancy", "Avg win / avg loss"] as const;
 
 function EmptyDashboard() {
   return (
@@ -152,11 +152,10 @@ function EmptyReports() {
         {(
           [
             ["Performance", "/lab/empty/reports"],
-            ["Overview", "/lab/reports/overview"],
-            ["Reports", "/lab/reports/tags/model"],
+            ["Reports", "/lab/reports/tags/setups"],
             ["Compare", "/lab/reports/compare/empty"],
             ["Calendar", "/lab/reports/calendar"],
-            ["Recaps & Insights", "/lab/reports/recaps"],
+            ["Monthly recaps", "/lab/reports/recaps"],
           ] as const
         ).map(([t, href], i) => (
           <Link

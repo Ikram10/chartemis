@@ -243,7 +243,7 @@ export function PropTransactions({
       {sorted.length === 0 ? (
         <p className="type-body text-muted-foreground">No fees, resets or payouts yet.</p>
       ) : (
-        <Table>
+        <Table scrollLabel="Fees, resets and payouts">
           <caption className="sr-only">Fees, resets and payouts</caption>
           <TableHeader>
             <TableRow>

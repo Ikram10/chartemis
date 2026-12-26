@@ -16,15 +16,17 @@ export const LOCAL_KEYS_ATTR = "data-local-keys";
 const CHORD_MS = 1200;
 
 /**
- * The command palette and the global shortcuts (V1.1 P1-6, P1-1 / Decision D4):
- * Ctrl+K (⌘K) opens a search over every screen and action with shortcut key hints inside the
- * palette; N adds a trade, I imports, G then a letter goes to a screen, J / K step older / newer
- * trades or table rows, and ? opens the palette showing all shortcuts.
+ * The command palette and the global shortcuts (V1.1 P1-6): Ctrl+K (⌘K) opens a search over every
+ * screen and action, with no key hints (Ikram, 8 Dec 2026: keep the shortcuts, take them out of the
+ * UI); N adds a trade, I imports, G then a letter goes to a screen, J / K step older / newer trades
+ * or table rows. Only ? lists the keys, in the same palette.
  */
 export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  /** True only when ? opened it: the one place the keys are listed. */
+  const [showKeys, setShowKeys] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const list = useMemo(() => commandsFor(variant), [variant]);
@@ -34,6 +36,18 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
   const listRef = useRef<HTMLUListElement>(null);
   const focusHeadingAfterNav = useRef(false);
   const previousFocus = useRef<HTMLElement | null>(null);
+
+  /** Every way out: Esc, the backdrop and Ctrl+K clear the search and give focus back. */
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+    setActive(0);
+    requestAnimationFrame(() => {
+      const el = previousFocus.current;
+      previousFocus.current = null;
+      if (el?.isConnected && !focusHeadingAfterNav.current) el.focus({ preventScroll: true });
+    });
+  };
 
   const go = (c: Command) => {
     setOpen(false);
@@ -58,10 +72,11 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((v) => {
-          if (!v) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          return !v;
-        });
+        // Over the ? list it switches to the plain search in place; over the search it closes.
+        if (open && !showKeys) return close();
+        if (!open) previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setShowKeys(false);
+        setOpen(true);
         return;
       }
       const ownKeys = !!document.querySelector(`[${LOCAL_KEYS_ATTR}]`);
@@ -83,6 +98,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
         e.preventDefault();
         previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setQuery("");
+        setShowKeys(true);
         setOpen(true);
         return;
       }
@@ -120,9 +136,9 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
       window.removeEventListener("keydown", onKey);
       if (chord.current !== null) window.clearTimeout(chord.current);
     };
-    // `go` only closes over router, ref, and setter.
+    // `go` and `close` only close over router, refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, router]);
+  }, [list, router, open, showKeys]);
 
   const index = Math.min(active, Math.max(shown.length - 1, 0));
   useEffect(() => {
@@ -135,20 +151,12 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        setOpen(v);
-        if (!v) {
-          setQuery("");
-          setActive(0);
-          requestAnimationFrame(() => {
-            const el = previousFocus.current;
-            previousFocus.current = null;
-            if (el?.isConnected && !focusHeadingAfterNav.current) el.focus({ preventScroll: true });
-          });
-        }
+        if (v) setOpen(true);
+        else close();
       }}
     >
       <DialogContent showCloseButton={false} className="top-[15vh] translate-y-0 gap-0 p-0 sm:max-w-lg" aria-describedby={undefined}>
-        <DialogTitle className="sr-only">Go to or do</DialogTitle>
+        <DialogTitle className="sr-only">{showKeys ? "Keyboard shortcuts" : "Go to or do"}</DialogTitle>
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search aria-hidden strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" />
           <input
@@ -196,7 +204,7 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
                     className={cn("type-body flex h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2", i === index ? "bg-raised text-foreground" : "text-muted-foreground")}
                   >
                     <span className="truncate">{c.label}</span>
-                    {c.keys ? <KeyCaps keys={c.keys} /> : null}
+                    {showKeys && c.keys ? <KeyCaps keys={c.keys} /> : null}
                   </li>
                 ))}
               </ul>
@@ -204,18 +212,20 @@ export function CommandPalette({ variant }: { variant: CommandVariant }) {
           ))}
           {!shown.length ? <li className="type-body px-2 py-3 text-muted-foreground">Nothing matches “{query}”.</li> : null}
         </ul>
-        <div className="type-micro flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <KeyCaps keys="↑ ↓" /> move
-            <span aria-hidden>·</span>
-            <KeyCaps keys="Enter" /> open
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <KeyCaps keys="J K" /> next/prev trade
-            <span aria-hidden>·</span>
-            <KeyCaps keys="?" /> shortcuts
-          </span>
-        </div>
+        {showKeys ? (
+          <div className="type-micro flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <KeyCaps keys="↑ ↓" /> move
+              <span aria-hidden>·</span>
+              <KeyCaps keys="Enter" /> open
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <KeyCaps keys="J K" /> next/prev trade
+              <span aria-hidden>·</span>
+              <KeyCaps keys="?" /> shortcuts
+            </span>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

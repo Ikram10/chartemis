@@ -151,10 +151,10 @@ test("standard fixture parity: exact totals, timestamps, CSV, 9 columns, 7 sorts
   const premCsv = await downloadCsvText(page);
   expect(premCsv).toBe(baseCsv);
 
-  // Desktop targets: 36px view switch, 36px raised header, 44px+ rows, no Calendar rail
+  // Desktop targets: 44px view tabs, 36px raised header, 44px+ rows, no Calendar rail
   const viewSwitch = page.locator('[data-trades-view-switch="s2c"]');
   await expect(viewSwitch.getByRole("link", { name: "Table" })).toHaveAttribute("aria-current", "page");
-  expect((await viewSwitch.boundingBox())?.height).toBeCloseTo(36, 0);
+  expect((await viewSwitch.boundingBox())?.height).toBeGreaterThanOrEqual(43);
   expect(await page.locator("[data-trades-calendar]").count()).toBe(0);
 
   const headerBox = await grid.locator("thead tr").first().boundingBox();

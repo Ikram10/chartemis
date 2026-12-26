@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import type { Route } from "next";
 import Link from "@/components/ui/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
 import { ScoreBar, ScoreRadar, SectionBars } from "@/components/charts/score-radar";
 import { BalanceChart, DailyRBars, DrawdownChart, type DailyPoint } from "@/components/charts/series-charts";
@@ -19,6 +19,7 @@ import { grossStepsLabel, MONEY_HIDDEN, unitFor, unitIn, useViewMode, type ViewM
 import { usePageCurrency } from "@/components/currency-context";
 import { usePageSteps } from "@/components/steps-context";
 import { ProcessMix, GradeMark } from "@/components/grade-mark";
+import { SegmentedControl } from "@/components/segmented-control";
 import { DashboardCard } from "./dashboard-card";
 import { InfoTip } from "@/components/info-tip";
 import { RULE_COST_DEFINITION, RuleCostList, type RuleCostProps } from "./rule-cost-card";
@@ -49,7 +50,7 @@ export function amountIn(a: DashAmount, mode: ViewMode, startBalance: number | n
 
 /** Short corner labels, so none is clipped at 220px; the full name stays for assistive technology. */
 const RADAR_LABEL: Readonly<Record<HealthAxisView["key"], string>> = {
-  winRate: "Win %",
+  winRate: "Win rate",
   profitFactor: "PF",
   avgWinLoss: "Avg W/L",
   recoveryFactor: "Recovery",
@@ -119,6 +120,13 @@ export interface DashboardGridProps {
   readonly scoresTab?: "discipline" | "rules-vs-results" | "health";
 }
 
+type Curve = "result" | "balance";
+const CURVES = [
+  { value: "result", label: "Result" },
+  { value: "balance", label: "Balance" },
+] as const;
+const BALANCE_DEFINITION = "Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed).";
+
 /**
  * Rows 2–5 of the Dashboard (design-direction §2.2, Phase 5B) on one set of figures, shared by the
  * lab (fixture month) and the app (the analytics dataset). Row 1, the KPI row, sits above it.
@@ -126,6 +134,8 @@ export interface DashboardGridProps {
 export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, progressAside, calendar, tradeHrefBase, openPositions = false, scoresTab = "discipline", balanceNote, notes = [] }: DashboardGridProps) {
   const premiumDashboard = usePremiumDashboard();
   const mode = useViewMode((s) => s.mode);
+  // One curve card, two readings: with one account the balance is the same path as the cumulative result (Ikram, 25 Dec 2026).
+  const [curve, setCurve] = useState<Curve>("result");
   // With no single currency (Q93) the money modes have nothing to add up: amounts read in R.
   // With trades in different price steps (pips and points) the pips view has nothing to add up either (V1.2 P2-a).
   const { step } = usePageSteps();
@@ -171,19 +181,49 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
   const disciplineGreyed = d.score !== null && isSmallSample(d.graded);
   const recentShownMode = shown === "pips" ? grossStepsLabel(step) : "Net";
 
+  const balanceBody = balance ? (
+    <>
+      <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
+        <li className="flex items-center gap-1.5">
+          <span className="h-0.5 w-4 rounded-full bg-foreground" /> Balance
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="w-4 border-t border-dashed border-muted-foreground" /> Opening balance
+        </li>
+      </ul>
+      <BalanceChart
+        data={balance.points}
+        start={balance.start}
+        unit={balanceUnit}
+        premium={premiumDashboard}
+        className={premiumDashboard ? "min-h-[262px] flex-1" : "min-h-[230px] flex-1"}
+      />
+    </>
+  ) : (
+    <p className="type-body text-muted-foreground">
+      {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
+    </p>
+  );
+
+  const showsBalance = premiumDashboard && curve === "balance";
   const cumulativeCard = (
     <DashboardCard
       id="cumulative"
       className={premiumDashboard ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-1" : "xl:col-span-2"}
-      title={`Cumulative ${unit.netName}`}
-      definition="Running total of each trade's result, trade by trade, over the period shown."
+      title={showsBalance ? "Account balance" : `Cumulative ${unit.netName}`}
+      definition={showsBalance ? BALANCE_DEFINITION : "Running total of each trade's result, trade by trade, over the period shown."}
+      aside={premiumDashboard ? <SegmentedControl<Curve> size="sm" options={CURVES} value={curve} onValueChange={setCurve} label="Curve shown" /> : undefined}
     >
-      <CumulativeRChart
-        data={cumulative}
-        unit={unit}
-        premium={premiumDashboard}
-        className={premiumDashboard ? "min-h-[300px] flex-1" : "min-h-[320px] flex-1"}
-      />
+      {showsBalance ? (
+        balanceBody
+      ) : (
+        <CumulativeRChart
+          data={cumulative}
+          unit={unit}
+          premium={premiumDashboard}
+          className={premiumDashboard ? "min-h-[300px] flex-1" : "min-h-[320px] flex-1"}
+        />
+      )}
     </DashboardCard>
   );
 
@@ -199,7 +239,7 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           : undefined
       }
       title="Scores"
-      definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win %, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
+      definition="Discipline: graded sections passed ÷ sections decided over your graded trades (discretionary trades left out). Health: six weighted axes, each scored 0–100 (win rate, profit factor, avg win / avg loss, recovery factor, max drawdown, consistency)."
     >
       <Tabs defaultValue={scoresTab} className="flex flex-col gap-4">
         <TabsList className={premiumDashboard ? "w-full justify-between" : undefined}>
@@ -494,40 +534,15 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
     </DashboardCard>
   );
 
+  // The older lab layout keeps its own balance card.
   const balanceCard = (
     <DashboardCard
       id="balance"
-      className={
-        premiumDashboard
-          ? "@[760px]:col-span-2 @[760px]:col-start-1 @[760px]:row-start-6 @[1080px]:col-span-3 @[1080px]:col-start-1 @[1080px]:row-start-4 @[1600px]:col-span-4 @[1600px]:col-start-1 @[1600px]:row-start-3"
-          : "3xl:col-span-2"
-      }
+      className="3xl:col-span-2"
       title="Account balance"
-      definition="Your balance after each closed trade, payouts and resets included, from the balance before the period's first trade (dashed)."
+      definition={BALANCE_DEFINITION}
     >
-      {balance ? (
-        <>
-          <ul className="type-label flex gap-4 text-muted-foreground" aria-hidden>
-            <li className="flex items-center gap-1.5">
-              <span className="h-0.5 w-4 rounded-full bg-foreground" /> Balance
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span className="w-4 border-t border-dashed border-muted-foreground" /> Opening balance
-            </li>
-          </ul>
-          <BalanceChart
-            data={balance.points}
-            start={balance.start}
-            unit={balanceUnit}
-            premium={premiumDashboard}
-            className={premiumDashboard ? "min-h-[240px] flex-1" : "min-h-[230px] flex-1"}
-          />
-        </>
-      ) : (
-        <p className="type-body text-muted-foreground">
-          {balanceNote ?? "Your selected accounts use different currencies, so there's no one balance to draw. Pick accounts in one currency."}
-        </p>
-      )}
+      {balanceBody}
     </DashboardCard>
   );
 
@@ -551,7 +566,6 @@ export function DashboardGrid({ figures: f, startBalance, ruleCost, progress, pr
           {recentCard}
           {calendarCard}
           {drawdownCard}
-          {balanceCard}
         </div>
       ) : (
         <div className="grid grid-flow-row-dense grid-cols-1 gap-6 xl:grid-cols-3 3xl:grid-cols-4" data-testid="dashboard-grid">

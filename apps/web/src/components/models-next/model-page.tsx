@@ -8,6 +8,8 @@ import { GradeMark } from "@/components/grade-mark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
+import { pageTabClass, PageTabs } from "@/components/shell/page-tabs";
+import { PageTitle } from "@/components/shell/page-title";
 import { isSmallSample, LowSamplePill } from "@/components/sample-size";
 import { EmptyState } from "@/components/states";
 import { AmountText, pct, ratio, SignedRText } from "@/components/reports/stat-parts";
@@ -74,12 +76,17 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
             <Link href={basePath as Route} className="type-label text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
               Models
             </Link>
-            <h1 className="flex items-center gap-2 type-page-title">
-              <NextModelIcon templateKey={templateKey} className="size-5" />
-              {model.name}
-              {model.archived ? <span className="rounded-sm border border-border px-1.5 type-label text-muted-foreground">Archived</span> : null}
-            </h1>
-            {model.description ? <p className="type-body text-muted-foreground">{model.description}</p> : null}
+            <PageTitle
+              title={
+                <span className="flex flex-wrap items-center gap-2">
+                  {model.name}
+                  {model.archived ? <span className="rounded-sm border border-border px-1.5 type-label text-muted-foreground">Archived</span> : null}
+                </span>
+              }
+              icon={<NextModelIcon templateKey={templateKey} className="text-foreground" />}
+              context={model.description || undefined}
+              wrapContext
+            />
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -152,21 +159,18 @@ export function NextModelPage({ slug, tab, initialStatus }: { slug: string; tab:
         )}
       </header>
 
-      <nav aria-label={`${model.name} sections`} className="flex flex-wrap gap-x-6 border-b border-border">
+      <PageTabs label={`${model.name} sections`}>
         {(local ? NEXT_MODEL_TABS : LIVE_MODEL_TABS).map((t) => (
           <Link
             key={t}
             href={(t === "overview" ? base : `${base}/${t}`) as Route}
             aria-current={t === tab ? "page" : undefined}
-            className={cn(
-              "inline-flex h-10 items-center border-b-2 px-1 pointer-coarse:h-11 pointer-coarse:min-w-11 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              t === tab ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
+            className={pageTabClass(t === tab)}
           >
             {NEXT_MODEL_TAB_LABEL[t]}
           </Link>
         ))}
-      </nav>
+      </PageTabs>
 
       {tab === "rules" ? (
         <RulesEditor entry={entry} initialStatus={initialStatus} />

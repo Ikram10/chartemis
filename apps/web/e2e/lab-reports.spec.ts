@@ -3,7 +3,7 @@ import { settled } from "./settled";
 import { expect, test, type Page } from "./test";
 
 const THEMES = ["midnight", "marble"] as const;
-const ROUTES = ["/lab/reports/performance", "/lab/reports/overview", "/lab/reports/tags/setups", "/lab/reports/tags/mistakes", "/lab/reports/tags/trend", "/lab/reports/models"] as const;
+const ROUTES = ["/lab/reports/performance", "/lab/reports/tags/setups", "/lab/reports/tags/mistakes", "/lab/reports/tags/trend", "/lab/reports/models"] as const;
 
 async function open(page: Page, path: string, theme: (typeof THEMES)[number] = "midnight") {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -25,37 +25,38 @@ for (const theme of THEMES) {
   }
 }
 
-test("Performance: the metric picker changes the chart; Summary shows PF 3.54 and expectancy", async ({ page }) => {
+test("Performance: the metric picker changes the chart; the lead card shows PF 3.54 and expectancy", async ({ page }) => {
   await open(page, "/lab/reports/performance");
   const picker = page.getByRole("combobox", { name: "First chart: metric" });
   await expect(picker).toContainText("Net result, cumulative");
   await picker.click();
-  await page.getByRole("option", { name: "Win %" }).click();
-  await expect(picker).toContainText("Win %");
-  await expect(page.getByRole("img", { name: /^Win % by day/ })).toBeVisible();
-  const kpis = page.locator("section[aria-labelledby=perf-kpis]");
-  await expect(kpis).toContainText("3.54");
-  await expect(kpis).toContainText("Trade expectancy+0.88Rof 12");
+  await page.getByRole("option", { name: "Win rate" }).click();
+  await expect(picker).toContainText("Win rate");
+  await expect(page.getByRole("img", { name: /^Win rate by day/ })).toBeVisible();
+  const lead = page.locator("section[aria-labelledby=perf-net]");
+  await expect(lead).toContainText("3.54");
+  await expect(lead).toContainText(/Expectancy.*\+0\.88Rof 12 with R/);
   await expect(page.locator("section[aria-labelledby=perf-net]")).toContainText("+10.57R");
 });
 
-test("Overview: R first hides Net/Gross and duplicate Average trade; $ restores both; privacy keeps R (P1-6)", async ({ page }) => {
-  await open(page, "/lab/reports/overview");
-  const stats = page.locator("section[aria-labelledby=your-stats]");
-  await expect(stats).toContainText("+10.57R");
+test("Performance: R first hides Net/Gross and duplicate Average trade; $ restores both; privacy keeps R (P1-6)", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  const lead = page.locator("section[aria-labelledby=perf-net]");
+  const stats = page.locator("section[aria-labelledby=perf-stats]");
+  await expect(lead).toContainText("+10.57R");
   await expect(stats).toContainText("−1.18R");
   await expect(page.getByRole("combobox", { name: "Results showing" })).toHaveCount(0);
   await expect(stats.locator("dt", { hasText: /^Average trade$/ })).toHaveCount(0);
   const group = page.getByRole("radiogroup", { name: "View mode" });
   await group.getByRole("radio", { name: "Account currency" }).click();
-  await expect(stats).toContainText("+$10,554.45");
+  await expect(lead).toContainText("+$10,554.45");
   await expect(page.getByRole("combobox", { name: "Results showing" })).toBeEnabled();
   await expect(stats.locator("dt", { hasText: /^Average trade$/ })).toHaveCount(1);
   await page.getByRole("button", { name: /Privacy/ }).click();
   await expect(page.getByRole("main")).not.toContainText("10,554.45");
   await expect(page.getByRole("main")).not.toContainText("682.40");
-  await expect(stats).toContainText("+10.57R");
-  await expect(stats).toContainText("3.54");
+  await expect(lead).toContainText("+10.57R");
+  await expect(lead).toContainText("3.54");
 });
 
 test("Tags (Setups): every figure shows its trade count and is marked low sample", async ({ page }) => {
@@ -94,7 +95,7 @@ test("Tags: the cross-analysis toggle switches to trade counts", async ({ page }
 });
 
 test("the Reports menu collapses tag categories into one Tags entry with in-page category pills (P1-6 / D5)", async ({ page }) => {
-  await open(page, "/lab/reports/overview");
+  await open(page, "/lab/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
   await nav.getByRole("button", { name: "Edge", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveCount(8);
@@ -107,7 +108,7 @@ test("the Reports menu collapses tag categories into one Tags entry with in-page
 test("the Reports row works from the keyboard, and a drop-down names the report that is open", async ({ page }) => {
   await open(page, "/lab/reports/performance");
   const nav = page.getByRole("navigation", { name: "Reports" });
-  await expect(nav.getByRole("link")).toHaveText(["Performance", "Overview", "Calendar", "Compare", "Recaps & Insights"]);
+  await expect(nav.getByRole("link")).toHaveText(["Performance", "Calendar", "Compare", "Monthly recaps"]);
   const edge = nav.getByRole("button", { name: "Edge", exact: true });
   await edge.focus();
   await page.keyboard.press("Enter");
@@ -156,9 +157,9 @@ test("pips mode labels gross figures as gross", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "First chart: metric" })).toContainText("Gross pips, cumulative");
 });
 
-test("Overview: drawdowns are realised, no Sharpe or Sortino rows (not in V1), streak rule in the tooltip", async ({ page }) => {
-  await open(page, "/lab/reports/overview");
-  const stats = page.locator("section[aria-labelledby=your-stats]");
+test("Performance: drawdowns are realised, no Sharpe or Sortino rows (not in V1), streak rule in the tooltip", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  const stats = page.locator("section[aria-labelledby=perf-stats]");
   await expect(stats).toContainText("Max drawdown, realised");
   await expect(stats).toContainText("Average drawdown, realised, %");
   await expect(stats).toContainText("Max daily drawdown, realised");
@@ -179,23 +180,39 @@ test("Mistakes: a mistake that outperformed carries the neutral note", async ({ 
   await expect(page.locator("[data-slot=tooltip-content]").filter({ hasText: /Execution is graded separately from outcome/ })).toBeVisible();
 });
 
-test("privacy masks lots in the page, not only on screen (Overview and Performance)", async ({ page }) => {
-  await open(page, "/lab/reports/overview");
+test("privacy masks lots in the page, not only on screen (Performance)", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
   await page.getByRole("button", { name: /Privacy/ }).click();
   const html = await page.locator("main").innerHTML();
-  const avgLots = await page.locator("section[aria-labelledby=your-stats] dt", { hasText: "Average daily volume" }).locator("xpath=..").innerText();
+  const avgLots = await page.locator("section[aria-labelledby=perf-stats] dt", { hasText: "Average daily volume" }).locator("xpath=..").innerText();
   expect(avgLots).toMatch(/•••\s*lots/);
   expect(html).not.toMatch(/\d+\.\d{2}<\/span> lots/);
 });
 
-test("Overview: the realised drawdown is fill by fill (5C), as the Dashboard and Health read it", async ({ page }) => {
-  await open(page, "/lab/reports/overview");
-  const stats = page.locator("section[aria-labelledby=your-stats]");
+test("Performance: the realised drawdown is fill by fill (5C), as the Dashboard and Health read it", async ({ page }) => {
+  await open(page, "/lab/reports/performance");
+  const stats = page.locator("section[aria-labelledby=perf-stats]");
   await expect(stats).toContainText("Max drawdown, realised(5 Nov → 12 Nov)");
   await expect(stats).toContainText("−1.1%");
   await expect(stats).toContainText("(5 episodes)");
   await expect(stats).toContainText("Recovery factor8.92");
   await expect(stats).toContainText("Average hold, breakeven (±0.1R)");
+});
+
+test("an old Overview link opens Performance", async ({ page }) => {
+  await open(page, "/lab/reports/overview");
+  await expect(page).toHaveURL(/\/lab\/reports\/performance$/);
+});
+
+test("Models and rules: a rule that cost nothing carries a mark, and its row stays one line", async ({ page }) => {
+  await open(page, "/lab/reports/models");
+  await expect(page.getByText("Outperformed when missed")).toHaveCount(0);
+  const mark = page.getByRole("button", { name: /^Outperformed when missed: / }).first();
+  await mark.focus();
+  await expect(page.getByRole("tooltip")).toContainText("That is luck, not an edge.");
+  const row = mark.locator("xpath=ancestor::tr");
+  await expect(row).toContainText(/\d+ kept · \d+ missed/);
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(48);
 });
 
 test("Models and rules: each model's figures, each rule's follow rate and cost; privacy keeps R", async ({ page }) => {

@@ -24,7 +24,7 @@ import { STARTING_BALANCE } from "./fixtures";
 import { LAB_FILTER_SOURCES, LAB_FILTER_TODAY } from "./filter-data";
 import { FTMO_ACCOUNT } from "./settings-data";
 import { gradedTrades, TEMPLATE_OF_FIXTURE } from "./next-models-data";
-import { dayStats, labTradeOf, realisedTradeOf, TAG_CATEGORIES } from "./reports-data";
+import { dayStats, labTradeOf, realisedTradeOf, TAG_CATEGORIES, TAG_REPORT_CATEGORIES } from "./reports-data";
 import { MODEL_ID, slugOf } from "./trade-page-data";
 import { customStatsView, pivotView, whatIfView } from "@/lib/reports/tools";
 import { TRADE_ROWS } from "./trades-data";
@@ -91,7 +91,7 @@ export const LAB_TAG_DESCRIPTIONS: Readonly<Record<string, string>> = Object.fro
  * same live builders as `/reports` (`liveBalances`, `liveReportsFigures`, `liveTagReport`,
  * `liveModelsReport`). The fixture's own balances stand in for the ledger. Nothing is read.
  */
-export type LabLiveReportsTab = "performance" | "overview" | "models" | "tags" | "day-time" | "symbols" | "grades" | "risk" | "wins-losses" | "psychology" | "what-if" | "pivot" | "custom-stats" | "compare" | "calendar" | "recaps";
+export type LabLiveReportsTab = "performance" | "models" | "tags" | "day-time" | "symbols" | "grades" | "risk" | "wins-losses" | "psychology" | "what-if" | "pivot" | "custom-stats" | "compare" | "calendar" | "recaps";
 
 /** The fixture categories as the live page reads its library: only Mistakes and Setups are looked up by kind. */
 const LAB_LIBRARY = [
@@ -148,7 +148,6 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
     const body: LiveReportsBody = {
       tab,
       view: liveCalendar(unranged.filter((t) => t.day.startsWith(`${month!.year}-`)), { month: month!, today: LAB_FILTER_TODAY, breakevenR: balances.breakevenR, journaled: LAB_JOURNALED, pathname: "/lab/app-shell/reports/calendar", params }),
-      statsLabel: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month!.month - 1]} ${month!.year}`,
     };
     return { trades: trades.length, scope, value, body } as const;
   }
@@ -157,7 +156,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
       const recap = liveRecap(trades, category, { ...recapInput, backHref: "/lab/app-shell/reports/recaps", insights: LAB_LIVE_INSIGHTS });
       return { trades: trades.length, scope, value, body: recap ? ({ tab: "recap", recap, markViewed: false, pack: labRecapPack(recap.id) } as LiveReportsBody) : null } as const;
     }
-    return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput) } as LiveReportsBody } as const;
+    return { trades: trades.length, scope, value, body: { tab, recaps: liveRecapList(trades, recapInput).filter((r) => r.kind === "monthly") } as LiveReportsBody } as const;
   }
   if (tab === "what-if" || tab === "pivot" || tab === "custom-stats") {
     // The tools (5F-ii) through the live builders; the fixture's exits stand in for the stored legs' prices.
@@ -184,6 +183,7 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
         emotions: new Map(),
         library: LAB_LIBRARY,
         modelNames,
+        labels: LAB_FILTER_SOURCES,
         ...(figures.dailyDrawdown ? { dayDips: figures.dailyDrawdown.list } : {}),
         dailyStopPct: LAB_SETTINGS.risk.dailyStopPct,
         dayScores: new Map(),
@@ -202,18 +202,12 @@ export function labLiveReports(params: ParamsInput, tab: LabLiveReportsTab, cate
         })()
       : tab === "models"
         ? { tab, models: liveModelsReport(dataset, trades, LAB_MODELS, balances.breakevenR) }
-        : tab === "performance"
-          ? { tab }
-          : { tab: "overview" };
+        : { tab: "performance" };
   return { trades: trades.length, scope, value, body } as const;
 }
 
-/** The live menu's categories on the fixture month: Model (by name), the fixture categories, window and session as fields. */
-export const LAB_LIVE_CATEGORIES: readonly TagReportSpec[] = TAG_CATEGORIES.map((c): TagReportSpec =>
-  c.id === "model"
-    ? { id: "model", label: "Model", valuesOf: (t) => (t.model ? [t.model] : []), noneLabel: "No model", labelOf: (key) => LAB_MODELS.find((m) => m.id === key)?.name ?? key }
-    : { id: c.id, label: c.label, ...(c.id === "mistakes" ? { mistakes: true } : {}) },
-);
+/** The live menu's categories on the fixture month. */
+export const LAB_LIVE_CATEGORIES: readonly TagReportSpec[] = TAG_REPORT_CATEGORIES.map((c) => ({ ...c, ...(c.id === "mistakes" ? { mistakes: true } : {}) }));
 
 const LAB_FILLS = new Map(LAB_TRADES.map((t) => [t.id, realisedTradeOf(t.row)]));
 

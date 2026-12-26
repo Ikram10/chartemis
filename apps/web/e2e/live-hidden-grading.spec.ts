@@ -125,15 +125,9 @@ for (const theme of ["midnight", "marble"]) {
       const [a, b] = [(await charts.nth(0).boundingBox())!, (await charts.nth(1).boundingBox())!];
       if (width >= 1440) expect(Math.abs(a.y - b.y)).toBeLessThan(1);
       else expect(b.y).toBeGreaterThan(a.y + a.height - 1);
-      const sections = body.locator("[data-perf-sections]");
-      if (width === 375) await sections.getByRole("combobox", { name: "Section" }).selectOption("days");
-      else {
-        await expect(sections.getByRole("tab")).toHaveText(["Summary", "Trades", "Trading days"]);
-        await sections.getByRole("tab", { name: "Trading days" }).click();
-      }
-      // The old panel stays for a moment while the tabs change.
-      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toHaveCount(1);
-      await expect(sections.getByRole("tabpanel", { includeHidden: false })).toContainText(/day/i);
+      const stats = body.locator("section[aria-labelledby=perf-stats]");
+      for (const group of ["Result", "Trades", "Days", "Risk"]) await expect(stats.getByRole("heading", { name: group, exact: true })).toBeVisible();
+      await expect(stats).toContainText("Trading days");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
       // Fixture links never reach a signed-in page.
@@ -643,8 +637,10 @@ for (const theme of ["midnight", "marble"]) {
     await expect(shell.locator('a[href^="/lab/"]')).toHaveCount(0);
 
     await page.screenshot({ path: info.outputPath("dashboard.png"), fullPage: true, animations: "disabled" });
+    const cumulative = grid.locator('section[aria-labelledby="cumulative"]');
+    await cumulative.getByRole("radio", { name: "Balance" }).click();
     await page.getByRole("button", { name: /Hide amounts|Privacy/i }).click();
-    await expect(grid.locator('section[aria-labelledby="balance"] [role="img"]')).toHaveAttribute("aria-label", /•••/);
+    await expect(cumulative.locator('[role="img"]')).toHaveAttribute("aria-label", /•••/);
 
     for (const [width, columns] of [[3600, 4], [1440, 3], [820, 2], [375, 1]] as const) {
       await page.setViewportSize({ width, height: 900 });
@@ -693,7 +689,9 @@ for (const theme of ["midnight", "marble"]) {
       if (view === "day") await tabs.getByRole("link", { name: "Table" }).click();
     }
     await expect(main.locator('a[href="/import"]:visible').first()).toBeVisible();
-    await expect(main.locator('a[href="/add-trade"]:visible').first()).toBeVisible();
+    // Add trade is in the menu, so the page doesn't repeat it (Ikram, 25 Dec 2026).
+    await expect(main.locator('a[href="/add-trade"]:visible')).toHaveCount(0);
+    await expect(page.locator('a[href="/add-trade"]:visible').first()).toBeVisible();
     await page.getByRole("button", { name: /Privacy/ }).click();
     await expect(main.locator("[data-trades-table-records]")).not.toContainText("$");
     const [download] = await Promise.all([
@@ -742,7 +740,7 @@ test.describe("signed-in Trades touch controls", () => {
 });
 
 // Both read a value that lived in a browser-only file, which the server can't use.
-test("signed-in Notebook: a day with trades opens in the Daily Journal", async ({ page }) => {
+test("signed-in Notebook: a day with trades opens in Daily", async ({ page }) => {
   await page.goto("/notebook/day/2026-11-19");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: /19 Nov/ }).first()).toBeVisible();

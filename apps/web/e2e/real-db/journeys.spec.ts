@@ -105,7 +105,9 @@ test("import a cTrader file, import it again, then undo it", async ({ signIn, wo
   ]);
   await choose();
   await expect(page.getByRole("main")).toContainText(/Already in \(skipped\)\s*3|nothing new/i);
+  // An old Settings link opens Import, where past imports are.
   await page.goto("/settings/import-history");
+  await expect(page).toHaveURL(/\/import$/);
   await visible(page.getByRole("button", { name: /Undo/ })).click();
   await page.getByRole("button", { name: /undo/i }).filter({ visible: true }).last().click();
   await stored(imported).toEqual([]);
@@ -142,7 +144,7 @@ test("save the weekly review", async ({ signIn, world }) => {
   await stored(() => world.sql("select extract(isodow from week_start)::int weekday, rev from weekly_reviews where user_id = $1", [USERS.trader.id])).toEqual([{ weekday: 1, rev: 1 }]);
 });
 
-test("copy a week, its recap and a trade for AI: their figures, grades and notes, and no notes in privacy mode", async ({ signIn, world, baseURL }) => {
+test("copy a week, a month and a trade for AI: their figures, grades and notes, and no notes in privacy mode", async ({ signIn, world, baseURL }) => {
   const [t] = await world.sql<{ monday: string }>(
     "select to_char(date_trunc('week', closed_at), 'YYYY-MM-DD') monday from trades where id = $1",
     [trade(25)],
@@ -159,7 +161,7 @@ test("copy a week, its recap and a trade for AI: their figures, grades and notes
     await expect(page.getByRole("status").filter({ hasText: /^Copied/ })).toBeAttached();
     return page.evaluate(() => navigator.clipboard.readText());
   };
-  for (const path of [`/review/${t!.monday}`, `/reports/recaps/weekly-${t!.monday}`, `/trades/${trade(25)}`]) {
+  for (const path of [`/review/${t!.monday}`, `/trades/${trade(25)}`]) {
     const text = await copied(path);
     expect(text, path).toMatch(/- Verdict: \S/);
     if (!path.startsWith("/trades")) expect(text, path).toContain("> waited for the wombat");
@@ -170,6 +172,14 @@ test("copy a week, its recap and a trade for AI: their figures, grades and notes
   expect(hidden).toContain("Privacy mode is on");
   expect(hidden).not.toContain("wombat");
   await world.sql("delete from notes where trade_id = $1", [trade(25)]);
+
+  // Last month is due whatever day this runs, and the long history always has trades in it.
+  await signIn("veteran");
+  const [m] = await world.sql<{ month: string }>("select to_char(date_trunc('month', now()) - interval '1 month', 'YYYY-MM-DD') as month");
+  const recap = await copied(`/reports/recaps/monthly-${m!.month}`);
+  expect(recap).toMatch(/^# Monthly recap/);
+  expect(recap).toMatch(/- Verdict: \S/);
+  expect(recap).not.toContain("Live 100k");
 });
 
 test("backtest: start a session, log a trade in it, and keep it out of Trades", async ({ signIn, world }) => {
@@ -250,12 +260,29 @@ test("the account page and Today agree after losses, a payout and a reset", asyn
   await expect(await accountPage()).toContainText("$6,950");
   await page.goto("/today");
   await expect(page.getByRole("main")).toContainText("$6,950");
+  // Your own 2% daily stop comes before the firm's limits: both pages lead with the same figure.
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("$1,939");
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("before your daily stop");
+  await expect(await accountPage()).toContainText("$1,939");
+  await expect(page.getByRole("main")).toContainText("Your 2% daily stop comes first.");
 
   await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'payout', 950, $3)", [USERS.trader.id, id, isoDay(day)]);
   await expect(await accountPage()).toContainText("$96,000");
   await expect(page.getByRole("main")).toContainText("A payout lowers the balance");
   await world.sql("insert into prop_transactions (user_id, account_id, kind, amount, occurred_on) values ($1, $2, 'reset', 100, $3)", [USERS.trader.id, id, isoDay(day + 86_400_000)]);
   await expect(await accountPage()).toContainText("$100,000");
+});
+
+test("an account with no firm rules shows your daily stop on its page too", async ({ signIn, world, baseURL }) => {
+  const id = await saveAccount(world.db, USERS.trader, "No firm rules", "personal");
+  const page = await signIn("trader");
+  await page.context().addCookies([{ name: "chartemis.accounts", value: id, url: baseURL! }]);
+  await page.goto("/today");
+  await expect(page.getByRole("region", { name: "Can still lose today" })).toContainText("$2,000");
+  await page.goto(`/settings/accounts/${id}`);
+  await expect(page.getByRole("main")).toContainText("$2,000");
+  await expect(page.getByRole("main")).toContainText("Before your 2% daily stop.");
+  await world.sql("delete from accounts where id = $1", [id]);
 });
 
 test("with no settings saved yet, a payout counts on the Dashboard as it does on the account page", async ({ signIn, world, baseURL }) => {
@@ -275,4 +302,25 @@ test("with no settings saved yet, a payout counts on the Dashboard as it does on
   }
   await world.sql("delete from prop_transactions where account_id = $1", [id]);
   await world.sql("delete from accounts where id = $1", [id]);
+});
+
+test("an account's breakeven threshold is set on the account itself", async ({ signIn, world }) => {
+  const [account] = await world.sql<{ id: string }>("select id from accounts where user_id = $1 and status = 'active' order by created_at limit 1", [USERS.trader.id]);
+  const band = () => world.sql("select breakeven_r::float8 b from accounts where id = $1", [account!.id]);
+  const page = await signIn("trader");
+  // An old link to Settings → Trading opens Accounts.
+  await page.goto("/settings/trading");
+  await expect(page).toHaveURL(/\/settings\/accounts$/);
+  const save = async (value: string) => {
+    await page.goto(`/settings/accounts/${account!.id}/edit`);
+    await page.getByLabel(/^Breakeven threshold/).fill(value);
+    await page.getByRole("button", { name: /^Save/ }).click();
+  };
+  await save("2");
+  await expect(page.getByText("Breakeven threshold must be between 0 and 1R, with at most 3 decimals.").first()).toBeVisible();
+  await stored(band).toEqual([{ b: 0.1 }]);
+  await save("0.15");
+  await stored(band).toEqual([{ b: 0.15 }]);
+  await save("0.1");
+  await stored(band).toEqual([{ b: 0.1 }]);
 });

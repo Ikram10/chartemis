@@ -44,7 +44,7 @@ export async function LabLiveReports({ tab, category, searchParams }: { tab: Lab
           title="Reports"
           dateRange=""
           soon={own}
-          period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own week or month" : undefined}
+          period={tab === "compare" ? "Each group has its own dates" : tab === "recaps" ? "Each recap covers its own month" : undefined}
           controls={
             own ? undefined : tab === "empty" ? (
               <NoTradesPeriod />

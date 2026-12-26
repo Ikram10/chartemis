@@ -23,6 +23,13 @@ for (const [path, title, back] of MISSING) {
   });
 }
 
+test("an old weekly recap link opens that week's review (design plan step 6)", async ({ signIn }) => {
+  const page = await signIn("trader");
+  await page.goto("/reports/recaps/weekly-2026-01-12");
+  await expect(page).toHaveURL(/\/review\/2026-01-12$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Weekly review" })).toBeVisible();
+});
+
 test("an address that matches nothing has the logo and one way back", async ({ signIn }) => {
   const page = await signIn("trader");
   const response = await page.goto("/no-such-page");
@@ -88,4 +95,13 @@ test("on an ultrawide screen Grade puts the screenshots in the room beside the s
   await page.goto("/grade");
   const card = page.getByRole("heading", { name: "Screenshots", exact: true }).locator("xpath=ancestor::*[contains(@class,'card-surface')][1]");
   await expect.poll(async () => (await card.boundingBox())?.width ?? 0).toBeGreaterThan(600);
+});
+
+test("the old Session and Execution window tag reports open Day & time, which holds both", async ({ signIn }) => {
+  const page = await signIn("trader");
+  for (const id of ["session", "window"]) {
+    await page.goto(`/reports/tags/${id}`);
+    await expect(page).toHaveURL(/\/reports\/day-time$/);
+    await expect(page.locator(`section[aria-labelledby=${id}-title] tbody tr`).first()).toBeVisible();
+  }
 });

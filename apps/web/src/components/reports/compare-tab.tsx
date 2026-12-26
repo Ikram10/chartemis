@@ -273,7 +273,7 @@ function Results({ a, b }: { a: RepCompareSide; b: RepCompareSide }) {
             <Row label="Trades" a={a.trades} b={b.trades} diff={<span className="tabular-nums">{`${a.trades - b.trades > 0 ? "+" : a.trades - b.trades < 0 ? "\u2212" : ""}${Math.abs(a.trades - b.trades)}`}</span>} smallA={false} smallB={false} />
             <Row label="Net result" a={<AmountText amount={a.net} muted={smallA} />} b={<AmountText amount={b.net} muted={smallB} />} diff={amountDiff(a.net, b.net)} smallA={smallA} smallB={smallB} />
             <Row
-              label="Win %"
+              label="Win rate"
               a={rate(a.winRatePct)}
               b={rate(b.winRatePct)}
               diff={a.winRatePct === null || b.winRatePct === null ? dash("") : <PlainText>{sp(a.winRatePct - b.winRatePct)}</PlainText>}

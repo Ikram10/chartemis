@@ -99,7 +99,7 @@ function BucketChart({ title, buckets, metric, labelOf }: { title: string; bucke
   const stroke = (d: (typeof data)[number]) => (signed && d.small && !d.missing && !d.breakeven && d.sign !== 0 ? (d.sign > 0 ? colors.win : colors.loss) : undefined);
   const height = Math.max(160, data.length * 30 + 40);
   return (
-    <div style={{ height }} role="img" aria-label={`${title}: ${metric === "net" ? "net result" : metric === "winRate" ? "win %" : metric === "avgR" ? "average R" : "trade count"} for ${data.length} buckets; buckets under 10 trades are muted`}>
+    <div style={{ height }} role="img" aria-label={`${title}: ${metric === "net" ? "net result" : metric === "winRate" ? "win rate" : metric === "avgR" ? "average R" : "trade count"} for ${data.length} buckets; buckets under 10 trades are muted`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid horizontal={false} stroke={colors.grid} />
@@ -156,10 +156,10 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
         <TableRow>
           <TableHead className="type-micro text-muted-foreground">{section.column}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Trades</TableHead>
-          <TableHead className="type-micro text-right text-muted-foreground">Win %</TableHead>
+          {section.byResult ? null : <TableHead className="type-micro text-right text-muted-foreground">Win rate</TableHead>}
           <TableHead className="type-micro text-right text-muted-foreground">{netLabel("Net")}</TableHead>
           <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
-          <TableHead className="type-micro text-right text-muted-foreground">{showLots ? "Profit factor (R)" : "Profit factor"}</TableHead>
+          {section.byResult ? null : <TableHead className="type-micro text-right text-muted-foreground">{showLots ? "Profit factor (R)" : "Profit factor"}</TableHead>}
           {showLots ? <TableHead className="type-micro text-right text-muted-foreground">{size.unit ? `${size.units[0]!.toUpperCase()}${size.units.slice(1)}` : "Size"}</TableHead> : null}
         </TableRow>
       </TableHeader>
@@ -181,12 +181,12 @@ function BucketTable({ section, buckets, labelOf }: { section: BucketSection; bu
                 {b.trades}
                 {b.withR !== b.trades && b.trades ? <span className="type-label ml-1 text-muted-foreground">({b.withR} with R)</span> : null}
               </TableCell>
-              <TableCell className="text-right">{b.trades ? <PlainText className={cn(small && "text-muted-foreground")}>{pct(b.winRatePct)}</PlainText> : dash}</TableCell>
+              {section.byResult ? null : <TableCell className="text-right">{b.trades ? <PlainText className={cn(small && "text-muted-foreground")}>{pct(b.winRatePct)}</PlainText> : dash}</TableCell>}
               <TableCell className="text-right">{b.trades ? <AmountText amount={b.net} muted={small} /> : dash}</TableCell>
               <TableCell className="text-right">{b.trades ? <SignedRText value={b.avgR} bySign muted={small} /> : dash}</TableCell>
-              <TableCell className="text-right">
+              {section.byResult ? null : <TableCell className="text-right">
                 {!b.trades ? dash : b.profitFactor === null ? <span className="type-label text-muted-foreground">— no losses</span> : <PlainText className={cn(small && "text-muted-foreground")}>{ratio(b.profitFactor)}</PlainText>}
-              </TableCell>
+              </TableCell>}
               {showLots ? <TableCell className="text-right tabular-nums">{b.trades && size.unit ? lots(b.volume) : dash}</TableCell> : null}
             </TableRow>
           );
@@ -207,7 +207,7 @@ function Section({ section, compact = false, showLowSample = false }: { section:
   if (section.hideIfSingle && traded.length < 2) return null;
   const items: { value: Metric; label: string }[] = [
     { value: "net", label: netLabel("Net result") },
-    { value: "winRate", label: "Win %" },
+    ...(section.byResult ? [] : [{ value: "winRate" as const, label: "Win rate" }]),
     { value: "avgR", label: "Average R (expectancy)" },
     { value: "trades", label: "Trade count" },
   ];
@@ -289,7 +289,7 @@ function Headline({ section }: { section: BucketSection }) {
   const best = byNet[0]!;
   const lowest = byNet.at(-1)!;
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4" role="group" aria-label={`${section.title}: headline`}>
+    <div className={cn("grid grid-cols-1 gap-6 sm:grid-cols-2", section.byResult ? "xl:grid-cols-3" : "xl:grid-cols-4")} role="group" aria-label={`${section.title}: headline`}>
       <HeadlineCard label="Best by net R" bucket={best.b} name={best.name} hero>
         <AmountText amount={best.b.net} muted={isSmallSample(best.b.trades)} />
       </HeadlineCard>
@@ -299,7 +299,7 @@ function Headline({ section }: { section: BucketSection }) {
       <HeadlineCard label="Most active" bucket={active.b} name={active.name} countShown>
         <span className={cn("tabular-nums", isSmallSample(active.b.trades) && "text-muted-foreground")}>{plural(active.b.trades)}</span>
       </HeadlineCard>
-      {rated ? (
+      {rated && !section.byResult ? (
         <HeadlineCard label="Best win rate" bucket={rated.b} name={rated.name}>
           <PlainText className={cn(isSmallSample(rated.b.trades) && "text-muted-foreground")}>{pct(rated.b.winRatePct)}</PlainText>
         </HeadlineCard>

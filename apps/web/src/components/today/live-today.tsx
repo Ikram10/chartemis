@@ -90,7 +90,7 @@ export function LiveToday({
   /** Today's Journal by check, when the rule is on. */
   journal: ProgressCheckRow | null;
   timeZone: string;
-  /** Your Daily Journal default template (or your first day template); null with none (4E-i: templates are yours). */
+  /** Your Daily default template (or your first day template); null with none (4E-i: templates are yours). */
   template: { readonly name: string; readonly body: string } | null;
   todayCard: ReactNode;
   /** Today's screenshots under the plan (4E-ii, design-direction §2.6). */
@@ -358,12 +358,8 @@ export function LiveToday({
   return (
     <div className="flex flex-col gap-6">
       <nav key={swept} aria-label="Today" className={cn("card-surface flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3", swept > 0 && "moment-sweep relative overflow-hidden")}>
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col">
-            <p className="type-body">{dayLabel(day)}</p>
-            <p className="type-label text-muted-foreground tabular-nums">{done} of 3 done</p>
-          </div>
-        </div>
+        {/* The date is under the page's title. */}
+        <p className="type-label text-muted-foreground tabular-nums">{done} of 3 done</p>
         {/* One stepper (V1.1 P1-8): each step is where you go for it; Prepare and Close are this page's two views. */}
         <ol className="flex flex-wrap items-center gap-1" aria-label="Today's steps">
           {stages.map((s) => (
@@ -439,7 +435,7 @@ export function LiveToday({
                 disabled={locked}
                 aria-busy={busy}
                 maxLength={20_000}
-                className="min-h-[560px] max-h-[75vh] leading-relaxed [field-sizing:content]"
+                className={cn("max-h-[75vh] leading-relaxed [field-sizing:content]", premium ? "min-h-60" : "min-h-[560px]")}
                 placeholder="Your bias, the levels you'll watch and the trigger you'll wait for."
               />
             )}
@@ -456,15 +452,15 @@ export function LiveToday({
               before the plan: checking what you can still lose is the first phone job (V1.1 P0-8). */}
           <div
             className={cn(
-              "flex min-w-0 flex-col gap-6 max-md:order-first",
+              "peer flex min-w-0 flex-col gap-6 max-md:order-first",
               // Three columns: the Today card over the screenshots, then the calendar.
               premium ? "@min-[1680px]/today:contents @min-[1680px]/today:[&>*:nth-child(2)]:col-start-3 @min-[1680px]/today:[&>*:nth-child(2)]:row-span-2 @min-[1680px]/today:[&>*:nth-child(2)]:row-start-1" : "3xl:contents",
             )}
           >
             {todayCard}
           </div>
-          {/* The day's screenshots are their own card, under the shorter column. */}
-          {premium && screenshots ? <div className="card-surface min-w-0 p-5 pt-3 @min-[1000px]/today:col-start-2 @min-[1000px]/today:row-start-2">{screenshots}</div> : null}
+          {/* The day's screenshots are their own card, under the shorter column, or the third column when there is no calendar to hold it. */}
+          {premium && screenshots ? <div className="card-surface min-w-0 p-5 pt-3 @min-[1000px]/today:col-start-2 @min-[1000px]/today:row-start-2 @min-[1680px]/today:peer-not-has-[>*:nth-child(2)]:col-start-3 @min-[1680px]/today:peer-not-has-[>*:nth-child(2)]:row-start-1">{screenshots}</div> : null}
         </div>
         </div>
       ) : (

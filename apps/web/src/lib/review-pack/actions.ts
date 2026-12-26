@@ -29,7 +29,9 @@ export async function periodPack(kind: unknown, id: unknown, hide?: unknown): Pr
   await requireUser(week ? "/review" : "/reports/recaps");
   if (typeof id !== "string") return null;
   const monday = week ? parseMonday(id) : null;
-  const period = monday ? { from: monday, to: addDays(monday, 4) } : kind === "recap" ? recapRange(id) : null;
+  // A week is the Weekly review's; only months have a recap page.
+  const month = kind === "recap" ? recapRange(id) : null;
+  const period = monday ? { from: monday, to: addDays(monday, 4) } : month?.kind === "monthly" ? month : null;
   if (!period) return null;
   try {
     const dataset = await (week ? loadDataset("/review", JOURNAL_SCOPE) : loadDataset("/reports/recaps"));

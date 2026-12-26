@@ -81,7 +81,7 @@ describe("Promote (D2)", () => {
 });
 
 describe("the add flow's store", () => {
-  const init = { mode: "add" as const, account: blank(), types: LAB_FLOW_TYPES, blueprints: [], chosen: null, from: null, maxRiskPct: 1, now: "2026-11-23T08:00:00Z" };
+  const init = { mode: "add" as const, account: blank(), types: LAB_FLOW_TYPES, blueprints: [], chosen: null, from: null, maxRiskPct: 1, dailyStopPct: null, now: "2026-11-23T08:00:00Z" };
 
   it("choosing a blueprint fills the type and rules; the size moves the base until the base is edited", () => {
     const store = createFlowStore(init);
@@ -155,7 +155,7 @@ describe("review fixes (3R-ii-b-2 rules audit)", () => {
   });
 
   it("a typed size moves the base like a chip, until the base is edited; only chips bump the typed field", () => {
-    const store = createFlowStore({ mode: "add", account: blank(), types: LAB_FLOW_TYPES, blueprints: [], chosen: null, from: null, maxRiskPct: 1, now: "2026-11-23T08:00:00Z" });
+    const store = createFlowStore({ mode: "add", account: blank(), types: LAB_FLOW_TYPES, blueprints: [], chosen: null, from: null, maxRiskPct: 1, dailyStopPct: null, now: "2026-11-23T08:00:00Z" });
     store.getState().setSize(123_456);
     expect(store.getState().form).toMatchObject({ initialBalance: 123_456, baseBalance: 123_456 });
     expect(store.getState().chipPicks).toBe(0);

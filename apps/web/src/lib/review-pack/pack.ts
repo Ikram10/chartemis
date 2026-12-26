@@ -15,7 +15,7 @@ import { sizeLabels } from "@/components/trade/size-labels";
 import { CURRENCY_SYMBOL, type Currency } from "@/lib/accounts/model";
 import { formatPlannedR, formatR, pairLabel, rangeLabel, roundTo, shownSign, sideLabel } from "@/lib/format";
 import type { RepEdgeScanRow, RepRecap, RepRecapLine } from "@/lib/reports/recaps";
-import { REVIEW_FIELDS, type RepWeekReview, type SavedReview } from "@/lib/review/week";
+import { changeParts, REVIEW_FIELDS, type RepWeekReview, type SavedReview } from "@/lib/review/week";
 import type { LiveTrade } from "@/lib/trades/trade-page";
 import { tagLabel } from "@/lib/tags/label";
 import { formatMoney } from "@/lib/view-mode";
@@ -164,6 +164,11 @@ const mistakeLines = (repeated: RepRecap["recurringMistakes"], fix: RepRecap["fi
   fix?.kind === "no-baseline" && "- No clean graded trades (no mistake, no rule break), so mistake cost can't be worked out",
 ];
 
+const groupLine = (g: RepRecapLine) => `- ${g.name}: ${pct(g.winRatePct)} won, average ${rOr(g.avgR)}, ${sample(g.trades)}`;
+const setupLine = (g: RepRecapLine) => groupLine({ ...g, name: tagLabel(g.name) });
+const expectancyLine = (r: number | null, n: number): Line => r !== null && `- Expectancy: ${formatR(r)} over ${sample(n)}`;
+const insightLines = (xs: RepRecap["insights"]) => xs.map((i) => `- ${i.label}: ${i.count}`);
+
 /** A week, as the weekly review shows it. `saved` is your review as last saved. Its figures are in R only, so it holds no money. */
 export function weekPack(v: RepWeekReview, saved: SavedReview | null, period: PeriodPack, options: { readonly privacy: boolean }): string {
   const privacy = options.privacy || Boolean(period.hidden);
@@ -185,10 +190,19 @@ export function weekPack(v: RepWeekReview, saved: SavedReview | null, period: Pe
         ? [`- Journaled days: ${f.journaled} of 5`, `- Days with every daily check met: ${f.disciplined} of 5`, `- Discipline streak: ${f.streak.current} days (best ${f.streak.best})`]
         : ["- My journal couldn't be read just now"]),
     ]),
+    v.change && section(`Since the week before (${trades(v.change.trades.before)})`, changeParts(v.change).map((c) => `- ${c.name}: ${c.change}, was ${c.was}`)),
+    v.results && section("Results", [
+      `- Win rate: ${pct(v.results.winRatePct)}${isSmallSample(v.results.expectancyTrades) ? " (low sample)" : ""}`,
+      `- Profit factor: ${ratio(v.results.profitFactor)}${isSmallSample(v.results.expectancyTrades) ? " (low sample)" : ""}`,
+      expectancyLine(v.results.expectancyR, v.results.expectancyTrades),
+    ]),
+    v.results && section("By model", v.results.byModel.map(groupLine)),
+    v.results && section("By setup", v.results.bySetup.map(setupLine)),
     f.trades ? section("Day by day", v.days.map((d) => `- ${d.weekday} ${d.dom}: ${d.trades ? `${trades(d.trades)}, ${rOr(d.r)}${d.result === "breakeven" ? BREAKEVEN : ""}` : "no trades"}${d.journaled === false ? ", not journaled" : ""}`)) : null,
     v.missedRules.length || v.missedNoCost.length ? section("Rules I missed", [RULE_COST, ...[...v.missedRules, ...v.missedNoCost].map(ruleLine)]) : null,
     section("Rule breaks", breakLines(v.ruleBreaks)),
     section("Repeated mistakes", mistakeLines(v.recurringMistakes, v.fixFirst)),
+    section("Patterns the app found", insightLines(v.insights)),
     v.lastWatch && section("The rule I chose to watch this week", [`- ${v.lastWatch.rule.text} (${v.lastWatch.rule.model})`, `- ${v.lastWatch.decided ? `Kept ${v.lastWatch.kept} of ${v.lastWatch.decided}` : "No graded trade needed it"}`]),
     tradeList(period, privacy),
     section("My review of the week", [...(written.length || watch ? written : [privacy && saved ? "- Written, left out" : "- Nothing saved yet"]), watch ? `- Rule to watch next week: ${watch.text} (${watch.model})` : null]),
@@ -196,30 +210,28 @@ export function weekPack(v: RepWeekReview, saved: SavedReview | null, period: Pe
   ]);
 }
 
-/** A weekly or monthly recap. `currency` is null when the accounts mix currencies: then it holds no money (Q93). */
+/** A monthly recap (a week is `weekPack`). `currency` is null when the accounts mix currencies: then it holds no money (Q93). */
 export function recapPack(r: RepRecap, period: PeriodPack, { currency, ...options }: { readonly privacy: boolean; readonly currency: Currency | null }): string {
   const privacy = options.privacy || Boolean(period.hidden);
   const s = r.stats;
-  const group = (g: RepRecapLine) => `- ${g.name}: ${pct(g.winRatePct)} won, average ${rOr(g.avgR)}, ${sample(g.trades)}`;
   const low = isSmallSample(s.trades) ? " (low sample)" : "";
   return pack([
-    `# ${r.kind === "weekly" ? "Weekly" : "Monthly"} recap: ${r.label} (${r.rangeLabel})`,
-    ground(r.sample ? "this trading month (sample data, not finished)" : r.kind === "weekly" ? "this trading week" : "this trading month", privacy, "money, my notes and my typed reasons are"),
+    `# Monthly recap: ${r.label} (${r.rangeLabel})`,
+    ground(r.sample ? "this trading month (sample data, not finished)" : "this trading month", privacy, "money, my notes and my typed reasons are"),
     section("Figures", [
       `- Trades: ${s.trades}`,
       `- Net: ${rOr(s.net.r)}${!privacy && currency ? ` (${formatMoney(roundTo(s.net.usd, 2), CURRENCY_SYMBOL[currency])})` : ""}`,
       `- Win rate: ${pct(s.winRatePct)}${low}`,
       `- Profit factor: ${ratio(s.profitFactor)}${low}`,
-      s.expectancyR !== null && `- Expectancy: ${formatR(s.expectancyR)} over ${sample(s.expectancyTrades)}`,
+      expectancyLine(s.expectancyR, s.expectancyTrades),
       r.discipline.score !== null && `- Discipline score: ${Math.round(r.discipline.score)} (${r.discipline.graded} graded${isSmallSample(r.discipline.graded) ? ", low sample" : ""})`,
       `- Rule breaks: ${r.ruleBreaks.trades.length}${r.ruleBreaks.netR !== null ? `, together ${formatR(r.ruleBreaks.netR)}` : ""}`,
     ]),
-    section("By model", r.byModel.map(group)),
-    section("By setup", r.bySetup.map((g) => group({ ...g, name: tagLabel(g.name) }))),
+    section("By model", r.byModel.map(groupLine)),
+    section("By setup", r.bySetup.map(setupLine)),
     section("Rule breaks", breakLines(r.ruleBreaks.trades)),
     section("Repeated mistakes", mistakeLines(r.recurringMistakes, r.fixFirst)),
-    r.edgeScan?.rows.length ? section("Rules I missed", [RULE_COST, ...r.edgeScan.rows.map(ruleLine)]) : null,
-    section("Patterns the app found", r.insights.map((i) => `- ${i.label}: ${i.count}`)),
+    section("Patterns the app found", insightLines(r.insights)),
     tradeList(period, privacy),
     section("What I'd like from you", ["1. What pattern do you see across these trades that I may have missed?", "2. Which one change would matter most, and what here supports that?", "3. Which figures here are too thin to act on yet?"]),
   ]);

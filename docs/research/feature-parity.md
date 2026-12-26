@@ -73,7 +73,7 @@ System folders + custom folders · templates (default per folder, apply from tra
 Builder with rule groups · outcome-scoped rules · per-rule stats (follow rate, P&L, PF, win rate) · missed trades (trade type, excluded from reports by default) · sample trades (Later) · strategy stats · sharing/templates (V2). **Phases 3–5.**
 
 ### 8. Reports
-Overview (40+ stats, gross/net switch) · Day & Time (weekday, month, week, year, hour, 30/15/5-min buckets, duration) · Symbols · Risk (R buckets, position size, volume) · Strategies · Tags (auto per category; best, worst, most-used, highest win rate) · Wins vs Losses · Compare (any two filtered sets) · Calendar · Trade Insights · Recaps (weekly Mondays with 4+ trades, monthly) · Options (N/A). **Core, Phase 5.**
+Overview (40+ stats, gross/net switch; on Performance since 25 Dec 2026) · Day & Time (weekday, month, week, year, hour, 30/15/5-min buckets, duration) · Symbols · Risk (R buckets, position size, volume) · Strategies · Tags (auto per category; best, worst, most-used, highest win rate) · Wins vs Losses · Compare (any two filtered sets) · Calendar · Trade Insights · Recaps (weekly Mondays with 4+ trades, monthly) · Options (N/A). **Core, Phase 5.**
 
 ### 9. Filters
 Global: date range, accounts, General (instrument, intraday/multiday, open/closed, reviewed, side, symbol, status, rating, entry/exit price, R, size, volume, exclusions), Tags, Day & Time, Strategy, Insights. **Basic in 4, full in 5.**
@@ -123,7 +123,7 @@ Added by Ikram, 19 Nov 2026 (handoff Q44, Q46–Q50):
 - **Sharpe and Sortino** are not in V1.
 - **Recaps** (19 Nov 2026):
   - They are computed from the trades.
-  - Weekly recaps come on the Monday after a Mon–Fri week with 4 or more trades, and monthly recaps once the month ends. There is no First Import Analysis in V1.
+  - A monthly recap comes once the month ends. The week has one page, the Weekly review, which holds the week's results by model and setup, its insights and the change from the week before (design plan step 6, Ikram 25 Dec 2026; the weekly recap page is gone, and its old links open the review). There is no First Import Analysis in V1.
   - A mistake is **recurring** when it is seen on 2 or more trades in the period.
   - **Fix this first** is the period's costliest mistake, measured against that period's reviewed trades with no mistake and no rule break (Q154, 29 Nov 2026: mistake-free discretionary trades count, unless the Discretionary filter leaves them out). It is shown greyed with its sample sizes ("n = X mistake trades, baseline n = Y clean trades"). With no clean reviewed trades it says the cost can't be measured.
 - **Compare** (19 Nov 2026):
@@ -204,7 +204,7 @@ Backtest accounts are left out of the Dashboard and Reports (Q125, 29 Nov 2026).
 | --- | --- | --- |
 | Pre-session mood, sleep, confidence (1–10) + per-trade emotion tag | Edgewonk | 4 field, 5 report |
 | Custom statistics builder ("trades after 2 consecutive losses") | Edgewonk | 5 |
-| Weekly edge scan (cost of not following rules) as a recap section | Edgewonk | 5 |
+| Weekly edge scan (cost of not following rules) in the Weekly review's Rules missed | Edgewonk | 5 |
 | What-If simulator (change target, skip model, time cut-off) | TraderSync / Edgewonk | 5 |
 | Risk-rule adherence reporting | TraderSync | 2 rules, 5 report |
 | Pivot grid (simplified) | TradesViz | 5 |

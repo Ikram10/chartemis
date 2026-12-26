@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Ban,
+  CalendarCheck,
   Check,
   CheckCircle2,
   Eye,
@@ -26,15 +27,20 @@ import { RuleBreakBadge } from "@/components/flags";
 import { ExecutionStarsDisplay, GradeMark } from "@/components/grade-mark";
 import { InfoTip } from "@/components/info-tip";
 import { RuleMarks } from "@/components/review/rule-marks";
-import { SignedRText, signedR } from "@/components/reports/stat-parts";
+import { GroupLines, InsightsSection } from "@/components/reports/recap-view";
+import { pct, PlainText, ratio, SignedRText, signedR } from "@/components/reports/stat-parts";
 import { isSmallRuleSample, isSmallSample, LowSamplePill, RULE_SAMPLE_NOTE, ruleCounts } from "@/components/sample-size";
+import { PageTitle } from "@/components/shell/page-title";
+import { PageToolbar } from "@/components/shell/page-toolbar";
 import { TagChip } from "@/components/tag-chip";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PrivacyToggle } from "@/components/view-mode-switch";
 import { CALENDAR_SCALE_FLOOR_R, calendarTint } from "@/lib/calendar-tint";
 import { verdictLabel } from "@/lib/grading/labels";
+import { tagLabel } from "@/lib/tags/label";
 import {
+  changeParts,
   isEmptyDraft,
   REVIEW_FIELDS,
   REVIEW_LINE_MAX,
@@ -48,6 +54,7 @@ import {
   type ReviewSpotlightRecurringMistake,
   type ReviewSpotlightTrade,
   type SavedReview,
+  type WeekChange,
 } from "@/lib/review/week";
 import { Unread } from "@/components/unread";
 import { weekPack } from "@/lib/review-pack/pack";
@@ -169,6 +176,51 @@ function Stat({ label, value, note }: { label: string; value: React.ReactNode; n
   );
 }
 
+/** What changed since the week before, on one line (design plan step 6): plain ink, since up isn't always better. */
+function ChangeLine({ change: c }: { change: WeekChange }) {
+  const parts = changeParts(c);
+  if (!parts.length) return null;
+  return (
+    <div className="type-label flex flex-wrap items-baseline gap-x-5 gap-y-1 text-muted-foreground">
+      <p>Since the week before ({plural(c.trades.before, "trade")})</p>
+      <ul className="contents">
+        {parts.map((x) => (
+          <li key={x.name} className="tabular-nums">
+            {x.name} <span className="font-medium text-foreground">{x.change}</span>, was {x.was}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The week's results by model and setup, as the weekly recap gave them (design plan step 6). */
+function Results({ results: r }: { results: NonNullable<RepWeekReview["results"]> }) {
+  const small = isSmallSample(r.expectancyTrades);
+  const anySmall = small || [...r.byModel, ...r.bySetup].some((l) => isSmallSample(l.trades));
+  return (
+    <section aria-labelledby="review-results" className="card-surface flex flex-col gap-5 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="review-results" className="type-card-title">
+          Results
+        </h2>
+        {anySmall ? <LowSamplePill text="Figures from fewer than 10 trades are greyed." /> : null}
+      </div>
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3">
+        <Stat label="Win rate" value={<PlainText className={cn(small && "text-muted-foreground")}>{pct(r.winRatePct)}</PlainText>} />
+        <Stat label="Profit factor (R)" value={<PlainText className={cn(small && "text-muted-foreground")}>{ratio(r.profitFactor)}</PlainText>} />
+        <Stat label="Expectancy (R)" value={<SignedRText value={r.expectancyR} muted={small} />} note={`of ${r.expectancyTrades}`} />
+      </dl>
+      {r.byModel.length || r.bySetup.length ? (
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 border-t border-border pt-4 2xl:grid-cols-2">
+          {r.byModel.length ? <GroupLines title="By model" titleClass="sr-only" lines={r.byModel} /> : null}
+          {r.bySetup.length ? <GroupLines title="By setup" titleClass="sr-only" lines={r.bySetup} /> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 /** The week as a picture: net and its hunt line, the days, the streak. Read only, from stored grades and the journal. */
 function TheWeek({ v }: { v: RepWeekReview }) {
   const f = v.figures;
@@ -197,6 +249,7 @@ function TheWeek({ v }: { v: RepWeekReview }) {
           </div>
         ) : null}
       </div>
+      {v.change ? <ChangeLine change={v.change} /> : null}
       {v.curve.length >= 2 ? <CumulativeRChart className="h-[120px]" data={v.curve.map((p) => ({ day: p.label, r: p.r, cumulative: p.cumulative }))} /> : null}
       <DayStrip days={v.days} />
       <p className="type-micro flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
@@ -237,11 +290,6 @@ function TheWeek({ v }: { v: RepWeekReview }) {
             </Link>
           ) : null}
         </div>
-      ) : null}
-      {v.recapHref ? (
-        <Link href={v.recapHref as Route} className="type-label self-start rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          Open the weekly recap
-        </Link>
       ) : null}
     </section>
   );
@@ -452,7 +500,7 @@ function TradesToLookAt({ v }: { v: RepWeekReview }) {
             </div>
             {mistake.drillDownHref ? (
               <Link prefetch={false} href={mistake.drillDownHref as Route} className={cn(evidenceLinkCls, "self-start")}>
-                View all {mistake.trades} trades with {mistake.value}
+                View all {mistake.trades} trades with {tagLabel(mistake.value)}
                 <ArrowUpRight aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0" />
               </Link>
             ) : null}
@@ -1122,15 +1170,13 @@ export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview;
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="type-page-title text-balance">Weekly review · {v.label}</h1>
-          <p className="type-label text-muted-foreground">
-            {v.rangeLabel} · Monday to Friday · Active live accounts{v.sampleNote ? ` · ${v.sampleNote}` : ""}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* One title style on every page; the week sits in the context line and the chips below. */}
+        <PageTitle title="Weekly review" icon={<CalendarCheck />} context={`${v.rangeLabel} · Active live accounts${v.sampleNote ? ` · ${v.sampleNote}` : ""}`} />
         <div className="flex flex-wrap items-center gap-3">
-          <PrivacyToggle />
+          <PageToolbar>
+            <PrivacyToggle />
+          </PageToolbar>
           {pack ? <CopyPackButton build={async () => weekPack(v, saved, await periodTrades(pack, v.figures.trades, privacy), { privacy })} /> : null}
           {/* On a narrow screen the form sits below the week: one way straight to it (F7). */}
           <a
@@ -1148,8 +1194,10 @@ export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview;
         <div className="flex flex-col gap-6">
           <TheWeek v={v} />
           <TradesToLookAt v={v} />
+          {v.results ? <Results results={v.results} /> : null}
           {v.figures.trades ? <RulesMissed v={v} /> : null}
           <BreaksAndMistakes v={v} />
+          {v.insights.length ? <InsightsSection insights={v.insights} /> : null}
         </div>
         <YourReview
           key={v.monday + (v.saved ? "s" : "n")}
@@ -1159,14 +1207,5 @@ export function WeekReview({ review: v, onSave, pack }: { review: RepWeekReview;
         />
       </div>
     </div>
-  );
-}
-
-/** "Review this week" in a recap's header and on the Today banner. */
-export function ReviewWeekLink({ href, className }: { href: string; className?: string }) {
-  return (
-    <Link href={href as Route} className={cn(buttonVariants({ variant: "outline" }), className)}>
-      Review this week
-    </Link>
   );
 }

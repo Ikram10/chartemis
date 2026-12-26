@@ -248,7 +248,7 @@ export async function openSessionNote(sessionId: unknown): Promise<CreatedResult
     await assertAllowedUser();
     const seeded = await supabase.rpc("ensure_notebook");
     if (seeded.error) return { ok: false, message: "Your Notebook couldn't be set up just now. Try again." };
-    folder = await supabase.from("note_folders").select("id").eq("kind", "backtest").maybeSingle();
+    folder = await (await createClient({ fresh: true })).from("note_folders").select("id").eq("kind", "backtest").maybeSingle();
   }
   if (folder.error || !folder.data) return { ok: false, message: "Your Notebook couldn't be read just now. Try again." };
   const id = crypto.randomUUID();

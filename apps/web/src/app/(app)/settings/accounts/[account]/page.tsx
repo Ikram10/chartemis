@@ -89,6 +89,7 @@ async function AccountBody({ params, searchParams }: { params: PageProps<"/setti
           blueprintNames={blueprints.map((b) => b.name)}
           notice={notice}
           riskNotSet={saved.settings === null}
+          dailyStopPct={saved.settings?.risk.dailyStopPct ?? null}
         />
       )}
       <PropTransactions

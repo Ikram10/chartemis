@@ -88,6 +88,7 @@ export function TodayCard({
   openNowMs,
   watch = null,
   sections = false,
+  newsUnchecked = false,
 }: {
   settings: TradingSettings | null;
   accounts: readonly TodayAccount[];
@@ -117,6 +118,8 @@ export function TodayCard({
   watch?: { readonly text: string; readonly model: string; readonly line: string; readonly marks?: readonly ("met" | "missed")[]; readonly href: string } | "unread" | null;
   /** The Today page's design (S7): room, risk with trades left, and the rule to watch as divided groups. */
   sections?: boolean;
+  /** No release calendar is loaded: say so, since the page then shows no calendar and silence could read as no news. */
+  newsUnchecked?: boolean;
 }) {
   const zone = settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clock = useWallClock(zone, now, initialNow);
@@ -127,11 +130,11 @@ export function TodayCard({
   // Whether there is anything to show doesn't depend on the time (only the next session does, and
   // that needs saved sessions), so a day-one Dashboard draws no placeholder that then vanishes.
   const probe = todayView({ now: now ?? { year: 2026, month: 1, day: 1, hour: 0, minute: 0 }, settings, accounts });
-  if (probe.empty && !settings?.sessions.length) return null;
+  if (probe.empty && !settings?.sessions.length && !newsUnchecked) return null;
   if (!clock) return <PanelSkeleton className="h-40" />;
   const blocks = blocksIn ?? (news?.lines ?? []).flatMap((l) => (l.blocks ? [{ session: l.blocks, name: l.name }] : []));
   const view = todayView({ now: clock, settings, accounts, tradesToday, blocks });
-  if (view.empty) return null;
+  if (view.empty && !newsUnchecked) return null;
   // R leads in R mode and in privacy (money hidden), as on the challenge card.
   const leadR = mode === "r" || hidden;
   const known = view.buffers.filter((b): b is Known => b.state === "known").sort(byRoom);
@@ -157,9 +160,9 @@ export function TodayCard({
   return (
     <DashboardCard
       id={id}
-      title={`Today · ${view.date}`}
+      title={grouped ? "Risk today" : `Today · ${view.date}`}
       className="@container"
-      definitionLabel="What is Today?"
+      definitionLabel={grouped ? "What is Risk today?" : "What is Today?"}
       definition="What you can still lose today before the tightest of your loss limits (the firm's daily and max loss, and your own daily stop), with the others under All limits; your risk per trade; and the trades left today. R left is rounded down; 1R is your risk per trade on the account's balance."
       aside={
         view.nextOpen || view.blocked || toGrade?.count ? (
@@ -308,6 +311,7 @@ export function TodayCard({
             ) : null}
           </dl>
         ) : null}
+        {newsUnchecked ? <p className="type-label border-hairline text-muted-foreground not-first:border-t not-first:pt-4 @xl:col-span-2">No release calendar yet: check today&apos;s news yourself.</p> : null}
         {newsLines ? (
           <section aria-labelledby={`${id}-news`} className="flex flex-col gap-2 border-t border-border pt-4 @xl:col-span-2">
             <div className="flex flex-wrap items-baseline justify-between gap-3">

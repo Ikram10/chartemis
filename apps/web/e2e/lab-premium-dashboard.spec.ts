@@ -9,7 +9,7 @@ for (const theme of ["midnight", "marble"]) {
       const path = "/lab/premium/dashboard?variant=" + variant;
       await page.goto(path);
       const cards = page.getByRole("main").locator('[aria-labelledby=kpis]');
-      await expect(cards.locator("h3")).toHaveText(["Net R", "Trade win %", "Profit factor", "Expectancy", "Avg win / avg loss"]);
+      await expect(cards.locator("h3")).toHaveText(["Net R", "Win rate", "Profit factor", "Expectancy", "Avg win / avg loss"]);
       await expect(page.getByRole("heading", { name: "Progress tracker" })).toBeVisible();
       await expect(page.locator("#cumulative")).toHaveText("Cumulative net R");
       await expect(page.locator(".recharts-area-curve").first()).toBeVisible();

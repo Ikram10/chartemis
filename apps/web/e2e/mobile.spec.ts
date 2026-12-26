@@ -18,7 +18,7 @@ const ROUTES = [
   "/lab/grade/19-nov/conflict",
   "/lab/grade/19-nov/saved-won",
   "/lab/progress",
-  "/lab/reports/overview",
+  "/lab/reports/performance",
   "/lab/reports/tags/mistakes",
   "/lab/settings/instruments",
   "/lab/settings/news",

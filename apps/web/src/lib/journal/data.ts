@@ -192,7 +192,7 @@ const readProgressRules = cache(async (): Promise<readonly (ProgressRuleSetting 
   if (!ruleRowsDb.error && (ruleRowsDb.data?.length ?? 0) < PROGRESS_RULE_KEYS.length) {
     const seeded = await supabase.rpc("ensure_progress_rules");
     if (seeded.error) throw new Error("Could not set up your Progress rules");
-    ruleRowsDb = await supabase.from("progress_rules").select("key, enabled, limit_time, rev").order("key");
+    ruleRowsDb = await (await createClient({ fresh: true })).from("progress_rules").select("key, enabled, limit_time, rev").order("key");
   }
   if (ruleRowsDb.error || !ruleRowsDb.data) throw new Error("Could not read your Progress rules");
   return ruleRowsDb.data

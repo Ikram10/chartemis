@@ -115,11 +115,12 @@ test("financial regression: exact Day fixture totals, default expansion, collaps
     await expect(card).toContainText(expectedDays[i]!.net);
   }
 
-  // Newest day expanded by default; others collapsed while keeping chart & 8 daily stats visible
+  // Newest day expanded by default; others collapsed while keeping 8 daily stats visible
   await expect(cards.nth(0)).toHaveAttribute("data-expanded", "true");
   await expect(cards.nth(0).locator('[data-trades-day-table="s2b"]')).toBeVisible();
   await expect(cards.nth(1)).toHaveAttribute("data-expanded", "false");
-  await expect(cards.nth(1).locator('[data-day-chart="s2b"] svg')).toBeVisible();
+  // One or two trades: no chart, their results are in the figures and rows.
+  await expect(cards.nth(1).locator('[data-day-chart="s2b"]')).toHaveCount(0);
   await expect(cards.nth(1)).toContainText("Total trades");
   await expect(cards.nth(1)).toContainText("Gross P&L");
   await expect(cards.nth(1)).toContainText("Profit factor");
@@ -151,22 +152,17 @@ test("financial regression: exact Day fixture totals, default expansion, collaps
 
 /* -------------------------- Desktop geometry & original Calendar -------------------------- */
 
-test("desktop targets: 36px switch, 160px intraday chart, 280px rail, 36px header, 44px rows", async ({ page }) => {
+test("desktop targets: 44px tabs, 160px intraday chart, 280px rail, 36px header, 44px rows", async ({ page }) => {
   await openDay(page, "/lab/app-shell/trades/day?design=premium", "midnight", { width: 1440, height: 900 });
 
   const viewSwitch = page.locator('[data-trades-view-switch="s2b"]');
   await expect(viewSwitch.getByRole("link", { name: "Day" })).toHaveAttribute("aria-current", "page");
   const switchBox = await viewSwitch.boundingBox();
-  expect(switchBox?.height).toBeCloseTo(36, 0);
-
-  // 160px trial intraday chart height
-  const chartBox = await page.locator('[data-day-card="s2b"]').first().locator('[data-day-chart="s2b"] [role="img"]').boundingBox();
-  expect(chartBox?.height).toBeCloseTo(160, 0);
+  expect(switchBox?.height).toBeGreaterThanOrEqual(43);
 
   // 280px Calendar rail on right
   const railBox = await page.locator('[data-trades-day-rail="s2b"]').boundingBox();
   expect(railBox?.width).toBeCloseTo(280, 0);
-
   // 36px raised table header & 44px desktop rows
   const headerBox = await page.locator('[data-trades-day-table="s2b"] thead tr').first().boundingBox();
   expect(headerBox?.height).toBeCloseTo(36, 0);
@@ -177,6 +173,11 @@ test("desktop targets: 36px switch, 160px intraday chart, 280px rail, 36px heade
   // Day-specific opened="time" (HH:MM, no weekday prefix)
   const openedText = (await page.locator('[data-trades-day-table="s2b"] tbody tr').first().locator("td").first().textContent())?.trim() ?? "";
   expect(openedText).toMatch(/^\d{2}:\d{2}$/);
+
+  // 160px intraday chart, from three trades up
+  await openDay(page, "/lab/app-shell/trades/day-states?design=premium", "midnight", { width: 1440, height: 900 });
+  const chartBox = await page.locator('[data-day-card="s2b"]').first().locator('[data-day-chart="s2b"] [role="img"]').boundingBox();
+  expect(chartBox?.height).toBeCloseTo(160, 0);
 });
 
 for (const theme of THEMES) {
@@ -446,7 +447,7 @@ test("keyboard navigation, 200% zoom, mobile drawer focus restore & strict lab-o
   await expect(page.locator('[data-dashboard-shell="v4b"]')).toHaveCount(1);
   await expect(page.locator('[data-trades-day-shell="s2b"]')).toHaveCount(0);
 
-  await page.goto("/lab/app-shell/reports/overview?design=premium");
+  await page.goto("/lab/app-shell/reports/performance?design=premium");
   await settled(page);
   await expect(page.locator('[data-trades-day-shell="s2b"]')).toHaveCount(0);
 });

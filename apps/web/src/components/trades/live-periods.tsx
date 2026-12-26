@@ -10,6 +10,7 @@ import { instrumentWords, type Insight, type Instrument } from "@chartemis/core"
 import { RunningPnlChart } from "@/components/charts/running-pnl-chart";
 import { DayInsightsButton } from "@/components/insights/insight-list";
 import { DailyRBars } from "@/components/charts/series-charts";
+import { pageTabClass, PageTabs } from "@/components/shell/page-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
@@ -203,6 +204,9 @@ interface TableProps {
   readonly gradeHref?: (row: TradeListRow) => string | null;
 }
 
+/** A day draws its running result from this many trades. */
+const DAY_CHART_MIN = 3;
+
 /** A day card (design-direction §2.3) on real trades: date and net over the day's running result and stats; expanded, its trades. */
 export function LiveDayCard({
   day,
@@ -266,6 +270,9 @@ export function LiveDayCard({
     value: mode === "pips" ? p.pips : inR ? (p.r ?? 0) : mode === "percent" ? (p.money / day.figures.startBalance) * 100 : p.money,
   }));
 
+  // One or two results are in the rows below; a line through them shows nothing more (Ikram, 25 Dec 2026).
+  const charted = day.figures.trades >= DAY_CHART_MIN;
+
   if (premium) {
     return (
       <article
@@ -304,28 +311,32 @@ export function LiveDayCard({
 
         <div
           data-day-summary="s2b"
-          className="grid grid-cols-1 gap-5 @[720px]:grid-cols-[minmax(280px,1fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(440px,680px)_minmax(0,1fr)] @[720px]:items-center @[720px]:gap-6"
+          className={cn("grid grid-cols-1 gap-5", charted && "@[720px]:grid-cols-[minmax(280px,1fr)_minmax(0,1fr)] @[1020px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)] @[1500px]:grid-cols-[minmax(440px,680px)_minmax(0,1fr)] @[720px]:items-center @[720px]:gap-6")}
         >
-          <figure data-day-chart="s2b" className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
-            {curve.length <= 1 ? (
-              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
-                No closed trades
-              </div>
-            ) : noPct ? (
-              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
-                No % with accounts in different currencies
-              </div>
-            ) : noMoney ? (
-              <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
-                {day.figures.withR === 0 && (mode === "r" || mode === "privacy")
-                  ? "No R figures and accounts use different currencies"
-                  : "No monetary chart with accounts in different currencies"}
-              </div>
-            ) : (
-              <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
-            )}
-            <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
-          </figure>
+          {charted ? (
+            <figure data-day-chart="s2b" className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
+              {curve.length <= 1 ? (
+                <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                  No closed trades
+                </div>
+              ) : noPct ? (
+                <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                  No % with accounts in different currencies
+                </div>
+              ) : noMoney ? (
+                <div data-day-chart-unavailable="s2b" className="type-label flex h-[160px] items-center text-muted-foreground">
+                  {day.figures.withR === 0 && (mode === "r" || mode === "privacy")
+                    ? "No R figures and accounts use different currencies"
+                    : "No monetary chart with accounts in different currencies"}
+                </div>
+              ) : (
+                <RunningPnlChart points={curve} unit={unit} result={day.figures.result} className="h-[160px] w-full min-w-0 overflow-hidden" premium />
+              )}
+              <figcaption className="type-micro text-muted-foreground">First entry, then the day&apos;s result at each close</figcaption>
+            </figure>
+          ) : day.figures.trades === 0 ? (
+            <p className="type-label text-muted-foreground">No closed trades</p>
+          ) : null}
           <div className="min-w-0 max-w-[960px]">
             <PeriodStatsGrid f={day.figures} premium />
           </div>
@@ -1036,11 +1047,13 @@ function LiveViewTabsNav({
   hrefs,
   query,
   premium = false,
+  actions,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   query: string;
   premium?: boolean;
+  actions?: ReactNode;
 }) {
   const views: readonly { id: LiveTradesView; label: string }[] = [
     { id: "day", label: "Day" },
@@ -1048,34 +1061,13 @@ function LiveViewTabsNav({
     { id: "table", label: "Table" },
   ];
   return (
-    <nav
-      aria-label="Trades view"
-      data-trades-view-switch={premium ? (view === "table" ? "s2c" : view === "day" ? "s2b" : "s2a") : undefined}
-      className={cn(
-        "inline-flex items-center gap-0.5 self-start rounded-md bg-raised p-0.5",
-        premium ? "h-9 border border-hairline max-sm:h-auto max-sm:min-h-11 pointer-coarse:h-auto pointer-coarse:min-h-11" : "h-8",
-      )}
-    >
-      {views.map((v) => {
-        const href = (query ? `${hrefs[v.id]}?${query}` : hrefs[v.id]) as Route;
-        return (
-          <Link
-            key={v.id}
-            href={href}
-            aria-current={v.id === view ? "page" : undefined}
-            className={cn(
-              "inline-flex items-center justify-center text-sm outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-ring",
-              premium
-                ? "h-full min-h-[30px] rounded-[6px] px-3.5 font-medium max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                : "h-7 rounded-sm px-3",
-              v.id === view ? "segment-active" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {v.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <PageTabs label="Trades view" data-trades-view-switch={premium ? (view === "table" ? "s2c" : view === "day" ? "s2b" : "s2a") : undefined} actions={actions}>
+      {views.map((v) => (
+        <Link key={v.id} href={(query ? `${hrefs[v.id]}?${query}` : hrefs[v.id]) as Route} aria-current={v.id === view ? "page" : undefined} className={pageTabClass(v.id === view)}>
+          {v.label}
+        </Link>
+      ))}
+    </PageTabs>
   );
 }
 
@@ -1083,13 +1075,15 @@ function LiveViewTabsWithParams({
   view,
   hrefs,
   premium = false,
+  actions,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   premium?: boolean;
+  actions?: ReactNode;
 }) {
   const searchParams = useSearchParams();
-  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} premium={premium} />;
+  return <LiveViewTabsNav view={view} hrefs={hrefs} query={searchParams.toString()} premium={premium} actions={actions} />;
 }
 
 /** Day · Week · Table on the real Trades pages: each view is its own page, preserving active URL filters. */
@@ -1097,14 +1091,16 @@ export function LiveViewTabs({
   view,
   hrefs,
   premium = false,
+  actions,
 }: {
   view: LiveTradesView;
   hrefs: Readonly<Record<LiveTradesView, string>>;
   premium?: boolean;
+  actions?: ReactNode;
 }) {
   return (
-    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" premium={premium} />}>
-      <LiveViewTabsWithParams view={view} hrefs={hrefs} premium={premium} />
+    <Suspense fallback={<LiveViewTabsNav view={view} hrefs={hrefs} query="" premium={premium} actions={actions} />}>
+      <LiveViewTabsWithParams view={view} hrefs={hrefs} premium={premium} actions={actions} />
     </Suspense>
   );
 }

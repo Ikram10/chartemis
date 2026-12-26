@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { PAGE_LABELS, pageOf, useIssues, useSettings, useSettingsBackend, type SaveStatus, type SettingsScope } from "./store";
 
 const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
-  saved: "All changes saved",
+  saved: "Saved",
   saving: "Saving…",
   invalid: "Not saved: fix the problem marked below.",
   failed: "Couldn't save your last change.",
@@ -76,9 +76,7 @@ export function SaveBar({
           : "Save failed"
         : unread && (status === "saved" || status === "saving")
           ? "Not saved: a time below can't be read."
-        : premium && status === "saved"
-          ? "Saved"
-          : status === "failed" && problem
+        : status === "failed" && problem
         ? `Couldn't save: ${problem}`
         : status === "conflict" && problem
           ? problem

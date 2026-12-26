@@ -75,6 +75,14 @@ export async function saveAccount(input: unknown): Promise<ActionResult> {
     ...(form.id === NEW_ACCOUNT_ID ? {} : { p_id: form.id }),
   });
   if (error) return refused(error);
+  // 0008's save_account leaves an existing account's breakeven alone, so it is saved beside it.
+  if (form.id !== NEW_ACCOUNT_ID) {
+    const { error: band } = await supabase.rpc("save_breakevens", { p_rows: [{ id: form.id, breakeven_r: form.breakevenR }] });
+    if (band) {
+      refresh();
+      return { ok: false, field: "breakevenR", message: "Everything saved except the breakeven threshold. Save again." };
+    }
+  }
   refresh();
   return { ok: true };
 }
@@ -247,24 +255,6 @@ export async function renameAccountType(id: unknown, name: unknown): Promise<Act
   if (error?.code === "23505") return { ok: false, field: "name", message: "You already have a type with this name." };
   if (error) return { ok: false, message: GENERIC };
   if (!data.length) return { ok: false, message: "That type no longer exists." };
-  refresh();
-  return { ok: true };
-}
-
-export async function saveBreakevens(input: unknown): Promise<ActionResult> {
-  await requireUser("/settings/trading");
-  if (!Array.isArray(input) || input.length === 0 || input.length > 200) return { ok: false, message: GENERIC };
-  const rows: { id: string; breakeven_r: number }[] = [];
-  for (const row of input as unknown[]) {
-    const { id, breakevenR } = (row ?? {}) as { id?: unknown; breakevenR?: unknown };
-    if (!isUuid(id) || typeof breakevenR !== "number") return { ok: false, message: GENERIC };
-    if (!(breakevenR >= 0 && breakevenR <= 1) || Number(breakevenR.toFixed(3)) !== breakevenR) return { ok: false, field: id, message: "Breakeven must be between 0 and 1R, with at most 3 decimals." };
-    rows.push({ id, breakeven_r: breakevenR });
-  }
-  const supabase = await createClient();
-  // One transaction: all thresholds save, or none do.
-  const { error } = await supabase.rpc("save_breakevens", { p_rows: rows });
-  if (error) return refused(error);
   refresh();
   return { ok: true };
 }

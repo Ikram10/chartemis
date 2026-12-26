@@ -1,8 +1,8 @@
 /**
- * The command palette's list and the global keyboard shortcuts (V1.1 P1-6, P1-1 / Decision D4):
+ * The command palette's list and the global keyboard shortcuts (V1.1 P1-6):
  * Ctrl+K (⌘K) opens a search over every screen and action; N adds a trade, I imports, G then a
  * letter goes to a screen, J / K step to the older / newer trade or table row, and ? opens the
- * palette with shortcut hints beside each item. Pure data, so shortcuts and palette never disagree.
+ * palette with the keys beside each item (the one place they show). Pure data, so shortcuts and palette never disagree.
  */
 
 export type CommandVariant = "lab" | "app";
@@ -12,7 +12,7 @@ export interface Command {
   readonly label: string;
   readonly group: "Go to" | "Do" | "Settings";
   readonly href: string;
-  /** Shown beside it inside ⌘K / ?: "N", "G D". */
+  /** Shown beside it only when ? opened the palette: "N", "G D". */
   readonly keys?: string;
   /** Extra words it is found by. */
   readonly words?: string;
@@ -46,14 +46,14 @@ const DEFS: readonly Def[] = [
   { id: "grade", label: "Grade", group: "Go to", app: "/grade", lab: "/lab/grade", keys: "G G", words: "queue review rubric" },
   { id: "review", label: "Weekly review", group: "Go to", app: "/review", lab: "/lab/review", keys: "G W", words: "keep stop try watch rule" },
   { id: "notebook", label: "Notebook", group: "Go to", app: "/notebook", lab: "/lab/notebook", keys: "G N", words: "notes journal" },
+  { id: "import-history", label: "Import history", group: "Go to", app: "/import", lab: "/lab/import", words: "undo" },
   { id: "notebook-templates", label: "Notebook: Templates", group: "Go to", app: "/notebook/templates", lab: "/lab/notebook", words: "memo bias" },
   { id: "models", label: "Models", group: "Go to", app: "/models", lab: "/lab/models", keys: "G M", words: "rules strategies playbook" },
   { id: "progress", label: "Progress Tracker", group: "Go to", app: "/progress", lab: "/lab/progress", keys: "G P", words: "streak habits" },
   { id: "progress-edit", label: "Progress Tracker: Edit rules", group: "Go to", app: "/progress/edit", lab: "/lab/progress", words: "habits configure" },
 
   // Go to — Reports
-  { id: "reports", label: "Reports", group: "Go to", app: "/reports/performance", lab: "/lab/reports/performance", keys: "G R", words: "performance stats" },
-  { id: "overview", label: "Reports: Overview", group: "Go to", app: "/reports/overview", lab: "/lab/reports/overview", words: "statistics expectancy" },
+  { id: "reports", label: "Reports", group: "Go to", app: "/reports/performance", lab: "/lab/reports/performance", keys: "G R", words: "performance overview statistics stats expectancy" },
   { id: "calendar", label: "Reports: Calendar", group: "Go to", app: "/reports/calendar", lab: "/lab/reports/calendar", words: "month year" },
   { id: "rules-report", label: "Reports: Models and rules", group: "Go to", app: "/reports/models", lab: "/lab/reports/models", words: "rule cost discipline" },
   { id: "tags-report", label: "Reports: Tags", group: "Go to", app: "/reports/tags", lab: "/lab/reports/tags", words: "setups mistakes categories" },
@@ -63,7 +63,7 @@ const DEFS: readonly Def[] = [
   { id: "risk-report", label: "Reports: Risk", group: "Go to", app: "/reports/risk", lab: "/lab/reports/risk", words: "adherence r bands size exposure" },
   { id: "wins-losses", label: "Reports: Wins vs losses", group: "Go to", app: "/reports/wins-losses", lab: "/lab/reports/wins-losses", words: "winners losers breakevens" },
   { id: "psychology", label: "Reports: Mood & psychology", group: "Go to", app: "/reports/psychology", lab: "/lab/reports/psychology", words: "emotions sleep confidence" },
-  { id: "recaps", label: "Reports: Recaps & Insights", group: "Go to", app: "/reports/recaps", lab: "/lab/reports/recaps", words: "weekly monthly review" },
+  { id: "recaps", label: "Reports: Monthly recaps", group: "Go to", app: "/reports/recaps", lab: "/lab/reports/recaps", words: "month insights review" },
   { id: "compare", label: "Reports: Compare", group: "Go to", app: "/reports/compare", lab: "/lab/reports/compare", words: "side by side groups" },
   { id: "what-if", label: "Reports: What-If", group: "Go to", app: "/reports/what-if", lab: "/lab/reports/what-if", words: "simulate target stop tool" },
   { id: "pivot", label: "Reports: Pivot grid", group: "Go to", app: "/reports/pivot", lab: "/lab/reports/pivot", words: "matrix cross tab tool" },
@@ -81,7 +81,6 @@ const DEFS: readonly Def[] = [
   { id: "news", label: "News rules", group: "Settings", app: "/settings/news", lab: "/lab/settings/news", words: "calendar cpi nfp fomc" },
   { id: "instruments", label: "Instruments", group: "Settings", app: "/settings/instruments", lab: "/lab/settings/instruments", words: "pairs pip value futures" },
   { id: "tags", label: "Tags", group: "Settings", app: "/settings/tags", lab: "/lab/settings/tags", words: "mistakes setups library" },
-  { id: "import-history", label: "Import history", group: "Settings", app: "/settings/import-history", lab: "/lab/settings/import-history", words: "undo" },
   { id: "backup", label: "Backup", group: "Settings", app: "/settings/backup", lab: "/lab/settings/backup", words: "download export copy restore" },
 ];
 

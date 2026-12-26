@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 export interface RadarAxis {
-  /** Label drawn at the corner, e.g. "Win %" or "Liquidity". */
+  /** Label drawn at the corner, e.g. "Win rate" or "Liquidity". */
   readonly label: string;
   /** Full name for assistive technology. */
   readonly name: string;

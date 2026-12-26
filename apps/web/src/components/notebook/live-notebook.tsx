@@ -18,17 +18,17 @@ import { weekLabels } from "@/lib/review/week";
 import { cn } from "@/lib/utils";
 import type { CreatedResult, NotebookResult } from "@/lib/notebook/actions";
 import { Unread } from "@/components/unread";
-import { dayOf, WEEKLY_FOLDER } from "./shared";
+import { dayOf, folderLabel, WEEKLY_FOLDER } from "./shared";
 import { NotebookNav } from "./notebook-nav";
 
 /**
  * The live Notebook's frame (4E-i, design-direction §2.7): folders as an ARIA tree, the note list
  * with search, and the open note. Built like the approved lab screen; the folders and notes are
- * yours (0024), Trade Notes lists your trades, and Daily Journal and Sessions Recap list your
- * journal days (0022).
+ * yours (0024), Trade Notes lists your trades, and Daily lists your journal days (0022), the plan
+ * and the close of each in one entry.
  */
 
-export type NotebookView = { readonly kind: "folder"; readonly key: string } | { readonly kind: "note"; readonly id: string } | { readonly kind: "trade"; readonly id: string } | { readonly kind: "day"; readonly day: string } | { readonly kind: "recap"; readonly day: string };
+export type NotebookView = { readonly kind: "folder"; readonly key: string } | { readonly kind: "note"; readonly id: string } | { readonly kind: "trade"; readonly id: string } | { readonly kind: "day"; readonly day: string };
 
 export interface FolderActions {
   readonly createFolder: (name: string) => Promise<CreatedResult>;
@@ -105,20 +105,16 @@ function buildEntries(data: NotebookData): Record<string, Entry[]> {
   };
   const dayEntries: Entry[] = days
     .filter((d) => d.hasPlan || d.closed || d.day === data.today)
-    .map((d) => ({ key: `day-${d.day}`, href: `/notebook/day/${d.day}` as Route, title: dayLabel(d.day), preview: d.planPreview ?? "", sortKey: `${d.day}T23:59:59Z`, figure: dayFigure(d.day), sub: d.hasPlan ? (d.closed ? "Plan · day closed" : "Plan") : d.closed ? "No plan · day closed" : "No plan yet" }));
-  const recapEntries: Entry[] = days
-    .filter((d) => d.closed)
-    .map((d) => ({ key: `recap-${d.day}`, href: `/notebook/recap/${d.day}` as Route, title: dayLabel(d.day), preview: d.recapPreview ?? "", sortKey: `${d.day}T23:59:58Z`, figure: dayFigure(d.day), sub: "Day closed" }));
+    .map((d) => ({ key: `day-${d.day}`, href: `/notebook/day/${d.day}` as Route, title: dayLabel(d.day), preview: [d.planPreview, d.recapPreview].filter(Boolean).join(" · "), sortKey: `${d.day}T23:59:59Z`, figure: dayFigure(d.day), sub: d.hasPlan ? (d.closed ? "Plan · day closed" : "Plan") : d.closed ? "No plan · day closed" : "No plan yet" }));
   const weeklyEntries: Entry[] = (data.weeklyReviews ?? []).map((w) => ({ key: `week-${w.week}`, href: w.href as Route, title: weekLabels(w.week).label, preview: w.text, sortKey: `${w.week}T00:00:00Z`, sub: weekLabels(w.week).rangeLabel }));
   const live = data.notes.filter((n) => !n.trashedAt);
   const own = (folderId: string) => live.filter((n) => n.folderId === folderId).map(noteEntry);
   const out: Record<string, Entry[]> = {
-    all: [...live.filter((n) => !n.tradeId || n.text.trim()).map(noteEntry), ...dayEntries.filter((d) => d.sub?.startsWith("Plan")), ...recapEntries, ...weeklyEntries],
+    all: [...live.filter((n) => !n.tradeId || n.text.trim()).map(noteEntry), ...dayEntries.filter((d) => d.sub !== "No plan yet"), ...weeklyEntries],
     favorites: live.filter((n) => n.favorite).map(noteEntry),
     trash: data.notes.filter((n) => n.trashedAt).map((n) => ({ ...noteEntry(n), href: (n.tradeId ? `/notebook/trade/${n.tradeId}` : `/notebook/note/${n.id}`) as Route })),
     [byKind("trade").id]: data.trades.map(tradeEntry),
     [byKind("day").id]: dayEntries,
-    [byKind("recap").id]: recapEntries,
   };
   for (const f of data.folders) if (f.kind === "free" || f.kind === "backtest" || f.kind === "custom") out[f.id] = own(f.id);
   // Weekly reviews (audit P1-2): read from the reviews themselves; each opens its own page.
@@ -134,7 +130,6 @@ export function folderKeyOf(view: NotebookView, data: NotebookData): string {
   // A trade not in Trade Notes (a backtest trade, V1.2 P0-1 decision 3) sits under All notes.
   if (view.kind === "trade") return data.trades.some((t) => t.id === view.id) ? kind("trade") : "all";
   if (view.kind === "day") return kind("day");
-  if (view.kind === "recap") return kind("recap");
   const n = data.notes.find((x) => x.id === view.id);
   return n?.trashedAt ? "trash" : (n?.folderId ?? "all");
 }
@@ -433,7 +428,7 @@ function NoteList({ entries, name, folder, data, actions, currentHref, resolveHr
         <Input id={searchId} type="search" placeholder="Search notes" className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <p role="status" aria-live="polite" className="type-label px-1 text-muted-foreground">
-        {shown.length} {shown.length === 1 ? "note" : "notes"}
+        {shown.length} {folder === tradeFolder ? (shown.length === 1 ? "trade" : "trades") : shown.length === 1 ? "note" : "notes"}
         {q ? ` match “${query.trim()}”` : ""}
         {folder === tradeFolder && data.tradesCapped ? " · your newest 20,000 trades" : ""}
         {data.notesCapped && (folder === "all" || folder === "favorites") ? " · your newest 500 notes" : ""}
@@ -542,23 +537,29 @@ export function NotebookFrame({
   const entries = useMemo(() => buildEntries(data), [data]);
   const folder = folderKeyOf(view, data);
   const current = view.kind === "folder" ? null : view.kind === "note" ? (data.notes.find((n) => n.id === view.id)?.tradeId ? `/notebook/trade/${data.notes.find((n) => n.id === view.id)!.tradeId}` : `/notebook/note/${view.id}`) : `/notebook/${view.kind}/${view.kind === "trade" ? view.id : view.day}`;
-  const builtIn = (["trade", "day", "recap", "free", "backtest"] as const).map((k) => data.folders.find((f) => f.kind === k)!).filter(Boolean);
+  const builtIn = (["trade", "day", "free", "backtest"] as const).map((k) => data.folders.find((f) => f.kind === k)!).filter(Boolean);
   const custom = data.folders.filter((f) => f.kind === "custom");
   const items: TreeItem[] = [
     { key: "all", label: "All notes", Icon: FileText, count: entries.all?.length ?? 0 },
     { key: "favorites", label: "Favorites", Icon: Star, count: entries.favorites?.length ?? 0 },
-    ...builtIn.slice(0, 3).map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
+    ...builtIn.slice(0, 2).map((f) => ({
+      key: f.id,
+      label: folderLabel(f),
+      Icon: ICON[f.kind],
+      // Trade Notes lists every trade, so its count is the notes you wrote.
+      count: (f.kind === "trade" ? entries[f.id]?.filter((e) => e.preview.trim()) : entries[f.id])?.length ?? 0,
+    })),
     { key: WEEKLY_FOLDER, label: "Weekly reviews", Icon: CalendarCheck, count: entries[WEEKLY_FOLDER]?.length ?? 0, unread: data.weeklyReviews === null },
-    ...[...builtIn.slice(3), ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
+    ...[...builtIn.slice(2), ...custom].map((f) => ({ key: f.id, label: f.name, Icon: ICON[f.kind], count: entries[f.id]?.length ?? 0 })),
     { key: "trash", label: "Trash", Icon: Trash2, count: entries.trash?.length ?? 0 },
   ];
+  const folderCount = items.find((i) => i.key === folder)?.count ?? 0;
   const name = items.find((i) => i.key === folder)?.label ?? "Notes";
   const hasOpenNote = view.kind !== "folder";
   const rawFolderHref = folder === "all" ? "/notebook" : `/notebook/folder/${folder}`;
   const folderHref = (resolveHref ? resolveHref(rawFolderHref) : rawFolderHref) as Route;
 
   if (unifiedNavigation) {
-    const folderCount = entries[folder]?.length ?? 0;
     const showTopBar = hasOpenNote || desktopNavCollapsed;
     return (
       <div

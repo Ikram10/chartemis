@@ -19,7 +19,7 @@ import { monthHref, shiftMonth, type MonthRef } from "@/lib/dashboard/month-para
 import { disciplineOf } from "@/lib/grading/figures";
 import type { ExecutionBiasView } from "@/components/reports/execution-bias-card";
 import { executionBiasView, hasExecutionRatings } from "./execution-bias";
-import { dayTimeSections, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "./buckets";
+import { dayTimeReport, gradeSections, psychologyView, riskView, symbolSections, winsLossesView, type BucketSection, type PsychologyView, type RiskView, type WinsLossesView } from "./buckets";
 import { calendarView, type CalendarView } from "./calendar";
 import { COMPARE_GROUPS, compareFigures, compareGroupInput, groupParams, hasComparison, type CompareGroupId, type RepCompareSide } from "./compare";
 import { edgeScan, recapId, recapInsights, type RepRecap, type RepRecapLine, type RepRecapSummary } from "./recaps";
@@ -251,6 +251,8 @@ export interface LiveBucketInput {
   readonly emotions: Dataset["emotions"];
   readonly library: TagLibrary;
   readonly modelNames: ReadonlyMap<string, string>;
+  /** Your sessions and execution windows, in your order. */
+  readonly labels: { readonly sessions: readonly string[]; readonly windows: readonly string[] };
   /** Each trading day's worst realised dip, % (from the Reports figures); omit when not read. */
   readonly dayDips?: readonly { readonly label: string; readonly pct: number }[];
   readonly dailyStopPct?: number | null;
@@ -262,7 +264,7 @@ export function liveBuckets(tab: LiveBucketBody["tab"], trades: readonly LiveTra
   const be = input.breakevenR;
   switch (tab) {
     case "day-time":
-      return { tab, sections: dayTimeSections(trades, be), scatter: { points: scatterOf(trades), trades: trades.length } };
+      return { tab, sections: dayTimeReport(trades, input.labels, be), scatter: { points: scatterOf(trades), trades: trades.length } };
     case "symbols":
       return { tab, sections: symbolSections(trades, be) };
     case "grades":

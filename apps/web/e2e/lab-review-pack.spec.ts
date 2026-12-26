@@ -82,7 +82,7 @@ test("a blocked clipboard says so and copies nothing", async ({ page }) => {
 
 test("the button fits a phone without sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const path of ["/lab/app-shell/trade/16-nov", "/lab/review/2026-11-09", "/lab/reports/recaps/weekly-2026-11-09"]) {
+  for (const path of ["/lab/app-shell/trade/16-nov", "/lab/review/2026-11-09", "/lab/reports/recaps/monthly-2026-11-01"]) {
     await page.goto(path);
     await settled(page);
     const box = await page.getByRole("button", { name: "Copy for AI" }).boundingBox();

@@ -22,11 +22,22 @@ for (const [path, marker] of PAGES) {
   });
 }
 
-test("Today groups your room, risk and trades left, beside the dated calendar", async ({ signIn }) => {
+test("Today groups your room, risk and trades left; the calendar joins once it has dates", async ({ signIn, world }) => {
   const page = await signIn("trader");
+  const calendar = page.locator("section[aria-labelledby=event-calendar]");
+  const unchecked = page.getByText("No release calendar yet: check today's news yourself.");
   await page.goto("/today");
   await expect(page.locator("[data-today-groups]")).toContainText("Risk per trade");
-  await expect(page.locator("section[aria-labelledby=event-calendar]")).toBeVisible();
+  await expect(unchecked).toBeVisible();
+  await expect(calendar).toHaveCount(0);
+  await world.sql("insert into economic_events (source, source_id, title, currency, at, time_basis) values ('bls', 'designs-cpi', 'Consumer Price Index', 'USD', now() + interval '20 days', 'published')");
+  try {
+    await page.goto("/today");
+    await expect(calendar).toBeVisible();
+    await expect(unchecked).toHaveCount(0);
+  } finally {
+    await world.sql("delete from economic_events where source_id = 'designs-cpi'");
+  }
 });
 
 test("a news rule turned off is stored and stays off", async ({ signIn, world }) => {

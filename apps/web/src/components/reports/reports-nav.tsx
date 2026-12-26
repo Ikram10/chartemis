@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BUCKET_TABS, TOOL_TABS, type ReportsTab } from "@/lib/reports/tabs";
 import { cn } from "@/lib/utils";
+import { pageTabClass } from "@/components/shell/page-tabs";
 import { PrintSlogan } from "./export-pdf";
 
 export type { BucketTab, ReportsTab, ToolTab } from "@/lib/reports/tabs";
@@ -26,7 +27,7 @@ export interface ReportsNavProps {
   readonly query?: string;
 }
 
-const ALL_TABS: readonly ReportsTab[] = ["performance", "overview", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
+const ALL_TABS: readonly ReportsTab[] = ["performance", "tags", "models", ...BUCKET_TABS.map((b) => b.id), ...TOOL_TABS.map((b) => b.id), "compare", "calendar", "recaps"];
 
 /** The groups that open as a drop-down; the others' reports are tabs of their own. */
 const MENUS: ReadonlySet<string> = new Set(["Edge", "Tools"]);
@@ -38,12 +39,6 @@ interface Entry {
   readonly label: string;
   readonly active: boolean;
 }
-
-const tabClass = (active: boolean) =>
-  cn(
-    "-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 text-[13px] leading-[18px] outline-none transition-colors duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-    active ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground aria-expanded:text-foreground",
-  );
 
 /**
  * Reports navigation (Ikram, 24 Dec 2026): one row of tabs over the report, once the
@@ -69,7 +64,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
   const groups: { title: string; entries: Entry[] }[] = [
     {
       title: "Summary",
-      entries: [entry("performance", "Performance"), entry("overview", "Overview"), entry("calendar", "Calendar")],
+      entries: [entry("performance", "Performance"), entry("calendar", "Calendar")],
     },
     {
       title: "Edge",
@@ -81,7 +76,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
     },
     {
       title: "Review",
-      entries: [entry("compare", "Compare"), entry("recaps", "Recaps & Insights")],
+      entries: [entry("compare", "Compare"), entry("recaps", "Monthly recaps")],
     },
     {
       title: "Tools",
@@ -104,7 +99,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
 
   const tabLink = (e: Entry) => (
     <li key={e.key}>
-      <Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} className={tabClass(e.active)}>
+      <Link href={`${basePath}/${e.path}${q}` as Route} aria-current={e.active ? "page" : undefined} className={pageTabClass(e.active)}>
         {e.label}
       </Link>
     </li>
@@ -147,7 +142,7 @@ export function ReportsNav({ tab, category, basePath, categories, tabs = ALL_TAB
             return (
               <li key={g.title}>
                 <DropdownMenu>
-                  <DropdownMenuTrigger className={tabClass(current !== undefined)}>
+                  <DropdownMenuTrigger className={pageTabClass(current !== undefined)}>
                     {current ? `${g.title}: ${current.label}` : g.title}
                     <ChevronDown aria-hidden strokeWidth={1.5} className="size-3.5" />
                   </DropdownMenuTrigger>

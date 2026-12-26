@@ -84,7 +84,7 @@ describe("periodPack", () => {
   });
 
   it("refuses a signed-out request and unreadable input before any read", async () => {
-    for (const [kind, id] of [["week", "2026-11-10"], ["week", 3], ["recap", "monthly-nope"], ["other", "2026-11-09"]] as const) expect(await periodPack(kind, id)).toBeNull();
+    for (const [kind, id] of [["week", "2026-11-10"], ["week", 3], ["recap", "monthly-nope"], ["recap", "weekly-2026-11-09"], ["other", "2026-11-09"]] as const) expect(await periodPack(kind, id)).toBeNull();
     requireUser.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
     await expect(periodPack("week", "2026-11-09")).rejects.toThrow("NEXT_REDIRECT");
     expect(loadDataset).not.toHaveBeenCalled();

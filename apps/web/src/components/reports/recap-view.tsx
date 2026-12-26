@@ -5,15 +5,14 @@ import { ArrowLeft, Target } from "lucide-react";
 import Link from "@/components/ui/link";
 import type { Route } from "next";
 import { RuleBreakBadge } from "@/components/flags";
+import { useId } from "react";
 import { INSIGHTS } from "@chartemis/core";
 import { isSmallSample, LowSamplePill, SampleSized } from "@/components/sample-size";
 import { TagChip } from "@/components/tag-chip";
-import { InfoTip } from "@/components/info-tip";
-import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { shownSign } from "@/lib/format";
+import { tagLabel } from "@/lib/tags/label";
 import { cn } from "@/lib/utils";
-import type { RepEdgeScan, RepRecap, RepRecapInsight, RepRecapLine } from "@/lib/reports/recaps";
+import type { RepRecap, RepRecapInsight, RepRecapLine } from "@/lib/reports/recaps";
 import { CopyPackButton, periodTrades, type PackSource } from "@/components/copy-pack-button";
 import { recapPack } from "@/lib/review-pack/pack";
 import { AmountText, Figure, pct, PlainText, ratio, SignedRText, signedR, useShownAmountMode } from "./stat-parts";
@@ -23,9 +22,9 @@ const TONE_CLASS = { warning: "text-warn", positive: "text-laurel", info: "text-
 const TONE_WORD = { warning: "Watch", positive: "Good", info: "Note" } as const;
 
 /** The period's insights, counted (5E). */
-function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] }) {
+export function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] }) {
   return (
-    <section aria-labelledby="recap-insights" className="card-surface flex flex-col gap-3 self-start p-5">
+    <section aria-labelledby="recap-insights" className="card-surface flex flex-col gap-3 p-5">
       <h2 id="recap-insights" className="type-card-title inline-flex items-center gap-2">
         <InsightMark size={18} className="text-moonlight" /> Insights
       </h2>
@@ -54,106 +53,48 @@ function InsightsSection({ insights }: { insights: readonly RepRecapInsight[] })
   );
 }
 
-/**
- * A rule's cost this week, as on Models and rules: below zero it cost R (terracotta; greyed under ~10
- * decided trades); above zero it outperformed when missed, which is luck, not a gain (muted, said so).
- */
-function EdgeCost({ costR, applied, missed }: { costR: number | null; applied: number; missed: number }) {
-  if (costR === null) return <span className="type-label text-muted-foreground">— none kept</span>;
-  const sign = shownSign(costR);
-  if (sign < 0) return <span className={cn("tabular-nums", isSmallSample(applied) ? "text-muted-foreground" : "text-terracotta")}>{signedR(costR)}</span>;
+/** Win rate and average R per model or setup, without its own card (also on the Weekly review). */
+export function GroupLines({ title, lines, as: Heading = "h3", titleClass = "type-label text-muted-foreground" }: { title: "By model" | "By setup"; lines: readonly RepRecapLine[]; as?: "h2" | "h3"; titleClass?: string }) {
+  const id = useId();
+  const setups = title === "By setup";
   return (
-    <span className="inline-flex flex-col items-end gap-0.5">
-      <span className="tabular-nums text-muted-foreground">{signedR(costR)}</span>
-      <span className="type-label whitespace-normal text-right text-muted-foreground">
-        {sign > 0 ? "Outperformed when missed" : "Same as when kept"} <span className="whitespace-nowrap">(n = {missed})</span>
-      </span>
-    </span>
-  );
-}
-
-/** Weekly edge scan: what missing each rule cost this week, from the grades' snapshots. */
-export function EdgeScanSection({ scan, title = "Edge scan", id = "edge-scan", compact = false }: { scan: RepEdgeScan; title?: string; id?: string; /** The formula in an (i) tip (V1.1 P0-5), as on the weekly review. */ compact?: boolean }) {
-  const how = `Rule cost = (average R when missed − average R when kept) × misses. Over ${scan.graded} graded ${scan.graded === 1 ? "trade" : "trades"}, discretionary left out.`;
-  return (
-    <section aria-labelledby={id} className="card-surface flex flex-col gap-3 p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id={id} className="type-card-title">
-          {title}
-        </h2>
-        {compact ? <InfoTip label="How rule cost is worked out" text={how} /> : null}
-        {compact && scan.rows.some((r) => isSmallSample(r.applied)) ? <LowSamplePill text="Rules decided on fewer than 10 trades have their cost greyed." /> : null}
-      </div>
-      {compact ? null : <p className="type-label text-muted-foreground">{how}</p>}
-      {scan.rows.length ? (
-        <Table className="text-[13px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="type-micro text-muted-foreground">Rule</TableHead>
-              <TableHead className="type-micro text-right text-muted-foreground">Missed</TableHead>
-              <TableHead className="type-micro text-right text-muted-foreground">Rule cost</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {scan.rows.map((row) => (
-              <TableRow key={row.id} className="h-10">
-                <TableCell className="whitespace-normal">
-                  {row.model ? <span className="text-muted-foreground">{row.model} · </span> : null}
-                  {row.text}
-                </TableCell>
-                <TableCell className={cn("text-right tabular-nums", isSmallSample(row.applied) && "text-muted-foreground")}>
-                  {row.missed} of {row.applied}
-                </TableCell>
-                <TableCell className="text-right">
-                  <EdgeCost costR={row.costR} applied={row.applied} missed={row.missed} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      ) : (
-        <p className="type-label text-muted-foreground">{scan.graded ? "Every rule kept on the graded trades." : "No graded trades this week."}</p>
-      )}
-    </section>
-  );
-}
-
-function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRecapLine[]; id: string }) {
-  return (
-    <section aria-labelledby={id} className="card-surface flex flex-col gap-3 p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id={id} className="type-card-title">
-          {title}
-        </h2>
-      </div>
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
+      <Heading id={id} className={titleClass}>
+        {title}
+      </Heading>
       <Table className="text-[13px]">
         <TableHeader>
           <TableRow>
-            <TableHead className="type-micro text-muted-foreground">{title === "By model" ? "Model" : "Setup"}</TableHead>
-            <TableHead className="type-micro text-right text-muted-foreground">Win % · trades</TableHead>
+            <TableHead className="type-micro text-muted-foreground">{setups ? "Setup" : "Model"}</TableHead>
+            <TableHead className="type-micro text-right text-muted-foreground">Win rate · trades</TableHead>
             <TableHead className="type-micro text-right text-muted-foreground">Average R</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {lines.map((g) => {
-            const small = isSmallSample(g.trades);
-            return (
-              <TableRow key={g.name} className="h-10">
-                <TableCell>{g.name}</TableCell>
-                <TableCell className="text-right">
-                  <SampleSized trades={g.trades} className="justify-end">
-                    <PlainText>{pct(g.winRatePct)}</PlainText>
-                  </SampleSized>
-                </TableCell>
-                <TableCell className="text-right">
-                  <SignedRText value={g.avgR} muted={small} />
-                </TableCell>
-              </TableRow>
-            );
-          })}
+          {lines.map((g) => (
+            <TableRow key={g.name} className="h-10">
+              <TableCell className="whitespace-normal">{setups ? tagLabel(g.name) : g.name}</TableCell>
+              <TableCell className="text-right">
+                <SampleSized trades={g.trades} className="justify-end">
+                  <PlainText>{pct(g.winRatePct)}</PlainText>
+                </SampleSized>
+              </TableCell>
+              <TableCell className="text-right">
+                <SignedRText value={g.avgR} muted={isSmallSample(g.trades)} />
+              </TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </section>
+  );
+}
+
+function GroupTable(props: { title: "By model" | "By setup"; lines: readonly RepRecapLine[] }) {
+  return (
+    <div className="card-surface p-5">
+      <GroupLines {...props} as="h2" titleClass="type-card-title" />
+    </div>
   );
 }
 
@@ -162,7 +103,7 @@ function GroupTable({ title, lines, id }: { title: string; lines: readonly RepRe
  * headline figures; win rate and average R by model and by setup; rule breaks; recurring
  * mistakes; and "Fix this first", the costliest mistake (Ikram, 19 Nov 2026).
  */
-export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRecap; /** The period's trades for Copy for AI; no button without it. */ pack?: PackSource; /** A weekly recap's week to review (audit P1-2); null hides the button. */ reviewHref?: string | null }) {
+export function RecapView({ recap: r, pack }: { recap: RepRecap; /** The month's trades for Copy for AI; no button without it. */ pack?: PackSource }) {
   const chip = (value: string) => <TagChip category="mistakes" value={value} description={r.mistakeDescriptions[value]} />;
   const small = isSmallSample(r.stats.trades);
   // Money only where this page can show it: one known currency (Q93).
@@ -186,7 +127,7 @@ export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRec
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h2 id="recap-title" className="type-card-title">
-              {r.kind === "weekly" ? "Weekly Recap" : "Monthly Recap"} · {r.label}
+              Monthly recap · {r.label}
               {r.sample ? <span className="type-micro ml-2 rounded-sm bg-raised px-1.5 align-middle text-muted-foreground">Sample: month not finished</span> : null}
             </h2>
             <p className="type-label text-muted-foreground">
@@ -196,11 +137,6 @@ export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRec
           </div>
           <div className="flex flex-wrap items-start gap-6">
             {pack ? <CopyPackButton variant="ghost" build={async () => recapPack(r, await periodTrades(pack, r.stats.trades, mode === "privacy"), { privacy: mode === "privacy", currency: money })} /> : null}
-            {reviewHref ? (
-              <Link href={reviewHref as Route} className={buttonVariants({ variant: "outline" })}>
-                Review this week
-              </Link>
-            ) : null}
             <div className="flex flex-col items-end gap-1">
               <p className="type-label text-muted-foreground">Net</p>
               <AmountText amount={r.stats.net} className="type-kpi-hero" />
@@ -211,7 +147,7 @@ export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRec
           <Figure label="Trades">
             <span className="tabular-nums">{r.stats.trades}</span>
           </Figure>
-          <Figure label="Win %">
+          <Figure label="Win rate">
             <PlainText className={cn(small && "text-muted-foreground")}>{pct(r.stats.winRatePct)}</PlainText>
           </Figure>
           <Figure label="Profit factor (R)">
@@ -282,8 +218,8 @@ export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRec
       </section>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <GroupTable id="by-model" title="By model" lines={r.byModel} />
-        <GroupTable id="by-setup" title="By setup" lines={r.bySetup} />
+        <GroupTable title="By model" lines={r.byModel} />
+        <GroupTable title="By setup" lines={r.bySetup} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -340,10 +276,7 @@ export function RecapView({ recap: r, reviewHref = null, pack }: { recap: RepRec
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {r.edgeScan ? <EdgeScanSection scan={r.edgeScan} /> : null}
-        <InsightsSection insights={r.insights} />
-      </div>
+      <InsightsSection insights={r.insights} />
     </div>
   );
 }

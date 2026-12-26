@@ -10,6 +10,8 @@ import { EventCalendar, fmtRange, Restriction, type EventCalendarProps } from ".
 /** The Today page's calendar: the signed-in design (S7), which the lab shows with `?design=premium`. */
 export function TodayCalendar(props: EventCalendarProps) {
   const premium = usePremiumDashboard();
+  // Nothing loaded yet: no empty card; the Risk today card says news isn't checked (Ikram, 25 Dec 2026).
+  if (premium && props.notLoaded) return null;
   return premium ? <PremiumEventCalendar {...props} /> : <EventCalendar {...props} />;
 }
 
@@ -18,7 +20,7 @@ export function TodayCalendar(props: EventCalendarProps) {
  * leads, and the days before it fold away. Each release is a row with a fixed time column and what
  * your rule asks under its name. The same releases and restrictions as the current calendar.
  */
-function PremiumEventCalendar({ week, sessions, zoneLabel, sampleNote, notLoaded, uncovered }: EventCalendarProps) {
+function PremiumEventCalendar({ week, sessions, zoneLabel, sampleNote, uncovered }: EventCalendarProps) {
   const sessionLabel = (id: string | null) => sessions.find((s) => s.id === id)?.label ?? "blocked";
   const { earlier, today, later } = splitWeek(week);
   const past = earlier.reduce((n, d) => n + d.rows.length, 0);
@@ -37,9 +39,7 @@ function PremiumEventCalendar({ week, sessions, zoneLabel, sampleNote, notLoaded
           {sampleNote ? <span className="type-micro rounded-sm bg-raised px-2 py-0.5">Sample week</span> : null}
         </p>
       </div>
-      {notLoaded ? (
-        <p className="type-body text-muted-foreground">The calendar hasn&apos;t been loaded yet. It refreshes once a day from the official schedules.</p>
-      ) : week.days.length ? (
+      {week.days.length ? (
         <div className="flex flex-col">
           {today ? day(today) : null}
           {later.map(day)}

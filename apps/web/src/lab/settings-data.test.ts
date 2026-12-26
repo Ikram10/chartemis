@@ -9,7 +9,6 @@ import {
   EMPTY_ACCOUNT,
   FTMO_ACCOUNT,
   FTMO_SOURCE,
-  importHistory,
   searchTags,
   TAG_ROWS,
   validateAccount,
@@ -57,11 +56,5 @@ describe("Settings (Ikram, 21 Nov 2026)", () => {
     const total = TRADE_PAGES.reduce((s, p) => s + p.tags.filter((t) => t.category !== "model").length, 0);
     expect(TAG_ROWS.reduce((s, r) => s + (r.used ?? 0), 0)).toBe(total);
     expect(searchTags("sweep asia", "setups").every((r) => r.category === "setups" && r.value.includes("sweep asia"))).toBe(true);
-  });
-
-  it("import history shows the two lab samples: 12 new with 6 needing a stop, then 1 new and 11 skipped", () => {
-    const [later, first] = importHistory();
-    expect([first!.added, first!.needsStop]).toEqual([12, 6]);
-    expect([later!.added, later!.skipped]).toEqual([1, 11]);
   });
 });

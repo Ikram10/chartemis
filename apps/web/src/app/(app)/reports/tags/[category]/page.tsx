@@ -1,15 +1,16 @@
-import type { Metadata } from "next";
-import { notFound, unstable_rethrow } from "next/navigation";
+import type { Metadata, Route } from "next";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
+import { carriedQuery } from "@/lib/analytics/filter-params";
 import { loadLibrary } from "@/lib/models/data";
-import { reportCategories } from "@/lib/reports/live-categories";
+import { FIELD_REPORTS, reportCategories } from "@/lib/reports/live-categories";
 import { LiveReportsPage, ReportsPageSkeleton } from "../../live-reports-page";
 
 /** The menu's categories; null when the library couldn't be read (the page then says so in its body, never 404s). */
 const categoriesFor = async (category: string) => {
   try {
     const library = await loadLibrary(`/reports/tags/${category}`);
-    return reportCategories(library.library, library.entries.map((e) => ({ id: e.model.id, name: e.model.name })));
+    return reportCategories(library.library);
   } catch (e) {
     unstable_rethrow(e);
     return null;
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/reports/tags/[cat
   return { title: label ? `Tags: ${label} · Reports` : "Reports" };
 }
 
-/** One tag report (5C-ii): a category of your library, or Model, Execution window or Session. */
+/** One tag report (5C-ii): a category of your library. Model, Execution window and Session have their own reports. */
 export default function ReportsTagsPage({ params, searchParams }: PageProps<"/reports/tags/[category]">) {
   return (
     <Suspense fallback={<ReportsPageSkeleton tab="tags" />}>
@@ -33,6 +34,10 @@ export default function ReportsTagsPage({ params, searchParams }: PageProps<"/re
 
 async function TagsPage({ params, searchParams }: PageProps<"/reports/tags/[category]">) {
   const { category } = await params;
+  if (Object.hasOwn(FIELD_REPORTS, category)) {
+    const q = carriedQuery(await searchParams);
+    redirect(`/reports/${FIELD_REPORTS[category]}${q ? `?${q}` : ""}` as Route);
+  }
   const categories = await categoriesFor(category);
   if (categories && !categories.some((c) => c.id === category)) notFound();
   return <LiveReportsPage tab="tags" category={category} searchParams={searchParams} />;

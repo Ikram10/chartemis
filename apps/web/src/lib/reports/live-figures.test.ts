@@ -9,7 +9,6 @@ import { dayStats, labTradeOf, realisedTradeOf } from "@/lab/reports-data";
 import { TRADE_ROWS } from "@/lab/trades-data";
 import { LAB_SETTINGS } from "@/lab/trading-settings";
 import { liveModelsReport, liveReportsFigures, liveTagReport } from "./live-figures";
-import { reportCategories } from "./live-categories";
 
 const rows = TRADE_ROWS.map(labTradeOf).sort((a, b) => a.closedAt.getTime() - b.closedAt.getTime());
 const trades: LiveTrade[] = rows.map((t) => ({ ...t, accountId: "a" }));
@@ -73,9 +72,9 @@ describe("the live Reports figures (5C-ii)", () => {
   });
 
   it("a tag report for a menu category; undefined for one the menu doesn't offer", () => {
-    const categories = reportCategories([], []);
-    const session = liveTagReport(trades, categories, "session", 0.1)!;
-    expect(session.rows.reduce((n, r) => n + r.trades, 0)).toBe(trades.length);
+    const categories = [{ id: "setups", label: "Setups" }];
+    const setups = liveTagReport(trades, categories, "setups", 0.1)!;
+    expect(setups.rows.find((r) => r.value === "slq london sweep asia")?.trades).toBe(3);
     expect(liveTagReport(trades, categories, "nope", 0.1)).toBeUndefined();
   });
 });

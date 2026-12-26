@@ -4,6 +4,7 @@ import { RoutePending } from "./route-loader";
 import {
   ArrowUpRight,
   CalendarCheck,
+  CalendarClock,
   CalendarDays,
   ChartColumn,
   ChartLine,
@@ -14,19 +15,15 @@ import {
   NotebookPen,
   Plus,
   Settings,
-  Sun,
   Target,
-  User,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "@/components/ui/link";
 import { buttonVariants } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { AccountMenuItems } from "./account-menu";
 import type { ShellVariant } from "./app-shell";
 import { useIsLabRoute } from "./lab-route";
 import {
@@ -68,7 +65,7 @@ interface NavItem {
  */
 const MAIN: readonly NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
-  { id: "today", label: "Today", icon: Sun, href: "/lab/app-shell/day" as Route },
+  { id: "today", label: "Today", icon: CalendarClock, href: "/lab/app-shell/day" as Route },
   { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
   { id: "grade", label: "Grade", icon: ClipboardCheck, href: "/lab/grade" },
   { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
@@ -81,7 +78,7 @@ const MAIN: readonly NavItem[] = [
 const PREMIUM_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, href: "/lab/dashboard" },
-    { id: "today", label: "Today", icon: Sun, href: "/lab/app-shell/day" as Route },
+    { id: "today", label: "Today", icon: CalendarClock, href: "/lab/app-shell/day" as Route },
     { id: "trades", label: "Trades", icon: CalendarDays, href: "/lab/trades/day" },
     { id: "grade", label: "Grade", icon: ClipboardCheck, href: "/lab/grade" },
     { id: "notebook", label: "Notebook", icon: NotebookPen, href: "/lab/notebook" },
@@ -228,13 +225,11 @@ export function Sidebar({
   collapsed,
   variant = "lab",
   inDrawer = false,
-  onNavigate,
 }: {
   active: NavId | null;
   collapsed: boolean;
   variant?: ShellVariant;
   inDrawer?: boolean;
-  onNavigate?: () => void;
 }) {
   const premium = usePremiumDesign();
   const isLabRoute = useIsLabRoute();
@@ -326,32 +321,6 @@ export function Sidebar({
           ) : (
             settingsLink
           )}
-
-          <DropdownMenu>
-            {collapsed ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <DropdownMenuTrigger
-                      render={<button type="button" aria-label="Profile" className={footerRowClasses} />}
-                    />
-                  }
-                >
-                  <User aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
-                  <span className="sr-only">Profile</span>
-                </TooltipTrigger>
-                <TooltipContent side="right">Profile</TooltipContent>
-              </Tooltip>
-            ) : (
-              <DropdownMenuTrigger render={<button type="button" className={footerRowClasses} />}>
-                <User aria-hidden strokeWidth={1.5} className="size-[18px] shrink-0" />
-                <span className="truncate">Profile</span>
-              </DropdownMenuTrigger>
-            )}
-            <DropdownMenuContent side={inDrawer ? "top" : collapsed ? "right" : "top"} align="start" className="min-w-44">
-              <AccountMenuItems variant={variant} onNavigate={onNavigate} />
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </nav>
     );

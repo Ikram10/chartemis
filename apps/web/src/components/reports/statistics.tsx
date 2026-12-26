@@ -1,50 +1,22 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import Link from "@/components/ui/link";
 import { isSmallSample } from "@/components/sample-size";
-import { CumulativeRChart, type CumulativePoint } from "@/components/charts/cumulative-r-chart";
-import { DailyRBars, type DailyPoint } from "@/components/charts/series-charts";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatPlannedR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/components/info-tip";
 import { usePageSize } from "@/components/steps-context";
 import { CURRENCY_SYMBOL } from "@/lib/accounts/model";
-import { formatMoney, MASK, grossStepsLabel, unitIn, useLots, type ViewMode } from "@/lib/view-mode";
-import type { ReportsFigures } from "@/lib/reports/figures";
-import { useReports } from "./reports-context";
-import { AmountText, duration, pct, PlainText, ratio, shownValue, SignedRText, signedPct, useNetLabel, useShownAmountMode, type ShownAmount } from "./stat-parts";
-
-/** The running total, trade by trade, in the unit shown; a trade with no R has no point in R (never 0R). */
-function cumulativeOf(f: ReportsFigures, mode: ViewMode, base: number | null): CumulativePoint[] {
-  const out: CumulativePoint[] = [{ day: "Start", r: 0, value: 0, cumulative: 0 }];
-  for (const t of f.trades) {
-    const v = shownValue(t.amount, mode, base);
-    if (v === null) continue;
-    out.push({ day: t.label, r: t.amount.r ?? 0, value: v, cumulative: out.at(-1)!.cumulative + v });
-  }
-  return out;
-}
-
-/** Each trading day's result in the unit shown; a day with no R draws no bar in R. */
-function dailyOf(f: ReportsFigures, mode: ViewMode, base: number | null): DailyPoint[] {
-  return f.daily.flatMap((d) => {
-    const v = shownValue(d.net, mode, base);
-    return v === null ? [] : [{ day: d.label, r: d.net.r ?? 0, value: v, trades: d.trades }];
-  });
-}
-
-const SHOWING = [
-  { value: "net", label: "Net" },
-  { value: "gross", label: "Gross" },
-] as const;
+import { formatMoney, MASK, useLots } from "@/lib/view-mode";
+import { dayHref, useReports } from "./reports-context";
+import { AmountText, duration, pct, PlainText, ratio, SignedRText, signedPct, useShownAmountMode, type ShownAmount } from "./stat-parts";
 
 /**
  * One key–value row (UI upgrade P0-4, 10 Dec 2026): muted label, figure right-aligned. A short note
  * ("(net)", "(±0.1R)") stays beside the label; a longer one joins the (i) tip, never brackets in the label.
  */
-function Row({ label, children, note, hint }: { label: string; children: ReactNode; note?: string; hint?: string }) {
+function Row({ label, children, note, hint, href }: { label: string; children: ReactNode; note?: string; hint?: string; href?: string }) {
   const inline = note && note.length <= 10 ? note : undefined;
   const tipNote = note && !inline ? note.replace(/^\((.*)\)$/, "$1") : undefined;
   const tip = [tipNote && tipNote.charAt(0).toUpperCase() + tipNote.slice(1) + (/[.)]$/.test(tipNote) ? "" : "."), hint].filter(Boolean).join(" ");
@@ -56,110 +28,15 @@ function Row({ label, children, note, hint }: { label: string; children: ReactNo
         {tip ? <InfoTip label={`About ${label}`} text={tip} contentClassName="max-w-64" inPage={false} /> : null}
         {tipNote ? <span className="sr-only">({tipNote})</span> : null}
       </dt>
-      <dd className="text-[13px] font-medium tabular-nums">{children}</dd>
-    </div>
-  );
-}
-
-/**
- * Overview (design-direction §2.8, `f85bfe22`): best and lowest month, the two-column stats table
- * (feature-parity's Overview list; Sharpe and Sortino aren't in V1, so they aren't listed) and the two charts.
- * Net / Gross: gross is before costs, so it exists in $ and pips only; R is always net.
- */
-export function OverviewTab() {
-  const { mode, base, step, currency } = useShownAmountMode();
-  const { figures: f, periodLabel } = useReports();
-  const unit = unitIn(mode, step, { currency });
-  const [showing, setShowing] = useState<"net" | "gross">("net");
-  const grossAllowed = mode === "currency" || mode === "pips" || mode === "percent";
-  const gross = showing === "gross" && grossAllowed;
-  const s = f.stats;
-  const m = f.headline;
-  const total: ShownAmount = gross ? s.gross : s.net;
-  const cumulative = useMemo(() => cumulativeOf(f, mode, base), [f, mode, base]);
-  const daily = useMemo(() => dailyOf(f, mode, base), [f, mode, base]);
-
-  return (
-    <div className="flex flex-col gap-6">
-      {grossAllowed ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="type-micro text-muted-foreground">Results showing</p>
-          <Select items={SHOWING} value={gross ? "gross" : "net"} onValueChange={(v) => v && setShowing(v as "net" | "gross")}>
-            <SelectTrigger aria-label="Results showing" className="h-8 w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SHOWING.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      ) : null}
-
-      <section aria-labelledby="your-stats" className="card-surface flex flex-col gap-5 p-5">
-        <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
-          <div className="flex flex-col gap-1">
-            <h2 id="your-stats" className="type-label text-muted-foreground">
-              {gross ? "Gross result" : mode === "pips" ? grossStepsLabel(step) : "Net result"} · {periodLabel}
-            </h2>
-            <AmountText amount={total} className="type-kpi-hero" />
-          </div>
-          {m ? <dl className="flex flex-wrap gap-x-10 gap-y-3 pb-1.5">
-            {/* With one month, best and lowest would repeat the average: only the average shows (ui-reviewer). */}
-            {m.months > 1 ? <>
-            <div className="flex flex-col gap-0.5">
-              <dt className="type-label text-muted-foreground">Best month</dt>
-              <dd className="text-sm font-semibold">
-                <AmountText amount={m.best.net} /> <span className="type-label font-normal text-muted-foreground">{m.best.label}</span>
-              </dd>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <dt className="type-label text-muted-foreground">Lowest month</dt>
-              <dd className="text-sm font-semibold">
-                <AmountText amount={m.lowest.net} /> <span className="type-label font-normal text-muted-foreground">{m.lowest.label}</span>
-              </dd>
-            </div>
-            </> : null}
-            <div className="flex flex-col gap-0.5">
-              <dt className="type-label text-muted-foreground">Average per month</dt>
-              <dd className="text-sm font-semibold">
-                <AmountText amount={m.average} /> <span className="type-label font-normal text-muted-foreground">over {m.months} {m.months === 1 ? "month" : "months"}</span>
-              </dd>
-            </div>
-          </dl> : null}
-        </div>
-
-        <DecisionStrip />
-
-        {/* V1.1 P1-3: every figure stays one click away, under the decision strip. */}
-        <details open className="group flex flex-col gap-2">
-          <summary className="type-card-title flex cursor-pointer list-none items-center gap-1.5 rounded-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <ChevronRight aria-hidden strokeWidth={1.5} className="size-4 transition-transform duration-(--duration-ui) group-open:rotate-90" />
-            All statistics
-          </summary>
-          <div className="pt-2">
-            <OverviewStatsTable gross={gross} />
-          </div>
-        </details>
-      </section>
-
-      <div className={cn("grid gap-6 xl:grid-cols-2")}>
-        <section aria-labelledby="ov-cum" className="card-surface flex flex-col gap-3 p-5">
-          <h2 id="ov-cum" className="type-card-title">
-            Cumulative result
-          </h2>
-          <CumulativeRChart data={cumulative} unit={unit} className="h-[260px]" />
-        </section>
-        <section aria-labelledby="ov-daily" className="card-surface flex flex-col gap-3 p-5">
-          <h2 id="ov-daily" className="type-card-title">
-            Daily result
-          </h2>
-          <DailyRBars data={daily} unit={unit} className="h-[260px]" />
-        </section>
-      </div>
+      <dd className="text-[13px] font-medium tabular-nums">
+        {href ? (
+          <Link href={href} className="rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring">
+            {children}
+          </Link>
+        ) : (
+          children
+        )}
+      </dd>
     </div>
   );
 }
@@ -168,7 +45,7 @@ export function OverviewTab() {
  * The decision strip (V1.1 P1-3, v1-trader-review §4): the six figures that say whether the edge holds,
  * ahead of the full table. Each keeps its count; under 10 trades a figure is greyed.
  */
-function DecisionStrip() {
+export function DecisionStrip() {
   const { figures: f, balanceUnread } = useReports();
   const { mode } = useShownAmountMode();
   const s = f.stats;
@@ -206,12 +83,14 @@ function DecisionStrip() {
 }
 
 /**
- * The two-column stats table (feature-parity's Overview list), shared by Overview and the
- * Calendar tab. `gross` switches the rows the Net/Gross switch changes; the others say "(net)".
+ * The two-column stats table under Performance (feature-parity's Overview list). The figures the hero and
+ * the decision strip already give (net, expectancy, profit factor, win rate, counts) aren't repeated here.
+ * `gross` switches the rows the Net/Gross switch changes; the others say "(net)".
  */
-export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
+export function StatsTable({ gross = false }: { gross?: boolean }) {
   const { mode, currency } = useShownAmountMode();
-  const { figures: f, startBalance, balanceUnread } = useReports();
+  const reports = useReports();
+  const { figures: f, startBalance, balanceUnread } = reports;
   const oneCurrency = startBalance !== null && currency !== "mixed" && currency !== null;
   const symbol = currency && currency !== "mixed" ? CURRENCY_SYMBOL[currency] : "$";
   // Privacy hides % of balance as well as money (Q49).
@@ -224,10 +103,8 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
   const size = usePageSize();
   const lots = useLots(size.format);
   const money = (v: number) => (mode === "privacy" ? MASK : formatMoney(v, symbol, { signed: false }));
-  const total: ShownAmount = gross ? s.gross : s.net;
   // Gross R averages over the trades with an R; money and pips over every trade (Phase 5A, the 4A note).
   const avgTrade: ShownAmount | null = gross ? { r: s.withR && s.gross.r !== null ? s.gross.r / s.withR : null, usd: s.gross.usd / s.trades, pips: s.gross.pips / s.trades } : s.avgTrade;
-  const netLabel = useNetLabel();
   const net = gross ? "(net)" : undefined;
   return (
     // UI upgrade PR 4 (Ikram, 10 Dec 2026): the table in four labelled groups, Result · Trades · Days ·
@@ -235,39 +112,24 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
     <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
       <div className="flex flex-col gap-6">
         <StatGroup title="Result">
-          <Row label={gross ? "Total gross result" : netLabel("Total result", "Total gross pips")}>
-            <AmountText amount={total} />
-          </Row>
           {gross || (mode !== "r" && mode !== "privacy") ? (
             <Row label={gross ? "Average trade, gross" : "Average trade"}>
               {avgTrade ? <AmountText amount={avgTrade} /> : "— no trades with R"}
             </Row>
           ) : null}
-          <Row label="Trade expectancy" note={`(R, of ${s.expectancyTrades})`} hint="The same figure as the average realized R: net R ÷ closed trades with an R.">
-            <SignedRText value={s.expectancyR} bySign muted={isSmallSample(s.expectancyTrades)} />
-          </Row>
-          <Row label="Profit factor" note="(R, breakevens left out)">
-            <PlainText>{ratio(s.profitFactor)}</PlainText>
-          </Row>
           <Row label="Average winning trade" note={net}>
             {s.avgWin ? <AmountText amount={s.avgWin} /> : "—"}
           </Row>
           <Row label="Average losing trade" note={net}>
             {s.avgLoss ? <AmountText amount={s.avgLoss} /> : "—"}
           </Row>
-          <Row label="Largest win" note={net}>{s.largestWin ? <AmountText amount={s.largestWin.amount} /> : "—"}</Row>
-          <Row label="Largest loss" note={net}>{s.largestLoss ? <AmountText amount={s.largestLoss.amount} /> : "—"}</Row>
+          <Row label="Largest win" note={net} href={s.largestWin ? `${reports.tradeHrefBase}${s.largestWin.id}` : undefined}>{s.largestWin ? <AmountText amount={s.largestWin.amount} /> : "—"}</Row>
+          <Row label="Largest loss" note={net} href={s.largestLoss ? `${reports.tradeHrefBase}${s.largestLoss.id}` : undefined}>{s.largestLoss ? <AmountText amount={s.largestLoss.amount} /> : "—"}</Row>
           {/* Money adds up only within one currency (Q93): with mixed currencies these read "—". */}
           <Row label="Total commissions and fees">{oneCurrency ? money(s.commission) : "—"}</Row>
           <Row label="Total swap" note="(charges shown positive)">{oneCurrency ? money(s.swap) : "—"}</Row>
         </StatGroup>
         <StatGroup title="Trades">
-          <Row label="Total trades">{s.trades}</Row>
-          <Row label="Winning trades">{s.wins}</Row>
-          <Row label="Losing trades">{s.losses}</Row>
-          <Row label="Breakeven trades" note="(±0.1R)">
-            {s.breakevens}
-          </Row>
           <Row label="Max wins in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveWins}</Row>
           <Row label="Max losses in a row" hint="A breakeven trade neither extends nor breaks a run.">{s.maxConsecutiveLosses}</Row>
           <Row label="Average hold, all trades">{duration(s.avgHold.all)}</Row>
@@ -275,6 +137,13 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           <Row label="Average hold, losers">{duration(s.avgHold.losers)}</Row>
           <Row label="Average hold, breakeven (±0.1R)" hint="Scratch trades are breakeven trades: net within ±0.1R.">
             {duration(s.avgHold.breakevens)}
+          </Row>
+          <Row label="Longest trade">{duration(s.longestHoldMin)}</Row>
+          <Row label="Long win rate" note={`(of ${s.longs})`}>
+            <SideRate value={s.longWinRatePct} trades={s.longs} />
+          </Row>
+          <Row label="Short win rate" note={`(of ${s.shorts})`}>
+            <SideRate value={s.shortWinRatePct} trades={s.shorts} />
           </Row>
           <Row label="Average daily volume">
             {size.reason ? <span className="text-muted-foreground">—<span className="type-label ml-1.5">{size.reason}</span></span> : d.avgDailyVolume === null ? "—" : <><span className="font-mono">{lots(d.avgDailyVolume)}</span> {size.units}</>}
@@ -284,7 +153,7 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
       <div className="flex flex-col gap-6">
         <StatGroup title="Days">
           <Row label="Trading days">{d.tradingDays}</Row>
-          <Row label="Day win %" hint="Winning days ÷ trading days with a result in R. A day inside the breakeven band is not a win.">
+          <Row label="Day win rate" hint="Winning days ÷ trading days with a result in R. A day inside the breakeven band is not a win.">
             <PlainText>{d.dayWinRatePct === null ? "—" : `${Math.round(d.dayWinRatePct)}%`}</PlainText>
           </Row>
           <Row label="Winning days">{d.winningDays}</Row>
@@ -302,10 +171,10 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           </Row>
           <Row label="Average winning day" note={net}>{d.avgWinningDay ? <AmountText amount={d.avgWinningDay} /> : "—"}</Row>
           <Row label="Average losing day" note={net}>{d.avgLosingDay ? <AmountText amount={d.avgLosingDay} /> : "—"}</Row>
-          <Row label="Largest winning day" note={net}>
+          <Row label="Largest winning day" note={net} href={d.bestDay ? dayHref(reports, d.bestDay.key) : undefined}>
             {d.bestDay ? <AmountText amount={d.bestDay.net} /> : "—"}
           </Row>
-          <Row label="Largest losing day" note={net}>
+          <Row label="Largest losing day" note={net} href={d.worstDay ? dayHref(reports, d.worstDay.key) : undefined}>
             {d.worstDay ? <AmountText amount={d.worstDay.net} /> : "—"}
           </Row>
         </StatGroup>
@@ -315,19 +184,14 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
           </Row>
           {dd ? (
             <>
-              <Row
+              {/* The strip gives the % of peak equity and the dates; here it is in the unit shown. */}
+              {mode === "percent" ? null : <Row
                 label="Max drawdown, realised"
-                note={`(${dd.from} → ${dd.trough}${mode === "percent" ? "; of peak equity" : ""})`}
+                note={`(${dd.from} → ${dd.trough})`}
                 hint="Deepest fall of the realised balance from a peak, fill by fill: (peak − current) ÷ peak."
               >
-                {/* In % mode the one definition is ÷ peak equity, not ÷ starting balance. */}
-                {mode === "percent" ? <PlainText className="text-terracotta">{signedPct(dd.maxPct)}</PlainText> : <AmountText amount={dd.max} />}
-              </Row>
-              {mode === "percent" ? null : (
-                <Row label="Max drawdown, realised, %" note="(of peak equity)">
-                  <PlainText className={hidePct ? undefined : "text-terracotta"}>{hidePct ? MASK : signedPct(dd.maxPct)}</PlainText>
-                </Row>
-              )}
+                <AmountText amount={dd.max} />
+              </Row>}
               <Row
                 label="Average drawdown, realised, %"
                 note={`(${dd.episodes} ${dd.episodes === 1 ? "episode" : "episodes"})`}
@@ -361,6 +225,17 @@ export function OverviewStatsTable({ gross = false }: { gross?: boolean }) {
         </StatGroup>
       </div>
     </div>
+  );
+}
+
+/** A side's win rate, greyed under ~10 trades (§4). */
+function SideRate({ value, trades }: { value: number | null; trades: number }) {
+  const small = trades > 0 && isSmallSample(trades);
+  return (
+    <>
+      <PlainText className={small ? "text-muted-foreground" : undefined}>{pct(value)}</PlainText>
+      {small ? <span className="sr-only"> (low sample)</span> : null}
+    </>
   );
 }
 

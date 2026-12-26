@@ -12,6 +12,8 @@ describe("the weekly review on the fixture month", () => {
     expect(v.figures.trades).toBe(4);
     expect(v.figures.net!.r).toBeCloseTo(3.76, 2);
     expect(v.figures).toMatchObject({ discipline: { score: 85, graded: 4 }, ruleBreaks: 1, journaled: 5, disciplined: 5, streak: { current: 5, best: 5 } });
+    // The week before had no trades: nothing to compare with.
+    expect(v.change).toBeNull();
     expect(v.suggestion).toMatchObject({ ruleId: "slq.s4.limit-order", reason: "Cost you −1.99R this week (missed 1, kept 1)." });
     expect(v.saved?.watchRuleId).toBe("slq.s4.limit-order");
     expect(labWeekReview("2026-11-02", true)!.saved).toBeNull();
@@ -25,7 +27,6 @@ describe("the weekly review on the fixture month", () => {
     ]);
     expect(v.curve.map((p) => p.label)).toEqual(["#1 Mon", "#2 Tue", "#3 Thu", "#4 Fri"]);
     expect(v.curve.at(-1)!.cumulative).toBeCloseTo(v.figures.net!.r!, 6);
-    expect(v.recapHref).toBe("/lab/reports/recaps/weekly-2026-11-02");
     expect(v.spotlight).toEqual({ profitableRuleBreak: null, disciplinedLoss: null, recurringMistake: null });
   });
   it("week of 9 Nov: saved, watching its most missed rule, and spotlights the disciplined loss on 9 Nov", () => {
@@ -35,6 +36,12 @@ describe("the weekly review on the fixture month", () => {
     expect(v.suggestion?.reason).toBe("Your most missed rule this week (missed 1, kept 1).");
     expect(v.saved?.watchRuleId).toBe("slq.s5.no-be-before-target");
     expect(v.nextHref).toBeNull();
+    // Since the week of 2 Nov: +3.76R then, Discipline 85, the watched limit-order rule kept 1 of 2.
+    expect(v.change!.trades).toEqual({ now: 4, before: 4 });
+    expect(v.change!.netR!.before).toBeCloseTo(3.76, 2);
+    expect(v.change!.discipline).toMatchObject({ before: expect.closeTo(85, 1) as number });
+    expect(v.change!.watched).toEqual({ now: { kept: 2, decided: 2 }, before: { kept: 1, decided: 2 } });
+    expect(v.results!.byModel.reduce((n, l) => n + l.trades, 0)).toBe(4);
     expect(v.lastWatch).toMatchObject({ rule: { id: "slq.s4.limit-order" }, kept: 2, decided: 2 });
     expect(v.spotlight.profitableRuleBreak).toBeNull();
     expect(v.spotlight.recurringMistake).toBeNull();

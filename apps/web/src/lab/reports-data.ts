@@ -8,6 +8,7 @@ import { FIXTURE_TODAY, JOURNALED_NO_TRADE_DAYS } from "./system-data";
 import { disciplineScore, labAmount, periodStats, statTradeOf, TRADE_ROWS, tradingDays, tradingWeeks, type PeriodStats, type TradeRow } from "./trades-data";
 import { LAB_SETTINGS } from "./trading-settings";
 import { gradedTrades, isAPlusSnapshot, TEMPLATE_OF_FIXTURE } from "./next-models-data";
+import { FIELD_REPORTS } from "@/lib/reports/live-categories";
 import { letterOfSnapshot } from "@/lib/grading/view";
 
 /**
@@ -309,7 +310,7 @@ export type PerformanceMetric = "cumulative" | "net" | "winRate" | "trades" | "p
 export const PERFORMANCE_METRICS: readonly { id: PerformanceMetric; label: string; kind: "amount" | "percent" | "count" | "ratio" }[] = [
   { id: "cumulative", label: "Net result, cumulative", kind: "amount" },
   { id: "net", label: "Net result", kind: "amount" },
-  { id: "winRate", label: "Win %", kind: "percent" },
+  { id: "winRate", label: "Win rate", kind: "percent" },
   { id: "trades", label: "Trade count", kind: "count" },
   { id: "profitFactor", label: "Profit factor", kind: "ratio" },
   { id: "expectancy", label: "Expectancy (R)", kind: "ratio" },
@@ -399,6 +400,9 @@ const CATEGORY_ORDER = ["model", "trend", "setups", "executionWindow", "news", "
 export const TAG_CATEGORIES = [{ id: "model", label: "Model" }, ...FIXTURE_TAG_CATEGORIES]
   .sort((a, b) => CATEGORY_ORDER.indexOf(a.id) - CATEGORY_ORDER.indexOf(b.id))
   .map((c) => ({ id: c.id, label: c.label }));
+
+/** The categories with a tag report: Model, window and session have reports of their own (25 Dec 2026). */
+export const TAG_REPORT_CATEGORIES = TAG_CATEGORIES.filter((c) => !Object.hasOwn(FIELD_REPORTS, c.id));
 
 /** Core `tagReport` over fixture rows; Mistakes rank by cost against clean reviewed trades (Q43). */
 export function tagReport(categoryId: string, source: readonly TradeRow[] = TRADE_ROWS): TagReport | undefined {
